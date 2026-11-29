@@ -176,7 +176,7 @@ function Formulario({
     >
       <CartaoDeVidro>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e16 }}>
-          <Sol pose="nascendo" lado={64} />
+          <Sol pose="pleno" lado={64} />
           <View style={{ flex: 1, minWidth: 0, gap: ESPACO.e4 }}>
             <Texto variante="tituloCartao" accessibilityRole="header">
               Onde você quer servir?

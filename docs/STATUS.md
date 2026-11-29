@@ -15,6 +15,7 @@ Atualizado em 29/11/2026.
   - Segmentos com 48 de toque (eram 40 na web); campos de data e hora da web com nome para o leitor de tela.
   - Agenda: no fim do mês, o dia do mês seguinte marcado em "Dias em que posso ajudar" não aparecia na frase "Posso ajudar:" (o teste falhava hoje, 29/11, por isso).
   - Textos: caminhos reais ("Perfil, Mais opções, Uso sem internet", "Perfil, Ajustes de notificação", "role até Outras coisas"), "Marcar o primeiro encontro" no lugar de "Criar o encontro do sábado", plurais ("1 etapa", "1 vaga"), "Baixar planilha", "Responder à ideia" e "Situação", "Ir para a entrada".
+- **Apresentação para a liderança:** [`docs/apresentacao/uni-jovem-apresentacao.html`](apresentacao/uni-jovem-apresentacao.html) (arquivo único, telas reais da prévia com dados fictícios), publicada também como página privada no claude.ai. Substitui a de 16/11/2026, que mostrava o app antigo.
 - **Ficou para depois, registrado:** a revisão completa e os achados não corrigidos estão em [`docs/qa/revisao-pre-lancamento-2026-11-29.md`](qa/revisao-pre-lancamento-2026-11-29.md).
 - **Evidência:** testes novos ou ajustados na API (`ao-vivo`, `comunidades`) e no app (`DesfazerNuncaPerde`, `Segmentos`, `tempo`, `BoasVindas`, `LinkDoCodigo`, `TelaAoVivo`, `Relatorios`); `npm run verificar` verde em 29/11/2026.
 

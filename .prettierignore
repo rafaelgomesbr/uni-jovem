@@ -11,7 +11,7 @@ docs/design/*.html
 .previa
 # Gerado pelo Expo (expo start) e ignorado pelo git.
 apps/app/expo-env.d.ts
-# Apresentação gerada por scripts/apresentacao/montar.ts (telas embutidas).
+# Apresentação para a liderança (29/11/2026), com as telas embutidas. A de 16/11/2026 saía de scripts/apresentacao.
 docs/apresentacao/*.html
 # Protótipos e páginas de escolha geradas (HTML e CSS autônomos): docs/design/v3 e docs/marca.
 docs/design/v3/**/*.html
