@@ -28,11 +28,18 @@ export type Exigencia =
    * sem pedir o código do autenticador. Auditada.
    */
   | { tipo: 'criador' }
+  /**
+   * ADR 0010: quem lidera o ministério do registro (o encontro e o que é dele, a pessoa que
+   * marcou uma área ligada ao ministério, o próprio ministério). Vale só com vínculo ativo e
+   * só quando o alvo diz de qual ministério é: encontro "Geral" (sem ministério) não conta.
+   */
+  | { tipo: 'lider_do_ministerio' }
 
 const papel = (minimo: Papel): Exigencia => ({ tipo: 'papel', minimo })
 const proprio = (minimo: Papel = 'membro'): Exigencia => ({ tipo: 'proprio', minimo })
 const proprietario: Exigencia = { tipo: 'proprietario' }
 const criador: Exigencia = { tipo: 'criador' }
+const lider: Exigencia = { tipo: 'lider_do_ministerio' }
 
 export const MATRIZ = {
   plataforma: {
@@ -91,11 +98,13 @@ export const MATRIZ = {
   },
   evento: {
     ler: [papel('membro')],
-    criar: [papel('organizador')],
-    editar: [papel('organizador')],
-    publicar: [papel('organizador')],
-    cancelar_ou_adiar: [papel('organizador')],
-    excluir: [papel('organizador')],
+    // ADR 0010: o líder do ministério cria, edita, publica, cancela e exclui os encontros do
+    // ministério dele (criar já marcado com ele). Encontro Geral segue só da organização.
+    criar: [papel('organizador'), lider],
+    editar: [papel('organizador'), lider],
+    publicar: [papel('organizador'), lider],
+    cancelar_ou_adiar: [papel('organizador'), lider],
+    excluir: [papel('organizador'), lider],
     // Limpar de uma vez os próximos encontros (D77): apagar sem avisar ou cancelar e
     // avisar. É a soma de `excluir` e `cancelar_ou_adiar`, as duas já do organizador.
     limpar_proximos: [papel('organizador')],
@@ -108,11 +117,13 @@ export const MATRIZ = {
   },
   etapa: {
     ler: [papel('membro')],
-    gerenciar: [papel('organizador')],
+    // O roteiro e o repertório do encontro (ADR 0010: também o líder do ministério do encontro).
+    gerenciar: [papel('organizador'), lider],
   },
   escala: {
     ler: [papel('membro')],
-    atribuir: [papel('organizador')],
+    // Convocar e tirar da escala, lembrar quem não respondeu e avisar a banda.
+    atribuir: [papel('organizador'), lider],
     confirmar: [proprio('membro')],
     pedir_substituicao: [proprio('membro')],
     assumir_substituicao: [papel('membro')],
@@ -123,32 +134,43 @@ export const MATRIZ = {
   },
   // "Tenho interesse" (D85): a pessoa marca as áreas em que quer servir; a liderança vê todas.
   interesse: {
-    ler: [papel('organizador'), proprio('membro')],
+    // ADR 0010: o líder vê quem marcou uma área ligada a um ministério que ele lidera.
+    ler: [papel('organizador'), proprio('membro'), lider],
     informar: [proprio('membro')],
     // D86: "Vou falar com a pessoa", "Já conversamos" e "Limpar a lista" (sem apagar o que ela marcou).
-    acompanhar_pessoas: [papel('organizador')],
+    acompanhar_pessoas: [papel('organizador'), lider],
   },
-  tarefa: {
+  // ADR 0010: os ministérios da comunidade. Todos veem; a organização monta e nomeia líderes; o
+  // líder acrescenta e tira membros do próprio ministério. Ninguém se torna líder sozinho.
+  ministerio: {
     ler: [papel('membro')],
     gerenciar: [papel('organizador')],
-    concluir: [papel('organizador'), proprio('membro')],
+    nomear_lider: [papel('organizador')],
+    gerenciar_membros: [papel('organizador'), lider],
+  },
+  // Tarefas, materiais, checklist, notas internas e anexos são do encontro: o líder do
+  // ministério do encontro cuida deles como a organização (ADR 0010).
+  tarefa: {
+    ler: [papel('membro')],
+    gerenciar: [papel('organizador'), lider],
+    concluir: [papel('organizador'), proprio('membro'), lider],
   },
   material: {
     ler: [papel('membro')],
-    gerenciar: [papel('organizador')],
+    gerenciar: [papel('organizador'), lider],
   },
   checklist: {
     ler: [papel('membro')],
-    gerenciar: [papel('organizador')],
-    marcar: [papel('organizador'), proprio('membro')],
+    gerenciar: [papel('organizador'), lider],
+    marcar: [papel('organizador'), proprio('membro'), lider],
   },
   nota_interna: {
-    ler: [papel('organizador')],
-    gerenciar: [papel('organizador')],
+    ler: [papel('organizador'), lider],
+    gerenciar: [papel('organizador'), lider],
   },
   anexo: {
     ler: [papel('membro')],
-    gerenciar: [papel('organizador')],
+    gerenciar: [papel('organizador'), lider],
   },
   inscricao: {
     ler_lista: [papel('organizador')],
@@ -164,7 +186,8 @@ export const MATRIZ = {
   },
   ao_vivo: {
     acompanhar: [papel('membro')],
-    conduzir: [papel('organizador')],
+    // Conduzir o andamento é parte do encontro (ADR 0010: também o líder do ministério dele).
+    conduzir: [papel('organizador'), lider],
   },
   sugestao: {
     criar: [papel('membro')],
@@ -240,11 +263,23 @@ export interface Ator {
    * pela API). Sem o campo, vale `proprietarioComDoisFatores`.
    */
   criador?: boolean
+  /**
+   * ADR 0010: ids dos ministérios ATIVOS que a pessoa lidera nesta comunidade (lidos do banco
+   * pela API). Sem o campo, nenhum.
+   */
+  ministeriosQueLidera?: readonly string[]
 }
 
 export interface Alvo {
   /** O registro pertence à própria pessoa (autora, inscrita, escalada, responsável). */
   proprio: boolean
+  /**
+   * ADR 0010: o ministério do registro (o do encontro ou o próprio ministério). `null` é o
+   * encontro Geral. Sem o campo, a liderança não conta.
+   */
+  ministerioId?: string | null
+  /** Vários ministérios possíveis (quem quer ajudar em áreas de mais de um): basta liderar um. */
+  ministerioIds?: readonly string[]
 }
 
 function atende(exigencia: Exigencia, ator: Ator, alvo: Alvo | undefined): boolean {
@@ -263,6 +298,15 @@ function atende(exigencia: Exigencia, ator: Ator, alvo: Alvo | undefined): boole
         NIVEL[ator.papel] >= NIVEL[exigencia.minimo] &&
         alvo?.proprio === true
       )
+    case 'lider_do_ministerio': {
+      const meus = ator.ministeriosQueLidera ?? []
+      if (ator.papel === null || meus.length === 0 || !alvo) return false
+      const doAlvo = [
+        ...(alvo.ministerioId ? [alvo.ministerioId] : []),
+        ...(alvo.ministerioIds ?? []),
+      ]
+      return doAlvo.some((m) => meus.includes(m))
+    }
   }
 }
 
@@ -275,6 +319,24 @@ export function permite<R extends Recurso>(
   const exigencias = (MATRIZ[recurso] as Record<string, readonly Exigencia[] | undefined>)[acao]
   if (!exigencias) return false
   return exigencias.some((e) => atende(e, ator, alvo))
+}
+
+/**
+ * A pessoa pode fazer a ação em ALGUM registro? Para a API recusar cedo (403) quem não tem como,
+ * antes de procurar o registro, e para o app decidir se mostra o botão (ex.: "Novo encontro" para
+ * quem lidera um ministério). Quem lidera algum ministério passa aqui nas ações de líder; a
+ * conferência com o ministério do registro vem depois, com `permite`.
+ */
+export function permiteEmAlgumMinisterio<R extends Recurso>(
+  ator: Ator,
+  recurso: R,
+  acao: Acao<R>,
+  alvo?: Alvo,
+): boolean {
+  if (permite(ator, recurso, acao, alvo)) return true
+  const exigencias = (MATRIZ[recurso] as Record<string, readonly Exigencia[] | undefined>)[acao]
+  if (!exigencias?.some((e) => e.tipo === 'lider_do_ministerio')) return false
+  return ator.papel !== null && (ator.ministeriosQueLidera?.length ?? 0) > 0
 }
 
 // ------------------------------------------------------------ pedidos de oração
@@ -325,6 +387,8 @@ function descrever(e: Exigencia): string {
       return `${NOME_DO_PAPEL[e.minimo]} ou acima`
     case 'proprio':
       return `${NOME_DO_PAPEL[e.minimo]} ou acima, só o próprio`
+    case 'lider_do_ministerio':
+      return 'líder do ministério do registro'
   }
 }
 
@@ -337,6 +401,10 @@ export function gerarMatrizMarkdown(): string {
     '',
     'Hierarquia: Administrador (30) > Organizador (20) > Membro (10). "Criador" é o proprietário',
     'da plataforma, um atributo global e não um papel de comunidade. Tudo que não está listado é negado.',
+    '',
+    '"Líder do ministério do registro" (ADR 0010) não é papel: é quem lidera o ministério ativo do',
+    'encontro (ou o próprio ministério, ou o ligado às áreas da pessoa). Encontro sem ministério',
+    '("Geral") não tem líder.',
     '',
     '| Recurso | Ação | Quem pode |',
     '| --- | --- | --- |',

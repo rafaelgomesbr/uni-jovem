@@ -14,7 +14,16 @@ import {
   type StatusDoEvento,
 } from '@uj/dominio'
 import { ErroHttp, NAO_ENCONTRADO, traduzirErroDoBanco, validar } from '../http.ts'
-import { auditar, exigir, idDoCaminho, naComunidade } from './contexto.ts'
+import {
+  auditar,
+  exigir,
+  exigirEmAlgumMinisterio,
+  exigirNoEncontro,
+  exigirNoMinisterio,
+  idDoCaminho,
+  naComunidade,
+  podeEmTodos,
+} from './contexto.ts'
 
 /**
  * Eventos e programação (F7). Toda rota está sob /api/v1/c/:comunidadeId,
@@ -59,6 +68,29 @@ const itemDeChecklist = z.object({
   texto: z.string().trim().min(1).max(300),
 })
 
+/**
+ * O ministério do encontro em listas e no detalhe (ADR 0010): `{ id, nome, arquivado }` ou
+ * nulo (Geral). `e` é o encontro e `mi` o `left join` de `uj.ministerios`.
+ */
+export const MINISTERIO_DO_ENCONTRO = `case when mi.id is null then null else json_build_object(
+    'id', mi.id, 'nome', mi.nome, 'arquivado', mi.arquivado_em is not null) end`
+
+/**
+ * O ministério de um encontro novo. Sem o campo, quem só lidera um ministério (e não organiza)
+ * cria já marcado com ele; quem lidera vários escolhe. A permissão é conferida depois, com o
+ * ministério escolhido (Geral só para a organização).
+ */
+export function ministerioDoEncontroNovo(
+  pedido: FastifyRequest,
+  informado: string | null | undefined,
+): string | null {
+  if (informado !== undefined) return informado
+  if (podeEmTodos(pedido, 'evento', 'criar')) return null
+  const meus = pedido.comunidade!.ministeriosQueLidera
+  if (meus.length === 1) return meus[0]!
+  throw new ErroHttp('escolha_o_ministerio', 400, 'Escolha o ministério do encontro.')
+}
+
 function conflito(atual: unknown): ErroHttp & { atual?: unknown } {
   const e = new ErroHttp(
     'conflito',
@@ -90,6 +122,20 @@ async function marcarEditado(c: pg.PoolClient, comunidadeId: string, eventoId: s
     'update uj.eventos set editado_individualmente = true where id = $1 and comunidade_id = $2 and serie_id is not null',
     [eventoId, comunidadeId],
   )
+}
+
+/** Ministério citado no corpo: de outra comunidade ou inexistente dá 404, como um id no caminho. */
+async function exigirMinisterioDaComunidade(
+  c: pg.PoolClient,
+  comunidadeId: string,
+  ministerioId: string | null,
+) {
+  if (ministerioId === null) return
+  const { rowCount } = await c.query(
+    'select 1 from uj.ministerios where id = $1 and comunidade_id = $2',
+    [ministerioId, comunidadeId],
+  )
+  if (!rowCount) throw NAO_ENCONTRADO()
 }
 
 async function exigirEvento(c: pg.PoolClient, comunidadeId: string, eventoId: string) {
@@ -315,6 +361,8 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
         de: dataHora.optional(),
         ate: dataHora.optional(),
         limite: z.coerce.number().int().min(1).max(500).default(200),
+        // Filtro da Agenda (ADR 0010): um ministério ou "geral" (os encontros sem ministério).
+        ministerio: z.union([uuid, z.literal('geral')]).optional(),
       }),
       pedido.query,
     )
@@ -324,13 +372,18 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
           `select e.id, e.titulo, e.categoria, e.inicio, e.duracao_min as "duracaoMin", e.fuso,
                   e.status, e.visibilidade, e.serie_id as "serieId", e.versao,
                   l.nome as "localNome", l.tipo as "localTipo",
-                  (select count(*)::int from uj.etapas t where t.evento_id = e.id) as "quantidadeDeEtapas"
+                  (select count(*)::int from uj.etapas t where t.evento_id = e.id) as "quantidadeDeEtapas",
+                  ${MINISTERIO_DO_ENCONTRO} as ministerio
              from uj.eventos e left join uj.locais l on l.id = e.local_id
+             left join uj.ministerios mi on mi.id = e.ministerio_id
             where e.comunidade_id = $1
               and ($2::timestamptz is null or e.inicio >= $2)
               and ($3::timestamptz is null or e.inicio < $3)
+              and ($5::text is null
+                   or ($5 = 'geral' and e.ministerio_id is null)
+                   or e.ministerio_id::text = $5)
             order by e.inicio limit $4`,
-          [pedido.comunidade!.id, q.de ?? null, q.ate ?? null, q.limite],
+          [pedido.comunidade!.id, q.de ?? null, q.ate ?? null, q.limite, q.ministerio ?? null],
         )
       ).rows,
     }))
@@ -486,6 +539,7 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
     listaDeEspera?: boolean | undefined
     informacoesUteis?: string | null | undefined
     visibilidade?: 'interna' | 'publica' | undefined
+    ministerioId: string | null
   }
 
   /** Grava um encontro com as etapas e o checklist do modelo. */
@@ -500,8 +554,9 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
   ) {
     const { rows } = await c.query<{ id: string; versao: number }>(
       `insert into uj.eventos (comunidade_id, titulo, descricao, categoria, inicio, duracao_min, fuso,
-         local_id, capacidade, inscricao_ate, lista_de_espera, informacoes_uteis, visibilidade, status)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,coalesce($11,false),$12,coalesce($13,'interna'),$14)
+         local_id, capacidade, inscricao_ate, lista_de_espera, informacoes_uteis, visibilidade, status,
+         ministerio_id)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,coalesce($11,false),$12,coalesce($13,'interna'),$14,$15)
        returning id, versao`,
       [
         comunidadeId,
@@ -518,6 +573,7 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
         e.informacoesUteis ?? null,
         e.visibilidade ?? null,
         status,
+        e.ministerioId,
       ],
     )
     const id = rows[0]!.id
@@ -542,24 +598,28 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
     duracaoMin ?? (m.etapas.reduce((s, x) => s + x.duracaoMin, 0) || 60)
 
   app.post(`${base}/eventos`, naCom, async (pedido) => {
-    exigir(pedido, 'evento', 'criar')
+    exigirEmAlgumMinisterio(pedido, 'evento', 'criar')
     const e = validar(
       z.object({
         ...campoEvento,
         duracaoMin: campoEvento.duracaoMin.optional(),
         modelo: chaveDeModelo.optional(),
+        ministerioId: uuid.nullish(),
       }),
       pedido.body,
     )
+    const ministerioId = ministerioDoEncontroNovo(pedido, e.ministerioId)
+    exigirNoMinisterio(pedido, 'evento', 'criar', ministerioId)
     return tx(api, pedido, async (c) => {
       const comunidadeId = pedido.comunidade!.id
+      await exigirMinisterioDaComunidade(c, comunidadeId, ministerioId)
       const modelo = await lerModelo(c, comunidadeId, e.modelo)
       const fuso = await fusoDaComunidade(c, comunidadeId)
       const criado = await inserirEncontro(
         c,
         comunidadeId,
         fuso,
-        e,
+        { ...e, ministerioId },
         duracaoDoModelo(e.duracaoMin, modelo),
         modelo,
         'rascunho',
@@ -577,7 +637,7 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
    * repetição (série) é outra rota e segue como era.
    */
   app.post(`${base}/eventos/em-lote`, naCom, async (pedido) => {
-    exigir(pedido, 'evento', 'criar')
+    exigirEmAlgumMinisterio(pedido, 'evento', 'criar')
     const corpo = validar(
       z.object({
         titulo: z.string().trim().min(2, 'Dê um título ao evento.').max(120).nullish(),
@@ -590,6 +650,7 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
         visibilidade: campoEvento.visibilidade,
         modelo: chaveDeModelo.optional(),
         publicar: z.boolean().default(false),
+        ministerioId: uuid.nullish(),
         dias: z
           .array(
             z.object({
@@ -603,9 +664,12 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
       }),
       pedido.body,
     )
-    if (corpo.publicar) exigir(pedido, 'evento', 'publicar')
+    const ministerioId = ministerioDoEncontroNovo(pedido, corpo.ministerioId)
+    exigirNoMinisterio(pedido, 'evento', 'criar', ministerioId)
+    if (corpo.publicar) exigirNoMinisterio(pedido, 'evento', 'publicar', ministerioId)
     return tx(api, pedido, async (c) => {
       const comunidadeId = pedido.comunidade!.id
+      await exigirMinisterioDaComunidade(c, comunidadeId, ministerioId)
       const modelo = await lerModelo(c, comunidadeId, corpo.modelo)
       const fuso = await fusoDaComunidade(c, comunidadeId)
       const duracao = duracaoDoModelo(corpo.duracaoMin, modelo)
@@ -619,7 +683,7 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
           c,
           comunidadeId,
           fuso,
-          { ...corpo, titulo, inicio },
+          { ...corpo, titulo, inicio, ministerioId },
           duracao,
           modelo,
           status,
@@ -643,7 +707,6 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
   app.get(ev, naCom, async (pedido) => {
     exigir(pedido, 'evento', 'ler')
     const eventoId = idDoCaminho(pedido, 'eventoId')
-    const organizador = pedido.comunidade!.papel !== 'membro'
     return tx(api, pedido, async (c) => {
       const comunidadeId = pedido.comunidade!.id
       const evento = (
@@ -655,13 +718,21 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
                   e.id_publico as "idPublico",
                   case when l.id is null then null else json_build_object('id', l.id, 'nome', l.nome,
                     'tipo', l.tipo, 'endereco', l.endereco, 'latitude', l.latitude, 'longitude', l.longitude,
-                    'referencia', l.referencia) end as local
+                    'referencia', l.referencia) end as local,
+                  ${MINISTERIO_DO_ENCONTRO} as ministerio, e.ministerio_id
              from uj.eventos e left join uj.locais l on l.id = e.local_id
+             left join uj.ministerios mi on mi.id = e.ministerio_id
             where e.id = $1 and e.comunidade_id = $2`,
           [eventoId, comunidadeId],
         )
-      ).rows[0] as { inicio: Date } | undefined
+      ).rows[0] as { inicio: Date; ministerio_id: string | null } | undefined
       if (!evento) throw NAO_ENCONTRADO()
+      const { ministerio_id: ministerioDoEncontro, ...dadosDoEncontro } = evento
+      // Quem organiza este encontro (a organização ou o líder do ministério dele, ADR 0010):
+      // o app usa para mostrar os botões, e as notas internas só vão para essas pessoas.
+      const organizaEste =
+        podeEmTodos(pedido, 'evento', 'editar') ||
+        pedido.comunidade!.ministeriosQueLidera.includes(ministerioDoEncontro ?? '')
       const nomes = new Map(
         (
           await c.query<{ vinculo_id: string; nome: string }>(
@@ -727,7 +798,7 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
           [eventoId],
         )
       ).rows
-      const notas = organizador
+      const notas = organizaEste
         ? (
             await c.query(
               `select n.id, n.texto, n.criado_em as "criadoEm", n.autor_conta_id as "autorContaId"
@@ -737,7 +808,8 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
           ).rows
         : []
       return {
-        ...evento,
+        ...dadosDoEncontro,
+        possoOrganizar: organizaEste,
         etapas: etapas.map((e, i) => ({
           ...e,
           inicioPrevisto: horarios[i]!.inicio,
@@ -754,7 +826,7 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
   })
 
   app.patch(ev, naCom, async (pedido) => {
-    exigir(pedido, 'evento', 'editar')
+    exigirEmAlgumMinisterio(pedido, 'evento', 'editar')
     const eventoId = idDoCaminho(pedido, 'eventoId')
     const m = validar(
       z
@@ -771,11 +843,21 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
           listaDeEspera: campoEvento.listaDeEspera,
           informacoesUteis: campoEvento.informacoesUteis,
           visibilidade: campoEvento.visibilidade,
+          // Trocar o ministério (ADR 0010): o líder só entre os que lidera; Geral (null), só a
+          // organização. A RLS confere a linha antiga e a nova.
+          ministerioId: uuid.nullable().optional(),
         })
         .strict(),
       pedido.body,
     )
+    if (m.ministerioId !== undefined) {
+      exigirNoMinisterio(pedido, 'evento', 'editar', m.ministerioId)
+    }
     return tx(api, pedido, async (c) => {
+      await exigirNoEncontro(c, pedido, 'evento', 'editar', eventoId)
+      if (m.ministerioId !== undefined) {
+        await exigirMinisterioDaComunidade(c, pedido.comunidade!.id, m.ministerioId)
+      }
       const atual = await exigirEvento(c, pedido.comunidade!.id, eventoId)
       if (atual.versao !== m.versao) throw conflito({ versao: atual.versao })
       const enviado = (k: keyof typeof m) => (m[k] !== undefined ? 'true' : 'false')
@@ -790,6 +872,7 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
             lista_de_espera = coalesce($15, lista_de_espera),
             informacoes_uteis = case when $16::boolean then $17 else informacoes_uteis end,
             visibilidade = coalesce($18, visibilidade),
+            ministerio_id = case when $20::boolean then $21::uuid else ministerio_id end,
             editado_individualmente = editado_individualmente or serie_id is not null
           where id = $1 and comunidade_id = $2 and versao = $19
           returning id, versao`,
@@ -813,6 +896,8 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
           m.informacoesUteis ?? null,
           m.visibilidade ?? null,
           m.versao,
+          enviado('ministerioId'),
+          m.ministerioId ?? null,
         ],
       )
       if (!rows[0]) throw conflito({ versao: atual.versao })
@@ -838,9 +923,11 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
       }),
       pedido.body,
     )
-    exigir(pedido, 'evento', corpo.status === 'publicado' ? 'publicar' : 'cancelar_ou_adiar')
+    const acao = corpo.status === 'publicado' ? 'publicar' : 'cancelar_ou_adiar'
+    exigirEmAlgumMinisterio(pedido, 'evento', acao)
     const eventoId = idDoCaminho(pedido, 'eventoId')
     return tx(api, pedido, async (c) => {
+      await exigirNoEncontro(c, pedido, 'evento', acao, eventoId)
       const atual = await exigirEvento(c, pedido.comunidade!.id, eventoId)
       if (!podeMudarStatus(atual.status, corpo.status)) {
         throw new ErroHttp(
@@ -883,9 +970,10 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
   })
 
   app.delete(ev, naCom, async (pedido) => {
-    exigir(pedido, 'evento', 'excluir')
+    exigirEmAlgumMinisterio(pedido, 'evento', 'excluir')
     const eventoId = idDoCaminho(pedido, 'eventoId')
     return tx(api, pedido, async (c) => {
+      await exigirNoEncontro(c, pedido, 'evento', 'excluir', eventoId)
       const atual = await exigirEvento(c, pedido.comunidade!.id, eventoId)
       if (atual.status !== 'rascunho') {
         throw new ErroHttp(
@@ -904,17 +992,19 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
   })
 
   app.post(`${ev}/duplicar`, naCom, async (pedido) => {
-    exigir(pedido, 'evento', 'criar')
+    exigirEmAlgumMinisterio(pedido, 'evento', 'criar')
     const eventoId = idDoCaminho(pedido, 'eventoId')
     const corpo = validar(z.object({ inicio: dataHora }), pedido.body)
     return tx(api, pedido, async (c) => {
       const comunidadeId = pedido.comunidade!.id
+      // A cópia nasce no mesmo ministério do original: o líder só duplica os encontros dele.
+      await exigirNoEncontro(c, pedido, 'evento', 'criar', eventoId)
       await exigirEvento(c, comunidadeId, eventoId)
       const { rows } = await c.query<{ id: string }>(
         `insert into uj.eventos (comunidade_id, titulo, descricao, categoria, inicio, duracao_min, fuso,
-           local_id, capacidade, lista_de_espera, informacoes_uteis, visibilidade)
+           local_id, capacidade, lista_de_espera, informacoes_uteis, visibilidade, ministerio_id)
          select comunidade_id, titulo, descricao, categoria, $3, duracao_min, fuso, local_id, capacidade,
-                lista_de_espera, informacoes_uteis, visibilidade
+                lista_de_espera, informacoes_uteis, visibilidade, ministerio_id
            from uj.eventos where id = $1 and comunidade_id = $2
          returning id`,
         [eventoId, comunidadeId, corpo.inicio],
@@ -954,10 +1044,11 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
   // ================================================================ etapas
 
   app.post(`${ev}/etapas`, naCom, async (pedido) => {
-    exigir(pedido, 'etapa', 'gerenciar')
+    exigirEmAlgumMinisterio(pedido, 'etapa', 'gerenciar')
     const eventoId = idDoCaminho(pedido, 'eventoId')
     const e = validar(etapaNova, pedido.body)
     return tx(api, pedido, async (c) => {
+      await exigirNoEncontro(c, pedido, 'etapa', 'gerenciar', eventoId)
       await marcarEditado(c, pedido.comunidade!.id, eventoId)
       await exigirEvento(c, pedido.comunidade!.id, eventoId)
       const { rows } = await c.query(
@@ -976,10 +1067,11 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
    * O checklist do modelo só entra se o encontro ainda não tem o dele. A duração do encontro não muda.
    */
   app.post(`${ev}/etapas/modelo`, naCom, async (pedido) => {
-    exigir(pedido, 'etapa', 'gerenciar')
+    exigirEmAlgumMinisterio(pedido, 'etapa', 'gerenciar')
     const eventoId = idDoCaminho(pedido, 'eventoId')
     const { modelo: chave } = validar(z.object({ modelo: chaveDeModelo }), pedido.body)
     return tx(api, pedido, async (c) => {
+      await exigirNoEncontro(c, pedido, 'etapa', 'gerenciar', eventoId)
       const comunidadeId = pedido.comunidade!.id
       await exigirEvento(c, comunidadeId, eventoId)
       const modelo = await lerModelo(c, comunidadeId, chave)
@@ -1021,7 +1113,7 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
   })
 
   app.patch(`${ev}/etapas/:etapaId`, naCom, async (pedido) => {
-    exigir(pedido, 'etapa', 'gerenciar')
+    exigirEmAlgumMinisterio(pedido, 'etapa', 'gerenciar')
     const eventoId = idDoCaminho(pedido, 'eventoId')
     const etapaId = idDoCaminho(pedido, 'etapaId')
     const e = validar(
@@ -1034,6 +1126,7 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
       pedido.body,
     )
     return tx(api, pedido, async (c) => {
+      await exigirNoEncontro(c, pedido, 'etapa', 'gerenciar', eventoId)
       await marcarEditado(c, pedido.comunidade!.id, eventoId)
       const { rows } = await c.query(
         `update uj.etapas set titulo = coalesce($4, titulo), duracao_min = coalesce($5, duracao_min),
@@ -1064,10 +1157,11 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
   })
 
   app.delete(`${ev}/etapas/:etapaId`, naCom, async (pedido) => {
-    exigir(pedido, 'etapa', 'gerenciar')
+    exigirEmAlgumMinisterio(pedido, 'etapa', 'gerenciar')
     const eventoId = idDoCaminho(pedido, 'eventoId')
     const etapaId = idDoCaminho(pedido, 'etapaId')
     return tx(api, pedido, async (c) => {
+      await exigirNoEncontro(c, pedido, 'etapa', 'gerenciar', eventoId)
       await marcarEditado(c, pedido.comunidade!.id, eventoId)
       const r = await c.query(
         'delete from uj.etapas where id = $1 and evento_id = $2 and comunidade_id = $3 returning ordem',
@@ -1085,10 +1179,11 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
 
   /** Reordenar: a lista nova precisa ter exatamente as etapas atuais. */
   app.put(`${ev}/etapas/ordem`, naCom, async (pedido) => {
-    exigir(pedido, 'etapa', 'gerenciar')
+    exigirEmAlgumMinisterio(pedido, 'etapa', 'gerenciar')
     const eventoId = idDoCaminho(pedido, 'eventoId')
     const { ids } = validar(z.object({ ids: z.array(uuid).min(1).max(100) }), pedido.body)
     return tx(api, pedido, async (c) => {
+      await exigirNoEncontro(c, pedido, 'etapa', 'gerenciar', eventoId)
       await marcarEditado(c, pedido.comunidade!.id, eventoId)
       await exigirEvento(c, pedido.comunidade!.id, eventoId)
       const atuais = (
@@ -1117,7 +1212,7 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
   // ================================================================ atribuições (responsáveis e integrantes)
 
   app.post(`${ev}/atribuicoes`, naCom, async (pedido) => {
-    exigir(pedido, 'escala', 'atribuir')
+    exigirEmAlgumMinisterio(pedido, 'escala', 'atribuir')
     const eventoId = idDoCaminho(pedido, 'eventoId')
     const a = validar(
       z.object({
@@ -1128,6 +1223,7 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
       pedido.body,
     )
     return tx(api, pedido, async (c) => {
+      await exigirNoEncontro(c, pedido, 'escala', 'atribuir', eventoId)
       await exigirEvento(c, pedido.comunidade!.id, eventoId)
       const { rows } = await c.query(
         `insert into uj.atribuicoes (comunidade_id, evento_id, etapa_id, vinculo_id, funcao)
@@ -1139,10 +1235,11 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
   })
 
   app.delete(`${ev}/atribuicoes/:atribuicaoId`, naCom, async (pedido) => {
-    exigir(pedido, 'escala', 'atribuir')
+    exigirEmAlgumMinisterio(pedido, 'escala', 'atribuir')
     const eventoId = idDoCaminho(pedido, 'eventoId')
     const atribuicaoId = idDoCaminho(pedido, 'atribuicaoId')
     return tx(api, pedido, async (c) => {
+      await exigirNoEncontro(c, pedido, 'escala', 'atribuir', eventoId)
       const r = await c.query(
         'delete from uj.atribuicoes where id = $1 and evento_id = $2 and comunidade_id = $3',
         [atribuicaoId, eventoId, pedido.comunidade!.id],
@@ -1155,7 +1252,7 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
   // ================================================================ tarefas, materiais, checklist
 
   app.post(`${ev}/tarefas`, naCom, async (pedido) => {
-    exigir(pedido, 'tarefa', 'gerenciar')
+    exigirEmAlgumMinisterio(pedido, 'tarefa', 'gerenciar')
     const eventoId = idDoCaminho(pedido, 'eventoId')
     const t = validar(
       z.object({
@@ -1167,6 +1264,7 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
       pedido.body,
     )
     return tx(api, pedido, async (c) => {
+      await exigirNoEncontro(c, pedido, 'tarefa', 'gerenciar', eventoId)
       await exigirEvento(c, pedido.comunidade!.id, eventoId)
       const { rows } = await c.query(
         `insert into uj.tarefas (comunidade_id, evento_id, titulo, descricao, responsavel_vinculo_id, prazo)
@@ -1200,8 +1298,9 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
     const soConcluir = Object.keys(t).every((k) => k === 'concluida')
     // Concluir a própria tarefa é ação de membro; o banco confere que é dele.
     if (soConcluir) exigir(pedido, 'tarefa', 'concluir', { proprio: true })
-    else exigir(pedido, 'tarefa', 'gerenciar')
+    else exigirEmAlgumMinisterio(pedido, 'tarefa', 'gerenciar')
     return tx(api, pedido, async (c) => {
+      if (!soConcluir) await exigirNoEncontro(c, pedido, 'tarefa', 'gerenciar', eventoId)
       const { rows } = await c.query(
         `update uj.tarefas set
             titulo = coalesce($4, titulo),
@@ -1231,12 +1330,12 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
   })
 
   app.delete(`${ev}/tarefas/:tarefaId`, naCom, async (pedido) => {
-    exigir(pedido, 'tarefa', 'gerenciar')
-    return apagarFilho(api, pedido, 'tarefas', 'tarefaId')
+    exigirEmAlgumMinisterio(pedido, 'tarefa', 'gerenciar')
+    return apagarFilho(api, pedido, 'tarefas', 'tarefaId', 'tarefa')
   })
 
   app.post(`${ev}/materiais`, naCom, async (pedido) => {
-    exigir(pedido, 'material', 'gerenciar')
+    exigirEmAlgumMinisterio(pedido, 'material', 'gerenciar')
     const eventoId = idDoCaminho(pedido, 'eventoId')
     const m = validar(
       z.object({
@@ -1247,6 +1346,7 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
       pedido.body,
     )
     return tx(api, pedido, async (c) => {
+      await exigirNoEncontro(c, pedido, 'material', 'gerenciar', eventoId)
       await exigirEvento(c, pedido.comunidade!.id, eventoId)
       const { rows } = await c.query(
         `insert into uj.materiais (comunidade_id, evento_id, nome, quantidade, responsavel_vinculo_id)
@@ -1277,8 +1377,9 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
     )
     const soMarcar = Object.keys(m).every((k) => k === 'providenciado')
     if (soMarcar) exigir(pedido, 'material', 'ler')
-    else exigir(pedido, 'material', 'gerenciar')
+    else exigirEmAlgumMinisterio(pedido, 'material', 'gerenciar')
     return tx(api, pedido, async (c) => {
+      if (!soMarcar) await exigirNoEncontro(c, pedido, 'material', 'gerenciar', eventoId)
       const { rows } = await c.query(
         `update uj.materiais set nome = coalesce($4, nome),
             quantidade = case when $5::boolean then $6 else quantidade end,
@@ -1304,15 +1405,16 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
   })
 
   app.delete(`${ev}/materiais/:materialId`, naCom, async (pedido) => {
-    exigir(pedido, 'material', 'gerenciar')
-    return apagarFilho(api, pedido, 'materiais', 'materialId')
+    exigirEmAlgumMinisterio(pedido, 'material', 'gerenciar')
+    return apagarFilho(api, pedido, 'materiais', 'materialId', 'material')
   })
 
   app.post(`${ev}/checklist`, naCom, async (pedido) => {
-    exigir(pedido, 'checklist', 'gerenciar')
+    exigirEmAlgumMinisterio(pedido, 'checklist', 'gerenciar')
     const eventoId = idDoCaminho(pedido, 'eventoId')
     const i = validar(itemDeChecklist.extend({ responsavelVinculoId: uuid.nullish() }), pedido.body)
     return tx(api, pedido, async (c) => {
+      await exigirNoEncontro(c, pedido, 'checklist', 'gerenciar', eventoId)
       await exigirEvento(c, pedido.comunidade!.id, eventoId)
       const { rows } = await c.query(
         `insert into uj.checklist_itens (comunidade_id, evento_id, tipo, texto, ordem, responsavel_vinculo_id)
@@ -1337,8 +1439,9 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
     )
     const soMarcar = Object.keys(i).every((k) => k === 'marcado')
     if (soMarcar) exigir(pedido, 'checklist', 'marcar', { proprio: true })
-    else exigir(pedido, 'checklist', 'gerenciar')
+    else exigirEmAlgumMinisterio(pedido, 'checklist', 'gerenciar')
     return tx(api, pedido, async (c) => {
+      if (!soMarcar) await exigirNoEncontro(c, pedido, 'checklist', 'gerenciar', eventoId)
       const { rows } = await c.query(
         `update uj.checklist_itens set texto = coalesce($4, texto),
             marcado_em = case when $5::boolean is null then marcado_em
@@ -1352,17 +1455,18 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
   })
 
   app.delete(`${ev}/checklist/:itemId`, naCom, async (pedido) => {
-    exigir(pedido, 'checklist', 'gerenciar')
-    return apagarFilho(api, pedido, 'checklist_itens', 'itemId')
+    exigirEmAlgumMinisterio(pedido, 'checklist', 'gerenciar')
+    return apagarFilho(api, pedido, 'checklist_itens', 'itemId', 'checklist')
   })
 
   // ================================================================ notas e anexos
 
   app.post(`${ev}/notas`, naCom, async (pedido) => {
-    exigir(pedido, 'nota_interna', 'gerenciar')
+    exigirEmAlgumMinisterio(pedido, 'nota_interna', 'gerenciar')
     const eventoId = idDoCaminho(pedido, 'eventoId')
     const n = validar(z.object({ texto: z.string().trim().min(1).max(5000) }), pedido.body)
     return tx(api, pedido, async (c) => {
+      await exigirNoEncontro(c, pedido, 'nota_interna', 'gerenciar', eventoId)
       await exigirEvento(c, pedido.comunidade!.id, eventoId)
       const { rows } = await c.query(
         'insert into uj.notas_internas (comunidade_id, evento_id, texto) values ($1, $2, $3) returning id',
@@ -1373,12 +1477,12 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
   })
 
   app.delete(`${ev}/notas/:notaId`, naCom, async (pedido) => {
-    exigir(pedido, 'nota_interna', 'gerenciar')
-    return apagarFilho(api, pedido, 'notas_internas', 'notaId')
+    exigirEmAlgumMinisterio(pedido, 'nota_interna', 'gerenciar')
+    return apagarFilho(api, pedido, 'notas_internas', 'notaId', 'nota_interna')
   })
 
   app.post(`${ev}/anexos`, naCom, async (pedido) => {
-    exigir(pedido, 'anexo', 'gerenciar')
+    exigirEmAlgumMinisterio(pedido, 'anexo', 'gerenciar')
     const eventoId = idDoCaminho(pedido, 'eventoId')
     const a = validar(
       z.object({
@@ -1390,6 +1494,7 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
       pedido.body,
     )
     return tx(api, pedido, async (c) => {
+      await exigirNoEncontro(c, pedido, 'anexo', 'gerenciar', eventoId)
       await exigirEvento(c, pedido.comunidade!.id, eventoId)
       const { rows } = await c.query(
         `insert into uj.anexos (comunidade_id, evento_id, tipo, titulo, url)
@@ -1401,8 +1506,8 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
   })
 
   app.delete(`${ev}/anexos/:anexoId`, naCom, async (pedido) => {
-    exigir(pedido, 'anexo', 'gerenciar')
-    return apagarFilho(api, pedido, 'anexos', 'anexoId')
+    exigirEmAlgumMinisterio(pedido, 'anexo', 'gerenciar')
+    return apagarFilho(api, pedido, 'anexos', 'anexoId', 'anexo')
   })
 }
 
@@ -1419,11 +1524,13 @@ async function apagarFilho(
   pedido: FastifyRequest,
   tabela: string,
   parametro: string,
+  recurso: 'tarefa' | 'material' | 'checklist' | 'nota_interna' | 'anexo',
 ) {
   if (!TABELAS_FILHAS.has(tabela)) throw new Error('tabela não permitida')
   const eventoId = idDoCaminho(pedido, 'eventoId')
   const id = idDoCaminho(pedido, parametro)
   return tx(api, pedido, async (c) => {
+    await exigirNoEncontro(c, pedido, recurso, 'gerenciar', eventoId)
     const r = await c.query(
       `delete from uj.${tabela} where id = $1 and evento_id = $2 and comunidade_id = $3`,
       [id, eventoId, pedido.comunidade!.id],

@@ -139,10 +139,19 @@ describe('exclusão de comunidade ao fim da carência', () => {
        values ($1, '{"frequencia":"semanal","intervaloSemanas":1,"diasDaSemana":[6]}', '16:00', 'America/Sao_Paulo', 60, current_date, 'Série', 'Outra', $2, $3) returning id`,
       [x, admin.id, local],
     )
+    // ADR 0010: o ministério, a participação e o encontro marcado com ele também saem.
+    const ministerio = await um(
+      "insert into uj.ministerios (comunidade_id, nome, areas) values ($1, 'Música', '{musica_tocar}') returning id",
+      [x],
+    )
+    await um(
+      "insert into uj.ministerio_participantes (comunidade_id, ministerio_id, vinculo_id, funcao) values ($1, $2, $3, 'lider') returning id",
+      [x, ministerio, vMembro],
+    )
     const evento = await um(
-      `insert into uj.eventos (comunidade_id, titulo, categoria, inicio, duracao_min, fuso, criado_por, status, local_id)
-       values ($1, 'Evento', 'Outra', now() + interval '2 days', 60, 'America/Sao_Paulo', $2, 'publicado', $3) returning id`,
-      [x, admin.id, local],
+      `insert into uj.eventos (comunidade_id, titulo, categoria, inicio, duracao_min, fuso, criado_por, status, local_id, ministerio_id)
+       values ($1, 'Evento', 'Outra', now() + interval '2 days', 60, 'America/Sao_Paulo', $2, 'publicado', $3, $4) returning id`,
+      [x, admin.id, local, ministerio],
     )
     const etapa = await um(
       "insert into uj.etapas (comunidade_id, evento_id, ordem, titulo, duracao_min) values ($1, $2, 0, 'Louvor', 15) returning id",

@@ -128,8 +128,18 @@ export function registrarRotasDeComunidade(app: FastifyInstance, d: Dependencias
             [s.contaId],
           )
         ).rows[0]
+        // ADR 0010: os ministérios ativos de que a pessoa participa em cada comunidade, com a
+        // função (o app usa para mostrar os botões de quem lidera).
+        const ministerios = (
+          await c.query<{
+            comunidade_id: string
+            ministerio_id: string
+            nome: string
+            funcao: string
+          }>('select comunidade_id, ministerio_id, nome, funcao from uj.meus_ministerios()')
+        ).rows
         const comunidades = (
-          await c.query(
+          await c.query<{ id: string }>(
             `select c.id, c.nome, c.cor, c.estado, v.papel, v.designacoes,
                     l.hash is not null as "temLogo",
                     left(encode(l.hash, 'hex'), 16) as "logoVersao"
@@ -139,7 +149,12 @@ export function registrarRotasDeComunidade(app: FastifyInstance, d: Dependencias
             order by c.nome`,
             [s.contaId],
           )
-        ).rows
+        ).rows.map((com) => ({
+          ...com,
+          ministerios: ministerios
+            .filter((m) => m.comunidade_id === com.id)
+            .map((m) => ({ id: m.ministerio_id, nome: m.nome, funcao: m.funcao })),
+        }))
         if (!conta) throw NAO_ENCONTRADO()
         return {
           conta: {
@@ -299,6 +314,15 @@ export function registrarRotasDeComunidade(app: FastifyInstance, d: Dependencias
         verificacao: string
       }
       const nova = comunidade.verificacao === 'nova'
+      // ADR 0010: os ministérios ativos de que a pessoa participa aqui, com a função.
+      const meusMinisterios = (
+        await c.query<{ id: string; nome: string; funcao: string }>(
+          `select m.id, m.nome, p.funcao from uj.ministerio_participantes p
+             join uj.ministerios m on m.id = p.ministerio_id and m.arquivado_em is null
+            where p.vinculo_id = (select uj.vinculo_da_conta_no_contexto())
+            order by lower(m.nome)`,
+        )
+      ).rows
       return {
         ...comunidade,
         // Rodinhas (ADR 0007): somem quando a comunidade é verificada.
@@ -309,6 +333,8 @@ export function registrarRotasDeComunidade(app: FastifyInstance, d: Dependencias
         uso: { membrosAtivos },
         precisaAceitarTermoDoAdmin: termo.rows[0]?.precisa === true,
         meuPapel: pedido.comunidade!.papel,
+        meusMinisterios,
+        ministeriosQueLidero: pedido.comunidade!.ministeriosQueLidera,
       }
     })
   })
@@ -400,11 +426,18 @@ export function registrarRotasDeComunidade(app: FastifyInstance, d: Dependencias
   app.get('/api/v1/c/:comunidadeId/membros', naCom, async (pedido) => {
     exigir(pedido, 'vinculo', 'listar')
     return naComunidade(api, pedido, async (c) => {
+      // ADR 0010: cada pessoa com os ministérios ativos dela (a convocação mostra primeiro os do
+      // ministério do encontro).
       const { rows } = await c.query(
-        `select vinculo_id as "vinculoId", conta_id as "contaId", nome, papel, estado, designacoes,
-                email, whatsapp, eh_proprietario as "criador", desde, avatar_icone, avatar_cor,
-                foto_versao
-           from uj.pessoas_da_comunidade() order by nome`,
+        `select p.vinculo_id as "vinculoId", p.conta_id as "contaId", p.nome, p.papel, p.estado,
+                p.designacoes, p.email, p.whatsapp, p.eh_proprietario as "criador", p.desde,
+                p.avatar_icone, p.avatar_cor, p.foto_versao,
+                coalesce((select json_agg(json_build_object('id', m.id, 'nome', m.nome,
+                                                            'funcao', x.funcao) order by lower(m.nome))
+                            from uj.ministerio_participantes x
+                            join uj.ministerios m on m.id = x.ministerio_id and m.arquivado_em is null
+                           where x.vinculo_id = p.vinculo_id), '[]') as ministerios
+           from uj.pessoas_da_comunidade() p order by p.nome`,
       )
       return {
         membros: rows.map(({ avatar_icone, avatar_cor, foto_versao, ...membro }) => ({

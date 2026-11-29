@@ -177,6 +177,8 @@ export interface EventoDoPlano {
    * título (evento especial: rodar a semente outro dia não cria um segundo).
    */
   identidade: 'data' | 'proximo'
+  /** O ministério do encontro, pelo nome (ADR 0010); sem ele, o encontro é Geral. */
+  ministerio?: string
   /** Quem cria (organizador ou admin). Também registra as presenças. */
   autor: ChaveEmA
   etapas: readonly EtapaDoPlano[]
@@ -249,8 +251,19 @@ export interface DisponibilidadeDoPlano {
   observacao: string
 }
 
+/** ADR 0010: um ministério da igreja de demonstração, com quem lidera e quem participa. */
+export interface MinisterioDoPlano {
+  nome: string
+  descricao: string
+  /** Ids do catálogo do "Tenho interesse" (`packages/dominio/src/interesses.ts`). */
+  areas: readonly string[]
+  lideres: readonly ChaveEmA[]
+  membros: readonly ChaveEmA[]
+}
+
 export interface PlanoDaComunidadeA {
   locais: Record<ChaveDeLocal, LocalDoPlano>
+  ministerios: readonly MinisterioDoPlano[]
   eventos: readonly EventoDoPlano[]
   avisos: readonly AvisoDoPlano[]
   pedidosDeOracao: readonly PedidoDeOracaoDoPlano[]
@@ -533,6 +546,7 @@ export function planoDaComunidadeA(hoje: string): PlanoDaComunidadeA {
     }),
     {
       titulo: 'Noite de Louvor',
+      ministerio: 'Música',
       descricao: 'Uma noite só de música e oração, com espaço para quem quiser compartilhar.',
       categoria: 'Noite de louvor',
       inicio: { data: somarDias(s(2), -1), hora: '20:00' },
@@ -850,6 +864,29 @@ export function planoDaComunidadeA(hoje: string): PlanoDaComunidadeA {
         },
       ],
     },
+    ministerios: [
+      {
+        nome: 'Música',
+        descricao: 'Louvor dos sábados e da Noite de Louvor.',
+        areas: ['musica_cantar', 'musica_tocar', 'sonoplastia'],
+        lideres: ['julia'],
+        membros: ['pedro', 'gustavo', 'thiago'],
+      },
+      {
+        nome: 'Recepção',
+        descricao: 'Receber quem chega e cuidar da ordem do culto.',
+        areas: ['recepcao', 'diaconato'],
+        lideres: ['beatriz'],
+        membros: ['camila', 'davi'],
+      },
+      {
+        nome: 'Ministério Jovem',
+        descricao: 'Sábado Jovem, classe jovem e os programas dos jovens.',
+        areas: ['ministerio_jovem', 'classe_jovem'],
+        lideres: ['larissa'],
+        membros: ['membro', 'leticia'],
+      },
+    ],
     disponibilidades: [
       { pessoa: 'membro', data: s(3), disponivel: false, observacao: 'Viagem em família.' },
       {

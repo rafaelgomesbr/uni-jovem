@@ -33,6 +33,7 @@ export const NOME_DO_TIPO_NA_TELA: Readonly<Record<TipoDeNotificacao, string>> =
   alteracoes_importantes: 'Cancelamentos e adiamentos',
   avisos: 'Avisos',
   interesses: 'Quem quer ajudar',
+  ministerios: 'Ministérios',
 }
 
 const DESCRICAO_DO_TIPO: Readonly<Record<TipoDeNotificacao, string>> = {
@@ -45,6 +46,7 @@ const DESCRICAO_DO_TIPO: Readonly<Record<TipoDeNotificacao, string>> = {
   avisos: 'Aviso novo da organização.',
   interesses:
     'Quando a liderança for falar com você sobre o seu interesse e, para quem organiza, quando alguém quiser ajudar.',
+  ministerios: 'Quando você entrar num ministério ou passar a liderar um.',
 }
 
 /**

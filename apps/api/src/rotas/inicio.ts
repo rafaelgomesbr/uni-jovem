@@ -15,8 +15,11 @@ export function registrarRotaDeInicio(app: FastifyInstance, api: pg.Pool): void 
       const proximosEventos = (
         await c.query(
           `select e.id, e.titulo, e.categoria, e.inicio, e.duracao_min as "duracaoMin", e.status,
-                  l.nome as "localNome", l.tipo as "localTipo"
+                  l.nome as "localNome", l.tipo as "localTipo",
+                  case when mi.id is null then null
+                       else json_build_object('id', mi.id, 'nome', mi.nome) end as ministerio
              from uj.eventos e left join uj.locais l on l.id = e.local_id
+             left join uj.ministerios mi on mi.id = e.ministerio_id
             where e.comunidade_id = $1 and e.inicio >= now() - interval '3 hours'
               and e.status in ('publicado', 'adiado', 'rascunho')
             order by e.inicio limit 5`,

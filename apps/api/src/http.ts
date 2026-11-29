@@ -187,6 +187,14 @@ export function traduzirErroDoBanco(e: unknown): never {
   if (erro.code === 'UJ070') {
     throw SERIE_ENCERRADA()
   }
+  // ADR 0010: ministério arquivado não recebe encontro nem participante novo.
+  if (erro.code === 'UJ111') {
+    throw new ErroHttp(
+      'ministerio_arquivado',
+      409,
+      'Este ministério foi arquivado. Escolha outro ou peça à organização para reativá-lo.',
+    )
+  }
   // Rodinhas da comunidade nova (ADR 0007), conferidas por gatilho no banco.
   if (erro.code === 'UJ080') throw LIMITE_DE_PARTICIPANTES()
   if (erro.code === 'UJ081') throw EVENTO_PUBLICO_INDISPONIVEL()

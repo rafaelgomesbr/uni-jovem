@@ -7,7 +7,9 @@ import { emTransacao } from '../banco/contexto.ts'
 import {
   ehPapel,
   permite,
+  permiteEmAlgumMinisterio,
   type Acao,
+  type Alvo,
   type Ator,
   type Designacao,
   type Papel,
@@ -25,6 +27,8 @@ export interface ComunidadeDoPedido {
   papel: Papel
   designacoes: Designacao[]
   estado: 'ativa' | 'suspensa'
+  /** ADR 0010: os ministérios ativos que a pessoa lidera aqui (do banco, não do pedido). */
+  ministeriosQueLidera: string[]
 }
 
 declare module 'fastify' {
@@ -56,9 +60,15 @@ export function registrarContextoDeComunidade(app: FastifyInstance, api: pg.Pool
       { contaId: sessao.contaId, comunidadeId, prova: sessao.prova },
       async (c) =>
         (
-          await c.query<{ nivel: number; designacoes: string[]; estado: string | null }>(
+          await c.query<{
+            nivel: number
+            designacoes: string[]
+            estado: string | null
+            lidera: string[]
+          }>(
             `select uj.nivel_no_contexto() as nivel, uj.designacoes_no_contexto() as designacoes,
-                    (select estado from uj.comunidades where id = $1) as estado`,
+                    (select estado from uj.comunidades where id = $1) as estado,
+                    uj.ministerios_que_lidero()::text[] as lidera`,
             [comunidadeId],
           )
         ).rows[0],
@@ -72,6 +82,7 @@ export function registrarContextoDeComunidade(app: FastifyInstance, api: pg.Pool
       papel,
       designacoes: linha.designacoes.filter((d): d is Designacao => d === 'equipe_oracao'),
       estado: linha.estado,
+      ministeriosQueLidera: linha.lidera,
     }
   })
 }
@@ -89,16 +100,11 @@ export function atorDoPedido(pedido: FastifyRequest): Ator {
     papel: c && ehPapel(c.papel) ? c.papel : null,
     designacoes: c?.designacoes ?? [],
     proprietarioComDoisFatores: pedido.sessao !== null && criadorComProva(pedido),
+    ministeriosQueLidera: c?.ministeriosQueLidera ?? [],
   }
 }
 
-export function exigir<R extends Recurso>(
-  pedido: FastifyRequest,
-  recurso: R,
-  acao: Acao<R>,
-  alvo?: { proprio: boolean },
-): void {
-  if (!permite(atorDoPedido(pedido), recurso, acao, alvo)) throw SEM_PERMISSAO()
+function recusarSeSuspensa(pedido: FastifyRequest, acao: string): void {
   // Escrita em comunidade suspensa: o banco recusa; aqui a mensagem é clara.
   if (pedido.comunidade?.estado === 'suspensa' && !acaoDeLeitura(acao)) {
     throw new ErroHttp(
@@ -107,6 +113,75 @@ export function exigir<R extends Recurso>(
       'Esta comunidade está suspensa: dá para consultar, mas não alterar.',
     )
   }
+}
+
+export function exigir<R extends Recurso>(
+  pedido: FastifyRequest,
+  recurso: R,
+  acao: Acao<R>,
+  alvo?: Alvo,
+): void {
+  if (!permite(atorDoPedido(pedido), recurso, acao, alvo)) throw SEM_PERMISSAO()
+  recusarSeSuspensa(pedido, acao)
+}
+
+/**
+ * A porta das ações que o líder de ministério também faz (ADR 0010): passa quem pode em
+ * qualquer registro (a organização) e quem lidera algum ministério; os demais levam 403 antes
+ * de qualquer busca, como antes. A conferência com o ministério do registro vem depois
+ * (`exigirNoEncontro`, `exigirNoMinisterio`), e a RLS confere de novo.
+ */
+export function exigirEmAlgumMinisterio<R extends Recurso>(
+  pedido: FastifyRequest,
+  recurso: R,
+  acao: Acao<R>,
+  alvo?: Alvo,
+): void {
+  if (!permiteEmAlgumMinisterio(atorDoPedido(pedido), recurso, acao, alvo)) throw SEM_PERMISSAO()
+  recusarSeSuspensa(pedido, acao)
+}
+
+/** A ação vale para este ministério (`null` é o Geral, só da organização)? */
+export function exigirNoMinisterio<R extends Recurso>(
+  pedido: FastifyRequest,
+  recurso: R,
+  acao: Acao<R>,
+  ministerioId: string | null,
+  alvo: { proprio: boolean } = { proprio: false },
+): void {
+  exigir(pedido, recurso, acao, { ...alvo, ministerioId })
+}
+
+/** O pedido pode fazer a ação em qualquer registro, sem depender de ministério? */
+export function podeEmTodos<R extends Recurso>(
+  pedido: FastifyRequest,
+  recurso: R,
+  acao: Acao<R>,
+  alvo?: { proprio: boolean },
+): boolean {
+  return permite(atorDoPedido(pedido), recurso, acao, alvo)
+}
+
+/**
+ * Ação dentro de um encontro (ADR 0010). A organização passa sem consulta extra; quem lidera
+ * algum ministério passa se o encontro é de um ministério que lidera. Encontro inexistente, de
+ * outra comunidade ou que a pessoa não vê: 404. De outro ministério ou Geral: 403.
+ */
+export async function exigirNoEncontro<R extends Recurso>(
+  c: pg.PoolClient,
+  pedido: FastifyRequest,
+  recurso: R,
+  acao: Acao<R>,
+  eventoId: string,
+  alvo: { proprio: boolean } = { proprio: false },
+): Promise<void> {
+  if (podeEmTodos(pedido, recurso, acao, alvo)) return
+  const { rows } = await c.query<{ ministerio_id: string | null }>(
+    'select ministerio_id from uj.eventos where id = $1 and comunidade_id = $2',
+    [eventoId, pedido.comunidade!.id],
+  )
+  if (!rows[0]) throw NAO_ENCONTRADO()
+  exigirNoMinisterio(pedido, recurso, acao, rows[0].ministerio_id, alvo)
 }
 
 function acaoDeLeitura(acao: string): boolean {

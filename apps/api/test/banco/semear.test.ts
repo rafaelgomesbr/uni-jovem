@@ -79,6 +79,8 @@ const TABELAS_DE_CONTEUDO = [
   'musicas',
   'palestrantes',
   'dinamicas',
+  'ministerios',
+  'ministerio_participantes',
 ] as const
 
 /** Linhas de cada tabela de conteúdo numa comunidade (ou em todas as outras). */
@@ -101,6 +103,9 @@ const CRIADO_NUMA_BASE_VAZIA = {
   contas: PESSOAS_FICTICIAS.length + FIGURANTES_DE_A.length,
   vínculos: 17,
   locais: 3,
+  // ADR 0010: Música, Recepção e Ministério Jovem, com líderes e membros.
+  ministérios: 3,
+  'participações em ministérios': 10,
   eventos: 10,
   etapas: 55,
   'itens de checklist': 50,
@@ -191,6 +196,8 @@ describe('semente de demonstração: base vazia', () => {
       musicas: 5,
       palestrantes: 2,
       dinamicas: 1,
+      ministerios: 3,
+      ministerio_participantes: 10,
     })
     const s0 = proximoSabado(hoje())
     const fatos = (

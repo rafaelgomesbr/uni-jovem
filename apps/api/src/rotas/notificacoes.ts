@@ -59,6 +59,7 @@ export type DestinoDaNotificacao =
   | { tela: 'meus_pedidos' }
   | { tela: 'quem_quer_ajudar'; comunidadeId: string }
   | { tela: 'tenho_interesse'; comunidadeId: string }
+  | { tela: 'ministerio'; comunidadeId: string; ministerioId: string }
   | null
 
 function destinoDe(l: LinhaDaCaixa): DestinoDaNotificacao {
@@ -74,6 +75,12 @@ function destinoDe(l: LinhaDaCaixa): DestinoDaNotificacao {
     return paraMim
       ? { tela: 'tenho_interesse', comunidadeId: l.comunidade_id }
       : { tela: 'quem_quer_ajudar', comunidadeId: l.comunidade_id }
+  }
+  // ADR 0010: "Você agora faz parte do ministério X" abre o ministério (enquanto ele existir).
+  if (l.tipo === 'ministerios') {
+    return l.alvo
+      ? { tela: 'ministerio', comunidadeId: l.comunidade_id, ministerioId: l.alvo }
+      : null
   }
   const { recurso_tipo: recursoTipo, alvo } = l
   switch (recursoTipo) {

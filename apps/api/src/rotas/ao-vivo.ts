@@ -10,7 +10,14 @@ import {
   type EstadoAoVivo,
 } from '@uj/dominio'
 import { ErroHttp, NAO_ENCONTRADO, traduzirErroDoBanco, validar } from '../http.ts'
-import { auditar, exigir, idDoCaminho, naComunidade } from './contexto.ts'
+import {
+  auditar,
+  exigir,
+  exigirEmAlgumMinisterio,
+  exigirNoEncontro,
+  idDoCaminho,
+  naComunidade,
+} from './contexto.ts'
 
 /**
  * Acompanhamento ao vivo (F11). Atualização quase em tempo real por LONG
@@ -167,11 +174,13 @@ export function registrarRotasAoVivo(app: FastifyInstance, api: pg.Pool): void {
   })
 
   app.post(url, naCom, async (pedido) => {
-    exigir(pedido, 'ao_vivo', 'conduzir')
+    exigirEmAlgumMinisterio(pedido, 'ao_vivo', 'conduzir')
     const eventoId = idDoCaminho(pedido, 'eventoId')
     const cmd = validar(comando, pedido.body)
     return naComunidade(api, pedido, async (c) => {
       try {
+        // ADR 0010: o líder conduz os encontros do ministério dele.
+        await exigirNoEncontro(c, pedido, 'ao_vivo', 'conduzir', eventoId)
         const comunidadeId = pedido.comunidade!.id
         const evento = (
           await c.query<{ status: string }>(

@@ -6,12 +6,21 @@ import {
   ESTADOS_DO_ACOMPANHAMENTO,
   IDS_DAS_AREAS_DE_INTERESSE,
   LIMITE_DO_RECADO_DE_INTERESSE,
+  ministeriosDasAreas,
   permite,
   type EstadoDoAcompanhamento,
 } from '@uj/dominio'
 import { NAO_ENCONTRADO, SEM_PERMISSAO, traduzirErroDoBanco, validar } from '../http.ts'
 import { avatarDaLinha } from './comunidades.ts'
-import { atorDoPedido, auditar, exigir, idDoCaminho, naComunidade } from './contexto.ts'
+import {
+  atorDoPedido,
+  auditar,
+  exigir,
+  exigirEmAlgumMinisterio,
+  idDoCaminho,
+  naComunidade,
+  podeEmTodos,
+} from './contexto.ts'
 
 /** Quantas pessoas cabem num "Limpar a lista" (a lista inteira de uma comunidade grande). */
 const LIMITE_DA_LIMPEZA = 500
@@ -24,6 +33,10 @@ const LIMITE_DA_LIMPEZA = 500
  * Acompanhamento (D86, 0033): a liderança marca "Vou falar com a pessoa" (a pessoa recebe
  * uma notificação) e "Já conversamos", e tira da lista quem já foi atendido, sem apagar o que a
  * pessoa marcou. As mudanças passam por funções do banco que conferem o nível de novo.
+ *
+ * Ministérios (ADR 0010): o líder de um ministério vê e acompanha só quem marcou uma área ligada
+ * a um ministério que ele lidera (a RLS de 0034 entrega só essas linhas), e cada pessoa vem com
+ * os ministérios ligados às áreas dela, para o "Trazer para o ministério".
  */
 export function registrarRotasDeInteresses(app: FastifyInstance, api: pg.Pool): void {
   const naCom = { preHandler: app.comComunidade }
@@ -101,10 +114,25 @@ export function registrarRotasDeInteresses(app: FastifyInstance, api: pg.Pool): 
   })
 
   app.get(`${base}/interesses`, naCom, async (pedido) => {
-    exigir(pedido, 'interesse', 'ler')
+    exigirEmAlgumMinisterio(pedido, 'interesse', 'ler')
     // O WhatsApp vai com a mesma regra da ficha da pessoa (`vinculo.ver_contato`).
     const verContato = permite(atorDoPedido(pedido), 'vinculo', 'ver_contato')
+    const todos = podeEmTodos(pedido, 'interesse', 'ler')
+    const meus = new Set(pedido.comunidade!.ministeriosQueLidera)
     return tx(pedido, async (c) => {
+      // Os ministérios ativos com áreas ligadas: todos para a organização, os que lidera para o líder.
+      const ministerios = (
+        await c.query<{ id: string; nome: string; areas: string[]; participantes: string[] }>(
+          `select m.id, m.nome, m.areas,
+                  coalesce((select array_agg(p.vinculo_id::text) from uj.ministerio_participantes p
+                             where p.ministerio_id = m.id), '{}') as participantes
+             from uj.ministerios m
+            where m.comunidade_id = $1 and m.arquivado_em is null and cardinality(m.areas) > 0
+            order by m.nome`,
+          [pedido.comunidade!.id],
+        )
+      ).rows.filter((m) => todos || meus.has(m.id))
+      const areasVisiveis = new Set(ministerios.flatMap((m) => m.areas))
       // Só vínculos ativos aparecem (quem saiu já teve a linha apagada pelo gatilho de 0032), e só
       // quem não foi tirado da lista ("Limpar a lista", D86).
       const { rows } = await c.query<{
@@ -161,9 +189,21 @@ export function registrarRotasDeInteresses(app: FastifyInstance, api: pg.Pool): 
             ...pessoa
           }) => ({
             ...pessoa,
-            areas: areasEmOrdem(areas),
+            // O líder vê só as áreas dos ministérios dele (o resto da lista não é da conta dele).
+            areas: areasEmOrdem(todos ? areas : areas.filter((a) => areasVisiveis.has(a))),
             // O que ela acrescentou desde a última vez que a liderança mexeu (só enquanto "Novo").
-            areasNovas: acompanhamento === 'novo' ? areasEmOrdem(areas_novas) : [],
+            areasNovas:
+              acompanhamento === 'novo'
+                ? areasEmOrdem(
+                    todos ? areas_novas : areas_novas.filter((a) => areasVisiveis.has(a)),
+                  )
+                : [],
+            // ADR 0010: para onde a pessoa pode ser trazida, e onde ela já está.
+            ministerios: ministeriosDasAreas(areas, ministerios).map((m) => ({
+              id: m.id,
+              nome: m.nome,
+              jaParticipa: m.participantes.includes(pessoa.vinculoId),
+            })),
             whatsapp: verContato ? whatsapp : null,
             avatar: avatarDaLinha({ avatar_icone, avatar_cor }),
             temFoto: foto_versao !== null,
@@ -184,7 +224,8 @@ export function registrarRotasDeInteresses(app: FastifyInstance, api: pg.Pool): 
   })
 
   app.put(`${base}/interesses/:vinculoId/acompanhamento`, naCom, async (pedido) => {
-    exigir(pedido, 'interesse', 'acompanhar_pessoas')
+    // O líder só acompanha quem ele vê (a função do banco confere as áreas).
+    exigirEmAlgumMinisterio(pedido, 'interesse', 'acompanhar_pessoas')
     const vinculoId = idDoCaminho(pedido, 'vinculoId')
     const { estado } = validar(z.object({ estado: z.enum(ESTADOS_DO_ACOMPANHAMENTO) }), pedido.body)
     return tx(pedido, async (c) => {
@@ -206,7 +247,7 @@ export function registrarRotasDeInteresses(app: FastifyInstance, api: pg.Pool): 
   })
 
   app.post(`${base}/interesses/limpar`, naCom, async (pedido) => {
-    exigir(pedido, 'interesse', 'acompanhar_pessoas')
+    exigirEmAlgumMinisterio(pedido, 'interesse', 'acompanhar_pessoas')
     const { vinculoIds } = validar(
       z.object({ vinculoIds: z.array(z.uuid()).min(1).max(LIMITE_DA_LIMPEZA) }),
       pedido.body,

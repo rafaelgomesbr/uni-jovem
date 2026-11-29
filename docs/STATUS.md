@@ -2,6 +2,13 @@
 
 Atualizado em 29/11/2026.
 
+## Builds iOS 16 e Android 19, preço com piso de R$ 100 e Ministérios no banco e na API, em 29/11/2026 (D89, D90, E43)
+
+- **Produção:** com o "sim" do dono, API com a migração 0033, iOS 1.0.0 (16) `VALID` no TestFlight e `tmp/uni-jovem-1.0.0-19.aab` conferido ([`lojas/estado-das-lojas.md`](lojas/estado-das-lojas.md), seção 7.15).
+- **Preço:** o dono pediu piso de R$ 100; proposta refeita em [`negocio/cobranca.md`](negocio/cobranca.md) (D90).
+- **Ministérios (ADR 0010, D89), etapa A:** migração `0034_ministerios.sql`, matriz com o líder do ministério, rotas em `apps/api/src/rotas/ministerios.ts`, contrato para o app em [`design/v3/ministerios-api.md`](design/v3/ministerios-api.md), testes `ministerios.test.ts` (API e RLS direta) e a matriz percorrida com as situações de liderança.
+- **Próximo passo:** telas dos Ministérios no app (etapa B) e revisão de segurança das políticas da 0034; depois, com o "sim" do dono, implantar a 0034 e gerar builds.
+
 ## Ajustes depois do teste do build 15 no iPhone, em 29/11/2026 (D86 a D88, E42)
 
 - **Pedido do dono** (com capturas do build 15): atualização sozinha, aviso à liderança de quem tem interesse, push da convocação que não chegou, pergunta das notificações ao entrar, anel laranja no logotipo, "Salvar" no cabeçalho no app todo, fazer algo com "Quem quer ajudar", autoconvocação sem sentido, e opinião sobre departamentos, chat ou WhatsApp e cobrança.

@@ -8,6 +8,8 @@ import { mascararTelefone } from '../publico/apoio.ts'
 import { montarRetrato } from './ao-vivo.ts'
 import {
   exigir,
+  exigirEmAlgumMinisterio,
+  exigirNoEncontro,
   idDoCaminho,
   naComunidade,
   comLimiteDeEscrita,
@@ -154,16 +156,22 @@ export function registrarRotasDeSincronizacao(app: FastifyInstance, api: pg.Pool
         const id = tarefa ? op.dados.tarefaId : op.dados.itemId
         const ligar = tarefa ? op.dados.concluida : op.dados.marcado
         const linha = (
-          await c.query<{ responsavel: string | null; quando: Date | null; versao: number }>(
-            `select responsavel_vinculo_id as responsavel, ${coluna} as quando, versao
+          await c.query<{
+            responsavel: string | null
+            quando: Date | null
+            versao: number
+            evento_id: string
+          }>(
+            `select responsavel_vinculo_id as responsavel, ${coluna} as quando, versao, evento_id
                from ${tabela} where id = $1 and comunidade_id = $2`,
             [id, comunidadeId],
           )
         ).rows[0]
         if (!linha) return rejeitada(op.chave, 'nao_encontrado', 'Este item não existe mais.')
         const alvo = { proprio: linha.responsavel === eu }
-        if (tarefa) exigir(pedido, 'tarefa', 'concluir', alvo)
-        else exigir(pedido, 'checklist', 'marcar', alvo)
+        // O dono do item, a organização ou o líder do ministério do encontro (ADR 0010).
+        if (tarefa) await exigirNoEncontro(c, pedido, 'tarefa', 'concluir', linha.evento_id, alvo)
+        else await exigirNoEncontro(c, pedido, 'checklist', 'marcar', linha.evento_id, alvo)
         // Concluir é idempotente: já concluído fica como está.
         if (ligar && linha.quando) {
           return { chave: op.chave, status: 'aceita', resultado: { [coluna]: linha.quando } }
@@ -227,8 +235,9 @@ export function registrarRotasDeSincronizacao(app: FastifyInstance, api: pg.Pool
       }
 
       case 'ao_vivo.proposta': {
-        exigir(pedido, 'ao_vivo', 'conduzir')
+        exigirEmAlgumMinisterio(pedido, 'ao_vivo', 'conduzir')
         const { eventoId, versaoBase, comandos } = op.dados
+        await exigirNoEncontro(c, pedido, 'ao_vivo', 'conduzir', eventoId)
         const evento = (
           await c.query<{ status: string }>(
             'select status from uj.eventos where id = $1 and comunidade_id = $2',

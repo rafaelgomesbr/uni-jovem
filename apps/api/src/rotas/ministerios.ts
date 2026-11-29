@@ -1,0 +1,423 @@
+import type { FastifyInstance, FastifyRequest } from 'fastify'
+import type pg from 'pg'
+import { z } from 'zod'
+import {
+  areasEmOrdem,
+  IDS_DAS_AREAS_DE_INTERESSE,
+  LIMITE_DA_DESCRICAO_DO_MINISTERIO,
+  LIMITE_DO_NOME_DO_MINISTERIO,
+  normalizarNomeDoMinisterio,
+  type FuncaoNoMinisterio,
+} from '@uj/dominio'
+import { ErroHttp, NAO_ENCONTRADO, traduzirErroDoBanco, validar } from '../http.ts'
+import { avatarDaLinha } from './comunidades.ts'
+import {
+  auditar,
+  exigir,
+  exigirEmAlgumMinisterio,
+  exigirNoMinisterio,
+  idDoCaminho,
+  naComunidade,
+  podeEmTodos,
+} from './contexto.ts'
+
+/**
+ * Ministérios (ADR 0010, D89): todo membro vê os ministérios, quem está em cada um e os
+ * próximos encontros deles; admin e organizador criam, renomeiam, arquivam e nomeiam líderes;
+ * o líder acrescenta e tira MEMBROS do próprio ministério (inclusive "Trazer para o
+ * ministério" a partir de "Quem quer ajudar", que é a mesma rota de acrescentar membro).
+ *
+ * A RLS de 0034 é a segunda camada: o líder não grava linha de líder nem mexe em ministério
+ * que não lidera. A auditoria leva só ids, nunca nome de pessoa ou de ministério.
+ */
+
+const nome = z
+  .string()
+  .trim()
+  .min(2, 'Dê um nome ao ministério.')
+  .max(LIMITE_DO_NOME_DO_MINISTERIO, 'Use um nome de até 60 letras.')
+  .transform(normalizarNomeDoMinisterio)
+const descricao = z.string().trim().max(LIMITE_DA_DESCRICAO_DO_MINISTERIO)
+const areas = z.array(z.enum(IDS_DAS_AREAS_DE_INTERESSE)).max(IDS_DAS_AREAS_DE_INTERESSE.length)
+
+const NOME_REPETIDO = () =>
+  new ErroHttp('nome_repetido', 409, 'Já existe um ministério com este nome. Escolha outro.')
+
+interface Ministerio {
+  id: string
+  nome: string
+  descricao: string | null
+  areas: string[]
+  arquivado_em: Date | null
+  versao: number
+}
+
+interface Pessoa {
+  vinculo_id: string
+  nome: string
+  papel: string
+  funcao: FuncaoNoMinisterio
+  desde: Date
+  avatar_icone: string | null
+  avatar_cor: string | null
+  foto_versao: string | null
+}
+
+const pessoa = (p: Pessoa) => ({
+  vinculoId: p.vinculo_id,
+  nome: p.nome,
+  papel: p.papel,
+  funcao: p.funcao,
+  desde: p.desde,
+  avatar: avatarDaLinha(p),
+  temFoto: p.foto_versao !== null,
+  fotoVersao: p.foto_versao,
+})
+
+export function registrarRotasDeMinisterios(app: FastifyInstance, api: pg.Pool): void {
+  const naCom = { preHandler: app.comComunidade }
+  const base = '/api/v1/c/:comunidadeId/ministerios'
+  const doMinisterio = `${base}/:ministerioId`
+
+  const tx = <T>(pedido: FastifyRequest, trabalho: (c: pg.PoolClient) => Promise<T>) =>
+    naComunidade(api, pedido, async (c) => {
+      try {
+        return await trabalho(c)
+      } catch (e) {
+        if (e instanceof ErroHttp) throw e
+        const codigo = (e as { code?: string }).code
+        if (codigo === '23505') throw NOME_REPETIDO()
+        // Pessoa de outra comunidade, inexistente ou que saiu: 404, como em toda rota.
+        if (codigo === '23503') throw NAO_ENCONTRADO()
+        traduzirErroDoBanco(e)
+      }
+    })
+
+  async function exigirMinisterio(c: pg.PoolClient, pedido: FastifyRequest, id: string) {
+    const { rows } = await c.query<Ministerio>(
+      `select id, nome, descricao, areas, arquivado_em, versao from uj.ministerios
+        where id = $1 and comunidade_id = $2`,
+      [id, pedido.comunidade!.id],
+    )
+    if (!rows[0]) throw NAO_ENCONTRADO()
+    return rows[0]
+  }
+
+  async function exigirPessoaAtiva(c: pg.PoolClient, vinculoId: string) {
+    const { rowCount } = await c.query(
+      `select 1 from uj.pessoas_da_comunidade() where vinculo_id = $1 and estado = 'ativo'`,
+      [vinculoId],
+    )
+    if (!rowCount) throw NAO_ENCONTRADO()
+  }
+
+  // ---------------------------------------------------------------- lista
+
+  app.get(base, naCom, async (pedido) => {
+    exigir(pedido, 'ministerio', 'ler')
+    const q = validar(
+      z.object({ arquivados: z.enum(['sim', 'nao']).default('nao') }),
+      pedido.query ?? {},
+    )
+    // Os arquivados só interessam a quem pode reativar.
+    if (q.arquivados === 'sim') exigir(pedido, 'ministerio', 'gerenciar')
+    return tx(pedido, async (c) => {
+      const { rows } = await c.query<
+        Ministerio & {
+          membros: number
+          lideres: { vinculoId: string; nome: string }[]
+          minha_funcao: FuncaoNoMinisterio | null
+        }
+      >(
+        `with p as (select vinculo_id, nome from uj.pessoas_da_comunidade() where estado = 'ativo')
+         select m.id, m.nome, m.descricao, m.areas, m.arquivado_em, m.versao,
+                (select count(*)::int from uj.ministerio_participantes x
+                  where x.ministerio_id = m.id) as membros,
+                coalesce((select json_agg(json_build_object('vinculoId', x.vinculo_id, 'nome', p.nome)
+                                          order by p.nome)
+                            from uj.ministerio_participantes x join p on p.vinculo_id = x.vinculo_id
+                           where x.ministerio_id = m.id and x.funcao = 'lider'), '[]') as lideres,
+                (select x.funcao from uj.ministerio_participantes x
+                  where x.ministerio_id = m.id
+                    and x.vinculo_id = (select uj.vinculo_da_conta_no_contexto())) as minha_funcao
+           from uj.ministerios m
+          where m.comunidade_id = $1 and (m.arquivado_em is null) <> $2
+          order by lower(m.nome)`,
+        [pedido.comunidade!.id, q.arquivados === 'sim'],
+      )
+      return {
+        ministerios: rows.map((m) => ({
+          id: m.id,
+          nome: m.nome,
+          descricao: m.descricao,
+          areas: areasEmOrdem(m.areas),
+          arquivado: m.arquivado_em !== null,
+          versao: m.versao,
+          // Quantas pessoas, contando os líderes.
+          pessoas: m.membros,
+          lideres: m.lideres,
+          minhaFuncao: m.minha_funcao,
+        })),
+        // Os ids, para o app decidir os botões sem percorrer a lista.
+        euLidero: rows.filter((m) => m.minha_funcao === 'lider').map((m) => m.id),
+        euParticipo: rows.filter((m) => m.minha_funcao !== null).map((m) => m.id),
+      }
+    })
+  })
+
+  // ---------------------------------------------------------------- criar
+
+  app.post(base, naCom, async (pedido) => {
+    exigir(pedido, 'ministerio', 'gerenciar')
+    const corpo = validar(
+      z.object({ nome, descricao: descricao.nullish(), areas: areas.default([]) }),
+      pedido.body,
+    )
+    return tx(pedido, async (c) => {
+      const { rows } = await c.query<{ id: string; versao: number }>(
+        `insert into uj.ministerios (comunidade_id, nome, descricao, areas)
+         values ($1, $2, $3, $4) returning id, versao`,
+        [pedido.comunidade!.id, corpo.nome, corpo.descricao || null, areasEmOrdem(corpo.areas)],
+      )
+      await auditar(c, pedido, 'ministerio.criado', { tipo: 'ministerio', id: rows[0]!.id })
+      return rows[0]
+    })
+  })
+
+  // ---------------------------------------------------------------- detalhe
+
+  app.get(doMinisterio, naCom, async (pedido) => {
+    exigir(pedido, 'ministerio', 'ler')
+    const ministerioId = idDoCaminho(pedido, 'ministerioId')
+    return tx(pedido, async (c) => {
+      const m = await exigirMinisterio(c, pedido, ministerioId)
+      const pessoas = (
+        await c.query<Pessoa>(
+          `select p.vinculo_id, p.nome, p.papel, x.funcao, x.desde, p.avatar_icone, p.avatar_cor,
+                  p.foto_versao
+             from uj.ministerio_participantes x
+             join uj.pessoas_da_comunidade() p on p.vinculo_id = x.vinculo_id and p.estado = 'ativo'
+            where x.ministerio_id = $1
+            order by p.nome`,
+          [ministerioId],
+        )
+      ).rows
+      // Os encontros que ainda não terminaram (a RLS só mostra rascunho a quem pode).
+      const proximos = (
+        await c.query(
+          `select e.id, e.titulo, e.inicio, e.duracao_min as "duracaoMin", e.status
+             from uj.eventos e
+            where e.comunidade_id = $1 and e.ministerio_id = $2
+              and e.inicio + make_interval(mins => e.duracao_min) > now()
+              and e.status <> 'cancelado'
+            order by e.inicio limit 10`,
+          [pedido.comunidade!.id, ministerioId],
+        )
+      ).rows
+      const eu = (
+        await c.query<{ id: string | null }>('select uj.vinculo_da_conta_no_contexto() as id')
+      ).rows[0]?.id
+      const lidero = pedido.comunidade!.ministeriosQueLidera.includes(ministerioId)
+      return {
+        id: m.id,
+        nome: m.nome,
+        descricao: m.descricao,
+        areas: areasEmOrdem(m.areas),
+        arquivado: m.arquivado_em !== null,
+        arquivadoEm: m.arquivado_em,
+        versao: m.versao,
+        lideres: pessoas.filter((p) => p.funcao === 'lider').map(pessoa),
+        membros: pessoas.filter((p) => p.funcao === 'membro').map(pessoa),
+        proximosEncontros: proximos,
+        minhaFuncao: pessoas.find((p) => p.vinculo_id === eu)?.funcao ?? null,
+        // Para o app mostrar os botões (a API e o banco conferem de novo).
+        possoGerenciar: podeEmTodos(pedido, 'ministerio', 'gerenciar'),
+        possoNomearLider: podeEmTodos(pedido, 'ministerio', 'nomear_lider'),
+        possoGerenciarMembros:
+          m.arquivado_em === null &&
+          (podeEmTodos(pedido, 'ministerio', 'gerenciar_membros') || lidero),
+        possoCriarEncontro:
+          m.arquivado_em === null && (podeEmTodos(pedido, 'evento', 'criar') || lidero),
+      }
+    })
+  })
+
+  // ---------------------------------------------------------------- renomear e arquivar
+
+  app.patch(doMinisterio, naCom, async (pedido) => {
+    exigir(pedido, 'ministerio', 'gerenciar')
+    const ministerioId = idDoCaminho(pedido, 'ministerioId')
+    const corpo = validar(
+      z
+        .object({
+          versao: z.number().int().min(1),
+          nome: nome.optional(),
+          descricao: descricao.nullish(),
+          areas: areas.optional(),
+          arquivado: z.boolean().optional(),
+        })
+        .strict()
+        .refine((o) => Object.keys(o).length > 1, 'Nada para alterar.'),
+      pedido.body,
+    )
+    return tx(pedido, async (c) => {
+      const atual = await exigirMinisterio(c, pedido, ministerioId)
+      const conflito = () =>
+        Object.assign(
+          new ErroHttp(
+            'conflito',
+            409,
+            'Outra pessoa alterou este ministério enquanto você editava. Confira antes de salvar de novo.',
+          ),
+          { atual: { versao: atual.versao } },
+        )
+      if (atual.versao !== corpo.versao) throw conflito()
+      const { rows } = await c.query<{ id: string; versao: number }>(
+        `update uj.ministerios set
+            nome = coalesce($3, nome),
+            descricao = case when $4::boolean then $5 else descricao end,
+            areas = coalesce($6, areas),
+            arquivado_em = case when $7::boolean is null then arquivado_em
+                                when $7 then coalesce(arquivado_em, now()) else null end
+          where id = $1 and comunidade_id = $2 and versao = $8
+          returning id, versao`,
+        [
+          ministerioId,
+          pedido.comunidade!.id,
+          corpo.nome ?? null,
+          corpo.descricao !== undefined,
+          corpo.descricao || null,
+          corpo.areas ? areasEmOrdem(corpo.areas) : null,
+          corpo.arquivado ?? null,
+          corpo.versao,
+        ],
+      )
+      if (!rows[0]) throw conflito()
+      await auditar(
+        c,
+        pedido,
+        'ministerio.alterado',
+        { tipo: 'ministerio', id: ministerioId },
+        { campos: Object.keys(corpo).filter((k) => k !== 'versao') },
+      )
+      return rows[0]
+    })
+  })
+
+  // ---------------------------------------------------------------- membros
+
+  /** Acrescentar membro (e "Trazer para o ministério"): a organização ou o líder deste ministério. */
+  app.post(`${doMinisterio}/membros`, naCom, async (pedido) => {
+    exigirEmAlgumMinisterio(pedido, 'ministerio', 'gerenciar_membros')
+    const ministerioId = idDoCaminho(pedido, 'ministerioId')
+    const { vinculoId } = validar(z.object({ vinculoId: z.uuid() }), pedido.body)
+    return tx(pedido, async (c) => {
+      await exigirMinisterio(c, pedido, ministerioId)
+      exigirNoMinisterio(pedido, 'ministerio', 'gerenciar_membros', ministerioId)
+      await exigirPessoaAtiva(c, vinculoId)
+      const ja = (
+        await c.query<{ funcao: FuncaoNoMinisterio }>(
+          'select funcao from uj.ministerio_participantes where ministerio_id = $1 and vinculo_id = $2',
+          [ministerioId, vinculoId],
+        )
+      ).rows[0]
+      if (ja) return { vinculoId, funcao: ja.funcao, jaParticipava: true }
+      await c.query(
+        `insert into uj.ministerio_participantes (comunidade_id, ministerio_id, vinculo_id, funcao)
+         values ($1, $2, $3, 'membro')`,
+        [pedido.comunidade!.id, ministerioId, vinculoId],
+      )
+      await auditar(
+        c,
+        pedido,
+        'ministerio.membro_acrescentado',
+        { tipo: 'ministerio', id: ministerioId },
+        { vinculoId },
+      )
+      return { vinculoId, funcao: 'membro' as const, jaParticipava: false }
+    })
+  })
+
+  /** Tirar do ministério. Tirar um LÍDER é da organização (o líder tira só membros). */
+  app.delete(`${doMinisterio}/membros/:vinculoId`, naCom, async (pedido) => {
+    exigirEmAlgumMinisterio(pedido, 'ministerio', 'gerenciar_membros')
+    const ministerioId = idDoCaminho(pedido, 'ministerioId')
+    const vinculoId = idDoCaminho(pedido, 'vinculoId')
+    return tx(pedido, async (c) => {
+      await exigirMinisterio(c, pedido, ministerioId)
+      exigirNoMinisterio(pedido, 'ministerio', 'gerenciar_membros', ministerioId)
+      const atual = (
+        await c.query<{ funcao: FuncaoNoMinisterio }>(
+          'select funcao from uj.ministerio_participantes where ministerio_id = $1 and vinculo_id = $2',
+          [ministerioId, vinculoId],
+        )
+      ).rows[0]
+      if (!atual) throw NAO_ENCONTRADO()
+      if (atual.funcao === 'lider') exigir(pedido, 'ministerio', 'nomear_lider')
+      await c.query(
+        'delete from uj.ministerio_participantes where ministerio_id = $1 and vinculo_id = $2',
+        [ministerioId, vinculoId],
+      )
+      await auditar(
+        c,
+        pedido,
+        'ministerio.membro_retirado',
+        { tipo: 'ministerio', id: ministerioId },
+        { vinculoId },
+      )
+      return { ok: true }
+    })
+  })
+
+  // ---------------------------------------------------------------- líderes
+
+  /** Nomear líder: só a organização. Quem já era membro vira líder; quem não era entra como líder. */
+  app.put(`${doMinisterio}/lideres/:vinculoId`, naCom, async (pedido) => {
+    exigir(pedido, 'ministerio', 'nomear_lider')
+    const ministerioId = idDoCaminho(pedido, 'ministerioId')
+    const vinculoId = idDoCaminho(pedido, 'vinculoId')
+    return tx(pedido, async (c) => {
+      await exigirMinisterio(c, pedido, ministerioId)
+      await exigirPessoaAtiva(c, vinculoId)
+      await c.query(
+        `insert into uj.ministerio_participantes (comunidade_id, ministerio_id, vinculo_id, funcao)
+         values ($1, $2, $3, 'lider')
+         on conflict (ministerio_id, vinculo_id) do update set funcao = 'lider'
+           where uj.ministerio_participantes.funcao <> 'lider'`,
+        [pedido.comunidade!.id, ministerioId, vinculoId],
+      )
+      await auditar(
+        c,
+        pedido,
+        'ministerio.lider_nomeado',
+        { tipo: 'ministerio', id: ministerioId },
+        { vinculoId },
+      )
+      return { vinculoId, funcao: 'lider' as const }
+    })
+  })
+
+  /** Tirar a liderança: a pessoa continua no ministério, como membro. */
+  app.delete(`${doMinisterio}/lideres/:vinculoId`, naCom, async (pedido) => {
+    exigir(pedido, 'ministerio', 'nomear_lider')
+    const ministerioId = idDoCaminho(pedido, 'ministerioId')
+    const vinculoId = idDoCaminho(pedido, 'vinculoId')
+    return tx(pedido, async (c) => {
+      await exigirMinisterio(c, pedido, ministerioId)
+      const { rowCount } = await c.query(
+        `update uj.ministerio_participantes set funcao = 'membro'
+          where ministerio_id = $1 and vinculo_id = $2 and funcao = 'lider'`,
+        [ministerioId, vinculoId],
+      )
+      if (!rowCount) throw NAO_ENCONTRADO()
+      await auditar(
+        c,
+        pedido,
+        'ministerio.lider_retirado',
+        { tipo: 'ministerio', id: ministerioId },
+        { vinculoId },
+      )
+      return { vinculoId, funcao: 'membro' as const }
+    })
+  })
+}

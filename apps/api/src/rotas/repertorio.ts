@@ -5,7 +5,15 @@ import { z } from 'zod'
 import { ehConvocacaoDeLouvor, ehEtapaDeLouvor, nomeDoTom } from '@uj/dominio'
 import { ErroHttp, NAO_ENCONTRADO, traduzirErroDoBanco, validar } from '../http.ts'
 import { inserirConteudo, LINK_FORA_DA_REGRA, TIPO_MUSICAS } from './conteudos.ts'
-import { auditar, exigir, idDoCaminho, naComunidade } from './contexto.ts'
+import {
+  auditar,
+  exigir,
+  exigirEmAlgumMinisterio,
+  exigirNoEncontro,
+  idDoCaminho,
+  naComunidade,
+  podeEmTodos,
+} from './contexto.ts'
 import { RESUMO_DO_PDF, TEM_PDF } from './musica-pdf.ts'
 
 /**
@@ -163,7 +171,7 @@ export function registrarRotasDeRepertorio(app: FastifyInstance, api: pg.Pool): 
   })
 
   app.post(`${ev}/repertorio`, naCom, async (pedido) => {
-    exigir(pedido, 'etapa', 'gerenciar')
+    exigirEmAlgumMinisterio(pedido, 'etapa', 'gerenciar')
     const eventoId = idDoCaminho(pedido, 'eventoId')
     const corpo = validar(
       z.object({
@@ -175,6 +183,7 @@ export function registrarRotasDeRepertorio(app: FastifyInstance, api: pg.Pool): 
       pedido.body,
     )
     return tx(pedido, async (c) => {
+      await exigirNoEncontro(c, pedido, 'etapa', 'gerenciar', eventoId)
       await exigirEvento(c, pedido.comunidade!.id, eventoId)
       return colocarNoRepertorio(c, pedido, eventoId, corpo)
     })
@@ -209,7 +218,7 @@ export function registrarRotasDeRepertorio(app: FastifyInstance, api: pg.Pool): 
   })
 
   app.patch(`${ev}/repertorio/:repertorioItemId`, naCom, async (pedido) => {
-    exigir(pedido, 'etapa', 'gerenciar')
+    exigirEmAlgumMinisterio(pedido, 'etapa', 'gerenciar')
     const eventoId = idDoCaminho(pedido, 'eventoId')
     const itemId = idDoCaminho(pedido, 'repertorioItemId')
     const corpo = validar(
@@ -221,6 +230,7 @@ export function registrarRotasDeRepertorio(app: FastifyInstance, api: pg.Pool): 
       pedido.body,
     )
     return tx(pedido, async (c) => {
+      await exigirNoEncontro(c, pedido, 'etapa', 'gerenciar', eventoId)
       const comunidadeId = pedido.comunidade!.id
       const { rows } = await c.query<{ id: string; versao: number }>(
         `update uj.repertorio_itens
@@ -253,10 +263,11 @@ export function registrarRotasDeRepertorio(app: FastifyInstance, api: pg.Pool): 
   })
 
   app.delete(`${ev}/repertorio/:repertorioItemId`, naCom, async (pedido) => {
-    exigir(pedido, 'etapa', 'gerenciar')
+    exigirEmAlgumMinisterio(pedido, 'etapa', 'gerenciar')
     const eventoId = idDoCaminho(pedido, 'eventoId')
     const itemId = idDoCaminho(pedido, 'repertorioItemId')
     return tx(pedido, async (c) => {
+      await exigirNoEncontro(c, pedido, 'etapa', 'gerenciar', eventoId)
       const comunidadeId = pedido.comunidade!.id
       await travar(c, eventoId)
       const r = await c.query<{ ordem: number }>(
@@ -277,10 +288,11 @@ export function registrarRotasDeRepertorio(app: FastifyInstance, api: pg.Pool): 
 
   /** Reordenar: a lista nova precisa ter exatamente os itens atuais (senão 409, como nas etapas). */
   app.put(`${ev}/repertorio/ordem`, naCom, async (pedido) => {
-    exigir(pedido, 'etapa', 'gerenciar')
+    exigirEmAlgumMinisterio(pedido, 'etapa', 'gerenciar')
     const eventoId = idDoCaminho(pedido, 'eventoId')
     const { ids } = validar(z.object({ ids: z.array(z.uuid()).min(1).max(100) }), pedido.body)
     return tx(pedido, async (c) => {
+      await exigirNoEncontro(c, pedido, 'etapa', 'gerenciar', eventoId)
       const comunidadeId = pedido.comunidade!.id
       await exigirEvento(c, comunidadeId, eventoId)
       await travar(c, eventoId)
@@ -317,9 +329,10 @@ export function registrarRotasDeRepertorio(app: FastifyInstance, api: pg.Pool): 
    * quem avisa não se avisa. A resposta diz a quantas pessoas o aviso saiu.
    */
   app.post(`${ev}/repertorio/avisar`, naCom, async (pedido) => {
-    exigir(pedido, 'escala', 'atribuir')
+    exigirEmAlgumMinisterio(pedido, 'escala', 'atribuir')
     const eventoId = idDoCaminho(pedido, 'eventoId')
     return tx(pedido, async (c) => {
+      await exigirNoEncontro(c, pedido, 'escala', 'atribuir', eventoId)
       const comunidadeId = pedido.comunidade!.id
       await exigirEvento(c, comunidadeId, eventoId)
       const { rows } = await c.query<{
@@ -381,16 +394,28 @@ export function registrarRotasDeRepertorio(app: FastifyInstance, api: pg.Pool): 
   app.get(`${ev}/repertorio/pacote`, naCom, async (pedido, resposta) => {
     exigir(pedido, 'evento', 'ler_pacote_offline')
     const eventoId = idDoCaminho(pedido, 'eventoId')
-    const organizador = pedido.comunidade!.papel !== 'membro'
     const pacote = await tx(pedido, async (c) => {
       const comunidadeId = pedido.comunidade!.id
       const evento = (
-        await c.query<{ id: string; titulo: string; inicio: Date; fuso: string; status: string }>(
-          `select id, titulo, inicio, fuso, status from uj.eventos where id = $1 and comunidade_id = $2`,
+        await c.query<{
+          id: string
+          titulo: string
+          inicio: Date
+          fuso: string
+          status: string
+          ministerio_id: string | null
+        }>(
+          `select id, titulo, inicio, fuso, status, ministerio_id from uj.eventos
+            where id = $1 and comunidade_id = $2`,
           [eventoId, comunidadeId],
         )
       ).rows[0]
       if (!evento) throw NAO_ENCONTRADO()
+      // Quem organiza este encontro: a organização e o líder do ministério dele (ADR 0010).
+      const organizador =
+        podeEmTodos(pedido, 'etapa', 'gerenciar') ||
+        (evento.ministerio_id !== null &&
+          pedido.comunidade!.ministeriosQueLidera.includes(evento.ministerio_id))
       const convocacoes = (
         await c.query<{
           funcao: string

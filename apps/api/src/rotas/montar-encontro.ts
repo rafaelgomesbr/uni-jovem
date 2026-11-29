@@ -12,7 +12,14 @@ import {
   tituloNaData,
 } from '@uj/dominio'
 import { ErroHttp, NAO_ENCONTRADO, traduzirErroDoBanco, validar } from '../http.ts'
-import { auditar, exigir, idDoCaminho, naComunidade } from './contexto.ts'
+import {
+  auditar,
+  exigirEmAlgumMinisterio,
+  exigirNoEncontro,
+  idDoCaminho,
+  naComunidade,
+  podeEmTodos,
+} from './contexto.ts'
 
 /**
  * Montar o encontro em poucos toques (app v3, D66):
@@ -27,8 +34,9 @@ import { auditar, exigir, idDoCaminho, naComunidade } from './contexto.ts'
  *   regras (uma por pessoa e por encontro a cada 24 h, texto genérico) na função
  *   `uj.lembrar_pendentes` do banco.
  *
- * Tudo é da organização (matriz: `evento.criar`, `escala.atribuir`). A auditoria
- * leva só ids e contagens, nunca título, nome ou função.
+ * Tudo é da organização (matriz: `evento.criar`, `escala.atribuir`) e, nos encontros do
+ * ministério dele, do líder do ministério (ADR 0010). A auditoria leva só ids e contagens,
+ * nunca título, nome ou função.
  */
 
 const uuid = z.uuid()
@@ -74,8 +82,8 @@ export function registrarRotasDeMontarEncontro(app: FastifyInstance, api: pg.Poo
     })
 
   async function exigirEvento(c: pg.PoolClient, comunidadeId: string, eventoId: string) {
-    const { rows } = await c.query<Origem>(
-      `select id, titulo, inicio, duracao_min, fuso from uj.eventos
+    const { rows } = await c.query<Origem & { ministerio_id: string | null }>(
+      `select id, titulo, inicio, duracao_min, fuso, ministerio_id from uj.eventos
         where id = $1 and comunidade_id = $2`,
       [eventoId, comunidadeId],
     )
@@ -91,11 +99,18 @@ export function registrarRotasDeMontarEncontro(app: FastifyInstance, api: pg.Poo
    * primeiro: é o pré-marcado na tela.
    */
   app.get(`${base}/eventos/anteriores-para-copiar`, naCom, async (pedido) => {
-    exigir(pedido, 'evento', 'criar')
+    exigirEmAlgumMinisterio(pedido, 'evento', 'criar')
+    // O líder (que não organiza) só copia os encontros dos ministérios que lidera.
+    const todos = podeEmTodos(pedido, 'evento', 'criar')
     return tx(pedido, async (c) => {
       const comunidadeId = pedido.comunidade!.id
       const { rows } = await c.query<
-        Origem & { etapas: number; convocados: number; musicas: number }
+        Origem & {
+          etapas: number
+          convocados: number
+          musicas: number
+          ministerio: { id: string; nome: string } | null
+        }
       >(
         `select * from (
            select distinct on (lower(btrim(e.titulo)))
@@ -105,13 +120,16 @@ export function registrarRotasDeMontarEncontro(app: FastifyInstance, api: pg.Poo
                     where a.evento_id = e.id
                       and a.vinculo_id in (select vinculo_id from uj.pessoas_da_comunidade()
                                             where estado = 'ativo')) as convocados,
-                  (select count(*)::int from uj.repertorio_itens r where r.evento_id = e.id) as musicas
+                  (select count(*)::int from uj.repertorio_itens r where r.evento_id = e.id) as musicas,
+                  (select json_build_object('id', mi.id, 'nome', mi.nome) from uj.ministerios mi
+                    where mi.id = e.ministerio_id) as ministerio
              from uj.eventos e
             where e.comunidade_id = $1 and e.status in ('publicado', 'encerrado')
               and e.inicio + make_interval(mins => e.duracao_min) <= now()
+              and ($2::boolean or e.ministerio_id = any (uj.ministerios_que_lidero()))
             order by lower(btrim(e.titulo)), e.inicio desc) por_titulo
           order by inicio desc limit 3`,
-        [comunidadeId],
+        [comunidadeId, todos],
       )
       const agora = new Date()
       const opcoes = []
@@ -131,6 +149,7 @@ export function registrarRotasDeMontarEncontro(app: FastifyInstance, api: pg.Poo
           etapas: o.etapas,
           convocados: o.convocados,
           musicas: o.musicas,
+          ministerio: o.ministerio,
           dataSugerida: data,
           horaSugerida: hora,
           inicioSugerido: instanteNoFuso(data, hora, o.fuso),
@@ -143,8 +162,8 @@ export function registrarRotasDeMontarEncontro(app: FastifyInstance, api: pg.Poo
   // ---------------------------------------------------------------- copiar
 
   app.post(`${ev}/copiar`, naCom, async (pedido) => {
-    exigir(pedido, 'evento', 'criar')
-    exigir(pedido, 'escala', 'atribuir')
+    exigirEmAlgumMinisterio(pedido, 'evento', 'criar')
+    exigirEmAlgumMinisterio(pedido, 'escala', 'atribuir')
     const eventoId = idDoCaminho(pedido, 'eventoId')
     const corpo = validar(
       z.object({
@@ -156,6 +175,9 @@ export function registrarRotasDeMontarEncontro(app: FastifyInstance, api: pg.Poo
     )
     return tx(pedido, async (c) => {
       const comunidadeId = pedido.comunidade!.id
+      // A cópia nasce no ministério do original (ADR 0010).
+      await exigirNoEncontro(c, pedido, 'evento', 'criar', eventoId)
+      await exigirNoEncontro(c, pedido, 'escala', 'atribuir', eventoId)
       const origem = await exigirEvento(c, comunidadeId, eventoId)
       const agora = new Date()
       const hora = corpo.hora ?? horaNoFuso(origem.inicio, origem.fuso)
@@ -180,9 +202,9 @@ export function registrarRotasDeMontarEncontro(app: FastifyInstance, api: pg.Poo
       const titulo = tituloNaData(origem.titulo, data)
       const { rows } = await c.query<{ id: string; versao: number }>(
         `insert into uj.eventos (comunidade_id, titulo, descricao, categoria, inicio, duracao_min, fuso,
-           local_id, capacidade, lista_de_espera, informacoes_uteis, visibilidade)
+           local_id, capacidade, lista_de_espera, informacoes_uteis, visibilidade, ministerio_id)
          select comunidade_id, $4::text, descricao, categoria, $3, duracao_min, fuso, local_id, capacidade,
-                lista_de_espera, informacoes_uteis, visibilidade
+                lista_de_espera, informacoes_uteis, visibilidade, ministerio_id
            from uj.eventos where id = $1 and comunidade_id = $2
          returning id, versao`,
         [eventoId, comunidadeId, inicio, titulo],
@@ -340,7 +362,7 @@ export function registrarRotasDeMontarEncontro(app: FastifyInstance, api: pg.Poo
   // ---------------------------------------------------------------- convocar em lote
 
   app.post(`${ev}/atribuicoes/lote`, naCom, async (pedido) => {
-    exigir(pedido, 'escala', 'atribuir')
+    exigirEmAlgumMinisterio(pedido, 'escala', 'atribuir')
     const eventoId = idDoCaminho(pedido, 'eventoId')
     const corpo = validar(
       z.object({
@@ -351,6 +373,7 @@ export function registrarRotasDeMontarEncontro(app: FastifyInstance, api: pg.Poo
       pedido.body,
     )
     return tx(pedido, async (c) => {
+      await exigirNoEncontro(c, pedido, 'escala', 'atribuir', eventoId)
       const comunidadeId = pedido.comunidade!.id
       await exigirEvento(c, comunidadeId, eventoId)
       const ids = [...new Set(corpo.vinculoIds)]
@@ -418,9 +441,10 @@ export function registrarRotasDeMontarEncontro(app: FastifyInstance, api: pg.Poo
    * O encontro é conferido antes da consulta: id de outra comunidade dá 404.
    */
   app.get(`${ev}/sugestoes-de-convocacao`, naCom, async (pedido) => {
-    exigir(pedido, 'escala', 'atribuir')
+    exigirEmAlgumMinisterio(pedido, 'escala', 'atribuir')
     const eventoId = idDoCaminho(pedido, 'eventoId')
     return tx(pedido, async (c) => {
+      await exigirNoEncontro(c, pedido, 'escala', 'atribuir', eventoId)
       const comunidadeId = pedido.comunidade!.id
       const evento = await exigirEvento(c, comunidadeId, eventoId)
       const { funcao, etapaId } = validar(
@@ -475,6 +499,25 @@ export function registrarRotasDeMontarEncontro(app: FastifyInstance, api: pg.Poo
             (etapaId === 'geral' ? a.etapaId === null : a.etapaId === etapaId)),
       )
       const jaIds = new Set(jaConvocadas.map((a) => a.vinculoId))
+      // ADR 0010: quem é do ministério do encontro (líder ou membro) vem marcado.
+      const ministerio = evento.ministerio_id
+        ? ((
+            await c.query<{ id: string; nome: string }>(
+              'select id, nome from uj.ministerios where id = $1 and comunidade_id = $2',
+              [evento.ministerio_id, comunidadeId],
+            )
+          ).rows[0] ?? null)
+        : null
+      const doMinisterio = new Set(
+        ministerio
+          ? (
+              await c.query<{ vinculo_id: string }>(
+                'select vinculo_id from uj.ministerio_participantes where ministerio_id = $1',
+                [ministerio.id],
+              )
+            ).rows.map((r) => r.vinculo_id)
+          : [],
+      )
       const { sugeridas } = sugerirParaFuncao({
         funcao,
         historico,
@@ -490,7 +533,11 @@ export function registrarRotasDeMontarEncontro(app: FastifyInstance, api: pg.Poo
           vezes: s.vezes,
           ultimaVez: s.ultimaVez,
           disponivelNoDia: s.disponivelNoDia,
+          doMinisterio: doMinisterio.has(s.vinculoId),
         })),
+        ministerio,
+        // Os do ministério do encontro, para a folha mostrar primeiro (mesmo quem nunca serviu).
+        doMinisterio: [...doMinisterio].filter((id) => nomes.has(id)),
         indisponiveis: [...disponibilidade]
           .filter(([, disponivel]) => !disponivel)
           .map(([vinculoId]) => ({ vinculoId, nome: nomes.get(vinculoId) ?? 'Pessoa removida' })),
@@ -502,9 +549,10 @@ export function registrarRotasDeMontarEncontro(app: FastifyInstance, api: pg.Poo
   // ---------------------------------------------------------------- lembrar quem não respondeu
 
   app.post(`${ev}/lembrar-pendentes`, naCom, async (pedido) => {
-    exigir(pedido, 'escala', 'atribuir')
+    exigirEmAlgumMinisterio(pedido, 'escala', 'atribuir')
     const eventoId = idDoCaminho(pedido, 'eventoId')
     return tx(pedido, async (c) => {
+      await exigirNoEncontro(c, pedido, 'escala', 'atribuir', eventoId)
       const { rows } = await c.query<{ pendentes: number; lembraveis: number; lembradas: number }>(
         'select * from uj.lembrar_pendentes($1, false)',
         [eventoId],

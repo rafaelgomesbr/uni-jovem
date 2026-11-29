@@ -148,6 +148,17 @@ const CASOS: Record<string, Record<string, unknown> | undefined> = {
   'POST /api/v1/c/:comunidadeId/interesses/limpar': {
     vinculoIds: ['00000000-0000-4000-8000-000000000000'],
   },
+  // ADR 0010: ministérios (lista, criar, detalhe, renomear e arquivar, membros e líderes).
+  'GET /api/v1/c/:comunidadeId/ministerios': undefined,
+  'POST /api/v1/c/:comunidadeId/ministerios': { nome: 'Invasão' },
+  'GET /api/v1/c/:comunidadeId/ministerios/:ministerioId': undefined,
+  'PATCH /api/v1/c/:comunidadeId/ministerios/:ministerioId': { versao: 1, nome: 'Tomado' },
+  'POST /api/v1/c/:comunidadeId/ministerios/:ministerioId/membros': {
+    vinculoId: '00000000-0000-4000-8000-000000000000',
+  },
+  'DELETE /api/v1/c/:comunidadeId/ministerios/:ministerioId/membros/:vinculoId': undefined,
+  'PUT /api/v1/c/:comunidadeId/ministerios/:ministerioId/lideres/:vinculoId': undefined,
+  'DELETE /api/v1/c/:comunidadeId/ministerios/:ministerioId/lideres/:vinculoId': undefined,
   // F10
   'GET /api/v1/c/:comunidadeId/inicio': undefined,
   // D59: visão geral do Início (a minha e a da comunidade).
@@ -374,6 +385,19 @@ beforeAll(async () => {
     [comB, adminB.id],
   )
   idsDeB['eventoId'] = eventoId
+  // ADR 0010: B tem um ministério, com a admin de B como líder, e o evento é dele.
+  idsDeB['ministerioId'] = await um(
+    "insert into uj.ministerios (comunidade_id, nome, areas) values ($1, 'Música de B', '{musica_tocar}') returning id",
+    [comB],
+  )
+  await um(
+    "insert into uj.ministerio_participantes (comunidade_id, ministerio_id, vinculo_id, funcao) values ($1, $2, $3, 'lider') returning id",
+    [comB, idsDeB['ministerioId'], idsDeB['vinculoId']],
+  )
+  await b.dono.query('update uj.eventos set ministerio_id = $2 where id = $1', [
+    eventoId,
+    idsDeB['ministerioId'],
+  ])
   idsDeB['serieId'] = await um(
     `insert into uj.series (comunidade_id, regra, hora_local, fuso, duracao_min, inicio_em, titulo, categoria, criado_por)
      values ($1, '{"frequencia":"semanal","intervaloSemanas":1,"diasDaSemana":[6]}', '16:00', 'America/Sao_Paulo', 60, current_date, 'Série de B', 'Outra', $2) returning id`,
@@ -553,7 +577,9 @@ async function estadoDeB() {
             (select nome from uj.comunidades where id = $1) as nome,
             (select json_agg(row(nome, arquivado) order by id) from uj.locais where comunidade_id = $1) as l,
             (select count(*) from uj.modelos where comunidade_id = $1) as m,
-            (select json_agg(row(titulo, status, versao) order by id) from uj.eventos where comunidade_id = $1) as e,
+            (select json_agg(row(titulo, status, versao, ministerio_id) order by id) from uj.eventos where comunidade_id = $1) as e,
+            (select json_agg(row(nome, descricao, areas, arquivado_em, versao) order by id) from uj.ministerios where comunidade_id = $1) as mi,
+            (select json_agg(row(ministerio_id, vinculo_id, funcao) order by id) from uj.ministerio_participantes where comunidade_id = $1) as mp,
             (select json_agg(row(titulo, ordem) order by id) from uj.etapas where comunidade_id = $1) as et,
             (select count(*) from uj.atribuicoes where comunidade_id = $1) as a,
             (select json_agg(row(titulo, concluida_em) order by id) from uj.tarefas where comunidade_id = $1) as t,
@@ -846,6 +872,76 @@ describe('isolamento no corpo e nos filtros (F13, F14, F18)', () => {
       headers: adminA.auth,
     })
     expect(deFora.statusCode).toBe(404)
+  })
+
+  it('ministério de B no corpo e no filtro em A (ADR 0010): 404 ou nada, B intacto', async () => {
+    const antes = await estadoDeB()
+    const comoA = (method: 'GET' | 'POST' | 'PATCH', url: string, payload?: object) =>
+      app.inject({ method, url, headers: adminA.auth, ...(payload ? { payload } : {}) })
+    // Encontro novo de A marcado com o ministério de B.
+    const criar = await comoA('POST', `/api/v1/c/${comA}/eventos`, {
+      titulo: 'Invasão',
+      categoria: 'Outra',
+      inicio: '2026-12-01T10:00:00-03:00',
+      duracaoMin: 30,
+      ministerioId: idsDeB['ministerioId'],
+    })
+    expect(criar.statusCode).toBe(404)
+    const lote = await comoA('POST', `/api/v1/c/${comA}/eventos/em-lote`, {
+      categoria: 'Outra',
+      ministerioId: idsDeB['ministerioId'],
+      dias: [{ data: '2026-12-01', hora: '10:00' }],
+    })
+    expect(lote.statusCode).toBe(404)
+    // Um encontro de A, trocado para o ministério de B.
+    const evA = await comoA('POST', `/api/v1/c/${comA}/eventos`, {
+      titulo: 'Encontro de A',
+      categoria: 'Outra',
+      inicio: '2026-12-02T10:00:00-03:00',
+      duracaoMin: 30,
+    })
+    expect(evA.statusCode).toBe(200)
+    const trocar = await comoA('PATCH', `/api/v1/c/${comA}/eventos/${evA.json().id}`, {
+      versao: evA.json().versao,
+      ministerioId: idsDeB['ministerioId'],
+    })
+    expect(trocar.statusCode).toBe(404)
+    // A Agenda de A filtrada pelo ministério de B não traz nada.
+    const agenda = await comoA(
+      'GET',
+      `/api/v1/c/${comA}/eventos?ministerio=${idsDeB['ministerioId']}`,
+    )
+    expect(agenda.statusCode).toBe(200)
+    expect(agenda.json().eventos).toEqual([])
+    // Ministério de A com a pessoa de B no corpo.
+    const minA = await comoA('POST', `/api/v1/c/${comA}/ministerios`, { nome: 'Música de A' })
+    expect(minA.statusCode).toBe(200)
+    const trazer = await comoA('POST', `/api/v1/c/${comA}/ministerios/${minA.json().id}/membros`, {
+      vinculoId: idsDeB['vinculoDaPessoaDeB'],
+    })
+    expect(trazer.statusCode).toBe(404)
+    // E o banco recusa mesmo vindo do dono: participante de outra comunidade, encontro com
+    // ministério de outra comunidade.
+    const vinculoA = (
+      await b.su.query<{ id: string }>(
+        'select id from uj.vinculos where conta_id = $1 and comunidade_id = $2',
+        [adminA.id, comA],
+      )
+    ).rows[0]!.id
+    await expect(
+      b.dono.query(
+        `insert into uj.ministerio_participantes (comunidade_id, ministerio_id, vinculo_id)
+         values ($1, $2, $3)`,
+        [comA, idsDeB['ministerioId'], vinculoA],
+      ),
+    ).rejects.toMatchObject({ code: '23503' })
+    await expect(
+      b.dono.query('update uj.eventos set ministerio_id = $2 where id = $1', [
+        evA.json().id,
+        idsDeB['ministerioId'],
+      ]),
+    ).rejects.toMatchObject({ code: '23503' })
+    expect(await estadoDeB()).toEqual(antes)
   })
 
   it('o log de mudanças de A nunca traz registro de B', async () => {

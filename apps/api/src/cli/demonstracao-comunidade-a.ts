@@ -9,6 +9,7 @@ import {
   type ChaveEmA,
   type EventoDoPlano,
   type HorarioLocal,
+  type MinisterioDoPlano,
   type PlanoDaComunidadeA,
 } from './demonstracao-plano.ts'
 
@@ -82,6 +83,8 @@ export interface DadosDaComunidadeA {
 interface Semeadura extends DadosDaComunidadeA {
   c: pg.PoolClient
   fuso: string
+  /** Id de cada ministério pelo nome (ADR 0010), para marcar os encontros. */
+  ministerios: Map<string, string>
 }
 
 /** Quem cria e modera quando a pessoa do plano não está mais ativa. */
@@ -137,7 +140,7 @@ export async function semearComunidadeA(c: pg.PoolClient, d: DadosDaComunidadeA)
     )
     return
   }
-  const s: Semeadura = { ...d, c, fuso: com.fuso }
+  const s: Semeadura = { ...d, c, fuso: com.fuso, ministerios: new Map() }
   if (!autora(s, 'admin')) {
     d.registro.avisos.push(
       'Ninguém organiza a comunidade de demonstração; o conteúdo dela não foi semeado.',
@@ -151,6 +154,7 @@ export async function semearComunidadeA(c: pg.PoolClient, d: DadosDaComunidadeA)
     salao: await garantirLocal(s, plano, 'salao'),
     sitio: await garantirLocal(s, plano, 'sitio'),
   }
+  for (const m of plano.ministerios) await garantirMinisterio(s, m)
   for (const evento of plano.eventos) await garantirEvento(s, evento, locais[evento.local])
   await garantirDisponibilidades(s, plano)
   await garantirAvisos(s, plano)
@@ -187,6 +191,49 @@ interface EventoGravado {
   fim: Date
 }
 
+/**
+ * Ministério pelo nome (entre os ativos) e participação pelo par ministério e pessoa (ADR 0010).
+ * Como a organização faria pelo app: a admin cria e nomeia; o aviso "Você agora faz parte" sai
+ * pelo gatilho de sempre.
+ */
+async function garantirMinisterio(s: Semeadura, m: MinisterioDoPlano): Promise<void> {
+  const quem = autora(s, 'admin')!
+  await como(s, quem)
+  let id = (
+    await s.c.query<{ id: string }>(
+      `select id from uj.ministerios
+        where comunidade_id = $1 and lower(nome) = lower($2) and arquivado_em is null`,
+      [s.comunidade, m.nome],
+    )
+  ).rows[0]?.id
+  if (!id) {
+    id = (
+      await s.c.query<{ id: string }>(
+        `insert into uj.ministerios (comunidade_id, nome, descricao, areas)
+         values ($1, $2, $3, $4) returning id`,
+        [s.comunidade, m.nome, m.descricao, m.areas],
+      )
+    ).rows[0]!.id
+    await auditar(s, quem.conta, 'ministerio.criado', { tipo: 'ministerio', id })
+    anotar(s.registro, 'ministérios', `ministério ${m.nome}`)
+  }
+  s.ministerios.set(m.nome, id)
+  const funcoes: [ChaveEmA, 'lider' | 'membro'][] = [
+    ...m.lideres.map((k): [ChaveEmA, 'lider'] => [k, 'lider']),
+    ...m.membros.map((k): [ChaveEmA, 'membro'] => [k, 'membro']),
+  ]
+  for (const [chave, funcao] of funcoes) {
+    const p = pessoa(s, chave)
+    if (!p) continue
+    const { rows } = await s.c.query(
+      `insert into uj.ministerio_participantes (comunidade_id, ministerio_id, vinculo_id, funcao)
+       values ($1, $2, $3, $4) on conflict (ministerio_id, vinculo_id) do nothing returning id`,
+      [s.comunidade, id, p.vinculo, funcao],
+    )
+    if (rows[0]) anotar(s.registro, 'participações em ministérios')
+  }
+}
+
 async function garantirEvento(s: Semeadura, e: EventoDoPlano, localId: string): Promise<void> {
   const quem = autora(s, e.autor)!
   const ja =
@@ -213,8 +260,8 @@ async function garantirEvento(s: Semeadura, e: EventoDoPlano, localId: string): 
     const { rows } = await s.c.query<{ id: string }>(
       `insert into uj.eventos (comunidade_id, titulo, descricao, categoria, inicio, duracao_min, fuso,
          status, visibilidade, local_id, capacidade, inscricao_ate, lista_de_espera,
-         informacoes_uteis)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) returning id`,
+         informacoes_uteis, ministerio_id)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) returning id`,
       [
         s.comunidade,
         e.titulo,
@@ -230,6 +277,7 @@ async function garantirEvento(s: Semeadura, e: EventoDoPlano, localId: string): 
         e.inscricaoAte ? instante(s, e.inscricaoAte) : null,
         e.listaDeEspera ?? false,
         e.informacoesUteis ?? null,
+        (e.ministerio && s.ministerios.get(e.ministerio)) ?? null,
       ],
     )
     ev = { id: rows[0]!.id, inicio, fim: new Date(inicio.getTime() + e.duracaoMin * 60_000) }

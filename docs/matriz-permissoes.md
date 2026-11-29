@@ -6,6 +6,10 @@
 Hierarquia: Administrador (30) > Organizador (20) > Membro (10). "Criador" é o proprietário
 da plataforma, um atributo global e não um papel de comunidade. Tudo que não está listado é negado.
 
+"Líder do ministério do registro" (ADR 0010) não é papel: é quem lidera o ministério ativo do
+encontro (ou o próprio ministério, ou o ligado às áreas da pessoa). Encontro sem ministério
+("Geral") não tem líder.
+
 | Recurso | Ação | Quem pode |
 | --- | --- | --- |
 | plataforma | criar_comunidade | Criador (sem 2FA) |
@@ -42,39 +46,43 @@ da plataforma, um atributo global e não um papel de comunidade. Tudo que não e
 | convite | criar | Administrador ou acima |
 | convite | revogar | Administrador ou acima |
 | evento | ler | Membro ou acima |
-| evento | criar | Organizador ou acima |
-| evento | editar | Organizador ou acima |
-| evento | publicar | Organizador ou acima |
-| evento | cancelar_ou_adiar | Organizador ou acima |
-| evento | excluir | Organizador ou acima |
+| evento | criar | Organizador ou acima; líder do ministério do registro |
+| evento | editar | Organizador ou acima; líder do ministério do registro |
+| evento | publicar | Organizador ou acima; líder do ministério do registro |
+| evento | cancelar_ou_adiar | Organizador ou acima; líder do ministério do registro |
+| evento | excluir | Organizador ou acima; líder do ministério do registro |
 | evento | limpar_proximos | Organizador ou acima |
 | evento | ler_pacote_offline | Membro ou acima |
 | modelo | ler | Organizador ou acima |
 | modelo | gerenciar | Organizador ou acima |
 | etapa | ler | Membro ou acima |
-| etapa | gerenciar | Organizador ou acima |
+| etapa | gerenciar | Organizador ou acima; líder do ministério do registro |
 | escala | ler | Membro ou acima |
-| escala | atribuir | Organizador ou acima |
+| escala | atribuir | Organizador ou acima; líder do ministério do registro |
 | escala | confirmar | Membro ou acima, só o próprio |
 | escala | pedir_substituicao | Membro ou acima, só o próprio |
 | escala | assumir_substituicao | Membro ou acima |
 | disponibilidade | ler | Organizador ou acima; Membro ou acima, só o próprio |
 | disponibilidade | informar | Membro ou acima, só o próprio |
-| interesse | ler | Organizador ou acima; Membro ou acima, só o próprio |
+| interesse | ler | Organizador ou acima; Membro ou acima, só o próprio; líder do ministério do registro |
 | interesse | informar | Membro ou acima, só o próprio |
-| interesse | acompanhar_pessoas | Organizador ou acima |
+| interesse | acompanhar_pessoas | Organizador ou acima; líder do ministério do registro |
+| ministerio | ler | Membro ou acima |
+| ministerio | gerenciar | Organizador ou acima |
+| ministerio | nomear_lider | Organizador ou acima |
+| ministerio | gerenciar_membros | Organizador ou acima; líder do ministério do registro |
 | tarefa | ler | Membro ou acima |
-| tarefa | gerenciar | Organizador ou acima |
-| tarefa | concluir | Organizador ou acima; Membro ou acima, só o próprio |
+| tarefa | gerenciar | Organizador ou acima; líder do ministério do registro |
+| tarefa | concluir | Organizador ou acima; Membro ou acima, só o próprio; líder do ministério do registro |
 | material | ler | Membro ou acima |
-| material | gerenciar | Organizador ou acima |
+| material | gerenciar | Organizador ou acima; líder do ministério do registro |
 | checklist | ler | Membro ou acima |
-| checklist | gerenciar | Organizador ou acima |
-| checklist | marcar | Organizador ou acima; Membro ou acima, só o próprio |
-| nota_interna | ler | Organizador ou acima |
-| nota_interna | gerenciar | Organizador ou acima |
+| checklist | gerenciar | Organizador ou acima; líder do ministério do registro |
+| checklist | marcar | Organizador ou acima; Membro ou acima, só o próprio; líder do ministério do registro |
+| nota_interna | ler | Organizador ou acima; líder do ministério do registro |
+| nota_interna | gerenciar | Organizador ou acima; líder do ministério do registro |
 | anexo | ler | Membro ou acima |
-| anexo | gerenciar | Organizador ou acima |
+| anexo | gerenciar | Organizador ou acima; líder do ministério do registro |
 | inscricao | ler_lista | Organizador ou acima |
 | inscricao | inscrever_se | Membro ou acima, só o próprio |
 | inscricao | ler_proprias | Membro ou acima, só o próprio |
@@ -83,7 +91,7 @@ da plataforma, um atributo global e não um papel de comunidade. Tudo que não e
 | presenca | ler | Organizador ou acima |
 | presenca | registrar | Organizador ou acima |
 | ao_vivo | acompanhar | Membro ou acima |
-| ao_vivo | conduzir | Organizador ou acima |
+| ao_vivo | conduzir | Organizador ou acima; líder do ministério do registro |
 | sugestao | criar | Membro ou acima |
 | sugestao | ler | Organizador ou acima; Membro ou acima, só o próprio |
 | sugestao | moderar | Organizador ou acima |

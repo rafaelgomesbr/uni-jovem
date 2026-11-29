@@ -5,6 +5,7 @@ import {
   gerarMatrizMarkdown,
   MATRIZ,
   permite,
+  permiteEmAlgumMinisterio,
   podeVerPedidoDeOracao,
   VISIBILIDADE_PADRAO_DE_ORACAO,
   type Acao,
@@ -17,7 +18,9 @@ import {
  * Especificação escrita À PARTE da implementação, célula a célula.
  * Notação: A = Administrador ou acima, O = Organizador ou acima, M = Membro ou
  * acima, "X:p" = só o próprio registro, "|" = qualquer uma, C = Criador com 2FA,
- * K = Criador com ou sem 2FA (ADR 0007: ações que não destroem nada).
+ * K = Criador com ou sem 2FA (ADR 0007: ações que não destroem nada), L = líder do ministério
+ * do registro (ADR 0010: só com vínculo ativo e só quando o registro é do ministério que a
+ * pessoa lidera; encontro Geral, sem ministério, nunca).
  * Se alguém acrescentar ação na matriz sem acrescentar aqui, o teste reprova.
  */
 const ESPERADO: Record<string, string> = {
@@ -56,40 +59,45 @@ const ESPERADO: Record<string, string> = {
   'convite.criar': 'A',
   'convite.revogar': 'A',
   'evento.ler': 'M',
-  'evento.criar': 'O',
-  'evento.editar': 'O',
-  'evento.publicar': 'O',
-  'evento.cancelar_ou_adiar': 'O',
-  'evento.excluir': 'O',
+  'evento.criar': 'O|L',
+  'evento.editar': 'O|L',
+  'evento.publicar': 'O|L',
+  'evento.cancelar_ou_adiar': 'O|L',
+  'evento.excluir': 'O|L',
   // D77: limpar de uma vez os próximos encontros (soma de excluir e cancelar_ou_adiar).
   'evento.limpar_proximos': 'O',
   'evento.ler_pacote_offline': 'M',
   'modelo.ler': 'O',
   'modelo.gerenciar': 'O',
   'etapa.ler': 'M',
-  'etapa.gerenciar': 'O',
+  'etapa.gerenciar': 'O|L',
   'escala.ler': 'M',
-  'escala.atribuir': 'O',
+  'escala.atribuir': 'O|L',
   'escala.confirmar': 'M:p',
   'escala.pedir_substituicao': 'M:p',
   'escala.assumir_substituicao': 'M',
   'disponibilidade.ler': 'O|M:p',
   'disponibilidade.informar': 'M:p',
-  'interesse.ler': 'O|M:p',
+  'interesse.ler': 'O|M:p|L',
   'interesse.informar': 'M:p',
-  'interesse.acompanhar_pessoas': 'O',
+  'interesse.acompanhar_pessoas': 'O|L',
+  // ADR 0010: ministérios.
+  'ministerio.ler': 'M',
+  'ministerio.gerenciar': 'O',
+  'ministerio.nomear_lider': 'O',
+  'ministerio.gerenciar_membros': 'O|L',
   'tarefa.ler': 'M',
-  'tarefa.gerenciar': 'O',
-  'tarefa.concluir': 'O|M:p',
+  'tarefa.gerenciar': 'O|L',
+  'tarefa.concluir': 'O|M:p|L',
   'material.ler': 'M',
-  'material.gerenciar': 'O',
+  'material.gerenciar': 'O|L',
   'checklist.ler': 'M',
-  'checklist.gerenciar': 'O',
-  'checklist.marcar': 'O|M:p',
-  'nota_interna.ler': 'O',
-  'nota_interna.gerenciar': 'O',
+  'checklist.gerenciar': 'O|L',
+  'checklist.marcar': 'O|M:p|L',
+  'nota_interna.ler': 'O|L',
+  'nota_interna.gerenciar': 'O|L',
   'anexo.ler': 'M',
-  'anexo.gerenciar': 'O',
+  'anexo.gerenciar': 'O|L',
   'inscricao.ler_lista': 'O',
   'inscricao.inscrever_se': 'M:p',
   'inscricao.ler_proprias': 'M:p',
@@ -98,7 +106,7 @@ const ESPERADO: Record<string, string> = {
   'presenca.ler': 'O',
   'presenca.registrar': 'O',
   'ao_vivo.acompanhar': 'M',
-  'ao_vivo.conduzir': 'O',
+  'ao_vivo.conduzir': 'O|L',
   'sugestao.criar': 'M',
   'sugestao.ler': 'O|M:p',
   'sugestao.moderar': 'O',
@@ -135,15 +143,41 @@ const NIVEL_PAPEL: Record<Papel, number> = { membro: 10, organizador: 20, admin:
 type Plataforma = 'comum' | 'criador_sem_2fa' | 'criador_com_2fa'
 const PLATAFORMAS: Plataforma[] = ['comum', 'criador_sem_2fa', 'criador_com_2fa']
 
+/**
+ * A liderança de ministério (ADR 0010) diante do registro: não lidera nada; lidera o ministério
+ * do registro (A no A); lidera outro (A no B); lidera A e o registro é Geral (sem ministério);
+ * lidera A e o registro não diz o ministério.
+ */
+type Lideranca = 'nenhuma' | 'deste' | 'de_outro' | 'geral' | 'sem_campo'
+const LIDERANCAS: Lideranca[] = ['nenhuma', 'deste', 'de_outro', 'geral', 'sem_campo']
+const MIN_A = 'ministerio-a'
+const MIN_B = 'ministerio-b'
+
+function alvoDa(lideranca: Lideranca, proprio: boolean) {
+  switch (lideranca) {
+    case 'nenhuma':
+    case 'deste':
+      return { proprio, ministerioId: MIN_A }
+    case 'de_outro':
+      return { proprio, ministerioId: MIN_B }
+    case 'geral':
+      return { proprio, ministerioId: null }
+    case 'sem_campo':
+      return { proprio }
+  }
+}
+
 function esperado(
   regra: string,
   papel: Papel | null,
   proprio: boolean,
   plataforma: Plataforma,
+  lideranca: Lideranca,
 ): boolean {
   return regra.split('|').some((parte) => {
     if (parte === 'C') return plataforma === 'criador_com_2fa'
     if (parte === 'K') return plataforma !== 'comum'
+    if (parte === 'L') return papel !== null && lideranca === 'deste'
     const [letra, escopo] = parte.split(':')
     if (papel === null) return false
     const nivelOk = NIVEL_PAPEL[papel] >= NIVEL_LETRA[letra!]!
@@ -161,29 +195,113 @@ describe('matriz de permissões', () => {
     expect(new Set(naMatriz)).toEqual(new Set(Object.keys(ESPERADO)))
   })
 
-  it('cada célula (papel × próprio × Criador) bate com a especificação', () => {
+  it('cada célula (papel × próprio × Criador × liderança de ministério) bate com a especificação', () => {
     let celulas = 0
     for (const [chave, regra] of Object.entries(ESPERADO)) {
       const [recurso, acao] = chave.split('.') as [Recurso, string]
       for (const papel of PAPEIS_TESTADOS) {
         for (const proprio of [false, true]) {
           for (const plataforma of PLATAFORMAS) {
-            const ator: Ator = {
-              papel,
-              designacoes: [],
-              proprietarioComDoisFatores: plataforma === 'criador_com_2fa',
-              criador: plataforma !== 'comum',
+            for (const lideranca of LIDERANCAS) {
+              const ator: Ator = {
+                papel,
+                designacoes: [],
+                proprietarioComDoisFatores: plataforma === 'criador_com_2fa',
+                criador: plataforma !== 'comum',
+                ministeriosQueLidera: lideranca === 'nenhuma' ? [] : [MIN_A],
+              }
+              const obtido = permite(
+                ator,
+                recurso,
+                acao as Acao<typeof recurso>,
+                alvoDa(lideranca, proprio),
+              )
+              expect(
+                obtido,
+                `${chave} papel=${papel} proprio=${proprio} ${plataforma} lideranca=${lideranca}`,
+              ).toBe(esperado(regra, papel, proprio, plataforma, lideranca))
+              celulas++
             }
-            const obtido = permite(ator, recurso, acao as Acao<typeof recurso>, { proprio })
-            expect(obtido, `${chave} papel=${papel} proprio=${proprio} ${plataforma}`).toBe(
-              esperado(regra, papel, proprio, plataforma),
-            )
-            celulas++
           }
         }
       }
     }
-    expect(celulas).toBe(Object.keys(ESPERADO).length * 24)
+    expect(celulas).toBe(Object.keys(ESPERADO).length * 24 * LIDERANCAS.length)
+  })
+
+  it('líder do ministério A mexe no encontro de A, não no de B nem no Geral (ADR 0010)', () => {
+    const liderDeA: Ator = {
+      papel: 'membro',
+      designacoes: [],
+      proprietarioComDoisFatores: false,
+      ministeriosQueLidera: [MIN_A],
+    }
+    const membro: Ator = { papel: 'membro', designacoes: [], proprietarioComDoisFatores: false }
+    const encontro = (ministerioId: string | null) => ({ proprio: false, ministerioId })
+    for (const [recurso, acao] of [
+      ['evento', 'criar'],
+      ['evento', 'editar'],
+      ['evento', 'publicar'],
+      ['evento', 'cancelar_ou_adiar'],
+      ['evento', 'excluir'],
+      ['etapa', 'gerenciar'],
+      ['escala', 'atribuir'],
+      ['ao_vivo', 'conduzir'],
+    ] as [Recurso, string][]) {
+      const pode = (ator: Ator, alvo: { proprio: boolean; ministerioId: string | null }) =>
+        permite(ator, recurso, acao as Acao<typeof recurso>, alvo)
+      expect(pode(liderDeA, encontro(MIN_A)), `${recurso}.${acao} em A`).toBe(true)
+      expect(pode(liderDeA, encontro(MIN_B)), `${recurso}.${acao} em B`).toBe(false)
+      expect(pode(liderDeA, encontro(null)), `${recurso}.${acao} Geral`).toBe(false)
+      expect(pode(membro, encontro(MIN_A)), `${recurso}.${acao} membro`).toBe(false)
+    }
+    // O que é da comunidade inteira continua da organização, mesmo para o líder.
+    expect(permite(liderDeA, 'evento', 'limpar_proximos', encontro(MIN_A))).toBe(false)
+    expect(permite(liderDeA, 'modelo', 'gerenciar', encontro(MIN_A))).toBe(false)
+    expect(permite(liderDeA, 'conteudo', 'gerenciar', encontro(MIN_A))).toBe(false)
+    expect(permite(liderDeA, 'inscricao', 'gerenciar', encontro(MIN_A))).toBe(false)
+    expect(permite(liderDeA, 'presenca', 'registrar', encontro(MIN_A))).toBe(false)
+    expect(permite(liderDeA, 'ministerio', 'nomear_lider', encontro(MIN_A))).toBe(false)
+    expect(permite(liderDeA, 'ministerio', 'gerenciar', encontro(MIN_A))).toBe(false)
+    expect(permite(liderDeA, 'ministerio', 'gerenciar_membros', encontro(MIN_A))).toBe(true)
+    expect(permite(liderDeA, 'ministerio', 'gerenciar_membros', encontro(MIN_B))).toBe(false)
+    // Sem vínculo ativo na comunidade, ser líder não vale.
+    expect(permite({ ...liderDeA, papel: null }, 'evento', 'editar', encontro(MIN_A))).toBe(false)
+  })
+
+  it('quem quer ajudar em áreas de vários ministérios: basta liderar um deles', () => {
+    const liderDeA: Ator = {
+      papel: 'membro',
+      designacoes: [],
+      proprietarioComDoisFatores: false,
+      ministeriosQueLidera: [MIN_A],
+    }
+    const pessoa = (ids: string[]) => ({ proprio: false, ministerioIds: ids })
+    expect(permite(liderDeA, 'interesse', 'ler', pessoa([MIN_B, MIN_A]))).toBe(true)
+    expect(permite(liderDeA, 'interesse', 'acompanhar_pessoas', pessoa([MIN_B]))).toBe(false)
+    expect(permite(liderDeA, 'interesse', 'ler', pessoa([]))).toBe(false)
+  })
+
+  it('permiteEmAlgumMinisterio: o líder passa na porta das ações de líder; o membro comum, não', () => {
+    const liderDeA: Ator = {
+      papel: 'membro',
+      designacoes: [],
+      proprietarioComDoisFatores: false,
+      ministeriosQueLidera: [MIN_A],
+    }
+    const membro: Ator = { papel: 'membro', designacoes: [], proprietarioComDoisFatores: false }
+    const organizador: Ator = {
+      papel: 'organizador',
+      designacoes: [],
+      proprietarioComDoisFatores: false,
+    }
+    expect(permiteEmAlgumMinisterio(liderDeA, 'evento', 'criar')).toBe(true)
+    expect(permiteEmAlgumMinisterio(liderDeA, 'interesse', 'ler')).toBe(true)
+    expect(permiteEmAlgumMinisterio(liderDeA, 'evento', 'limpar_proximos')).toBe(false)
+    expect(permiteEmAlgumMinisterio(liderDeA, 'ministerio', 'gerenciar')).toBe(false)
+    expect(permiteEmAlgumMinisterio(membro, 'evento', 'criar')).toBe(false)
+    expect(permiteEmAlgumMinisterio(organizador, 'evento', 'criar')).toBe(true)
+    expect(permiteEmAlgumMinisterio({ ...liderDeA, papel: null }, 'evento', 'criar')).toBe(false)
   })
 
   it('repertório e banda são de leitura para todo vínculo ativo; editar é da organização (D73)', () => {
