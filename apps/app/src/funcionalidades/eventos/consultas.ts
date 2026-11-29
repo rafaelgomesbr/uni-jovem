@@ -45,18 +45,24 @@ export function comTituloDoDia<T extends { titulo: string; inicio: string; fuso:
 
 const listaComTituloDoDia = (eventos: ResumoDoEvento[]) => eventos.map(comTituloDoDia)
 
-/** Eventos com início em [de, ate). Passe sempre `de`: sem ele a API começa pelos mais antigos. */
+/**
+ * Eventos com início em [de, ate). Passe sempre `de`: sem ele a API começa pelos mais antigos.
+ * `ministerio` (ADR 0010): só os encontros daquele ministério (`?ministerio=`).
+ */
 export function useEventosNoPeriodo(
   comunidadeId: string | null,
   de: string | null,
   ate: string | null,
+  ministerio: string | null = null,
 ) {
   return useQuery({
-    queryKey: CHAVES.eventosNoPeriodo(comunidadeId ?? '', de, ate),
+    queryKey: ministerio
+      ? CHAVES.eventosDoMinisterio(comunidadeId ?? '', de, ate, ministerio)
+      : CHAVES.eventosNoPeriodo(comunidadeId ?? '', de, ate),
     queryFn: ({ signal }) =>
       api
         .get<{ eventos: ResumoDoEvento[] }>(
-          `${naComunidade(comunidadeId!)}/eventos${textoDeConsulta({ de, ate })}`,
+          `${naComunidade(comunidadeId!)}/eventos${textoDeConsulta({ de, ate, ministerio })}`,
           { sinal: signal },
         )
         .then((r) => r.eventos),

@@ -27,7 +27,10 @@ export const PESSOAS = [
   { vinculoId: '22222222-2222-4222-8222-000000000003', contaId: 'conta-3', nome: 'Carla Dias' },
 ]
 
-export function respostaEu(papel: Papel) {
+/** Os ministérios da pessoa na comunidade de teste (ADR 0010): `GET /eu` os traz por comunidade. */
+export type MinisteriosDaPessoa = { id: string; nome: string; funcao: 'lider' | 'membro' }[]
+
+export function respostaEu(papel: Papel, ministerios: MinisteriosDaPessoa = []) {
   return {
     conta: {
       id: 'conta-eu',
@@ -45,6 +48,7 @@ export function respostaEu(papel: Papel) {
         estado: 'ativa',
         papel,
         designacoes: [],
+        ministerios,
       },
     ],
   }
@@ -52,15 +56,17 @@ export function respostaEu(papel: Papel) {
 
 interface Opcoes {
   papel?: Papel
+  /** Onde a pessoa lidera ou participa (ADR 0010). */
+  ministerios?: MinisteriosDaPessoa
   rotas?: Record<string, Rota>
 }
 
 export async function renderizarTela(
   ui: ReactElement,
-  { papel = 'organizador', rotas = {} }: Opcoes = {},
+  { papel = 'organizador', ministerios = [], rotas = {} }: Opcoes = {},
 ) {
   const servidor = servidorFalso({
-    'GET /api/v1/eu': () => ({ status: 200, corpo: respostaEu(papel) }),
+    'GET /api/v1/eu': () => ({ status: 200, corpo: respostaEu(papel, ministerios) }),
     [`GET ${BASE}`]: () => ({
       status: 200,
       corpo: {

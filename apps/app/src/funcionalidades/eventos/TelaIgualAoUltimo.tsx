@@ -8,6 +8,7 @@ import { View } from 'react-native'
 import { useSessao } from '@/estado/sessao'
 import { api } from '@/servicos/api'
 import { mensagemDoErro } from '@/servicos/erros'
+import type { DetalheDoEvento } from '@/servicos/contratoDosEventos'
 import type { RespostaDeCopiarEncontro } from '@/servicos/contratoV3'
 import { Acordeao } from '@/ui/Acordeao'
 import { Aviso } from '@/ui/Aviso'
@@ -41,7 +42,8 @@ import { parametro } from '@/utilidades/parametros'
 import { dataCurtaDoDia, dataCurtaDoEncontro } from '../agenda/semanas'
 import { CabecalhoDeAcordeao } from '../comunidade/CabecalhoDeAcordeao'
 import { useFusoDaComunidade } from '../comunidade/consultas'
-import { usePode } from '../comunidade/permissoes'
+import { NoEncontro, usePodeEmAlgumMinisterio } from '../comunidade/permissoes'
+import { CampoDoMinisterio, useEscolhaDoMinisterio } from '../ministerios/CampoDoMinisterio'
 import { SemComunidade } from '../navegacao/SemComunidade'
 import { textoDePublicado } from './BarraDoEvento'
 import {
@@ -94,7 +96,8 @@ interface Escolhas {
  */
 export function TelaIgualAoUltimo() {
   const { comunidadeAtiva } = useSessao()
-  const pode = usePode()
+  // Quem lidera um ministério também copia (só os encontros do ministério dele, ADR 0010).
+  const podeEmAlgum = usePodeEmAlgumMinisterio()
   const origem = parametro(useLocalSearchParams<{ origem?: string }>().origem)
   if (!comunidadeAtiva) {
     return (
@@ -103,7 +106,7 @@ export function TelaIgualAoUltimo() {
       </Tela>
     )
   }
-  if (!pode('evento', 'criar')) {
+  if (!podeEmAlgum('evento', 'criar')) {
     return (
       <Tela pilha titulo={TITULO}>
         <Aviso tipo="info" titulo="Só a organização marca encontros">
@@ -387,237 +390,292 @@ function Conferencia({
       ? 'Roteiro: vazio, você monta'
       : `Roteiro: ${nEtapas} ${nEtapas === 1 ? 'etapa' : 'etapas'}, ${formatarDuracao(minutos)}`
 
+  // A cópia é do ministério do original: dentro dela, o líder do ministério monta o roteiro e a equipe.
   return (
-    <Tela
-      pilha
-      titulo={TITULO}
-      acao={
-        <BotaoDoCabecalho
-          titulo="Publicar"
-          carregando={publicando}
-          desabilitado={ocupada || publicando}
-          {...(ocupada ? { motivo: 'Espere a cópia terminar de atualizar.' } : {})}
-          aoPressionar={() => void publicar()}
-        />
-      }
-    >
-      <RolarAoTopoQuando pedido={publicarMutacao.isError ? publicarMutacao.submittedAt : 0} />
-      {copiar.error ? (
-        <AvisoDeFalha
-          erro={copiar.error}
-          titulo="Não deu para mudar a cópia"
-          aoTentarDeNovo={() => refazer({})}
-        />
-      ) : null}
-      {publicarMutacao.error ? (
-        <AvisoDeFalha
-          erro={publicarMutacao.error}
-          titulo="Não deu para publicar"
-          mensagem={`${mensagemDoErro(publicarMutacao.error)} O rascunho continua salvo.`}
-        />
-      ) : null}
-
-      <CartaoDoMomento
-        momento="longe"
-        etiqueta={etiquetaDoCabecalho}
-        titulo={titulo}
-        meta={`${dataCurtaDoEncontro(rascunho.inicio, rascunho.fuso)} · ${hora}${detalhe?.local ? ` · ${detalhe.local.nome}` : ''}`}
+    <NoEncontro evento={detalhe}>
+      <Tela
+        pilha
+        titulo={TITULO}
+        acao={
+          <BotaoDoCabecalho
+            titulo="Publicar"
+            carregando={publicando}
+            desabilitado={ocupada || publicando}
+            {...(ocupada ? { motivo: 'Espere a cópia terminar de atualizar.' } : {})}
+            aoPressionar={() => void publicar()}
+          />
+        }
       >
-        <Texto variante="corpo" peso="medio" style={{ marginTop: ESPACO.e8 }}>
-          {publicando ? 'Ninguém foi avisado ainda.' : fraseDoRascunho(pessoas)}
-        </Texto>
-      </CartaoDoMomento>
-      {/* Logo abaixo do cartão que diz "Rascunho": sair pelo "Voltar" descarta a cópia, então a
-          outra saída (guardar sem avisar ninguém) fica à vista desde a abertura, não no fim. */}
-      {publicando ? null : (
-        <Botao
-          titulo="Salvar rascunho"
-          variante="secundario"
-          desabilitado={ocupada}
-          aoPressionar={salvarRascunho}
-        />
-      )}
+        <RolarAoTopoQuando pedido={publicarMutacao.isError ? publicarMutacao.submittedAt : 0} />
+        {copiar.error ? (
+          <AvisoDeFalha
+            erro={copiar.error}
+            titulo="Não deu para mudar a cópia"
+            aoTentarDeNovo={() => refazer({})}
+          />
+        ) : null}
+        {publicarMutacao.error ? (
+          <AvisoDeFalha
+            erro={publicarMutacao.error}
+            titulo="Não deu para publicar"
+            mensagem={`${mensagemDoErro(publicarMutacao.error)} O rascunho continua salvo.`}
+          />
+        ) : null}
 
-      {noMesmoDia.length > 0 ? (
-        <Aviso tipo="alerta" titulo="Já existe encontro neste dia">
-          {`${avisoDeDataOcupada(noMesmoDia)} Se publicar este também, a Agenda terá os dois.`}
-        </Aviso>
-      ) : null}
-
-      {opcoes.length > 1 && origemPedida === null ? (
-        <ListaDeOpcoes
-          rotulo="Copiar de"
-          valor={origemEfetiva}
-          aoMudar={(v) => refazer({ origem: v })}
-          opcoes={opcoes.map((o) => ({
-            valor: o.eventoId,
-            rotulo: o.titulo,
-            descricao: dataCurtaDoEncontro(o.inicio, o.fuso),
-          }))}
-        />
-      ) : null}
-
-      <ListaDeOpcoes
-        rotulo="Quando?"
-        valor={escolhida}
-        aoMudar={(v) => {
-          if (ocupada) return
-          if (v === 'sugerida' && sugerida) {
-            setOutraData(false)
-            refazer({ data: sugerida })
-          } else if (v === 'depois' && depois) {
-            setOutraData(false)
-            refazer({ data: depois })
-          } else if (v === 'outra') setOutraData(true)
-        }}
-        opcoes={[
-          {
-            valor: 'sugerida',
-            rotulo: sugerida ? dataCurtaDoDia(sugerida) : 'Data sugerida',
-            descricao: 'O próximo, no mesmo dia da semana',
-          },
-          {
-            valor: 'depois',
-            rotulo: depois ? dataCurtaDoDia(depois) : 'Uma semana depois',
-            descricao: 'Uma semana depois',
-          },
-          { valor: 'outra', rotulo: 'Outra data', descricao: 'Escolher o dia e a hora' },
-        ]}
-      />
-      {escolhida === 'outra' ? (
-        <CartaoDeVidro opaco>
-          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: ESPACO.e12 }}>
-            <View style={{ flex: 1.4 }}>
-              <CampoDeData
-                rotulo="Data"
-                valor={dataAtual}
-                aoMudar={(d) => refazer({ data: d })}
-                minimo={hojeNoFuso(rascunho.fuso)}
-              />
-            </View>
-            <View style={{ flex: 1 }}>
-              <CampoDeHora rotulo="Hora" valor={hora} aoMudar={(h) => refazer({ hora: h })} />
-            </View>
-          </View>
-        </CartaoDeVidro>
-      ) : null}
-      {ocupada ? <TextoAnunciado variante="apoio">Atualizando a cópia...</TextoAnunciado> : null}
-
-      <CartaoDeVidro lista>
-        <Acordeao
-          recuo={RECUO_DA_LISTA.texto}
-          rotuloRecolhido={`${tituloDoRoteiro}. Recolhido, toque para ver e mudar as etapas.`}
-          rotuloAberto="Roteiro. Aberto, toque para recolher."
-          cabecalho={() => <CabecalhoDeAcordeao icone="etapas" titulo={tituloDoRoteiro} />}
+        <CartaoDoMomento
+          momento="longe"
+          etiqueta={etiquetaDoCabecalho}
+          titulo={titulo}
+          meta={`${dataCurtaDoEncontro(rascunho.inicio, rascunho.fuso)} · ${hora}${detalhe?.local ? ` · ${detalhe.local.nome}` : ''}`}
         >
-          {detalhe ? (
-            // Sem etapas (o último não tinha), o roteiro mostra "Começar do zero" e "Usar um modelo".
-            <RoteiroDoEncontro evento={detalhe} comunidadeId={comunidadeId} />
-          ) : (
-            <TextoDoAcordeao>Carregando as etapas...</TextoDoAcordeao>
-          )}
-        </Acordeao>
-      </CartaoDeVidro>
+          <Texto variante="corpo" peso="medio" style={{ marginTop: ESPACO.e8 }}>
+            {publicando ? 'Ninguém foi avisado ainda.' : fraseDoRascunho(pessoas)}
+          </Texto>
+        </CartaoDoMomento>
+        {/* Logo abaixo do cartão que diz "Rascunho": sair pelo "Voltar" descarta a cópia, então a
+          outra saída (guardar sem avisar ninguém) fica à vista desde a abertura, não no fim. */}
+        {publicando ? null : (
+          <Botao
+            titulo="Salvar rascunho"
+            variante="secundario"
+            desabilitado={ocupada}
+            aoPressionar={salvarRascunho}
+          />
+        )}
 
-      {temEquipe ? (
+        {noMesmoDia.length > 0 ? (
+          <Aviso tipo="alerta" titulo="Já existe encontro neste dia">
+            {`${avisoDeDataOcupada(noMesmoDia)} Se publicar este também, a Agenda terá os dois.`}
+          </Aviso>
+        ) : null}
+
+        {opcoes.length > 1 && origemPedida === null ? (
+          <ListaDeOpcoes
+            rotulo="Copiar de"
+            valor={origemEfetiva}
+            aoMudar={(v) => refazer({ origem: v })}
+            opcoes={opcoes.map((o) => ({
+              valor: o.eventoId,
+              rotulo: o.titulo,
+              descricao: `${dataCurtaDoEncontro(o.inicio, o.fuso)}${o.ministerio ? ` · Ministério ${o.ministerio.nome}` : ''}`,
+            }))}
+          />
+        ) : null}
+
+        <ListaDeOpcoes
+          rotulo="Quando?"
+          valor={escolhida}
+          aoMudar={(v) => {
+            if (ocupada) return
+            if (v === 'sugerida' && sugerida) {
+              setOutraData(false)
+              refazer({ data: sugerida })
+            } else if (v === 'depois' && depois) {
+              setOutraData(false)
+              refazer({ data: depois })
+            } else if (v === 'outra') setOutraData(true)
+          }}
+          opcoes={[
+            {
+              valor: 'sugerida',
+              rotulo: sugerida ? dataCurtaDoDia(sugerida) : 'Data sugerida',
+              descricao: 'O próximo, no mesmo dia da semana',
+            },
+            {
+              valor: 'depois',
+              rotulo: depois ? dataCurtaDoDia(depois) : 'Uma semana depois',
+              descricao: 'Uma semana depois',
+            },
+            { valor: 'outra', rotulo: 'Outra data', descricao: 'Escolher o dia e a hora' },
+          ]}
+        />
+        {escolhida === 'outra' ? (
+          <CartaoDeVidro opaco>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: ESPACO.e12 }}>
+              <View style={{ flex: 1.4 }}>
+                <CampoDeData
+                  rotulo="Data"
+                  valor={dataAtual}
+                  aoMudar={(d) => refazer({ data: d })}
+                  minimo={hojeNoFuso(rascunho.fuso)}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <CampoDeHora rotulo="Hora" valor={hora} aoMudar={(h) => refazer({ hora: h })} />
+              </View>
+            </View>
+          </CartaoDeVidro>
+        ) : null}
+        {ocupada ? <TextoAnunciado variante="apoio">Atualizando a cópia...</TextoAnunciado> : null}
+
+        {detalhe ? (
+          <MinisterioDaCopia
+            key={detalhe.id}
+            comunidadeId={comunidadeId}
+            evento={detalhe}
+            aoMudar={() => invalidar(detalhe.id)}
+          />
+        ) : null}
+
         <CartaoDeVidro lista>
           <Acordeao
             recuo={RECUO_DA_LISTA.texto}
-            rotuloRecolhido={`Banda e equipe: ${quantasPessoas(pessoas)}${indisponiveis.length ? `, ${indisponiveis.length} avisou que não pode` : ''}. Recolhido, toque para ver quem volta.`}
-            rotuloAberto="Banda e equipe. Aberto, toque para recolher."
-            cabecalho={() => (
-              <CabecalhoDeAcordeao
-                icone="escalas"
-                titulo={`Banda e equipe: ${quantasPessoas(pessoas)}`}
-                {...(indisponiveis.length > 0
-                  ? {
-                      extra: (
-                        <Chip
-                          situacao="naoPode"
-                          texto={`${indisponiveis.length} não ${indisponiveis.length === 1 ? 'pode' : 'podem'}`}
-                        />
-                      ),
-                    }
-                  : {})}
-              />
-            )}
+            rotuloRecolhido={`${tituloDoRoteiro}. Recolhido, toque para ver e mudar as etapas.`}
+            rotuloAberto="Roteiro. Aberto, toque para recolher."
+            cabecalho={() => <CabecalhoDeAcordeao icone="etapas" titulo={tituloDoRoteiro} />}
           >
-            {equipe.length > 0 ? (
-              <Lista>
-                {equipe.map((p) => {
-                  const naoPode = indisponiveis.find(
-                    (i) => i.vinculoId === p.vinculoId && i.funcao === p.funcao,
-                  )
-                  const funcao = p.onde ? `${p.funcao} · ${p.onde}` : p.funcao
-                  return (
-                    <LinhaDeLista
-                      key={p.chave}
-                      avatar={{ nome: p.nome }}
-                      titulo={p.nome}
-                      descricao={naoPode ? `Avisou que não pode neste dia. ${funcao}` : funcao}
-                      linhasDaDescricao={0}
-                      {...(naoPode
-                        ? {
-                            extra: (
-                              <Botao
-                                titulo="Trocar"
-                                tamanho="compacto"
-                                variante="secundario"
-                                desabilitado={!detalhe || ocupada}
-                                rotuloAcessivel={`Trocar ${p.nome}: ${p.funcao}`}
-                                aoPressionar={() => void trocar(naoPode)}
-                              />
-                            ),
-                          }
-                        : {})}
-                    />
-                  )
-                })}
-              </Lista>
-            ) : naoCopiados === 0 ? (
-              <TextoDoAcordeao>
-                Ninguém estava convocado no último encontro. Você escolhe quem vai depois de salvar.
-              </TextoDoAcordeao>
-            ) : null}
-            <TextoDoAcordeao>
-              {resumo.naoCopiados > 0
-                ? `${resumo.naoCopiados} ${resumo.naoCopiados === 1 ? 'pessoa saiu' : 'pessoas saíram'} da comunidade e não ${resumo.naoCopiados === 1 ? 'foi copiada' : 'foram copiadas'}. `
-                : ''}
-              {equipe.length === 0
-                ? ''
-                : voceJaConfirmado
-                  ? 'Todos voltam como "aguardando resposta", menos você, que volta já confirmado.'
-                  : 'Todos voltam como "aguardando resposta".'}
-            </TextoDoAcordeao>
+            {detalhe ? (
+              // Sem etapas (o último não tinha), o roteiro mostra "Começar do zero" e "Usar um modelo".
+              <RoteiroDoEncontro evento={detalhe} comunidadeId={comunidadeId} />
+            ) : (
+              <TextoDoAcordeao>Carregando as etapas...</TextoDoAcordeao>
+            )}
           </Acordeao>
         </CartaoDeVidro>
-      ) : null}
 
-      {resumo.musicas.naOrigem > 0 ? (
-        <CartaoDeVidro opaco>
-          <CaixaDeMarcar
-            rotulo="Levar as músicas também"
-            descricao={`${resumo.musicas.naOrigem} ${resumo.musicas.naOrigem === 1 ? 'música' : 'músicas'} no último encontro. As músicas mudam toda semana: só vão se você pedir.`}
-            marcada={escolhas.incluirMusicas}
-            aoMudar={(v) => {
-              if (!ocupada) refazer({ incluirMusicas: v })
-            }}
+        {temEquipe ? (
+          <CartaoDeVidro lista>
+            <Acordeao
+              recuo={RECUO_DA_LISTA.texto}
+              rotuloRecolhido={`Banda e equipe: ${quantasPessoas(pessoas)}${indisponiveis.length ? `, ${indisponiveis.length} avisou que não pode` : ''}. Recolhido, toque para ver quem volta.`}
+              rotuloAberto="Banda e equipe. Aberto, toque para recolher."
+              cabecalho={() => (
+                <CabecalhoDeAcordeao
+                  icone="escalas"
+                  titulo={`Banda e equipe: ${quantasPessoas(pessoas)}`}
+                  {...(indisponiveis.length > 0
+                    ? {
+                        extra: (
+                          <Chip
+                            situacao="naoPode"
+                            texto={`${indisponiveis.length} não ${indisponiveis.length === 1 ? 'pode' : 'podem'}`}
+                          />
+                        ),
+                      }
+                    : {})}
+                />
+              )}
+            >
+              {equipe.length > 0 ? (
+                <Lista>
+                  {equipe.map((p) => {
+                    const naoPode = indisponiveis.find(
+                      (i) => i.vinculoId === p.vinculoId && i.funcao === p.funcao,
+                    )
+                    const funcao = p.onde ? `${p.funcao} · ${p.onde}` : p.funcao
+                    return (
+                      <LinhaDeLista
+                        key={p.chave}
+                        avatar={{ nome: p.nome }}
+                        titulo={p.nome}
+                        descricao={naoPode ? `Avisou que não pode neste dia. ${funcao}` : funcao}
+                        linhasDaDescricao={0}
+                        {...(naoPode
+                          ? {
+                              extra: (
+                                <Botao
+                                  titulo="Trocar"
+                                  tamanho="compacto"
+                                  variante="secundario"
+                                  desabilitado={!detalhe || ocupada}
+                                  rotuloAcessivel={`Trocar ${p.nome}: ${p.funcao}`}
+                                  aoPressionar={() => void trocar(naoPode)}
+                                />
+                              ),
+                            }
+                          : {})}
+                      />
+                    )
+                  })}
+                </Lista>
+              ) : naoCopiados === 0 ? (
+                <TextoDoAcordeao>
+                  Ninguém estava convocado no último encontro. Você escolhe quem vai depois de
+                  salvar.
+                </TextoDoAcordeao>
+              ) : null}
+              <TextoDoAcordeao>
+                {resumo.naoCopiados > 0
+                  ? `${resumo.naoCopiados} ${resumo.naoCopiados === 1 ? 'pessoa saiu' : 'pessoas saíram'} da comunidade e não ${resumo.naoCopiados === 1 ? 'foi copiada' : 'foram copiadas'}. `
+                  : ''}
+                {equipe.length === 0
+                  ? ''
+                  : voceJaConfirmado
+                    ? 'Todos voltam como "aguardando resposta", menos você, que volta já confirmado.'
+                    : 'Todos voltam como "aguardando resposta".'}
+              </TextoDoAcordeao>
+            </Acordeao>
+          </CartaoDeVidro>
+        ) : null}
+
+        {resumo.musicas.naOrigem > 0 ? (
+          <CartaoDeVidro opaco>
+            <CaixaDeMarcar
+              rotulo="Levar as músicas também"
+              descricao={`${resumo.musicas.naOrigem} ${resumo.musicas.naOrigem === 1 ? 'música' : 'músicas'} no último encontro. As músicas mudam toda semana: só vão se você pedir.`}
+              marcada={escolhas.incluirMusicas}
+              aoMudar={(v) => {
+                if (!ocupada) refazer({ incluirMusicas: v })
+              }}
+            />
+          </CartaoDeVidro>
+        ) : null}
+
+        {detalhe ? (
+          <FolhaDeConvocar
+            key={convocar.chave}
+            evento={detalhe}
+            etapa={detalhe.etapas.find((e) => e.id === convocar.etapaId) ?? null}
+            comunidadeId={comunidadeId}
+            aberta={convocar.aberta}
+            funcaoInicial={convocar.funcao || null}
+            aoFechar={() => setConvocar((c) => ({ ...c, aberta: false }))}
           />
-        </CartaoDeVidro>
-      ) : null}
+        ) : null}
+      </Tela>
+    </NoEncontro>
+  )
+}
 
-      {detalhe ? (
-        <FolhaDeConvocar
-          key={convocar.chave}
-          evento={detalhe}
-          etapa={detalhe.etapas.find((e) => e.id === convocar.etapaId) ?? null}
-          comunidadeId={comunidadeId}
-          aberta={convocar.aberta}
-          funcaoInicial={convocar.funcao || null}
-          aoFechar={() => setConvocar((c) => ({ ...c, aberta: false }))}
-        />
+/**
+ * "De qual ministério?" da cópia (ADR 0010): ela nasce no ministério do original; trocar aqui muda o
+ * rascunho na hora (ninguém foi avisado ainda). Uma por rascunho: copiar de novo recomeça a escolha.
+ */
+function MinisterioDaCopia({
+  comunidadeId,
+  evento,
+  aoMudar,
+}: {
+  comunidadeId: string
+  evento: DetalheDoEvento
+  aoMudar: () => Promise<void>
+}) {
+  const escolha = useEscolhaDoMinisterio({ comunidadeId, atual: evento.ministerio ?? null })
+  const trocar = useMutation({
+    mutationFn: async (ministerioId: string | null) => {
+      await api.patch(`${naComunidade(comunidadeId)}/eventos/${evento.id}`, {
+        versao: evento.versao,
+        ministerioId,
+      })
+      await aoMudar()
+    },
+  })
+  return (
+    <>
+      <CampoDoMinisterio
+        escolha={{
+          ...escolha,
+          mudar: (v) => {
+            escolha.mudar(v)
+            trocar.mutate(v === 'geral' ? null : v)
+          },
+        }}
+        desabilitado={trocar.isPending}
+      />
+      {trocar.error ? (
+        <AvisoDeFalha erro={trocar.error} titulo="Não deu para mudar o ministério da cópia" />
       ) : null}
-    </Tela>
+    </>
   )
 }
 

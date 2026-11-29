@@ -23,7 +23,7 @@ import { frasePraDesfazer, mostrarDesfazer, useSegundosDoDesfazer } from '@/ui/T
 import { momentoDoEncontro } from '@/utilidades/momentoDoEncontro'
 import { parametro } from '@/utilidades/parametros'
 
-import { usePode } from '../comunidade/permissoes'
+import { NoEncontro, usePode } from '../comunidade/permissoes'
 import { useEvento } from '../eventos/consultas'
 import { VazioComSol } from '../inscricoes/VazioComSol'
 import { SemComunidade } from '../navegacao/SemComunidade'
@@ -92,7 +92,12 @@ export function RepertorioDoEncontroPorId({ eventoId }: { eventoId: string | nul
       </Tela>
     )
   }
-  return <Repertorio comunidadeId={comunidadeAtiva.id} evento={evento.data} />
+  // O líder do ministério cuida do repertório só nos encontros do ministério dele (ADR 0010).
+  return (
+    <NoEncontro evento={evento.data}>
+      <Repertorio comunidadeId={comunidadeAtiva.id} evento={evento.data} />
+    </NoEncontro>
+  )
 }
 
 function Repertorio({ comunidadeId, evento }: { comunidadeId: string; evento: DetalheDoEvento }) {

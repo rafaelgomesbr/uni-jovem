@@ -32,6 +32,12 @@ export function useGruposDoMais(): GrupoDoMais[] {
       icone: 'aviso',
     },
     {
+      href: '/ministerios',
+      rotulo: 'Ministérios',
+      descricao: 'Os grupos da igreja, quem lidera e quem participa.',
+      icone: 'comunidade',
+    },
+    {
       href: '/oracao',
       rotulo: 'Pedidos de oração',
       descricao: 'Cada pedido mostra quem pode ler.',

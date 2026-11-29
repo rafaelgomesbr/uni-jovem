@@ -38,7 +38,8 @@ import {
 import { parametro } from '@/utilidades/parametros'
 
 import { useFusoDaComunidade } from '../comunidade/consultas'
-import { usePode } from '../comunidade/permissoes'
+import { useOrganizaAComunidade, usePode, usePodeEmAlgumMinisterio } from '../comunidade/permissoes'
+import { CampoDoMinisterio, useEscolhaDoMinisterio } from '../ministerios/CampoDoMinisterio'
 import { SemComunidade } from '../navegacao/SemComunidade'
 import { CalendarioDeVariosDias } from './CalendarioDeVariosDias'
 import {
@@ -90,12 +91,16 @@ const ESCOLHER_MODELO = 'escolher'
 const CATEGORIA_PADRAO = 'Encontro'
 const DURACAO_PADRAO = '60'
 
-/** Rota `/evento/novo?modelo=...`: criar evento avulso, vários dias de uma vez ou série. */
+/**
+ * Rota `/evento/novo?modelo=...`: criar evento avulso, vários dias de uma vez ou série. Quem lidera
+ * um ministério também cria, nos ministérios dele (ADR 0010); `?ministerio=` já vem escolhido.
+ */
 export function TelaNovoEvento() {
   const { comunidadeAtiva } = useSessao()
-  const pode = usePode()
-  const params = useLocalSearchParams<{ modelo?: string; data?: string }>()
+  const podeEmAlgum = usePodeEmAlgumMinisterio()
+  const params = useLocalSearchParams<{ modelo?: string; data?: string; ministerio?: string }>()
   const modelo = parametro(params.modelo)
+  const ministerio = parametro(params.ministerio)
   // "Nova programação neste dia" (Agenda): a data já vem escolhida.
   const data = dataValidaOuNula(parametro(params.data))
   if (!comunidadeAtiva) {
@@ -105,7 +110,7 @@ export function TelaNovoEvento() {
       </Tela>
     )
   }
-  if (!pode('evento', 'criar')) {
+  if (!podeEmAlgum('evento', 'criar')) {
     return (
       <Tela pilha titulo="Novo encontro">
         <Aviso tipo="info" titulo="Só a organização cria encontros">
@@ -115,7 +120,12 @@ export function TelaNovoEvento() {
     )
   }
   return (
-    <NovoEvento comunidadeId={comunidadeAtiva.id} modeloInicial={modelo ?? ''} dataInicial={data} />
+    <NovoEvento
+      comunidadeId={comunidadeAtiva.id}
+      modeloInicial={modelo ?? ''}
+      dataInicial={data}
+      ministerioInicial={ministerio}
+    />
   )
 }
 
@@ -129,6 +139,8 @@ interface Corpo {
   informacoesUteis: string | null
   duracaoMin?: number
   modelo?: string
+  /** ADR 0010: o ministério do encontro (`null` é Geral). Sem o campo, a API decide. */
+  ministerioId?: string | null
 }
 
 /** O que a criação precisa além dos dados do formulário. */
@@ -145,12 +157,18 @@ function NovoEvento({
   comunidadeId,
   modeloInicial,
   dataInicial,
+  ministerioInicial,
 }: {
   comunidadeId: string
   modeloInicial: string
   dataInicial: DataLocal | null
+  ministerioInicial: string | null
 }) {
   const pode = usePode()
+  // Repetição e local novo são da igreja inteira: só a organização (D89).
+  const organiza = useOrganizaAComunidade()
+  const escolha = useEscolhaDoMinisterio({ comunidadeId, inicial: ministerioInicial })
+  const [erroDoMinisterio, setErroDoMinisterio] = useState<string | null>(null)
   const { cores } = useTema()
   const fuso = useFusoDaComunidade()
   const invalidar = useInvalidarEventos(comunidadeId)
@@ -192,7 +210,7 @@ function NovoEvento({
   const [erroDoFim, setErroDoFim] = useState<string | null>(null)
 
   const varios = dias.length > 1
-  const ehSerie = !varios && regra.repeticao !== 'nao'
+  const ehSerie = organiza && !varios && regra.repeticao !== 'nao'
   const primeira = dias[0] ?? null
   // Já existe encontro em algum desses dias? A pessoa fica sabendo antes de criar outro por cima (D74).
   const ocupados = useEncontrosNosDias(comunidadeId, ehSerie ? [] : dias, fuso)
@@ -275,11 +293,14 @@ function NovoEvento({
         ...(dados.duracaoMin !== undefined ? { duracaoMin: dados.duracaoMin } : {}),
         ...(modelo ? { modelo } : {}),
       }
+      // A repetição ainda nasce no Geral (a rota das séries não recebe o ministério).
+      const doMinisterio = escolha.mostrar ? { ministerioId: escolha.ministerioId } : {}
       const corpo: Corpo = { ...semTitulo, titulo: dados.titulo }
       // Vários dias: um encontro por dia, todos de uma vez, tudo ou nada (D78).
       if (escolhidos.length > 1) {
         const r = await api.post<{ eventos: { id: string }[] }>(`${base}/eventos/em-lote`, {
           ...semTitulo,
+          ...doMinisterio,
           ...(escrito ? { titulo: escrito } : {}),
           publicar,
           dias: escolhidos,
@@ -301,6 +322,7 @@ function NovoEvento({
       }
       const r = await api.post<{ id: string }>(`${base}/eventos`, {
         ...corpo,
+        ...doMinisterio,
         inicio: dados.inicio,
         listaDeEspera: dados.listaDeEspera,
         inscricaoAte: dados.inscricaoAte,
@@ -331,9 +353,10 @@ function NovoEvento({
     )
     const fimInvalido = regra.repeticao !== 'nao' && regra.fim.trim() && !lerDataDigitada(regra.fim)
     setErroDoFim(fimInvalido ? 'Escolha o dia em que a repetição acaba.' : null)
+    setErroDoMinisterio(escolha.falta ? 'Escolha o ministério do encontro.' : null)
     setErros(novos)
     focarPrimeiroErro(novos, refs)
-    if (!dados || fimInvalido) return
+    if (!dados || fimInvalido || escolha.falta) return
     const horas = dias.map((d) => ({ data: d, hora: horaDoDia(d, horasDiferentes, dados.hora) }))
     if (publicar && horas.some((h) => dataJaPassou(instanteDeDataEHora(h.data, h.hora, fuso)))) {
       const ok = await confirmar({
@@ -359,7 +382,9 @@ function NovoEvento({
     salvar.mutate({ dados, publicar, dias: horas, tituloEscrito: tituloEfetivo })
   }
 
-  const resumo = resumoDosErros(Object.keys(erros).length + (erroDoFim ? 1 : 0))
+  const resumo = resumoDosErros(
+    Object.keys(erros).length + (erroDoFim ? 1 : 0) + (erroDoMinisterio ? 1 : 0),
+  )
   const diferentes = quantosComHoraDiferente(dias, horasDiferentes, rascunho.hora)
 
   const quando = (
@@ -514,6 +539,23 @@ function NovoEvento({
         </Secao>
       ) : null}
 
+      <CampoDoMinisterio
+        escolha={{
+          ...escolha,
+          mudar: (v) => {
+            escolha.mudar(v)
+            setErroDoMinisterio(null)
+          },
+        }}
+        erro={erroDoMinisterio}
+      />
+      {ehSerie && escolha.ministerioId ? (
+        <Aviso tipo="info" titulo="Repetição fica no Geral">
+          Encontros que se repetem ainda nascem no Geral (toda a igreja). Para ser do ministério,
+          marque as datas no calendário sem repetir.
+        </Aviso>
+      ) : null}
+
       <CamposDoEvento
         comunidadeId={comunidadeId}
         rascunho={rascunho}
@@ -535,24 +577,27 @@ function NovoEvento({
         visiveis={{ data: true, inscricoes: true, prazoEEspera: !ehSerie && !varios }}
         extraNasOpcoes={
           <>
-            <Secao titulo="Repetição">
-              <CartaoDeVidro opaco intervalo={ESPACO.e16}>
-                {varios ? (
-                  <Texto variante="corpo" cor="textoSuave">
-                    A repetição vale para um dia só. Deixe só um dia marcado para repetir toda
-                    semana.
-                  </Texto>
-                ) : (
-                  <EditorDeRegra
-                    regra={regra}
-                    aoMudar={setRegra}
-                    primeira={primeira}
-                    hora={rascunho.hora || null}
-                    erroDoFim={erroDoFim}
-                  />
-                )}
-              </CartaoDeVidro>
-            </Secao>
+            {/* A repetição é da organização (séries, D89): o líder do ministério marca as datas. */}
+            {organiza ? (
+              <Secao titulo="Repetição">
+                <CartaoDeVidro opaco intervalo={ESPACO.e16}>
+                  {varios ? (
+                    <Texto variante="corpo" cor="textoSuave">
+                      A repetição vale para um dia só. Deixe só um dia marcado para repetir toda
+                      semana.
+                    </Texto>
+                  ) : (
+                    <EditorDeRegra
+                      regra={regra}
+                      aoMudar={setRegra}
+                      primeira={primeira}
+                      hora={rascunho.hora || null}
+                      erroDoFim={erroDoFim}
+                    />
+                  )}
+                </CartaoDeVidro>
+              </Secao>
+            ) : null}
             {ehSerie ? (
               <Aviso tipo="info" titulo="Encontros que se repetem">
                 Cada data vira um encontro próprio, que você pode editar sozinho depois. Prazo e
@@ -582,7 +627,7 @@ function NovoEvento({
         dica={
           ehSerie
             ? 'Cria a repetição com as datas em rascunho. Só a organização vê.'
-            : 'Só a organização vê rascunhos.'
+            : 'Só quem organiza vê rascunhos.'
         }
         carregando={salvar.isPending && !salvar.variables?.publicar}
         desabilitado={salvar.isPending}

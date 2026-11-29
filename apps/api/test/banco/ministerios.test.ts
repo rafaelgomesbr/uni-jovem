@@ -376,6 +376,30 @@ describe('encontros do ministério', () => {
     expect(new Set(sugestoes.json().doMinisterio)).toEqual(new Set([v['lia'], v['caio']]))
   })
 
+  it('a líder edita tarefa, material e item do próprio encontro (título, responsável)', async () => {
+    const base = `/eventos/${doLia.id}`
+    const tarefa = (await req('POST', `${base}/tarefas`, p['lia']!, { titulo: 'Afinar' })).json()
+    const material = (
+      await req('POST', `${base}/materiais`, p['lia']!, { nome: 'Pedestal' })
+    ).json()
+    const item = (
+      await req('POST', `${base}/checklist`, p['lia']!, { tipo: 'preparacao', texto: 'Ligar' })
+    ).json()
+    for (const [rota, corpo] of [
+      [`tarefas/${tarefa.id}`, { titulo: 'Afinar o violão', responsavelVinculoId: v['caio'] }],
+      [`materiais/${material.id}`, { nome: 'Dois pedestais' }],
+      [`checklist/${item.id}`, { texto: 'Ligar a mesa' }],
+    ] as const) {
+      const r = await req('PATCH', `${base}/${rota}`, p['lia']!, corpo)
+      expect(r.statusCode, `${rota}: ${r.body}`).toBe(200)
+    }
+    // O membro comum continua sem editar o que não é dele.
+    expect(
+      (await req('PATCH', `${base}/tarefas/${tarefa.id}`, p['beto']!, { titulo: 'Outro' }))
+        .statusCode,
+    ).not.toBe(200)
+  })
+
   it('não cria no ministério de outro, nem Geral; com dois ministérios, precisa escolher', async () => {
     expect((await encontro(p['lia']!, { ministerioId: recepcao })).statusCode).toBe(403)
     expect((await encontro(p['lia']!, { ministerioId: null })).statusCode).toBe(403)
@@ -556,6 +580,12 @@ describe('encontros do ministério', () => {
     expect(soGeral.map((e: { id: string }) => e.id)).toContain(geral.id)
     for (const e of soGeral) expect(e.ministerio).toBeNull()
     expect((await req('GET', '/eventos?ministerio=qualquer', p['beto']!)).statusCode).toBe(400)
+    // Ministério de outra igreja no filtro: 404, como um id trocado no caminho.
+    const deLa = await req('POST', '/ministerios', p['otto']!, { nome: 'Coral' }, outra)
+    expect(deLa.statusCode).toBe(200)
+    expect((await req('GET', `/eventos?ministerio=${deLa.json().id}`, p['beto']!)).statusCode).toBe(
+      404,
+    )
   })
 
   it('o rascunho do ministério chega à líder pelo log de sincronização (e não ao membro comum)', async () => {
@@ -582,6 +612,12 @@ describe('"Quem quer ajudar" para o líder', () => {
     expect(r.statusCode).toBe(200)
     expect(await notificacoesDe(p['lia']!, 'interesses')).toHaveLength(1)
     expect(await notificacoesDe(p['leo']!, 'interesses')).toEqual([])
+    // No sino da líder, só as áreas da Música (a Cozinha não é da conta dela).
+    const caixa = (await req('GET', '/api/v1/eu/notificacoes/caixa', p['lia']!)).json()
+    const n = caixa.notificacoes.find((x: { tipo: string }) => x.tipo === 'interesses')
+    expect(n.assunto).toContain('Ana quer ajudar em')
+    expect(n.assunto).toContain('Música')
+    expect(n.assunto).not.toContain('Cozinha')
   })
 
   it('a líder vê só quem é das áreas dela, e só essas áreas; o líder da Recepção, ninguém', async () => {
@@ -666,6 +702,33 @@ describe('arquivar, sair da comunidade, exportar e preferência', () => {
     })
     expect(reativar.statusCode).toBe(200)
     expect((await encontro(p['lia']!, { ministerioId: musica })).statusCode).toBe(200)
+  })
+
+  it('ministério arquivado: a organização ainda tira a liderança (e não nomeia líder novo)', async () => {
+    const r = await req('POST', '/ministerios', p['olga']!, { nome: 'Teatro' })
+    const teatro = r.json().id as string
+    expect(
+      (await req('PUT', `/ministerios/${teatro}/lideres/${v['ada']}`, p['olga']!)).statusCode,
+    ).toBe(200)
+    const atual = (await req('GET', `/ministerios/${teatro}`, p['olga']!)).json()
+    expect(
+      (
+        await req('PATCH', `/ministerios/${teatro}`, p['olga']!, {
+          versao: atual.versao,
+          arquivado: true,
+        })
+      ).statusCode,
+    ).toBe(200)
+    const tirar = await req('DELETE', `/ministerios/${teatro}/lideres/${v['ada']}`, p['olga']!)
+    expect(tirar.statusCode, tirar.body).toBe(200)
+    const { rows } = await b.su.query<{ funcao: string }>(
+      'select funcao from uj.ministerio_participantes where ministerio_id = $1 and vinculo_id = $2',
+      [teatro, v['ada']],
+    )
+    expect(rows.map((x) => x.funcao)).toEqual(['membro'])
+    expect(
+      (await req('PUT', `/ministerios/${teatro}/lideres/${v['olga']}`, p['olga']!)).statusCode,
+    ).toBe(409)
   })
 
   it('a preferência "Ministérios" desligada cala o aviso', async () => {

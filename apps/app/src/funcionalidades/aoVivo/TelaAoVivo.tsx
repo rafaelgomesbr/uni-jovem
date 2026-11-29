@@ -39,7 +39,8 @@ import {
 import { parametro } from '@/utilidades/parametros'
 
 import { useFusoDaComunidade } from '../comunidade/consultas'
-import { usePode } from '../comunidade/permissoes'
+import { NoEncontro, usePode } from '../comunidade/permissoes'
+import { useEvento } from '../eventos/consultas'
 import { VazioComSol } from '../inscricoes/VazioComSol'
 import { SemComunidade } from '../navegacao/SemComunidade'
 import { useEstaOnline, useOffline } from '../offline/ProvedorOffline'
@@ -72,6 +73,16 @@ export function TelaAoVivo() {
 }
 
 export function AoVivo({ comunidadeId, eventoId }: { comunidadeId: string; eventoId: string }) {
+  // O retrato do ao vivo não diz o ministério: o encontro diz, para o líder dele conduzir (ADR 0010).
+  const evento = useEvento(comunidadeId, eventoId)
+  return (
+    <NoEncontro evento={evento.data}>
+      <AoVivoDoEncontro comunidadeId={comunidadeId} eventoId={eventoId} />
+    </NoEncontro>
+  )
+}
+
+function AoVivoDoEncontro({ comunidadeId, eventoId }: { comunidadeId: string; eventoId: string }) {
   const { retrato, conexao, comandar } = useAoVivo(comunidadeId, eventoId)
   const online = useEstaOnline()
   const local = useAoVivoLocal(eventoId, retrato.data ?? null)

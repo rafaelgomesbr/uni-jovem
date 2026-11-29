@@ -906,13 +906,12 @@ describe('isolamento no corpo e nos filtros (F13, F14, F18)', () => {
       ministerioId: idsDeB['ministerioId'],
     })
     expect(trocar.statusCode).toBe(404)
-    // A Agenda de A filtrada pelo ministério de B não traz nada.
+    // A Agenda de A filtrada pelo ministério de B: 404, como um id trocado no caminho (D91).
     const agenda = await comoA(
       'GET',
       `/api/v1/c/${comA}/eventos?ministerio=${idsDeB['ministerioId']}`,
     )
-    expect(agenda.statusCode).toBe(200)
-    expect(agenda.json().eventos).toEqual([])
+    expect(agenda.statusCode).toBe(404)
     // Ministério de A com a pessoa de B no corpo.
     const minA = await comoA('POST', `/api/v1/c/${comA}/ministerios`, { nome: 'Música de A' })
     expect(minA.statusCode).toBe(200)

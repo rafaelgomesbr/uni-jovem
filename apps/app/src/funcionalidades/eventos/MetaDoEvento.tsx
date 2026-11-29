@@ -7,6 +7,7 @@ import { Texto } from '@/ui/Texto'
 import { falarQuando, formatarDuracao, formatarHora } from '@/utilidades/datas'
 
 import { dataCurtaDoEncontro } from '../agenda/semanas'
+import { EtiquetaDoMinisterio } from '../ministerios/EtiquetaDoMinisterio'
 import { ChipDoStatus } from './LinhaDoEvento'
 import { etiquetaDoEncontro } from './regras'
 
@@ -25,7 +26,8 @@ export function metaDoEvento(evento: Pick<DetalheDoEvento, 'inicio' | 'fuso' | '
 
 /**
  * Logo abaixo do título: a data e o horário e a linha de chips (a situação, se não estiver
- * publicado; "Aberto ao público" ou "Só para a comunidade"; "Em 5 dias"; a repetição).
+ * publicado; "Aberto ao público" ou "Só para a comunidade"; "Em 5 dias"; a repetição; o ministério,
+ * ADR 0010).
  */
 export function MetaDoEvento({
   evento,
@@ -63,6 +65,7 @@ export function MetaDoEvento({
           <Chip texto={etiquetaDoEncontro(evento)} tom="neutro" />
         ) : null}
         {evento.serieId ? <Chip texto="Repetição" tom="neutro" icone="repetir" /> : null}
+        <EtiquetaDoMinisterio ministerio={evento.ministerio} />
       </View>
     </View>
   )

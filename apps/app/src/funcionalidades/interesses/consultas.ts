@@ -35,6 +35,11 @@ export interface PessoaInteressada {
   /** O que ela acrescentou desde a última vez que a liderança mexeu (só em "Novo"). */
   areasNovas: string[]
   acompanhamento: AcompanhamentoDaPessoa
+  /**
+   * ADR 0010: os ministérios ativos ligados às áreas dela (para o líder, só os que ele lidera), com
+   * `jaParticipa` para esconder o "Trazer para o ministério".
+   */
+  ministerios: { id: string; nome: string; jaParticipa: boolean }[]
 }
 
 export interface ListaDeQuemQuerAjudar {
@@ -103,6 +108,7 @@ function completarPessoa(p: Partial<PessoaInteressada>): PessoaInteressada {
     whatsapp: p.whatsapp ?? null,
     areasNovas: p.areasNovas ?? [],
     acompanhamento: p.acompanhamento ?? { estado: 'novo', porNome: null, porMim: false, em: null },
+    ministerios: p.ministerios ?? [],
   }
 }
 

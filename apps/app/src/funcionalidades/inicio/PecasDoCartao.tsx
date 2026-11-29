@@ -12,6 +12,7 @@ import { useTema } from '@/ui/tema'
 import { abrirLink } from '@/utilidades/compartilhar'
 import { linkDoMapa } from '@/utilidades/mapas'
 
+import { EtiquetaDoMinisterio } from '../ministerios/EtiquetaDoMinisterio'
 import type { AcaoDoMomento } from './momento'
 
 /** O motivo escrito de um botão desabilitado (cadeado e texto: cor nunca é o único sinal). */
@@ -85,14 +86,18 @@ export function textoDaPosicao(p: { indice: number; total: number }): string {
 export function ChipsDoTopo({
   posicao,
   versaoSalva,
+  ministerio = null,
 }: {
   posicao: { indice: number; total: number } | null
   versaoSalva: string | null
+  /** ADR 0010: o ministério do encontro do cartão, escrito (nunca só a cor). */
+  ministerio?: { id: string; nome: string } | null
 }) {
-  if (!posicao && !versaoSalva) return null
+  if (!posicao && !versaoSalva && !ministerio) return null
   return (
     <>
       {posicao ? <Chip tom="neutro" texto={`${posicao.indice} de ${posicao.total}`} /> : null}
+      <EtiquetaDoMinisterio ministerio={ministerio} />
       {versaoSalva ? <Chip tom="neutro" texto={`Última versão: ${versaoSalva}`} /> : null}
     </>
   )

@@ -26,6 +26,7 @@ import { mostrarToast } from '@/ui/Toast'
 
 import { CabecalhoDeAcordeao } from '../comunidade/CabecalhoDeAcordeao'
 import { useDetalheDaComunidade } from '../comunidade/consultas'
+import { MeusMinisterios } from '../ministerios/MeusMinisterios'
 import { TelaDoApp } from '../navegacao/TelaDoApp'
 import { mensagemDePendencias } from '../offline/avisoAntesDeApagar'
 import { useOffline } from '../offline/ProvedorOffline'
@@ -117,6 +118,7 @@ export function TelaPerfil({ naPilha = false }: { naPilha?: boolean }) {
   const conteudo = (
     <>
       <Identidade conta={conta} funcao={funcao} />
+      <MeusMinisterios />
 
       <Cartao lista>
         <Lista>

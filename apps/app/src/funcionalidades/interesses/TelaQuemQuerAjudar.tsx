@@ -30,7 +30,8 @@ import { mostrarDesfazer } from '@/ui/ToastComDesfazer'
 import { abrirLink } from '@/utilidades/compartilhar'
 import { formatarData } from '@/utilidades/formatos'
 
-import { usePode } from '../comunidade/permissoes'
+import { usePodeEmAlgumMinisterio } from '../comunidade/permissoes'
+import { chamadasDosMinisterios, useInvalidarMinisterios } from '../ministerios/consultas'
 import { SemComunidade } from '../navegacao/SemComunidade'
 import { caminhoDaFotoDoMembro } from '../perfil/imagens'
 import {
@@ -61,7 +62,8 @@ export function textoDeQuantasPessoas(n: number): string {
 type Vista = 'pessoas' | 'areas'
 
 /**
- * Rota `/quem-quer-ajudar` (D85, D86; só organizador e admin). "Novos primeiro": cada pessoa
+ * Rota `/quem-quer-ajudar` (D85, D86; organizador e admin, e o líder de ministério, que vê só quem
+ * marcou as áreas do ministério dele e pode "Trazer para o ministério", ADR 0010). "Novos primeiro": cada pessoa
  * com o que a liderança já fez ("Novo", "Olga vai falar com Ana", "Já conversamos"); tocar abre
  * quem ela é, as áreas, o recado, o WhatsApp (quando ela pôs no perfil) e os botões do
  * acompanhamento. "Por área": cada área com quem marcou interesse nela, a mais procurada primeiro.
@@ -69,7 +71,7 @@ type Vista = 'pessoas' | 'areas'
  */
 export function TelaQuemQuerAjudar() {
   const { comunidadeAtiva } = useSessao()
-  const pode = usePode()
+  const podeEmAlgum = usePodeEmAlgumMinisterio()
   if (!comunidadeAtiva) {
     return (
       <Tela pilha titulo="Quem quer ajudar">
@@ -77,7 +79,7 @@ export function TelaQuemQuerAjudar() {
       </Tela>
     )
   }
-  if (!pode('interesse', 'ler')) {
+  if (!podeEmAlgum('interesse', 'ler')) {
     return (
       <Tela pilha titulo="Quem quer ajudar">
         <EstadoVazio
@@ -103,9 +105,13 @@ interface MudancaEmEspera {
 
 function ListaDeQuemQuerAjudar({ comunidadeId }: { comunidadeId: string }) {
   const consulta = useQuemQuerAjudar(comunidadeId)
-  const pode = usePode()
-  const podeAcompanhar = pode('interesse', 'acompanhar_pessoas')
+  const podeEmAlgum = usePodeEmAlgumMinisterio()
+  // A API só manda ao líder quem ele pode acompanhar (as áreas dos ministérios dele).
+  const podeAcompanhar = podeEmAlgum('interesse', 'acompanhar_pessoas')
   const invalidar = useInvalidarQuemQuerAjudar(comunidadeId)
+  const invalidarMinisterios = useInvalidarMinisterios(comunidadeId)
+  // "Trazer para o ministério" ainda na contagem do Desfazer: `vinculoId:ministerioId`.
+  const [trazidas, setTrazidas] = useState<ReadonlySet<string>>(new Set())
   const [vista, setVista] = useState<Vista>('pessoas')
   const [mudancas, setMudancas] = useState<Readonly<Record<string, MudancaEmEspera>>>({})
   const [tiradas, setTiradas] = useState<ReadonlySet<string>>(new Set())
@@ -140,6 +146,12 @@ function ListaDeQuemQuerAjudar({ comunidadeId }: { comunidadeId: string }) {
   // O que a tela mostra: o servidor, com as mudanças e a limpeza que ainda esperam o Desfazer.
   const pessoas: PessoaInteressada[] = consulta.data.pessoas
     .filter((p) => !tiradas.has(p.vinculoId))
+    .map((p) => ({
+      ...p,
+      ministerios: p.ministerios.map((x) =>
+        trazidas.has(`${p.vinculoId}:${x.id}`) ? { ...x, jaParticipa: true } : x,
+      ),
+    }))
     .map((p) => {
       const m = mudancas[p.vinculoId]
       if (!m || m.estado === p.acompanhamento.estado) return p
@@ -177,6 +189,28 @@ function ListaDeQuemQuerAjudar({ comunidadeId }: { comunidadeId: string }) {
         await chamadasDoAcompanhamento.mudar(comunidadeId, p.vinculoId, estado)
         await invalidar()
         esquecerMudanca(p.vinculoId, daVez)
+      },
+    })
+  }
+
+  function esquecerTrazida(chave: string) {
+    setTrazidas((atual) => new Set([...atual].filter((c) => c !== chave)))
+  }
+
+  /** "Trazer para o ministério" (ADR 0010): a mesma rota de acrescentar, com Desfazer (D74). */
+  function trazer(p: PessoaInteressada, ministerio: { id: string; nome: string }) {
+    const chave = `${p.vinculoId}:${ministerio.id}`
+    setTrazidas((atual) => new Set([...atual, chave]))
+    const ela = primeiroNome(p.nome)
+    mostrarDesfazer({
+      texto: `Trazendo ${ela} para o ministério ${ministerio.nome}. ${ela} recebe um aviso.`,
+      textoDaFalha: `Não deu para trazer ${ela} para o ministério. Toque em Tentar de novo.`,
+      aoDesfazer: () => esquecerTrazida(chave),
+      aoFalhar: () => esquecerTrazida(chave),
+      aoConfirmar: async () => {
+        await chamadasDosMinisterios.acrescentar(comunidadeId, ministerio.id, p.vinculoId)
+        await invalidarMinisterios()
+        esquecerTrazida(chave)
       },
     })
   }
@@ -297,6 +331,7 @@ function ListaDeQuemQuerAjudar({ comunidadeId }: { comunidadeId: string }) {
               mudar(selecionada, estado)
             }}
             aoChamar={() => chamarNoWhatsApp(selecionada)}
+            aoTrazer={(m) => trazer(selecionada, m)}
             aoFechar={() => setAberta(null)}
           />
         ) : null}
@@ -447,6 +482,7 @@ function FichaDaPessoa({
   podeAcompanhar,
   aoMudar,
   aoChamar,
+  aoTrazer,
   aoFechar,
 }: {
   pessoa: PessoaInteressada
@@ -454,6 +490,7 @@ function FichaDaPessoa({
   podeAcompanhar: boolean
   aoMudar: (estado: EstadoDoAcompanhamento) => void
   aoChamar: () => void
+  aoTrazer: (ministerio: { id: string; nome: string }) => void
   aoFechar: () => void
 }) {
   const selo = SELO_DO_ACOMPANHAMENTO[pessoa.acompanhamento.estado]
@@ -532,6 +569,40 @@ function FichaDaPessoa({
           {`Sem WhatsApp no perfil. Fale com ${nome} pessoalmente ou veja a ficha.`}
         </Texto>
       )}
+
+      {pessoa.ministerios.length > 0 ? (
+        <View style={{ gap: ESPACO.e8 }}>
+          <Texto variante="tituloItem" accessibilityRole="header">
+            Ministérios dessas áreas
+          </Texto>
+          {pessoa.ministerios.map((m) =>
+            m.jaParticipa ? (
+              <View
+                key={m.id}
+                style={{
+                  flexDirection: 'row',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  gap: ESPACO.e8,
+                }}
+              >
+                <Texto variante="corpo">{m.nome}</Texto>
+                <Chip texto={`${nome} já participa`} tom="sucesso" icone="check" />
+              </View>
+            ) : (
+              <Botao
+                key={m.id}
+                titulo={`Trazer para o ministério ${m.nome}`}
+                icone="adicionar"
+                variante="secundario"
+                larguraTotal
+                dica={`${nome} entra no ministério e recebe um aviso. Dá para desfazer.`}
+                aoPressionar={() => aoTrazer(m)}
+              />
+            ),
+          )}
+        </View>
+      ) : null}
 
       {podeAcompanhar ? (
         <View style={{ gap: ESPACO.e8 }}>

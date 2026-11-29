@@ -1,0 +1,727 @@
+import { useMutation } from '@tanstack/react-query'
+import { areaDeInteresse, NOME_DA_FUNCAO_NO_MINISTERIO } from '@uj/dominio'
+import { ESPACO } from '@uj/tokens'
+import { router, useLocalSearchParams } from 'expo-router'
+import { useRef, useState } from 'react'
+import { View } from 'react-native'
+
+import { useSessao } from '@/estado/sessao'
+import type { DetalheDoMinisterio, PessoaDoMinisterio } from '@/servicos/contratoDosMinisterios'
+import { ehErroDaApi } from '@/servicos/erros'
+import { Aviso } from '@/ui/Aviso'
+import { Botao, BotaoIcone } from '@/ui/Botao'
+import { Cartao } from '@/ui/Cartao'
+import { Chip } from '@/ui/Chip'
+import { EstadoVazio } from '@/ui/EstadoVazio'
+import { Esqueleto, LinhaDeEsqueleto } from '@/ui/Esqueleto'
+import { AvisoDeFalha } from '@/ui/Falha'
+import { FolhaNaTela } from '@/ui/FolhaNaTela'
+import { LinhaDeLista, Lista } from '@/ui/LinhaDeLista'
+import { Secao } from '@/ui/Secao'
+import { Tela } from '@/ui/Tela'
+import { Texto } from '@/ui/Texto'
+import { mostrarToast } from '@/ui/Toast'
+import { mostrarDesfazer } from '@/ui/ToastComDesfazer'
+import { confirmar } from '@/utilidades/confirmar'
+import { formatarHora } from '@/utilidades/datas'
+import { parametro } from '@/utilidades/parametros'
+
+import { dataCurtaDoEncontro } from '../agenda/semanas'
+import { useFusoDaComunidade, usePessoasAtivas } from '../comunidade/consultas'
+import { SeletorDePessoa } from '../comunidade/SeletorDePessoa'
+import { primeiroNome } from '../interesses/acompanhamento'
+import { useQuemQuerAjudar, type PessoaInteressada } from '../interesses/consultas'
+import { SemComunidade } from '../navegacao/SemComunidade'
+import { NOME_DO_STATUS } from '../eventos/nomes'
+import { chamadasDosMinisterios, useInvalidarMinisterios, useMinisterio } from './consultas'
+import { frasesDoMinisterio, nomesEmFrase, seloDaMinhaFuncao, textoDasPessoas } from './textos'
+
+/** Rota `/ministerios/[ministerioId]`: a página de um ministério (ADR 0010). */
+export function TelaMinisterio() {
+  const { comunidadeAtiva } = useSessao()
+  const ministerioId = parametro(useLocalSearchParams<{ ministerioId: string }>().ministerioId)
+  if (!comunidadeAtiva || !ministerioId) {
+    return (
+      <Tela pilha titulo="Ministério">
+        <SemComunidade oQue="o ministério" />
+      </Tela>
+    )
+  }
+  return <Carregar comunidadeId={comunidadeAtiva.id} ministerioId={ministerioId} />
+}
+
+function Carregar({ comunidadeId, ministerioId }: { comunidadeId: string; ministerioId: string }) {
+  const detalhe = useMinisterio(comunidadeId, ministerioId)
+  if (detalhe.isPending) {
+    return (
+      <Tela pilha titulo="Ministério">
+        <Esqueleto rotulo="Carregando o ministério">
+          <View style={{ gap: ESPACO.e16 }}>
+            <LinhaDeEsqueleto altura={88} />
+            <LinhaDeEsqueleto altura={72} />
+            <LinhaDeEsqueleto altura={72} />
+          </View>
+        </Esqueleto>
+      </Tela>
+    )
+  }
+  if (!detalhe.data) {
+    // Ministério de outra comunidade ou que a pessoa não vê: a mesma frase do 404, sem termo técnico.
+    const sumiu = ehErroDaApi(detalhe.error) && detalhe.error.status === 404
+    return (
+      <Tela pilha titulo="Ministério">
+        {sumiu ? (
+          <EstadoVazio
+            icone="comunidade"
+            titulo="Não deu para abrir este ministério."
+            descricao="Ele pode ter saído da igreja ou você mudou de comunidade."
+            acao={{
+              titulo: 'Ver os ministérios',
+              aoPressionar: () => router.replace('/ministerios'),
+            }}
+          />
+        ) : (
+          <AvisoDeFalha
+            erro={detalhe.error}
+            titulo="Não deu para abrir o ministério."
+            mensagem="Confira a internet e tente de novo."
+            aoTentarDeNovo={() => void detalhe.refetch()}
+          />
+        )}
+      </Tela>
+    )
+  }
+  return <Pagina comunidadeId={comunidadeId} m={detalhe.data} />
+}
+
+/** Uma pessoa que está entrando no ministério e ainda espera a contagem do Desfazer. */
+interface Entrando {
+  vinculoId: string
+  nome: string
+  vez: number
+}
+
+/**
+ * A página do ministério: quem lidera, as pessoas, os próximos encontros (tocar abre o encontro) e
+ * "Quem quer ajudar" das áreas dele, com "Trazer para o ministério". Cada botão aparece conforme os
+ * `posso*` que a API mandou: a organização monta e nomeia líderes; o líder acrescenta e tira membros.
+ * Acrescentar, tirar e nomear têm Desfazer (D74); tirar a liderança pergunta antes.
+ */
+function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMinisterio }) {
+  const fuso = useFusoDaComunidade()
+  const invalidar = useInvalidarMinisterios(comunidadeId)
+  const [tiradas, setTiradas] = useState<ReadonlySet<string>>(new Set())
+  const [entrando, setEntrando] = useState<readonly Entrando[]>([])
+  const [promovidas, setPromovidas] = useState<ReadonlySet<string>>(new Set())
+  const [aberta, setAberta] = useState<string | null>(null)
+  const [acrescentando, setAcrescentando] = useState(false)
+  const vez = useRef(0)
+  const interessados = useQuemQuerAjudar(
+    comunidadeId,
+    m.possoGerenciarMembros && m.areas.length > 0,
+  )
+
+  const arquivar = useMutation({
+    mutationFn: (arquivado: boolean) =>
+      chamadasDosMinisterios.editar(comunidadeId, m.id, { versao: m.versao, arquivado }),
+    onSuccess: async (_r, arquivado) => {
+      await invalidar()
+      mostrarToast({
+        texto: arquivado
+          ? `Ministério ${m.nome} arquivado. Os encontros antigos continuam com o nome dele.`
+          : `Ministério ${m.nome} reativado.`,
+      })
+    },
+  })
+  const tirarLider = useMutation({
+    mutationFn: (vinculoId: string) =>
+      chamadasDosMinisterios.tirarLider(comunidadeId, m.id, vinculoId),
+    onSuccess: async (_r, vinculoId) => {
+      await invalidar()
+      const nome = [...m.lideres].find((p) => p.vinculoId === vinculoId)?.nome ?? 'A pessoa'
+      mostrarToast({ texto: frasesDoMinisterio.tirandoLider(primeiroNome(nome)) })
+    },
+  })
+
+  // O que a tela mostra: o servidor, com o que ainda espera a contagem do Desfazer.
+  const participantes = new Set([...m.lideres, ...m.membros].map((p) => p.vinculoId))
+  const lideres = [
+    ...m.lideres,
+    ...m.membros
+      .filter((p) => promovidas.has(p.vinculoId))
+      .map((p) => ({ ...p, funcao: 'lider' as const })),
+  ].filter((p) => !tiradas.has(p.vinculoId))
+  const membros = m.membros.filter((p) => !tiradas.has(p.vinculoId) && !promovidas.has(p.vinculoId))
+  const novos = entrando.filter((e) => !participantes.has(e.vinculoId))
+  const total = lideres.length + membros.length + novos.length
+
+  function devolver(ids: readonly string[]) {
+    setTiradas((atual) => new Set([...atual].filter((id) => !ids.includes(id))))
+  }
+  function esquecerEntrada(daVez: number) {
+    setEntrando((atual) => atual.filter((e) => e.vez !== daVez))
+  }
+  function esquecerPromocao(vinculoId: string) {
+    setPromovidas((atual) => new Set([...atual].filter((id) => id !== vinculoId)))
+  }
+
+  function acrescentar(vinculoId: string, nome: string) {
+    const daVez = ++vez.current
+    setEntrando((atual) => [...atual, { vinculoId, nome, vez: daVez }])
+    const ela = primeiroNome(nome)
+    mostrarDesfazer({
+      texto: frasesDoMinisterio.acrescentando(ela, m.nome),
+      textoDaFalha: `Não deu para acrescentar ${ela}. Toque em Tentar de novo.`,
+      aoDesfazer: () => esquecerEntrada(daVez),
+      aoFalhar: () => esquecerEntrada(daVez),
+      aoConfirmar: async () => {
+        await chamadasDosMinisterios.acrescentar(comunidadeId, m.id, vinculoId)
+        await invalidar()
+        esquecerEntrada(daVez)
+      },
+    })
+  }
+
+  function tirar(p: PessoaDoMinisterio) {
+    setAberta(null)
+    setTiradas((atual) => new Set([...atual, p.vinculoId]))
+    const ela = primeiroNome(p.nome)
+    mostrarDesfazer({
+      texto: frasesDoMinisterio.tirando(ela, m.nome),
+      textoDaFalha: `Não deu para tirar ${ela} do ministério. Toque em Tentar de novo.`,
+      aoDesfazer: () => devolver([p.vinculoId]),
+      aoFalhar: () => devolver([p.vinculoId]),
+      aoConfirmar: async () => {
+        await chamadasDosMinisterios.tirar(comunidadeId, m.id, p.vinculoId)
+        await invalidar()
+        devolver([p.vinculoId])
+      },
+    })
+  }
+
+  async function pedirParaTirar(p: PessoaDoMinisterio) {
+    // Tirar um líder do ministério tira também a liderança: pergunta antes, em frase inteira.
+    if (p.funcao === 'lider') {
+      const ok = await confirmar({
+        titulo: `Tirar ${primeiroNome(p.nome)} do ministério?`,
+        mensagem: `${primeiroNome(p.nome)} é líder do ministério ${m.nome}. Saindo, deixa de organizar os encontros dele.`,
+        confirmar: 'Tirar do ministério',
+        destrutivo: true,
+      })
+      if (!ok) return
+    }
+    tirar(p)
+  }
+
+  function nomear(p: PessoaDoMinisterio) {
+    setAberta(null)
+    setPromovidas((atual) => new Set([...atual, p.vinculoId]))
+    const ela = primeiroNome(p.nome)
+    mostrarDesfazer({
+      texto: frasesDoMinisterio.nomeando(ela, m.nome),
+      textoDaFalha: `Não deu para nomear ${ela} líder. Toque em Tentar de novo.`,
+      aoDesfazer: () => esquecerPromocao(p.vinculoId),
+      aoFalhar: () => esquecerPromocao(p.vinculoId),
+      aoConfirmar: async () => {
+        await chamadasDosMinisterios.nomearLider(comunidadeId, m.id, p.vinculoId)
+        await invalidar()
+        esquecerPromocao(p.vinculoId)
+      },
+    })
+  }
+
+  async function pedirParaTirarLideranca(p: PessoaDoMinisterio) {
+    const ela = primeiroNome(p.nome)
+    const ok = await confirmar({
+      titulo: `Tirar a liderança de ${ela}?`,
+      mensagem: `${ela} continua no ministério ${m.nome} como membro, mas deixa de organizar os encontros dele.`,
+      confirmar: 'Tirar a liderança',
+      destrutivo: true,
+    })
+    if (!ok) return
+    setAberta(null)
+    tirarLider.mutate(p.vinculoId)
+  }
+
+  async function pedirParaArquivar() {
+    const ok = await confirmar({
+      titulo: `Arquivar o ministério ${m.nome}?`,
+      mensagem:
+        'Ele sai da lista e os líderes deixam de organizar os encontros dele. Os encontros que já existem continuam com o nome. Dá para reativar depois.',
+      confirmar: 'Arquivar',
+      destrutivo: true,
+    })
+    if (ok) arquivar.mutate(true)
+  }
+
+  const selo = seloDaMinhaFuncao(m.minhaFuncao)
+  const selecionada = [...lideres, ...membros].find((p) => p.vinculoId === aberta) ?? null
+  const areas = m.areas.map((a) => areaDeInteresse(a)?.nome ?? a)
+  const paraTrazer = (interessados.data?.pessoas ?? []).filter(
+    (p) =>
+      p.ministerios.some(
+        (x) => x.id === m.id && !x.jaParticipa && !participantes.has(p.vinculoId),
+      ) && !entrando.some((e) => e.vinculoId === p.vinculoId),
+  )
+  const novoEncontro = () => router.push({ pathname: '/evento/novo', params: { ministerio: m.id } })
+
+  return (
+    <Tela
+      pilha
+      titulo={m.nome}
+      descricao={textoDasPessoas(total)}
+      {...(m.possoGerenciar && !m.arquivado
+        ? {
+            acoes: (
+              <BotaoIcone
+                icone="editar"
+                texto="Editar"
+                rotulo="Editar o ministério"
+                dica="Muda o nome, a descrição e as áreas ligadas."
+                circular
+                aoPressionar={() =>
+                  router.push({
+                    pathname: '/ministerios/[ministerioId]/editar',
+                    params: { ministerioId: m.id },
+                  })
+                }
+              />
+            ),
+          }
+        : {})}
+    >
+      {m.arquivado ? (
+        <Aviso
+          tipo="alerta"
+          titulo="Ministério arquivado"
+          {...(m.possoGerenciar
+            ? {
+                acao: {
+                  titulo: 'Reativar o ministério',
+                  aoPressionar: () => arquivar.mutate(false),
+                },
+              }
+            : {})}
+        >
+          Ele não recebe encontros nem pessoas novas, e os líderes não organizam os encontros dele.
+        </Aviso>
+      ) : null}
+      {arquivar.error ? (
+        <AvisoDeFalha erro={arquivar.error} titulo="Não deu para mudar o ministério" />
+      ) : null}
+      {tirarLider.error ? (
+        <AvisoDeFalha erro={tirarLider.error} titulo="Não deu para tirar a liderança" />
+      ) : null}
+
+      {selo || m.descricao || areas.length > 0 ? (
+        <View style={{ gap: ESPACO.e8 }}>
+          {selo ? (
+            <View style={{ flexDirection: 'row' }}>
+              <Chip texto={selo.texto} tom={selo.tom} icone={selo.icone} />
+            </View>
+          ) : null}
+          {m.descricao ? <Texto variante="corpo">{m.descricao}</Texto> : null}
+          {areas.length > 0 ? (
+            <Texto variante="apoio" cor="textoSuave">
+              {`Ligado às áreas do Tenho interesse: ${nomesEmFrase(areas)}.`}
+            </Texto>
+          ) : null}
+        </View>
+      ) : null}
+
+      <Secao
+        titulo="Próximos encontros"
+        estilo="titulo"
+        {...(m.possoCriarEncontro && m.proximosEncontros.length > 0
+          ? {
+              acao: (
+                <Botao
+                  titulo="Novo encontro"
+                  icone="adicionar"
+                  variante="terciario"
+                  tamanho="compacto"
+                  aoPressionar={novoEncontro}
+                />
+              ),
+            }
+          : {})}
+      >
+        {m.proximosEncontros.length === 0 ? (
+          <Cartao>
+            <Texto variante="corpo" cor="textoSuave">
+              Nenhum encontro deste ministério marcado.
+            </Texto>
+            {m.possoCriarEncontro ? (
+              <View style={{ marginTop: ESPACO.e12, alignItems: 'flex-start' }}>
+                <Botao
+                  titulo="Novo encontro do ministério"
+                  icone="adicionar"
+                  variante="secundario"
+                  aoPressionar={novoEncontro}
+                />
+              </View>
+            ) : null}
+          </Cartao>
+        ) : (
+          <Cartao lista>
+            <Lista>
+              {m.proximosEncontros.map((e) => {
+                const quando = `${dataCurtaDoEncontro(e.inicio, fuso)}, ${formatarHora(e.inicio, fuso)}`
+                const situacao = e.status === 'publicado' ? null : NOME_DO_STATUS[e.status]
+                return (
+                  <LinhaDeLista
+                    key={e.id}
+                    icone="eventos"
+                    titulo={e.titulo}
+                    descricao={quando}
+                    {...(situacao ? { extra: <Chip texto={situacao} tom="neutro" /> } : {})}
+                    rotuloAcessivel={[e.titulo, quando, situacao].filter(Boolean).join('. ')}
+                    dica="Abre o encontro"
+                    aoPressionar={() =>
+                      router.push({ pathname: '/evento/[eventoId]', params: { eventoId: e.id } })
+                    }
+                  />
+                )
+              })}
+            </Lista>
+          </Cartao>
+        )}
+      </Secao>
+
+      <Secao
+        titulo={m.lideres.length === 1 ? 'Líder do ministério' : 'Líderes do ministério'}
+        estilo="titulo"
+      >
+        {lideres.length === 0 ? (
+          <Cartao>
+            <Texto variante="corpo" cor="textoSuave">
+              {m.possoNomearLider
+                ? 'Ninguém lidera este ministério ainda. Toque numa pessoa abaixo para nomear um líder.'
+                : 'Ninguém lidera este ministério ainda.'}
+            </Texto>
+          </Cartao>
+        ) : (
+          <Cartao lista>
+            <Lista>
+              {lideres.map((p) => (
+                <LinhaDaPessoa
+                  key={p.vinculoId}
+                  pessoa={p}
+                  emEspera={promovidas.has(p.vinculoId)}
+                  aoAbrir={() => setAberta(p.vinculoId)}
+                />
+              ))}
+            </Lista>
+          </Cartao>
+        )}
+      </Secao>
+
+      <Secao titulo="Pessoas do ministério" estilo="titulo">
+        {membros.length === 0 && novos.length === 0 ? (
+          <Cartao>
+            <Texto variante="corpo" cor="textoSuave">
+              {m.possoGerenciarMembros
+                ? 'Ninguém além dos líderes ainda. Acrescente quem serve neste ministério.'
+                : 'Ninguém além dos líderes ainda.'}
+            </Texto>
+          </Cartao>
+        ) : (
+          <Cartao lista>
+            <Lista>
+              {[
+                ...membros.map((p) => (
+                  <LinhaDaPessoa
+                    key={p.vinculoId}
+                    pessoa={p}
+                    aoAbrir={() => setAberta(p.vinculoId)}
+                  />
+                )),
+                ...novos.map((e) => (
+                  <LinhaDeLista
+                    key={`novo-${e.vinculoId}`}
+                    avatar={{ nome: e.nome }}
+                    titulo={e.nome}
+                    descricao="Entrando no ministério"
+                    semSeta
+                  />
+                )),
+              ]}
+            </Lista>
+          </Cartao>
+        )}
+        {m.possoGerenciarMembros ? (
+          <Botao
+            titulo="Acrescentar pessoa"
+            icone="adicionar"
+            variante="secundario"
+            dica="Abre a lista da igreja para escolher quem entra."
+            aoPressionar={() => setAcrescentando(true)}
+          />
+        ) : null}
+      </Secao>
+
+      {paraTrazer.length > 0 ? (
+        <Secao
+          titulo="Quem quer ajudar"
+          estilo="titulo"
+          rodape="Marcaram uma área deste ministério em Tenho interesse e ainda não participam."
+        >
+          <Cartao lista>
+            <Lista>
+              {paraTrazer.map((p) => (
+                <LinhaDeQuemQuerAjudar
+                  key={p.vinculoId}
+                  pessoa={p}
+                  areasDoMinisterio={m.areas}
+                  aoTrazer={() => acrescentar(p.vinculoId, p.nome)}
+                />
+              ))}
+            </Lista>
+          </Cartao>
+        </Secao>
+      ) : null}
+
+      {m.possoGerenciar && !m.arquivado ? (
+        <Botao
+          titulo="Arquivar o ministério"
+          icone="documento"
+          variante="destrutivo"
+          carregando={arquivar.isPending}
+          dica="Ele sai da lista. Dá para reativar depois."
+          aoPressionar={() => void pedirParaArquivar()}
+        />
+      ) : null}
+
+      <FolhaNaTela
+        aberta={selecionada !== null}
+        titulo={selecionada?.nome ?? 'Pessoa'}
+        aoFechar={() => setAberta(null)}
+      >
+        {selecionada ? (
+          <AcoesDaPessoa
+            pessoa={selecionada}
+            ministerio={m}
+            aoNomear={() => nomear(selecionada)}
+            aoTirarLideranca={() => void pedirParaTirarLideranca(selecionada)}
+            aoTirar={() => void pedirParaTirar(selecionada)}
+            aoFechar={() => setAberta(null)}
+          />
+        ) : null}
+      </FolhaNaTela>
+
+      <FolhaDeAcrescentar
+        aberta={acrescentando}
+        comunidadeId={comunidadeId}
+        ministerio={m.nome}
+        jaEstao={[...participantes, ...entrando.map((e) => e.vinculoId)]}
+        aoFechar={() => setAcrescentando(false)}
+        aoEscolher={(vinculoId, nome) => {
+          setAcrescentando(false)
+          acrescentar(vinculoId, nome)
+        }}
+      />
+    </Tela>
+  )
+}
+
+function LinhaDaPessoa({
+  pessoa: p,
+  emEspera = false,
+  aoAbrir,
+}: {
+  pessoa: PessoaDoMinisterio
+  emEspera?: boolean
+  aoAbrir: () => void
+}) {
+  const funcao = NOME_DA_FUNCAO_NO_MINISTERIO[p.funcao]
+  return (
+    <LinhaDeLista
+      avatar={{ nome: p.nome, dados: p.avatar }}
+      titulo={p.nome}
+      descricao={emEspera ? 'Virando líder' : funcao}
+      rotuloAcessivel={`${p.nome}. ${emEspera ? 'Virando líder' : funcao}`}
+      dica="Abre o que dá para fazer com a pessoa"
+      aoPressionar={aoAbrir}
+    />
+  )
+}
+
+function LinhaDeQuemQuerAjudar({
+  pessoa: p,
+  areasDoMinisterio,
+  aoTrazer,
+}: {
+  pessoa: PessoaInteressada
+  areasDoMinisterio: readonly string[]
+  aoTrazer: () => void
+}) {
+  // Só as áreas deste ministério: o resto do que a pessoa marcou é assunto de outros.
+  const daqui = p.areas.filter((a) => areasDoMinisterio.includes(a))
+  const areas = (daqui.length > 0 ? daqui : p.areas).map((a) => areaDeInteresse(a)?.nome ?? a)
+  return (
+    <LinhaDeLista
+      avatar={{ nome: p.nome, dados: p.avatar }}
+      titulo={p.nome}
+      descricao={`Quer ajudar em ${nomesEmFrase(areas)}`}
+      linhasDaDescricao={3}
+      semSeta
+      extra={
+        <Botao
+          titulo="Trazer"
+          tamanho="compacto"
+          variante="secundario"
+          rotuloAcessivel={`Trazer ${p.nome} para o ministério`}
+          aoPressionar={aoTrazer}
+        />
+      }
+    />
+  )
+}
+
+/** A folha de uma pessoa do ministério: o que quem vê pode fazer com ela, em botões grandes. */
+function AcoesDaPessoa({
+  pessoa: p,
+  ministerio: m,
+  aoNomear,
+  aoTirarLideranca,
+  aoTirar,
+  aoFechar,
+}: {
+  pessoa: PessoaDoMinisterio
+  ministerio: DetalheDoMinisterio
+  aoNomear: () => void
+  aoTirarLideranca: () => void
+  aoTirar: () => void
+  aoFechar: () => void
+}) {
+  const ela = primeiroNome(p.nome)
+  const ehLider = p.funcao === 'lider'
+  const podeTirar = !m.arquivado && (ehLider ? m.possoNomearLider : m.possoGerenciarMembros)
+  return (
+    <View style={{ gap: ESPACO.e12 }}>
+      <Texto variante="corpo">
+        {ehLider
+          ? `${ela} é líder do ministério ${m.nome}: organiza os encontros dele.`
+          : `${ela} participa do ministério ${m.nome}.`}
+      </Texto>
+      {m.possoNomearLider && !m.arquivado && !ehLider ? (
+        <Botao
+          titulo={`Nomear ${ela} líder do ministério`}
+          icone="missao"
+          larguraTotal
+          dica={`${ela} passa a organizar os encontros do ministério ${m.nome}.`}
+          aoPressionar={aoNomear}
+        />
+      ) : null}
+      {m.possoNomearLider && ehLider ? (
+        <Botao
+          titulo="Tirar a liderança"
+          icone="cancelar"
+          variante="secundario"
+          larguraTotal
+          dica={`${ela} continua no ministério como membro.`}
+          aoPressionar={aoTirarLideranca}
+        />
+      ) : null}
+      {podeTirar ? (
+        <Botao
+          titulo="Tirar do ministério"
+          icone="excluir"
+          variante="destrutivo"
+          larguraTotal
+          dica="Dá para desfazer logo depois."
+          aoPressionar={aoTirar}
+        />
+      ) : null}
+      <Botao
+        titulo="Ver a ficha na comunidade"
+        icone="pessoa"
+        variante="terciario"
+        larguraTotal
+        aoPressionar={() => {
+          aoFechar()
+          router.push({ pathname: '/membro/[vinculoId]', params: { vinculoId: p.vinculoId } })
+        }}
+      />
+    </View>
+  )
+}
+
+/** "Acrescentar pessoa": a lista da igreja com busca, sem quem já está, e um botão que diz quem entra. */
+function FolhaDeAcrescentar({
+  aberta,
+  comunidadeId,
+  ministerio,
+  jaEstao,
+  aoFechar,
+  aoEscolher,
+}: {
+  aberta: boolean
+  comunidadeId: string
+  ministerio: string
+  jaEstao: readonly string[]
+  aoFechar: () => void
+  aoEscolher: (vinculoId: string, nome: string) => void
+}) {
+  const [escolhida, setEscolhida] = useState<{ vinculoId: string; nome: string } | null>(null)
+  return (
+    <FolhaNaTela
+      aberta={aberta}
+      titulo={`Acrescentar ao ministério ${ministerio}`}
+      aoFechar={() => {
+        setEscolhida(null)
+        aoFechar()
+      }}
+    >
+      <SeletorDePessoaComNome
+        comunidadeId={comunidadeId}
+        jaEstao={jaEstao}
+        valor={escolhida?.vinculoId ?? null}
+        aoMudar={setEscolhida}
+      />
+      <Botao
+        titulo={escolhida ? `Acrescentar ${primeiroNome(escolhida.nome)}` : 'Escolha uma pessoa'}
+        icone="adicionar"
+        tamanho="grande"
+        larguraTotal
+        desabilitado={!escolhida}
+        motivo="Toque no nome de quem vai entrar."
+        aoPressionar={() => {
+          if (!escolhida) return
+          aoEscolher(escolhida.vinculoId, escolhida.nome)
+          setEscolhida(null)
+        }}
+      />
+      <Texto variante="legenda" cor="textoSuave">
+        A pessoa recebe um aviso depois da contagem. Dá para desfazer.
+      </Texto>
+    </FolhaNaTela>
+  )
+}
+
+/** O seletor da comunidade devolvendo também o nome (para a frase do Desfazer). */
+function SeletorDePessoaComNome({
+  comunidadeId,
+  jaEstao,
+  valor,
+  aoMudar,
+}: {
+  comunidadeId: string
+  jaEstao: readonly string[]
+  valor: string | null
+  aoMudar: (p: { vinculoId: string; nome: string } | null) => void
+}) {
+  const { pessoas } = usePessoasAtivas(comunidadeId)
+  return (
+    <SeletorDePessoa
+      comunidadeId={comunidadeId}
+      rotulo="Quem vai entrar"
+      valor={valor}
+      excluir={jaEstao}
+      aoMudar={(id) => {
+        const p = id ? pessoas.find((x) => x.vinculoId === id) : undefined
+        aoMudar(p ? { vinculoId: p.vinculoId, nome: p.nome } : null)
+      }}
+    />
+  )
+}

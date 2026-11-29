@@ -2,6 +2,15 @@
 
 Atualizado em 29/11/2026.
 
+## Ministérios no app e correções da revisão de segurança, em 29/11/2026 (D89, D91, F22-E02)
+
+- **App:** telas `/ministerios`, `/ministerios/novo`, `/ministerios/[ministerioId]` e editar (pasta `apps/app/src/funcionalidades/ministerios/`); "De qual ministério?" no Novo encontro, Igual ao último e Dados do encontro; etiqueta do ministério na Agenda, no Início e no detalhe; filtro da Agenda (todos, meus, cada um); Convocar com "Do ministério" primeiro; "Meus ministérios" no Perfil; o sino abre o ministério; o líder com papel de membro vê os controles de organizar só nos encontros do ministério dele (regra em `comunidade/permissoes.ts`, com o `possoOrganizar` da API acima da sessão).
+- **Revisão de segurança independente da 0034:** sem achado crítico nem alto. Corrigido em `0035_correcoes_dos_ministerios.sql` e na API: o líder edita tarefa, material e checklist do próprio encontro; o sino do líder só com as áreas dele; tirar líder de ministério arquivado; filtro da Agenda com ministério de outra comunidade dá 404 (D91).
+- **Testes de banco no Windows:** a falha intermitente "No test files found" era porta reservada pelo Windows; a subida do Postgres de teste agora tenta outra porta.
+- **Evidência:** `Ministerios.test.tsx` (23) e `EncontrosDoMinisterio.test.tsx` (13) no app, `ministerios.test.ts` com 24 casos na API, isolamento atualizado; `npm run verificar` verde em 29/11/2026 (app 1.616 testes); capturas na prévia web como admin e como líder-membro, 390 e 320, claro e escuro.
+- **Fica para depois:** repetição (série) nasce no Geral (a tela avisa); cópia sem internet e tela Louvor ainda olham só o papel; o Início do líder-membro continua com o cartão de membro; a 320 de largura o "Novo encontro" da Agenda encosta na borda; o modo sem internet do líder não recebe mudanças de notas internas e do repertório em rascunho.
+- **Não verificado:** aparelho. A 0034 e a 0035 não estão em produção; implantar e gerar builds depende do "sim" do dono.
+
 ## Builds iOS 16 e Android 19, preço com piso de R$ 100 e Ministérios no banco e na API, em 29/11/2026 (D89, D90, E43)
 
 - **Produção:** com o "sim" do dono, API com a migração 0033, iOS 1.0.0 (16) `VALID` no TestFlight e `tmp/uni-jovem-1.0.0-19.aab` conferido ([`lojas/estado-das-lojas.md`](lojas/estado-das-lojas.md), seção 7.15).

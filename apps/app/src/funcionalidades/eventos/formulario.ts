@@ -229,6 +229,7 @@ export const NOME_DO_CAMPO: Readonly<Record<string, string>> = {
   inscricaoAte: 'Prazo de inscrição',
   descricao: 'Descrição',
   informacoesUteis: 'Informações úteis',
+  ministerioId: 'Ministério',
 }
 
 // ------------------------------------------------------------ série

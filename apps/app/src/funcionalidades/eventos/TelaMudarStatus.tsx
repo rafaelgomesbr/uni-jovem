@@ -59,7 +59,8 @@ export function TelaMudarStatus() {
   })
   const segundos = useSegundosDoDesfazer()
   const evento = useEvento(comunidadeAtiva?.id ?? null, eventoId)
-  const pode = usePode()
+  // O líder do ministério cancela ou adia só os encontros do ministério dele (ADR 0010).
+  const pode = usePode(evento.data ?? null)
   const invalidar = useInvalidarEventos(comunidadeAtiva?.id ?? '')
   const [motivo, setMotivo] = useState('')
   const [data, setData] = useState<string | null>(null)

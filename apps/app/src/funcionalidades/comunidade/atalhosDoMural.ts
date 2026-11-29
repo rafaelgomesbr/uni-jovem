@@ -2,7 +2,7 @@ import type { Href } from 'expo-router'
 
 import type { NomeDoIcone } from '@/ui/Icone'
 
-import { usePode } from './permissoes'
+import { usePode, usePodeEmAlgumMinisterio } from './permissoes'
 
 export interface AtalhoDoMural {
   href: Href
@@ -27,13 +27,15 @@ export interface AcaoRapida {
  * - **Ações rápidas:** quem organiza ganha "Novo aviso" e, se a matriz deixa, "Convidar";
  *   o par se completa com "Pedir oração" e "Sugerir uma ideia" quando falta (o organizador
  *   não convida: só a administração cria convite). O membro tem as duas últimas.
- * - **Mais:** Tenho interesse (todos), Quem quer ajudar (liderança, D85), Biblioteca, Louvor (de toda a comunidade: o repertório e a banda são de todos, D73) e
- *   Sugestões.
+ * - **Mais:** Ministérios (todos, ADR 0010), Tenho interesse (todos), Quem quer ajudar (liderança
+ *   e líderes de ministério, D85), Biblioteca, Louvor (de toda a comunidade: o repertório e a banda
+ *   são de todos, D73) e Sugestões.
  * - **Organização:** o que a matriz libera, dobrado na tela. Comunidade que não está ativa
  *   (suspensa) não convida nem muda configuração.
  */
 export function useAtalhosDoMural(ativa: boolean) {
   const pode = usePode()
+  const podeEmAlgum = usePodeEmAlgumMinisterio()
   const modera = pode('sugestao', 'moderar')
 
   const pedirOracao: AcaoRapida = {
@@ -82,13 +84,24 @@ export function useAtalhosDoMural(ativa: boolean) {
         : [pedirOracao, sugerir]
 
   const mais: AtalhoDoMural[] = [
+    ...(pode('ministerio', 'ler')
+      ? [
+          {
+            href: '/ministerios' as const,
+            rotulo: 'Ministérios',
+            descricao: 'Os grupos da igreja, quem lidera e quem participa.',
+            icone: 'comunidade' as const,
+          },
+        ]
+      : []),
     {
       href: '/tenho-interesse',
       rotulo: 'Tenho interesse',
       descricao: 'Diga em que área da igreja você gostaria de servir.',
       icone: 'tenhoInteresse',
     },
-    ...(pode('interesse', 'ler')
+    // O líder de um ministério também vê (só quem marcou as áreas do ministério dele).
+    ...(podeEmAlgum('interesse', 'ler')
       ? [
           {
             href: '/quem-quer-ajudar' as const,

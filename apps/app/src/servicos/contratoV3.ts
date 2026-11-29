@@ -152,6 +152,8 @@ export interface OpcaoParaCopiar {
   convocados: number
   /** Músicas do repertório de origem (não vão, a menos que a pessoa peça). */
   musicas: number
+  /** ADR 0010: o ministério do encontro de origem (a cópia nasce nele); `null` é Geral. */
+  ministerio?: { id: string; nome: string } | null
   /** AAAA-MM-DD no fuso do encontro. */
   dataSugerida: string
   /** HH:MM, a mesma do encontro de origem. */
@@ -229,6 +231,8 @@ export interface SugestaoDeConvocacao {
   ultimaVez: string | null
   /** `true`: informou que pode neste dia; `false` nunca vem aqui; `null`: não informou. */
   disponivelNoDia: boolean | null
+  /** ADR 0010: a pessoa é do ministério do encontro. */
+  doMinisterio?: boolean
 }
 
 export interface RespostaDeSugestoes {
@@ -239,6 +243,9 @@ export interface RespostaDeSugestoes {
   /** Todas as pessoas que avisaram que NÃO podem neste dia ("Avisou que não pode neste dia"). */
   indisponiveis: { vinculoId: string; nome: string }[]
   jaConvocadas: string[]
+  /** ADR 0010: o ministério do encontro (`null` é Geral) e todas as pessoas ativas dele. */
+  ministerio?: { id: string; nome: string } | null
+  doMinisterio?: string[]
 }
 
 // ------------------------------------------------------------ lembrar quem não respondeu

@@ -12,6 +12,7 @@ import type {
 } from '@uj/dominio'
 
 import type { AvisoDoInicio } from './contratoDosModulos'
+import type { MinisterioDoEncontro } from './contratoDosMinisterios'
 
 export type Visibilidade = 'interna' | 'publica'
 export type TipoDeLocal = 'interno' | 'externo'
@@ -31,6 +32,8 @@ export interface ResumoDoEvento {
   localNome: string | null
   localTipo: TipoDeLocal | null
   quantidadeDeEtapas: number
+  /** ADR 0010: o ministério do encontro; `null` é Geral (ausente em API anterior à 0034). */
+  ministerio?: MinisterioDoEncontro | null
 }
 
 export interface Local {
@@ -142,6 +145,10 @@ export interface DetalheDoEvento {
   checklist: ItemDeChecklist[]
   anexos: Anexo[]
   notas: NotaInterna[]
+  /** ADR 0010: o ministério do encontro; `null` é Geral. */
+  ministerio?: MinisterioDoEncontro | null
+  /** A organização, ou quem lidera o ministério deste encontro: mostra os botões de organizar. */
+  possoOrganizar?: boolean
 }
 
 export interface ModeloDaComunidade {
@@ -194,6 +201,8 @@ export interface EventoDoInicio {
   status: StatusDoEvento
   localNome: string | null
   localTipo: TipoDeLocal | null
+  /** ADR 0010: o ministério do encontro; `null` é Geral. */
+  ministerio?: Pick<MinisterioDoEncontro, 'id' | 'nome'> | null
 }
 
 export interface EscalaDoInicio {

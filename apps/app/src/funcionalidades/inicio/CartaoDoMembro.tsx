@@ -19,6 +19,7 @@ import {
   semVerRepetido,
   tocaNoLouvor,
 } from './momento'
+import { falaDoMinisterio } from '../ministerios/EtiquetaDoMinisterio'
 import { dataEHoraDoCartao } from './quando'
 import {
   botaoComum,
@@ -47,6 +48,8 @@ interface Props {
   aoRecusar: (parte: ParteDoMomento) => void
   /** O que mostrar logo abaixo da parte (a faixa do encanto). */
   rodape?: ReactNode
+  /** ADR 0010: o ministério do encontro (a etiqueta no alto do cartão). */
+  ministerio?: { id: string; nome: string } | null
 }
 
 /** "Louvor · Vocal", ou "Louvor · Vocal, Recepção e mais 1" quando são várias. */
@@ -75,6 +78,7 @@ export function CartaoDoMembro({
   aoAceitar,
   aoRecusar,
   rodape,
+  ministerio = null,
 }: Props) {
   const toco = estaNoLouvor(partes)
   const musicas = evento.musicas ?? 0
@@ -167,12 +171,18 @@ export function CartaoDoMembro({
       {...(poseDoEncanto ? { pose: poseDoEncanto } : {})}
       etiqueta={etiqueta}
       aoVivo={dia === 'agora'}
-      chip={<ChipsDoTopo posicao={posicao} versaoSalva={versaoSalva} />}
+      chip={<ChipsDoTopo posicao={posicao} versaoSalva={versaoSalva} ministerio={ministerio} />}
       titulo={evento.titulo}
       meta={quando}
       aoPressionar={destinos.abrirEncontro}
       {...(semChamada ? { semChamada: true } : {})}
-      rotuloAcessivel={[etiqueta, posicao ? textoDaPosicao(posicao) : null, evento.titulo, quando]
+      rotuloAcessivel={[
+        etiqueta,
+        posicao ? textoDaPosicao(posicao) : null,
+        evento.titulo,
+        falaDoMinisterio(ministerio),
+        quando,
+      ]
         .filter(Boolean)
         .join('. ')}
       dica="Abre o encontro."

@@ -44,6 +44,8 @@ export type DestinoDaNotificacao =
   | { tela: 'quem_quer_ajudar'; comunidadeId?: string }
   /** D86: a liderança vai falar com a pessoa sobre o interesse dela. */
   | { tela: 'tenho_interesse'; comunidadeId?: string }
+  /** ADR 0010: entrou num ministério ou passou a liderar um. */
+  | { tela: 'ministerio'; comunidadeId?: string; ministerioId: string }
   | null
 
 /**
@@ -104,6 +106,11 @@ export function rotaDoDestino(destino: DestinoDaNotificacao): Href | null {
       return '/quem-quer-ajudar'
     case 'tenho_interesse':
       return '/tenho-interesse'
+    case 'ministerio':
+      return {
+        pathname: '/ministerios/[ministerioId]',
+        params: { ministerioId: destino.ministerioId },
+      }
     case 'aviso':
       return { pathname: '/avisos/[avisoId]', params: { avisoId: destino.avisoId } }
     case 'avisos':

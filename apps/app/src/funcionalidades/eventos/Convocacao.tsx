@@ -356,11 +356,43 @@ export function FolhaDeConvocar({
 
   const termo = semAcento(busca.trim())
   const passaNaBusca = (nome: string) => !termo || semAcento(nome).includes(termo)
-  const sugeridas = (sugestoes.data?.sugeridas ?? []).filter((s) => passaNaBusca(s.nome))
-  const idsDasSugeridas = new Set(sugeridas.map((s) => s.vinculoId))
-  // Cada pessoa aparece UMA vez: quem já está em "Sugeridas" não se repete nas outras.
+  // ADR 0010: no encontro de um ministério, as pessoas dele vêm primeiro ("Do ministério Música").
+  // A API manda quem é do ministério; sem ela, a lista de pessoas diz de quais cada uma participa.
+  const ministerioDoEncontro = sugestoes.data?.ministerio ?? evento.ministerio ?? null
+  const idsDoMinisterio = new Set(
+    ministerioDoEncontro
+      ? (sugestoes.data?.doMinisterio ??
+          (pessoas.pessoas ?? [])
+            .filter((p) => p.ministerios?.some((m) => m.id === ministerioDoEncontro.id))
+            .map((p) => p.vinculoId))
+      : [],
+  )
+  const todasAsSugeridas = (sugestoes.data?.sugeridas ?? []).filter((s) => passaNaBusca(s.nome))
+  const sugeridasDoMinisterio = todasAsSugeridas.filter((s) => idsDoMinisterio.has(s.vinculoId))
+  const sugeridas = todasAsSugeridas.filter((s) => !idsDoMinisterio.has(s.vinculoId))
+  const idsDasSugeridas = new Set(todasAsSugeridas.map((s) => s.vinculoId))
+  // Do ministério: as sugeridas dele primeiro (com a frase da sugestão), depois as demais dele.
+  const doMinisterio = [
+    ...sugeridasDoMinisterio.map((s) => ({
+      vinculoId: s.vinculoId,
+      nome: s.nome,
+      apoio: descreverSugestao(nomeDaFuncao, s.vezes, s.disponivelNoDia),
+    })),
+    ...(pessoas.pessoas ?? [])
+      .filter(
+        (p) =>
+          idsDoMinisterio.has(p.vinculoId) &&
+          !idsDasSugeridas.has(p.vinculoId) &&
+          passaNaBusca(p.nome),
+      )
+      .map((p) => ({ vinculoId: p.vinculoId, nome: p.nome, apoio: '' })),
+  ]
+  // Cada pessoa aparece UMA vez: quem já está em "Do ministério" ou "Sugeridas" não se repete.
   const outras = (pessoas.pessoas ?? []).filter(
-    (p) => passaNaBusca(p.nome) && !idsDasSugeridas.has(p.vinculoId),
+    (p) =>
+      passaNaBusca(p.nome) &&
+      !idsDasSugeridas.has(p.vinculoId) &&
+      !idsDoMinisterio.has(p.vinculoId),
   )
 
   function alternar(vinculoId: string) {
@@ -573,6 +605,18 @@ export function FolhaDeConvocar({
               aoTentarDeNovo={() => void pessoas.refetch()}
             />
           ) : null}
+          {ministerioDoEncontro && doMinisterio.length > 0 ? (
+            <View style={{ gap: ESPACO.e8 }}>
+              <Texto variante="tituloItem" nivel={3} accessibilityRole="header">
+                {`Do ministério ${ministerioDoEncontro.nome} (${doMinisterio.length})`}
+              </Texto>
+              <CartaoDeVidro lista opaco>
+                <Lista>
+                  {doMinisterio.map((p) => linhaDaPessoa(p.vinculoId, p.nome, p.apoio))}
+                </Lista>
+              </CartaoDeVidro>
+            </View>
+          ) : null}
           {sugeridas.length > 0 ? (
             <View style={{ gap: ESPACO.e8 }}>
               <Texto variante="tituloItem" nivel={3} accessibilityRole="header">
@@ -593,7 +637,7 @@ export function FolhaDeConvocar({
           ) : null}
           <View style={{ gap: ESPACO.e8 }}>
             <Texto variante="tituloItem" nivel={3} accessibilityRole="header">
-              {`${sugeridas.length > 0 ? 'Outras pessoas' : 'Todas as pessoas'} (${outras.length})`}
+              {`${sugeridas.length > 0 || doMinisterio.length > 0 ? 'Outras pessoas' : 'Todas as pessoas'} (${outras.length})`}
             </Texto>
             {outras.length === 0 && !pessoas.isPending ? (
               <Texto variante="corpo" cor="textoSuave">

@@ -17,6 +17,9 @@ export const CHAVES = {
   eventos: (id: string) => ['c', id, 'eventos'] as const,
   eventosNoPeriodo: (id: string, de: string | null, ate: string | null) =>
     ['c', id, 'eventos', 'periodo', de, ate] as const,
+  /** A Agenda filtrada por um ministério (`?ministerio=`, ADR 0010), sob o prefixo dos eventos. */
+  eventosDoMinisterio: (id: string, de: string | null, ate: string | null, ministerio: string) =>
+    ['c', id, 'eventos', 'periodo', de, ate, 'ministerio', ministerio] as const,
   evento: (id: string, eventoId: string) => ['c', id, 'evento', eventoId] as const,
   locais: (id: string) => ['c', id, 'locais'] as const,
   modelos: (id: string) => ['c', id, 'modelos'] as const,
@@ -38,6 +41,12 @@ export const CHAVES = {
   interesses: (id: string) => ['c', id, 'interesses'] as const,
   meusInteresses: (id: string) => ['c', id, 'interesses', 'meus'] as const,
   quemQuerAjudar: (id: string) => ['c', id, 'interesses', 'todos'] as const,
+  /** Prefixo dos ministérios (ADR 0010): mexer num ministério recarrega a lista e o detalhe. */
+  ministerios: (id: string) => ['c', id, 'ministerios'] as const,
+  listaDeMinisterios: (id: string, arquivados: boolean) =>
+    ['c', id, 'ministerios', 'lista', arquivados ? 'arquivados' : 'ativos'] as const,
+  ministerio: (id: string, ministerioId: string) =>
+    ['c', id, 'ministerios', 'detalhe', ministerioId] as const,
   aoVivo: (id: string, eventoId: string) => ['c', id, 'ao-vivo', eventoId] as const,
   inscricoes: (id: string, eventoId: string) => ['c', id, 'inscricoes', eventoId] as const,
   minhaInscricao: (id: string, eventoId: string) => ['c', id, 'minha-inscricao', eventoId] as const,

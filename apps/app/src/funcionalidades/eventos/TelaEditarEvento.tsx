@@ -21,21 +21,13 @@ export function TelaEditarEvento() {
   const { comunidadeAtiva } = useSessao()
   const eventoId = parametro(useLocalSearchParams<{ eventoId: string }>().eventoId)
   const evento = useEvento(comunidadeAtiva?.id ?? null, eventoId)
-  const pode = usePode()
+  // A regra do encontro aberto: o líder do ministério edita só os encontros do ministério dele.
+  const pode = usePode(evento.data ?? null)
 
   if (!comunidadeAtiva || !eventoId) {
     return (
       <Tela pilha>
         <SemComunidade oQue="o encontro" />
-      </Tela>
-    )
-  }
-  if (!pode('evento', 'editar')) {
-    return (
-      <Tela pilha titulo="Editar encontro">
-        <Aviso tipo="info" titulo="Só a organização edita encontros">
-          Você pode ver o encontro, mas não alterar.
-        </Aviso>
       </Tela>
     )
   }
@@ -53,6 +45,15 @@ export function TelaEditarEvento() {
     return (
       <Tela pilha titulo="Editar encontro">
         <ErroDaTela erro={evento.error} aoTentarDeNovo={() => void evento.refetch()} />
+      </Tela>
+    )
+  }
+  if (!pode('evento', 'editar')) {
+    return (
+      <Tela pilha titulo="Editar encontro">
+        <Aviso tipo="info" titulo="Só a organização edita este encontro">
+          Você pode ver o encontro, mas não alterar.
+        </Aviso>
       </Tela>
     )
   }

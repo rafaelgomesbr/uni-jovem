@@ -21,6 +21,8 @@ import { confirmar } from '@/utilidades/confirmar'
 import { dataDoInstante, formatarDataLocal, formatarHora } from '@/utilidades/datas'
 
 import { useFusoDaComunidade } from '../comunidade/consultas'
+import { CampoDoMinisterio, useEscolhaDoMinisterio } from '../ministerios/CampoDoMinisterio'
+import { nomeDoMinisterioDoEncontro } from '../ministerios/textos'
 import {
   CamposDoEvento,
   focarPrimeiroErro,
@@ -111,7 +113,9 @@ export function EditarDadosDoEncontro({
   const chaveDoEvento = CHAVES.evento(comunidadeId, inicial.id)
   const caminho = `${naComunidade(comunidadeId)}/eventos/${inicial.id}`
   const trava = useTravaDeEnvio()
-  const sujo = JSON.stringify(rascunho) !== JSON.stringify(rascunhoDoEvento(base))
+  // ADR 0010: trocar o ministério do encontro (o líder só entre os dele, nunca para o Geral).
+  const escolha = useEscolhaDoMinisterio({ comunidadeId, atual: inicial.ministerio ?? null })
+  const sujo = JSON.stringify(rascunho) !== JSON.stringify(rascunhoDoEvento(base)) || escolha.mudou
   // O encontro recarregou (publicou, adiou, outra pessoa salvou) e nada foi digitado: parte da versão
   // nova, para o primeiro "Salvar" não dar conflito com uma versão que a pessoa nunca viu.
   // Ajuste de estado durante o render (sem efeito), só quando a versão de fora avançou.
@@ -154,6 +158,9 @@ export function EditarDadosDoEncontro({
     }) => {
       const localId = await garantirLocal(dados)
       const mudancas = mudancasDoEvento(versaoBase, dados, localId)
+      if (escolha.ministerioId !== (versaoBase.ministerio?.id ?? null) && escolha.mudou) {
+        mudancas.ministerioId = escolha.ministerioId
+      }
       if (Object.keys(mudancas).length === 0) return 'nada' as const
       await api.patch(caminho, { versao: versaoBase.versao, ...mudancas })
       return 'salvo' as const
@@ -322,6 +329,9 @@ export function EditarDadosDoEncontro({
         />
       ) : null}
 
+      {/* O ministério é de cada data: na repetição inteira ele não muda. */}
+      {!daSerie ? <CampoDoMinisterio escolha={escolha} /> : null}
+
       <CamposDoEvento
         comunidadeId={comunidadeId}
         rascunho={rascunho}
@@ -370,6 +380,8 @@ function valorLegivel(campo: string, e: DetalheDoEvento, fuso: string): string {
       return `${formatarHora(e.inicio, fuso)} de ${formatarDataLocal(dataDoInstante(e.inicio, fuso))}`
     case 'localId':
       return e.local?.nome ?? 'A definir'
+    case 'ministerioId':
+      return nomeDoMinisterioDoEncontro(e.ministerio)
     case 'duracaoMin':
       return `${e.duracaoMin} min`
     case 'capacidade':

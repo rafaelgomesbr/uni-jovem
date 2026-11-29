@@ -22,7 +22,7 @@ import { formatarHora } from '@/utilidades/datas'
 
 import { dataCurtaDoEncontro } from '../agenda/semanas'
 import { useMeuVinculo } from '../comunidade/consultas'
-import { usePode } from '../comunidade/permissoes'
+import { NoEncontro, usePode } from '../comunidade/permissoes'
 import { DetalheLocalDoEvento } from '../offline/DetalheLocalDoEvento'
 import { useEstaOnline, usePacoteDoEvento } from '../offline/ProvedorOffline'
 import { CartaoDoRepertorioNoEncontro } from '../repertorio/CartaoDoRepertorioNoEncontro'
@@ -89,10 +89,10 @@ export function DetalheDoEvento({
   avisadasAoPublicar,
   editarInicial,
 }: Props) {
-  const pode = usePode()
+  const evento = useEvento(comunidadeId, eventoId)
+  const pode = usePode(evento.data ?? null)
   // Baixar para usar sem internet é coisa de quem organiza ou conduz (D57).
   const baixa = pode('evento', 'editar') || pode('ao_vivo', 'conduzir')
-  const evento = useEvento(comunidadeId, eventoId)
   const online = useEstaOnline()
   const guardado = usePacoteDoEvento(eventoId).data ?? null
   const pausado = evento.isPending && evento.fetchStatus === 'paused'
@@ -105,19 +105,21 @@ export function DetalheDoEvento({
   // carregado segue montado e o formulário não perde o que foi digitado.
   if (edicaoSuja && evento.data) {
     return (
-      <Conteudo
-        evento={evento.data}
-        comunidadeId={comunidadeId}
-        aoSair={aoSair}
-        painel={painel}
-        abaInicial={abaInicial}
-        convocarInicial={convocarInicial}
-        avisadasAoPublicar={avisadasAoPublicar}
-        editarInicial={editarInicial}
-        edicaoSuja={edicaoSuja}
-        aoMudarSujo={setEdicaoSuja}
-        semRede={semRede}
-      />
+      <NoEncontro evento={evento.data}>
+        <Conteudo
+          evento={evento.data}
+          comunidadeId={comunidadeId}
+          aoSair={aoSair}
+          painel={painel}
+          abaInicial={abaInicial}
+          convocarInicial={convocarInicial}
+          avisadasAoPublicar={avisadasAoPublicar}
+          editarInicial={editarInicial}
+          edicaoSuja={edicaoSuja}
+          aoMudarSujo={setEdicaoSuja}
+          semRede={semRede}
+        />
+      </NoEncontro>
     )
   }
   // Sem conexão e com o encontro preparado: a cópia deste aparelho, com o que está pendente.
@@ -165,20 +167,24 @@ export function DetalheDoEvento({
       </Moldura>
     )
   }
+  // Dentro do encontro, a matriz já sabe de qual ministério ele é: o líder do ministério vê os
+  // controles de organizar só aqui (ADR 0010), em todas as abas e folhas.
   return (
-    <Conteudo
-      evento={evento.data}
-      comunidadeId={comunidadeId}
-      aoSair={aoSair}
-      painel={painel}
-      abaInicial={abaInicial}
-      convocarInicial={convocarInicial}
-      avisadasAoPublicar={avisadasAoPublicar}
-      editarInicial={editarInicial}
-      edicaoSuja={edicaoSuja}
-      aoMudarSujo={setEdicaoSuja}
-      semRede={false}
-    />
+    <NoEncontro evento={evento.data}>
+      <Conteudo
+        evento={evento.data}
+        comunidadeId={comunidadeId}
+        aoSair={aoSair}
+        painel={painel}
+        abaInicial={abaInicial}
+        convocarInicial={convocarInicial}
+        avisadasAoPublicar={avisadasAoPublicar}
+        editarInicial={editarInicial}
+        edicaoSuja={edicaoSuja}
+        aoMudarSujo={setEdicaoSuja}
+        semRede={false}
+      />
+    </NoEncontro>
   )
 }
 

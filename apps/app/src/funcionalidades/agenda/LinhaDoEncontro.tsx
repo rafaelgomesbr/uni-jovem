@@ -12,6 +12,7 @@ import { useTema } from '@/ui/tema'
 import { falarQuando, formatarHora } from '@/utilidades/datas'
 
 import { estadoEfetivo, type RespostaOtimista } from '../escalas/respostasOtimistas'
+import { EtiquetaDoMinisterio, falaDoMinisterio } from '../ministerios/EtiquetaDoMinisterio'
 import { NOME_DO_STATUS } from '../eventos/nomes'
 import { AvisoDeHorario } from './AvisoDeHorario'
 import { nomeDaParte, textoDaSuaParte, type ParteDaPessoa } from './semanas'
@@ -76,6 +77,7 @@ export function LinhaDoEncontro({
         extra={
           <View style={{ gap: ESPACO.e8, alignItems: 'flex-start' }}>
             <Chip situacao="aguardando" texto="Aguardando sua resposta" />
+            <EtiquetaDoMinisterio ministerio={evento.ministerio} />
             <Texto variante="apoio">{`Você: ${nomeDaParte(pendente)}`}</Texto>
             {aviso ? <AvisoDeHorario texto={aviso} /> : null}
           </View>
@@ -143,6 +145,7 @@ function LinhaSimples({
     evento.titulo,
     falarQuando(evento.inicio, evento.fuso),
     evento.localNome ? `local: ${evento.localNome}` : null,
+    falaDoMinisterio(evento.ministerio),
     voce ?? (inscrito ? 'Você está inscrito' : null),
     evento.status === 'publicado' ? null : NOME_DO_STATUS[evento.status],
     aviso,
@@ -175,7 +178,7 @@ function LinhaSimples({
         <View style={{ flex: 1, gap: ESPACO.e4 }}>
           <Texto variante="tituloItem">{evento.titulo}</Texto>
           {evento.localNome ? <Texto variante="apoio">{evento.localNome}</Texto> : null}
-          {voce || inscrito || situacao ? (
+          {voce || inscrito || situacao || evento.ministerio ? (
             <View
               style={{
                 flexDirection: 'row',
@@ -193,6 +196,7 @@ function LinhaSimples({
               {confirmada ? <Chip situacao="aceitou" /> : null}
               {!voce && inscrito ? <Chip situacao="aceitou" texto="Inscrição feita" /> : null}
               {situacao}
+              <EtiquetaDoMinisterio ministerio={evento.ministerio} />
             </View>
           ) : null}
           {aviso ? <AvisoDeHorario texto={aviso} /> : null}

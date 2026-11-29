@@ -366,10 +366,15 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
       }),
       pedido.query,
     )
-    return tx(api, pedido, async (c) => ({
-      eventos: (
-        await c.query(
-          `select e.id, e.titulo, e.categoria, e.inicio, e.duracao_min as "duracaoMin", e.fuso,
+    return tx(api, pedido, async (c) => {
+      // Filtro com o ministério de outra comunidade: 404, como um id trocado no caminho (CLAUDE.md, 8).
+      if (q.ministerio && q.ministerio !== 'geral') {
+        await exigirMinisterioDaComunidade(c, pedido.comunidade!.id, q.ministerio)
+      }
+      return {
+        eventos: (
+          await c.query(
+            `select e.id, e.titulo, e.categoria, e.inicio, e.duracao_min as "duracaoMin", e.fuso,
                   e.status, e.visibilidade, e.serie_id as "serieId", e.versao,
                   l.nome as "localNome", l.tipo as "localTipo",
                   (select count(*)::int from uj.etapas t where t.evento_id = e.id) as "quantidadeDeEtapas",
@@ -383,10 +388,11 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
                    or ($5 = 'geral' and e.ministerio_id is null)
                    or e.ministerio_id::text = $5)
             order by e.inicio limit $4`,
-          [pedido.comunidade!.id, q.de ?? null, q.ate ?? null, q.limite, q.ministerio ?? null],
-        )
-      ).rows,
-    }))
+            [pedido.comunidade!.id, q.de ?? null, q.ate ?? null, q.limite, q.ministerio ?? null],
+          )
+        ).rows,
+      }
+    })
   })
 
   // ---------------------------------------------------------------- limpar os próximos encontros (D77)

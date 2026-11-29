@@ -1,0 +1,127 @@
+import { NOME_DO_ENCONTRO_GERAL, type FuncaoNoMinisterio } from '@uj/dominio'
+
+import type { MinisterioDoEncontro } from '@/servicos/contratoDosMinisterios'
+import type { TomDoChip } from '@/ui/Chip'
+import type { NomeDoIcone } from '@/ui/Icone'
+
+/**
+ * Ministérios (ADR 0010): as regras de tela, sem React, para testar à parte. As palavras são as
+ * da igreja: "Ministério", "Líder do ministério", "Geral (toda a igreja)", "Pessoas do ministério".
+ */
+
+/** O valor da opção "Geral (toda a igreja)" nas listas de escolha (o encontro sem ministério). */
+export const GERAL = 'geral'
+
+/** "Ninguém ainda", "1 pessoa", "5 pessoas". */
+export function textoDasPessoas(n: number): string {
+  if (n === 0) return 'Ninguém ainda'
+  return n === 1 ? '1 pessoa' : `${n} pessoas`
+}
+
+/** "Juntos" em português: "Ana", "Ana e Beto", "Ana, Beto e Caio". */
+export function nomesEmFrase(nomes: readonly string[]): string {
+  if (nomes.length <= 1) return nomes[0] ?? ''
+  return `${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}`
+}
+
+/** "Líder: Júlia Ramos", "Líderes: Júlia Ramos e Paulo Lima", "Sem líder ainda". */
+export function textoDosLideres(lideres: readonly { nome: string }[]): string {
+  if (lideres.length === 0) return 'Sem líder ainda'
+  const nomes = nomesEmFrase(lideres.map((l) => l.nome))
+  return lideres.length === 1 ? `Líder: ${nomes}` : `Líderes: ${nomes}`
+}
+
+/** O selo de quem está no ministério: texto, tom e ícone (a cor nunca é o único sinal). */
+export function seloDaMinhaFuncao(
+  funcao: FuncaoNoMinisterio | null,
+): { texto: string; tom: TomDoChip; icone: NomeDoIcone } | null {
+  if (funcao === 'lider') return { texto: 'Você lidera', tom: 'quente', icone: 'missao' }
+  if (funcao === 'membro') return { texto: 'Você participa', tom: 'sucesso', icone: 'check' }
+  return null
+}
+
+/** O nome que a etiqueta do encontro mostra: o do ministério ou "Geral (toda a igreja)". */
+export function nomeDoMinisterioDoEncontro(ministerio: MinisterioDoEncontro | null | undefined) {
+  return ministerio?.nome ?? NOME_DO_ENCONTRO_GERAL
+}
+
+export interface OpcaoDeMinisterio {
+  valor: string
+  rotulo: string
+  descricao?: string
+}
+
+/**
+ * "De qual ministério?" no Novo encontro, no Igual ao último e nos Dados do encontro (ADR 0010).
+ * A organização escolhe entre "Geral (toda a igreja)" e todos os ministérios, e começa no Geral. Quem
+ * só lidera escolhe entre os ministérios dele (nunca o Geral); liderando um só, ele já vem marcado.
+ * `mostrar` é falso quando não há o que escolher (a igreja ainda não tem ministérios).
+ */
+export function escolhaDoMinisterio({
+  organiza,
+  ministerios,
+  lidero,
+  atual,
+}: {
+  organiza: boolean
+  ministerios: readonly { id: string; nome: string }[]
+  lidero: readonly string[]
+  /** O ministério que o encontro já tem (editar, cópia); `null` é Geral; `undefined`, encontro novo. */
+  atual?: { id: string; nome: string } | null
+}): { mostrar: boolean; opcoes: OpcaoDeMinisterio[]; padrao: string | null } {
+  const meus = organiza ? ministerios : ministerios.filter((m) => lidero.includes(m.id))
+  const opcoes: OpcaoDeMinisterio[] = [
+    ...(organiza
+      ? [{ valor: GERAL, rotulo: NOME_DO_ENCONTRO_GERAL, descricao: 'Só a organização cuida dele' }]
+      : []),
+    ...meus.map((m) => ({ valor: m.id, rotulo: m.nome })),
+  ]
+  // O encontro que já é de um ministério que saiu da lista (arquivado) continua mostrando o dele.
+  if (atual && !opcoes.some((o) => o.valor === atual.id)) {
+    opcoes.push({ valor: atual.id, rotulo: atual.nome, descricao: 'Ministério arquivado' })
+  }
+  const padrao =
+    atual !== undefined
+      ? (atual?.id ?? (organiza ? GERAL : null))
+      : organiza
+        ? GERAL
+        : meus.length === 1
+          ? meus[0]!.id
+          : null
+  return {
+    mostrar: organiza ? ministerios.length > 0 || !!atual : opcoes.length > 0,
+    opcoes,
+    padrao,
+  }
+}
+
+/** O `ministerioId` do corpo a partir da escolha da tela (`GERAL` vira `null`). */
+export function ministerioIdDaEscolha(valor: string | null): string | null {
+  return !valor || valor === GERAL ? null : valor
+}
+
+/** Filtro da Agenda (ADR 0010): todos, os ministérios em que a pessoa está, ou um ministério. */
+export type FiltroDeMinisterio = 'todos' | 'meus' | `ministerio:${string}`
+
+export function filtrarPorMinisterio<E extends { ministerio?: { id: string } | null }>(
+  eventos: readonly E[],
+  filtro: FiltroDeMinisterio,
+  meus: readonly string[],
+): E[] {
+  if (filtro === 'todos') return [...eventos]
+  if (filtro === 'meus') {
+    return eventos.filter((e) => !!e.ministerio && meus.includes(e.ministerio.id))
+  }
+  const id = filtro.slice('ministerio:'.length)
+  return eventos.filter((e) => e.ministerio?.id === id)
+}
+
+/** "Acrescentando Bruno ao ministério Música." e as outras frases da contagem do Desfazer. */
+export const frasesDoMinisterio = {
+  acrescentando: (pessoa: string, ministerio: string) =>
+    `Acrescentando ${pessoa} ao ministério ${ministerio}. ${pessoa} recebe um aviso.`,
+  tirando: (pessoa: string, ministerio: string) => `Tirando ${pessoa} do ministério ${ministerio}.`,
+  nomeando: (pessoa: string, ministerio: string) =>
+    `${pessoa} vai ser líder do ministério ${ministerio}. ${pessoa} recebe um aviso.`,
+  tirandoLider: (pessoa: string) => `${pessoa} deixa de ser líder e continua no ministério.`,
+}

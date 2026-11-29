@@ -13,7 +13,7 @@ import { Tela } from '@/ui/Tela'
 import { Texto } from '@/ui/Texto'
 import { parametro } from '@/utilidades/parametros'
 
-import { usePode } from '../comunidade/permissoes'
+import { NoEncontro, usePode } from '../comunidade/permissoes'
 import { SemComunidade } from '../navegacao/SemComunidade'
 import { useEvento } from './consultas'
 import { AVISO_DE_RASCUNHO, FolhaDeConvocar, useTirarDaConvocacao } from './Convocacao'
@@ -67,7 +67,9 @@ export function TelaEtapa() {
   }
   return (
     <Tela pilha titulo="Para o encontro inteiro" descricao={`Equipe de ${evento.data.titulo}`}>
-      <Equipe evento={evento.data} comunidadeId={comunidadeAtiva.id} />
+      <NoEncontro evento={evento.data}>
+        <Equipe evento={evento.data} comunidadeId={comunidadeAtiva.id} />
+      </NoEncontro>
     </Tela>
   )
 }

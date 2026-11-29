@@ -199,6 +199,10 @@ function ConteudoDoInicio({
 }) {
   const momento = dados.momento as MomentoDoInicio
   const evento = momento.evento
+  // O cartão não traz o ministério; a lista dos próximos traz (ADR 0010).
+  const ministerio = evento
+    ? (dados.proximosEventos.find((e) => e.id === evento.id)?.ministerio ?? null)
+    : null
   const fusoDaComunidade = useFusoDaComunidade()
   const fuso = evento?.fuso ?? fusoDaComunidade
   const dia = momentoDoDia(momento)
@@ -300,6 +304,7 @@ function ConteudoDoInicio({
       {...(poseDoEncanto ? { poseDoEncanto } : {})}
       aoEncanto={aoEncanto}
       rodape={faixaAoLado}
+      ministerio={ministerio}
     />
   ) : evento ? (
     <CartaoDoMembro
@@ -313,6 +318,7 @@ function ConteudoDoInicio({
       aoAceitar={aceitar}
       aoRecusar={recusar}
       rodape={faixaAoLado}
+      ministerio={ministerio}
     />
   ) : (
     <VazioDoMembro

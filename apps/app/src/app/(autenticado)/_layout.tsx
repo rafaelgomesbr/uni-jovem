@@ -128,6 +128,14 @@ export default function LayoutAutenticado() {
         <Stack.Screen name="avisos/[avisoId]" options={{ title: 'Aviso' }} />
         <Stack.Screen name="relatorios/index" options={{ title: 'Relatórios' }} />
         <Stack.Screen name="relatorios/exportacoes" options={{ title: 'Exportar CSV' }} />
+        {/* ADR 0010: os ministérios da igreja, a página de cada um e o formulário curto. */}
+        <Stack.Screen name="ministerios/index" options={{ title: 'Ministérios' }} />
+        <Stack.Screen name="ministerios/novo" options={{ title: 'Novo ministério' }} />
+        <Stack.Screen name="ministerios/[ministerioId]/index" options={{ title: 'Ministério' }} />
+        <Stack.Screen
+          name="ministerios/[ministerioId]/editar"
+          options={{ title: 'Editar ministério' }}
+        />
         <Stack.Screen name="locais/index" options={{ title: 'Locais' }} />
         <Stack.Screen name="locais/[localId]" options={{ title: 'Local' }} />
         <Stack.Screen name="modelos" options={{ title: 'Modelos' }} />

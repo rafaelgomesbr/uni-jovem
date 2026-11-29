@@ -19,6 +19,7 @@ import { Secao } from '@/ui/Secao'
 import { Segmentos } from '@/ui/Segmentos'
 import { Texto } from '@/ui/Texto'
 
+import { useOrganizaAComunidade } from '../comunidade/permissoes'
 import { useLocais } from './consultas'
 import {
   LOCAL_NOVO,
@@ -505,6 +506,8 @@ function ListaDeLocais({
 }) {
   const locais = useLocais(comunidadeId)
   const [cadastrando, setCadastrando] = useState(false)
+  // Local novo vale para a igreja inteira: só a organização cadastra (o líder do ministério escolhe).
+  const cadastra = useOrganizaAComunidade()
 
   if (locais.isPending) {
     return (
@@ -538,14 +541,16 @@ function ListaDeLocais({
         aoMudar={(v) => mudar('local', v === '' ? null : v)}
         opcoes={opcoes}
       />
-      <Botao
-        titulo="Cadastrar outro local"
-        icone="adicionar"
-        variante="terciario"
-        alinhado
-        dica="Abre uma folha com nome, tipo e endereço."
-        aoPressionar={() => setCadastrando(true)}
-      />
+      {cadastra ? (
+        <Botao
+          titulo="Cadastrar outro local"
+          icone="adicionar"
+          variante="terciario"
+          alinhado
+          dica="Abre uma folha com nome, tipo e endereço."
+          aoPressionar={() => setCadastrando(true)}
+        />
+      ) : null}
     </>
   )
 

@@ -4,6 +4,8 @@
  */
 import type { Papel } from '@uj/dominio'
 
+import type { MinisterioDaPessoa } from './contratoDosMinisterios'
+
 export type Plataforma = 'ios' | 'android' | 'web'
 
 export interface SessaoAberta {
@@ -60,6 +62,8 @@ export interface ComunidadeDoVinculo {
   logoVersao?: string | null
   /** Admin que ainda não aceitou o Termo do Administrador (TC-16), ou versão nova dele. */
   precisaAceitarTermoDoAdmin?: boolean
+  /** ADR 0010: os ministérios ativos em que a pessoa está (líder ou membro). */
+  ministerios?: MinisterioDaPessoa[]
 }
 
 export interface RespostaEu {
@@ -85,6 +89,9 @@ export interface DetalheDaComunidade extends DetalheDaComunidadeAberta {
   retencaoInscricoesDias: number
   versao: number
   meuPapel: Papel
+  /** ADR 0010: onde a pessoa participa e o que lidera (ausentes em API anterior à 0034). */
+  meusMinisterios?: MinisterioDaPessoa[]
+  ministeriosQueLidero?: string[]
 }
 
 export interface Membro {
@@ -102,6 +109,8 @@ export interface Membro {
   /** Foto de perfil (D33), servida só a quem é da mesma comunidade. */
   temFoto?: boolean
   fotoVersao?: string | null
+  /** ADR 0010: os ministérios ativos da pessoa (para a convocação mostrar quem é do ministério). */
+  ministerios?: MinisterioDaPessoa[]
 }
 
 export type SituacaoDoConvite =

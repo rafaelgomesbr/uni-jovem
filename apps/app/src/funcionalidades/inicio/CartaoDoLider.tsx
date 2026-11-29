@@ -15,6 +15,7 @@ import { mostrarToast } from '@/ui/Toast'
 import { formatarHora } from '@/utilidades/datas'
 
 import { naComunidade, useInvalidarEventos } from '../eventos/consultas'
+import { falaDoMinisterio } from '../ministerios/EtiquetaDoMinisterio'
 import type { TipoDeEncanto } from './encantos'
 import {
   acoesDoLider,
@@ -58,6 +59,8 @@ interface Props {
   /** Pede um momento de encanto (a regra "uma vez por conta" mora em quem recebe). */
   aoEncanto: (tipo: TipoDeEncanto, texto: string) => void
   rodape?: ReactNode
+  /** ADR 0010: o ministério do encontro (a etiqueta no alto do cartão). */
+  ministerio?: { id: string; nome: string } | null
 }
 
 /** "Faltam: Bruno e Camila", "Falta responder: Bruno". */
@@ -92,6 +95,7 @@ export function CartaoDoLider({
   poseDoEncanto,
   aoEncanto,
   rodape,
+  ministerio = null,
 }: Props) {
   const evento = momento.evento
   const lider = momento.lider
@@ -437,7 +441,7 @@ export function CartaoDoLider({
       {...(poseDoEncanto ? { pose: poseDoEncanto } : {})}
       etiqueta={etiqueta}
       aoVivo={dia === 'agora'}
-      chip={<ChipsDoTopo posicao={posicao} versaoSalva={versaoSalva} />}
+      chip={<ChipsDoTopo posicao={posicao} versaoSalva={versaoSalva} ministerio={ministerio} />}
       titulo={titulo}
       tituloComoFrase={tituloComoFrase}
       meta={meta}
@@ -457,7 +461,13 @@ export function CartaoDoLider({
               ...(semChamada ? { semChamada: true } : {}),
             }
         : {})}
-      rotuloAcessivel={[etiqueta, posicao ? textoDaPosicao(posicao) : null, titulo, meta]
+      rotuloAcessivel={[
+        etiqueta,
+        posicao ? textoDaPosicao(posicao) : null,
+        titulo,
+        falaDoMinisterio(ministerio),
+        meta,
+      ]
         .filter(Boolean)
         .join('. ')}
       acoes={

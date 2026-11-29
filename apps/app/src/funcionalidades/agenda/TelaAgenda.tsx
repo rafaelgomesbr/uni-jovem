@@ -30,11 +30,13 @@ import {
 import { parametro } from '@/utilidades/parametros'
 
 import { useFusoDaComunidade } from '../comunidade/consultas'
-import { usePode } from '../comunidade/permissoes'
+import { usePode, usePodeEmAlgumMinisterio } from '../comunidade/permissoes'
 import { useResponderComDesfazer, useMinhasEscalas } from '../escalas/consultas'
 import { useRespostasOtimistas } from '../escalas/respostasOtimistas'
 import { useEventosNoPeriodo } from '../eventos/consultas'
 import { FolhaNovaProgramacao } from '../eventos/FolhaNovaProgramacao'
+import { useMinisterios } from '../ministerios/consultas'
+import { filtrarPorMinisterio, type FiltroDeMinisterio } from '../ministerios/textos'
 import { SemComunidade } from '../navegacao/SemComunidade'
 import { TelaDoApp } from '../navegacao/TelaDoApp'
 import { useEstaOnline } from '../offline/ProvedorOffline'
@@ -67,14 +69,22 @@ export function TelaAgenda() {
  * dia por horário, com a parte de cada um na linha e a resposta ali mesmo; dois encontros que se
  * encostam ganham "Ao mesmo tempo que ..."; o filtro "Todos / Só o que é meu" (o que sobrou
  * da aba Escalas); "Pedem ajuda" no alto; o Calendário numa folha, com "Dias em que posso
- * ajudar"; e "Novo encontro" para quem cria. Links de fora: `?filtro=meu`, `?vista=calendario`,
- * `?vista=disponibilidade` e `?dia=AAAA-MM-DD`.
+ * ajudar"; e "Novo encontro" para quem cria (a organização e quem lidera um ministério, ADR 0010).
+ * Com ministérios na igreja, o filtro "Todos os ministérios / Meus ministérios / um ministério": o
+ * padrão mostra tudo, nada se esconde sem a pessoa pedir. Links de fora: `?filtro=meu`,
+ * `?vista=calendario`, `?vista=disponibilidade` e `?dia=AAAA-MM-DD`.
  */
 function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
-  const pode = usePode()
+  const podeEmAlgum = usePodeEmAlgumMinisterio()
   const fuso = useFusoDaComunidade()
   const online = useEstaOnline()
-  const podeCriar = pode('evento', 'criar')
+  const podeCriar = podeEmAlgum('evento', 'criar')
+  const ministerios = useMinisterios(comunidadeId)
+  const [filtroDoMinisterio, setFiltroDoMinisterio] = useState<FiltroDeMinisterio>('todos')
+  // Um ministério só: a API filtra (`?ministerio=`). "Meus ministérios" filtra aqui.
+  const doMinisterio = filtroDoMinisterio.startsWith('ministerio:')
+    ? filtroDoMinisterio.slice('ministerio:'.length)
+    : null
   const params = useLocalSearchParams<{ filtro?: string; vista?: string; dia?: string }>()
 
   // A aba fica montada: um link novo troca o que já está aberto (o padrão "ultima pedida").
@@ -119,17 +129,24 @@ function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
 
   const hoje = hojeNoFuso(fuso)
   const inicioDeHoje = instanteDeDataEHora(hoje, '00:00', fuso)
-  const proximos = useEventosNoPeriodo(comunidadeId, inicioDeHoje, null)
+  const proximos = useEventosNoPeriodo(comunidadeId, inicioDeHoje, null, doMinisterio)
   const doDia = useEventosNoPeriodo(
     dia ? comunidadeId : null,
     dia ? instanteDeDataEHora(dia, '00:00', fuso) : null,
     dia ? instanteDeDataEHora(somarDias(dia, 1), '00:00', fuso) : null,
+    doMinisterio,
   )
   const passados = useEventosNoPeriodo(
     verPassados ? comunidadeId : null,
     instanteDeDataEHora(somarDias(hoje, -DIAS_DO_PASSADO), '00:00', fuso),
     inicioDeHoje,
+    doMinisterio,
   )
+  const listaDeMinisterios = ministerios.data?.ministerios ?? []
+  const euParticipo = ministerios.data?.euParticipo ?? []
+  const porMinisterio = (eventos: readonly ResumoDoEvento[]) =>
+    filtrarPorMinisterio(eventos, filtroDoMinisterio, euParticipo)
+  const passadosVisiveis = porMinisterio(passados.data ?? [])
   const escalas = useMinhasEscalas(comunidadeId)
   const inscricoes = useMinhasInscricoesDaAgenda(comunidadeId)
   const otimistas = useRespostasOtimistas()
@@ -144,7 +161,9 @@ function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
     (partesPorEncontro.get(e.id)?.length ?? 0) > 0 || inscritos.has(e.id)
 
   const base = dia ? doDia : proximos
-  const todos = (base.data ?? []).filter((e) => e.status !== 'encerrado' || dia !== null)
+  const todos = porMinisterio(base.data ?? []).filter(
+    (e) => e.status !== 'encerrado' || dia !== null,
+  )
   const doFiltro = filtro === 'meu' ? todos.filter(minha) : todos
   const rascunhos = podeCriar
     ? (proximos.data ?? []).filter((e) => e.status === 'rascunho').length
@@ -257,6 +276,28 @@ function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
               />
             ) : null}
           </View>
+          {listaDeMinisterios.length > 0 ? (
+            // Quebram em linhas em vez de rolar de lado: nenhum ministério fica escondido à direita.
+            <PilulasDeFiltro<FiltroDeMinisterio>
+              rotulo="Filtrar por ministério"
+              quebrar
+              pilulas={[
+                { valor: 'todos', rotulo: 'Todos os ministérios' },
+                ...(euParticipo.length > 0
+                  ? [{ valor: 'meus' as const, rotulo: 'Meus ministérios' }]
+                  : []),
+                ...listaDeMinisterios.map((m) => ({
+                  valor: `ministerio:${m.id}` as const,
+                  rotulo: m.nome,
+                  rotuloAcessivel: `Ministério ${m.nome}`,
+                })),
+              ]}
+              selecionadas={[filtroDoMinisterio]}
+              aoMudar={(v) => {
+                if (v[0]) setFiltroDoMinisterio(v[0])
+              }}
+            />
+          ) : null}
         </View>
       </EntradaEmCascata>
 
@@ -301,6 +342,14 @@ function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
           {visiveis.length === 0 ? (
             <Vazio
               filtro={filtro}
+              ministerio={
+                filtroDoMinisterio === 'todos'
+                  ? null
+                  : filtroDoMinisterio === 'meus'
+                    ? 'meus'
+                    : (listaDeMinisterios.find((m) => m.id === doMinisterio)?.nome ?? '')
+              }
+              aoVerTodosOsMinisterios={() => setFiltroDoMinisterio('todos')}
               dia={dia}
               podeCriar={podeCriar}
               aoMarcar={() => setNovoAberto(true)}
@@ -346,14 +395,14 @@ function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
                 titulo="Não deu para carregar os encontros passados"
                 aoTentarDeNovo={() => void passados.refetch()}
               />
-            ) : (passados.data ?? []).length === 0 ? (
+            ) : passadosVisiveis.length === 0 ? (
               <Texto variante="corpo" cor="textoSuave">
                 Nenhum encontro nos últimos meses.
               </Texto>
             ) : (
               <Secao titulo="Encontros passados">
                 <View style={{ gap: ESPACO.e16 }}>
-                  {agruparEncontrosPorDia(passados.data ?? [], true).map((g) => (
+                  {agruparEncontrosPorDia(passadosVisiveis, true).map((g) => (
                     <DiaDaAgenda key={g.dia} grupo={g} hoje={hoje} linha={linha} />
                   ))}
                 </View>
@@ -384,12 +433,7 @@ function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
           setFiltro('todos')
         }}
       />
-      <MenuDaLinha
-        evento={menuDe}
-        organiza={podeCriar}
-        podeCancelar={pode('evento', 'cancelar_ou_adiar')}
-        aoFechar={() => setMenuDe(null)}
-      />
+      <MenuDaLinha evento={menuDe} aoFechar={() => setMenuDe(null)} />
     </TelaDoApp>
   )
 }
@@ -421,6 +465,8 @@ function DiaDaAgenda({
 /** Os vazios da Agenda, com os textos do documento (seção 3.3) e uma ação sempre que a pessoa pode agir. */
 function Vazio({
   filtro,
+  ministerio,
+  aoVerTodosOsMinisterios,
   dia,
   podeCriar,
   aoMarcar,
@@ -428,6 +474,9 @@ function Vazio({
   aoVerTodos,
 }: {
   filtro: FiltroDaAgenda
+  /** O filtro de ministério ligado: `meus` ou o nome de um; `null` com "Todos os ministérios". */
+  ministerio: string | null
+  aoVerTodosOsMinisterios: () => void
   dia: DataLocal | null
   podeCriar: boolean
   aoMarcar: () => void
@@ -439,6 +488,23 @@ function Vazio({
       <Sol pose="escondido" lado={96} />
     </View>
   )
+  if (ministerio !== null && !dia) {
+    return (
+      <View style={{ gap: ESPACO.e12 }}>
+        {sol}
+        <EstadoVazio
+          icone="agenda"
+          titulo={
+            ministerio === 'meus'
+              ? 'Nenhum encontro dos seus ministérios.'
+              : `Nenhum encontro do ministério ${ministerio}.`
+          }
+          descricao="Os outros encontros da igreja continuam na agenda."
+          acao={{ titulo: 'Ver todos os encontros', aoPressionar: aoVerTodosOsMinisterios }}
+        />
+      </View>
+    )
+  }
   if (dia) {
     return (
       <View style={{ gap: ESPACO.e12 }}>
@@ -498,15 +564,15 @@ function Vazio({
  */
 function MenuDaLinha({
   evento,
-  organiza,
-  podeCancelar,
   aoFechar,
 }: {
   evento: ResumoDoEvento | null
-  organiza: boolean
-  podeCancelar: boolean
   aoFechar: () => void
 }) {
+  // Cada encontro com a sua regra: o líder do ministério copia e cancela só os do ministério dele.
+  const pode = usePode(evento ? { ministerio: evento.ministerio ?? null } : null)
+  const organiza = evento !== null && pode('evento', 'criar')
+  const podeCancelar = evento !== null && pode('evento', 'cancelar_ou_adiar')
   async function compartilhar(e: ResumoDoEvento) {
     const dia = dataCurtaDoEncontro(e.inicio, e.fuso)
     await compartilharTexto(
