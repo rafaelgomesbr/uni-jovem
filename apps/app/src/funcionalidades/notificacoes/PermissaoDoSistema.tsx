@@ -17,7 +17,7 @@ import { pedirPermissaoEmContexto, usePermissaoDoSistema } from './permissao'
 export const EXPLICACAO_DAS_NOTIFICACOES = [
   'Avisamos quando você for convocado, quando um encontro mudar ou for cancelado, quando pedirem ajuda e quando sair um aviso da sua comunidade. Com o versículo do dia ligado, ele chega no horário que você escolher.',
   'Na tela bloqueada, assuntos pessoais aparecem com texto genérico. Pedidos de oração nunca viram notificação.',
-  'Você escolhe os tipos e as comunidades em Perfil, Notificações, Quando o app me avisa.',
+  'Você escolhe os tipos e as comunidades em Perfil, Ajustes de notificação.',
 ]
 
 /**

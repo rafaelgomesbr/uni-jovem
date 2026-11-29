@@ -139,6 +139,10 @@ const CASOS: Record<string, Record<string, unknown> | undefined> = {
   'POST /api/v1/c/:comunidadeId/substituicoes/:substituicaoId/cancelar': undefined,
   'GET /api/v1/c/:comunidadeId/disponibilidade': undefined,
   'PUT /api/v1/c/:comunidadeId/disponibilidade/:data': { disponivel: true },
+  // D85: "Tenho interesse"
+  'GET /api/v1/c/:comunidadeId/interesses': undefined,
+  'GET /api/v1/c/:comunidadeId/interesses/meus': undefined,
+  'PUT /api/v1/c/:comunidadeId/interesses/meus': { areas: ['cozinha'], observacao: 'Invasão' },
   // F10
   'GET /api/v1/c/:comunidadeId/inicio': undefined,
   // D59: visão geral do Início (a minha e a da comunidade).
@@ -339,6 +343,12 @@ beforeAll(async () => {
     [comB, hmacDeToken(gerarToken(), config.CONVITE_SEGREDO), adminB.id],
   )
   idsDeB['conviteId'] = rows[0]!.id
+  // D85: B tem um interesse marcado; A não lê, não troca e não apaga.
+  await b.su.query(
+    `insert into uj.interesses (comunidade_id, vinculo_id, areas, observacao)
+     values ($1, $2, '{musica_tocar}', 'Toco teclado')`,
+    [comB, idsDeB['vinculoId']],
+  )
 
   // Um exemplar de cada recurso de evento em B (inserido pelo dono do banco).
   const um = async (sql: string, params: unknown[]) =>
@@ -548,6 +558,7 @@ async function estadoDeB() {
             (select json_agg(row(estado, assumida_por) order by id) from uj.substituicoes where comunidade_id = $1) as sb,
             (select json_agg(row(estado, vinculo_id) order by id) from uj.atribuicoes where comunidade_id = $1) as at,
             (select count(*) from uj.disponibilidades where comunidade_id = $1) as d,
+            (select json_agg(row(areas, observacao) order by id) from uj.interesses where comunidade_id = $1) as it,
             (select json_agg(row(estado) order by id) from uj.inscricoes where comunidade_id = $1) as i,
             (select count(*) from uj.presencas where comunidade_id = $1) as p,
             (select json_agg(row(texto_cifrado, visibilidade, respondido_em, versao) order by id) from uj.pedidos_oracao where comunidade_id = $1) as po,

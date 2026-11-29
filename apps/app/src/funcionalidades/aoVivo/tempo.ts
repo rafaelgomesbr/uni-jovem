@@ -74,11 +74,24 @@ export function calcularTempo(r: RetratoAoVivo, agoraMs: number): TempoDaEtapa {
   }
 }
 
+/** "45 min", "1 h 20 min", "2 dias" (acima de um dia, só os dias: o detalhe não ajuda). */
+export function duracaoLegivel(min: number): string {
+  const m = Math.abs(Math.round(min))
+  if (m < 60) return `${m} min`
+  if (m < 24 * 60) {
+    const h = Math.floor(m / 60)
+    const resto = m % 60
+    return resto ? `${h} h ${resto} min` : `${h} h`
+  }
+  const dias = Math.round(m / (24 * 60))
+  return dias === 1 ? '1 dia' : `${dias} dias`
+}
+
 export function descreverAtraso(min: number | null): string {
   if (min === null) return 'Sem andamento ainda'
   if (min === 0) return 'No horário'
-  if (min > 0) return `${min} min de atraso`
-  return `${-min} min adiantado`
+  if (min > 0) return `${duracaoLegivel(min)} de atraso`
+  return `${duracaoLegivel(min)} adiantado`
 }
 
 export const NOME_DA_SITUACAO: Readonly<Record<SituacaoAoVivo, string>> = {

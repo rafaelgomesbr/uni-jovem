@@ -214,6 +214,26 @@ export interface TarefaDoInicio {
   eventoTitulo: string
 }
 
+/** Quem faz o quê num encontro da semana (D85). `eu` marca a parte da própria pessoa. */
+export interface PessoaDaEscalaDaSemana {
+  nome: string
+  funcao: string
+  estado: EstadoDaAtribuicao
+  etapaTitulo: string | null
+  eu: boolean
+}
+
+/** Encontro dos próximos 7 dias, com a escala (recusas não vêm). */
+export interface EncontroDaSemana {
+  id: string
+  titulo: string
+  inicio: string
+  duracaoMin: number
+  status: StatusDoEvento
+  localNome: string | null
+  escala: PessoaDaEscalaDaSemana[]
+}
+
 export interface RespostaDoInicio {
   proximosEventos: EventoDoInicio[]
   minhasEscalas: EscalaDoInicio[]
@@ -221,6 +241,8 @@ export interface RespostaDoInicio {
   substituicoesAbertas: number
   /** Avisos publicados, fixados primeiro. Opcional: API antiga não manda. */
   avisos?: AvisoDoInicio[]
+  /** "Sua semana" (D85). Opcional: API antiga não manda, e o bloco não aparece. */
+  semana?: EncontroDaSemana[]
 }
 
 /** `GET /visao-geral?escopo=minha` (D59): só números da própria pessoa; texto de oração nunca vem. */
@@ -299,7 +321,8 @@ export interface Disponibilidade {
 
 // ------------------------------------------------------------ ao vivo
 
-export type SituacaoDaEtapaAoVivo = 'concluida' | 'atual' | 'proxima'
+/** `pulada`: o ao vivo foi encerrado antes de a etapa acontecer. */
+export type SituacaoDaEtapaAoVivo = 'concluida' | 'atual' | 'proxima' | 'pulada'
 
 export interface EtapaAoVivo {
   id: string

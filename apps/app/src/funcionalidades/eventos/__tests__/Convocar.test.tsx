@@ -234,7 +234,7 @@ describe('resumo do Quem vai e "Lembrar os N"', () => {
     ).toBeOnTheScreen()
   })
 
-  test('o servidor recusa: o botão volta, a faixa diz que ninguém foi lembrado e oferece "Tentar de novo"', async () => {
+  test('o servidor recusa: o botão volta, a faixa diz que ninguém foi lembrado e o motivo, sem repetir', async () => {
     const usuario = userEvent.setup()
     const { servidor } = await montar(DOIS_PENDENTES, {
       [`POST ${CAMINHO}/lembrar-pendentes`]: () => ({
@@ -246,10 +246,10 @@ describe('resumo do Quem vai e "Lembrar os N"', () => {
     await act(async () => confirmarAgora())
     expect(
       await screen.findByText(
-        'Não deu para lembrar agora. Ninguém foi lembrado. Toque em Tentar de novo.',
+        'Não deu para lembrar agora. Ninguém foi lembrado. O encontro não está no ar.',
       ),
     ).toBeOnTheScreen()
-    expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeOnTheScreen()
+    expect(screen.getByRole('button', { name: 'Entendi' })).toBeOnTheScreen()
     expect(await screen.findByRole('button', { name: /^Lembrar os 2/ })).toBeEnabled()
     expect(pedidosPara(servidor, 'POST', `${CAMINHO}/lembrar-pendentes`)).toHaveLength(1)
   })
@@ -574,7 +574,7 @@ describe('a folha "Convocar" em lote', () => {
     expect(await screen.findByText('Ninguém com esse nome.')).toBeOnTheScreen()
   })
 
-  test('falha ao enviar: ninguém foi avisado, a pessoa sai da lista e a faixa oferece "Tentar de novo"', async () => {
+  test('o servidor recusa: ninguém foi avisado, a pessoa sai da lista e a faixa diz o motivo, sem repetir', async () => {
     const usuario = userEvent.setup()
     let tentativas = 0
     const { servidor } = await montar(NO_LOUVOR, {
@@ -593,14 +593,13 @@ describe('a folha "Convocar" em lote', () => {
     await act(async () => confirmarAgora())
     expect(
       await screen.findByText(
-        'Não deu para convocar para Bateria. Ninguém foi avisado. Toque em Tentar de novo.',
+        'Não deu para convocar para Bateria. Ninguém foi avisado. Fora do ar.',
       ),
     ).toBeOnTheScreen()
     expect(screen.queryByText('A enviar')).toBeNull()
-    await usuario.press(screen.getByRole('button', { name: 'Tentar de novo' }))
-    await waitFor(() =>
-      expect(pedidosPara(servidor, 'POST', `${CAMINHO}/atribuicoes/lote`)).toHaveLength(2),
-    )
+    expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull()
+    expect(pedidosPara(servidor, 'POST', `${CAMINHO}/atribuicoes/lote`)).toHaveLength(1)
+    expect(tentativas).toBe(1)
   })
 
   test('o toque geral abre em "Quem ajuda" e mostra a equipe e a banda; "Outra função" pede o nome', async () => {

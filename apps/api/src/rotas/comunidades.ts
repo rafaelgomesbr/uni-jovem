@@ -112,10 +112,17 @@ export function registrarRotasDeComunidade(app: FastifyInstance, d: Dependencias
             avatar_icone: string | null
             avatar_cor: string | null
             foto_hash: string | null
+            faixa_etaria: string | null
+            tem_senha: boolean
+            termos_atuais: boolean
           }>(
             `select a.id, a.nome, a.email, a.whatsapp, a.plataforma_proprietario as criador,
                   a.totp_ativado_em is not null as dois_fatores, a.avatar_icone, a.avatar_cor,
-                  encode(f.hash, 'hex') as foto_hash
+                  encode(f.hash, 'hex') as foto_hash, a.faixa_etaria,
+                  a.senha_hash is not null as tem_senha,
+                  exists (select 1 from uj.consentimentos t
+                           where t.conta_id = a.id and t.texto_id = 'TC-02' and t.versao >= 2
+                             and t.revogado_em is null) as termos_atuais
              from uj.contas a left join uj.fotos_contas f on f.conta_id = a.id
             where a.id = $1`,
             [s.contaId],
@@ -146,6 +153,12 @@ export function registrarRotasDeComunidade(app: FastifyInstance, d: Dependencias
             // A foto, quando há, tem precedência sobre o avatar (D33).
             temFoto: conta.foto_hash !== null,
             fotoVersao: versaoDoHash(conta.foto_hash),
+            // Criar comunidade pede 18 anos (o app pergunta antes); excluir a conta só pede a
+            // senha de quem tem senha (quem entra com Google ou Apple não tem).
+            faixaEtaria: conta.faixa_etaria,
+            temSenha: conta.tem_senha,
+            // Termos 0.3 = TC-02 v2: quem já aceitou não vê o aviso de mudança no Início.
+            versaoDosTermosAceita: conta.termos_atuais ? '0.3' : null,
           },
           comunidades,
         }

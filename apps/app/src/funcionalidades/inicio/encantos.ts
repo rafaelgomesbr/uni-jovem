@@ -9,7 +9,7 @@ import { gravarPreferenciaLocal, lerPreferenciaLocal } from '@/estado/preferenci
  * 1. `aceitar`: o primeiro "Aceitar" da conta (Início).
  * 2. `presenca`: a primeira presença marcada pela liderança (Check-in).
  * 3. `publicou`: o primeiro encontro publicado (Início, Encontro).
- * 4. `tudoEmDia`: a primeira vez que o resumo diz "Tudo em dia" (Início).
+ * 4. `tudoEmDia`: sem gatilho desde a D85 (o resumo saiu do Início); fica no catálogo para voltar.
  * 5. `banda`: a banda completa (Início do líder).
  */
 export type TipoDeEncanto = 'aceitar' | 'presenca' | 'publicou' | 'tudoEmDia' | 'banda'

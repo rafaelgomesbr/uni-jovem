@@ -210,7 +210,9 @@ export function InscricaoDoMembro({
   if (!pode('inscricao', 'inscrever_se', { proprio: true })) return null
   if (evento.status !== 'publicado') return null
   const vagas = [
-    evento.capacidade ? `${evento.capacidade} vagas` : 'Sem limite de vagas',
+    evento.capacidade
+      ? `${evento.capacidade} ${evento.capacidade === 1 ? 'vaga' : 'vagas'}`
+      : 'Sem limite de vagas',
     evento.capacidade && evento.listaDeEspera ? 'lista de espera' : null,
   ]
     .filter(Boolean)

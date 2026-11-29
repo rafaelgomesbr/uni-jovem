@@ -101,6 +101,13 @@ export const ContextoDoBotaoEncaixado = createContext(false)
  */
 export const ContextoDoMotivoNaBarra = createContext<string | null>(null)
 
+/**
+ * Dentro da barra de ação solta (D78) o botão fica sobre o conteúdo que rola: o fundo tonal
+ * translúcido deixava o texto de baixo aparecer através dele (QA de 29/11/2026). Aqui o fundo é
+ * sempre o opaco, como com "Reduzir transparência".
+ */
+export const ContextoDaBarraSolta = createContext(false)
+
 /** O anel de foco (2, afastado 2) desenhado sem foco de verdade, para o catálogo. */
 function ANEL_DE_VITRINE(cor: string): ViewStyle {
   return { outlineWidth: 2, outlineStyle: 'solid', outlineColor: cor, outlineOffset: 2 }
@@ -156,6 +163,7 @@ export function Botao({
   const noPar = useContext(ContextoDoPar)
   const encaixado = useContext(ContextoDoBotaoEncaixado)
   const idDoMotivoNaBarra = useContext(ContextoDoMotivoNaBarra)
+  const naBarraSolta = useContext(ContextoDaBarraSolta)
   const larguraTotal = larguraTotalPedida ?? noPar
   const tema = useTema()
   const { cores } = tema
@@ -169,7 +177,7 @@ export function Botao({
   const inativo = desabilitado || carregando
   const aparencia = aparenciaDoBotao(variante, desabilitado && !carregando, tema, !!marcado, {
     aumentarContraste,
-    reduzirTransparencia,
+    reduzirTransparencia: reduzirTransparencia || naBarraSolta,
   })
   const mostrarMotivo = desabilitado && !carregando && motivo
   const idDoMotivo = idDoMotivoNaBarra ?? idProprio

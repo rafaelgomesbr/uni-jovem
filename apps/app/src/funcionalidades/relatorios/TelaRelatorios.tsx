@@ -81,7 +81,7 @@ export function TelaRelatorios() {
       acoes={
         <BotaoIcone
           icone="baixar"
-          rotulo="Exportar CSV"
+          rotulo="Baixar planilha"
           texto="Exportar"
           circular
           aoPressionar={() => router.push('/relatorios/exportacoes')}

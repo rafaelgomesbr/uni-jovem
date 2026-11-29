@@ -121,6 +121,11 @@ export const MATRIZ = {
     ler: [papel('organizador'), proprio('membro')],
     informar: [proprio('membro')],
   },
+  // "Tenho interesse" (D85): a pessoa marca as áreas em que quer servir; a liderança vê todas.
+  interesse: {
+    ler: [papel('organizador'), proprio('membro')],
+    informar: [proprio('membro')],
+  },
   tarefa: {
     ler: [papel('membro')],
     gerenciar: [papel('organizador')],

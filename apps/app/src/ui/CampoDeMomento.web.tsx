@@ -67,6 +67,7 @@ export function CampoDeMomento({
           data-campo=""
           data-campo-momento=""
           aria-labelledby={`rotulo-${id}`}
+          aria-label={rotulo}
           aria-describedby={erro ? `erro-${id}` : ajuda ? `ajuda-${id}` : undefined}
           aria-invalid={erro ? true : undefined}
           title={formatarMomento(tipo, valor) ?? undefined}

@@ -3,7 +3,7 @@ import { Children, createContext, useContext, useEffect, useId, type ReactNode }
 import { View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { ContextoDoMotivoNaBarra, EmPar } from './Botao'
+import { ContextoDaBarraSolta, ContextoDoMotivoNaBarra, EmPar } from './Botao'
 import { Icone } from './Icone'
 import { Texto } from './Texto'
 import { sombra, useTema } from './tema'
@@ -83,13 +83,15 @@ export function BarraDeAcao({
       {aviso}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e12 }}>
         <ContextoDoMotivoNaBarra.Provider value={idDoMotivo}>
-          <EmPar>
-            {itens.map((filho, i) => (
-              <View key={i} style={ehSoIcone(filho) ? null : { flex: 1 }}>
-                {filho}
-              </View>
-            ))}
-          </EmPar>
+          <ContextoDaBarraSolta.Provider value={solta}>
+            <EmPar>
+              {itens.map((filho, i) => (
+                <View key={i} style={ehSoIcone(filho) ? null : { flex: 1 }}>
+                  {filho}
+                </View>
+              ))}
+            </EmPar>
+          </ContextoDaBarraSolta.Provider>
         </ContextoDoMotivoNaBarra.Provider>
       </View>
       {motivos.length ? (

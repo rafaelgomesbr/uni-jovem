@@ -26,6 +26,7 @@ import { frasePraDesfazer, mostrarDesfazer, useSegundosDoDesfazer } from '@/ui/T
 
 import { useEstaOnline } from '../offline/ProvedorOffline'
 import { useFusoDaComunidade } from '../comunidade/consultas'
+import { usePode } from '../comunidade/permissoes'
 import { SemComunidade } from '../navegacao/SemComunidade'
 import { rotuloDePublicar, useCriarAviso, usePessoasAAvisar, type DadosDoAviso } from './consultas'
 
@@ -154,10 +155,21 @@ export function CamposDoAviso({
  */
 export function TelaNovoAviso() {
   const { comunidadeAtiva } = useSessao()
+  const pode = usePode()
   if (!comunidadeAtiva) {
     return (
       <Tela pilha titulo="Novo aviso">
         <SemComunidade oQue="o novo aviso" />
+      </Tela>
+    )
+  }
+  if (!pode('aviso', 'publicar')) {
+    return (
+      <Tela pilha titulo="Novo aviso">
+        <Aviso tipo="info" titulo="Só a organização publica avisos">
+          Organizadores e administradores escrevem os avisos. Você recebe cada um no Início e na aba
+          Comunidade.
+        </Aviso>
       </Tela>
     )
   }

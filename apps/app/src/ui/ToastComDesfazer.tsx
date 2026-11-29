@@ -11,6 +11,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated'
 
+import { registrarAoEncerrarSessao } from '@/estado/aoEncerrarSessao'
 import { marcarDescarga } from '@/servicos/descarga'
 import { ehErroDaApi, SemConexao } from '@/servicos/erros'
 
@@ -96,6 +97,14 @@ function parar() {
   relogio = null
 }
 
+/**
+ * Cada sessão tem a sua geração: ao sair da conta, a ação em espera e as faixas de falha são
+ * esquecidas sem envio, e um envio que ainda repetia para no meio. Sem isso, a ação da conta A
+ * seria enviada com a sessão da conta B no mesmo aparelho (revisão de 29/11/2026).
+ */
+let geracao = 0
+registrarAoEncerrarSessao(() => reiniciarDesfazer())
+
 /** Rede fora ou servidor com problema: vale repetir. Recusa do servidor (4xx) repetiria igual. */
 function valeRepetir(erro: unknown): boolean {
   return erro instanceof SemConexao || (ehErroDaApi(erro) && erro.status >= 500)
@@ -106,15 +115,18 @@ function valeRepetir(erro: unknown): boolean {
  * sai na hora do toque, do fim da contagem ou da saída da tela). Falha de vez: a faixa de falha.
  */
 async function enviar(p: Pendente): Promise<void> {
+  const daGeracao = geracao
   for (let tentativa = 0; ; tentativa++) {
+    if (daGeracao !== geracao) return
     try {
       await p.aoConfirmar()
       return
     } catch (erro) {
+      if (daGeracao !== geracao) return
       const espera = ESPERAS_ENTRE_TENTATIVAS_MS[tentativa]
       if (espera === undefined || !valeRepetir(erro)) {
         p.aoFalhar?.()
-        mostrarFalha(p)
+        mostrarFalha(p, erro)
         return
       }
       await new Promise((resolver) => setTimeout(resolver, espera))
@@ -122,15 +134,29 @@ async function enviar(p: Pendente): Promise<void> {
   }
 }
 
-/** A faixa de falha: sem contagem, "Tentar de novo". Sair ou trocar de pedido repete o envio. */
-function mostrarFalha(original: Pendente) {
-  const tentarOutraVez = () => void enviar(original)
+/**
+ * A faixa de falha: sem contagem, "Tentar de novo". Sair ou trocar de pedido repete o envio.
+ * Quando o servidor RECUSOU (4xx: o pedido de troca já foi assumido, o encontro mudou), repetir
+ * daria o mesmo: a faixa diz o motivo em palavras, com "Entendi", e não oferece repetir.
+ */
+/** "Não deu para lembrar agora. Ninguém foi lembrado. Toque em Tentar de novo." perde a última frase. */
+export function semInstrucaoDeRepetir(texto: string): string {
+  return texto
+    .replace(/\s*(Nada se perdeu: )?[Tt]oque em Tentar de novo\.?/u, '')
+    .replace(/\s*Tente de novo\.?$/u, '')
+    .trim()
+}
+
+function mostrarFalha(original: Pendente, erro?: unknown) {
+  const recusado = ehErroDaApi(erro) && erro.status >= 400 && erro.status < 500
+  const tentarOutraVez = recusado ? () => undefined : () => void enviar(original)
   const falha: Pendente = {
     id: proximoId++,
-    texto:
-      original.textoDaFalha ??
-      'Não deu para enviar agora. Nada se perdeu: toque em Tentar de novo.',
-    rotuloDoBotao: 'Tentar de novo',
+    texto: recusado
+      ? `${semInstrucaoDeRepetir(original.textoDaFalha ?? 'Não deu para enviar agora.')} ${erro.mensagem}`
+      : (original.textoDaFalha ??
+        'Não deu para enviar agora. Nada se perdeu: toque em Tentar de novo.'),
+    rotuloDoBotao: recusado ? 'Entendi' : 'Tentar de novo',
     total: 0,
     restante: 0,
     base: 0,
@@ -189,6 +215,8 @@ export function segundosDoDesfazer(segundos: number, comLeitorDeTela: boolean): 
  * do app), a espera em curso é estendida.
  */
 function vigiarOLeitorDeTela() {
+  // Na web o react-native-web responde sempre `true` (não há como saber): o tempo fica o padrão.
+  if (Platform.OS === 'web') return
   void AccessibilityInfo.isScreenReaderEnabled()
     .catch(() => false)
     .then(definirLeitorDeTela)
@@ -295,8 +323,9 @@ export function confirmarAgora(): void {
   finalizar('confirmar')
 }
 
-/** Só para os testes: zera a espera, a fila de falhas e o relógio, sem enviar nada. */
+/** Zera a espera, a fila de falhas e o relógio, sem enviar nada (sair da conta e testes). */
 export function reiniciarDesfazer(): void {
+  geracao++
   pendente = null
   filaDeFalhas.length = 0
   substituindo = false

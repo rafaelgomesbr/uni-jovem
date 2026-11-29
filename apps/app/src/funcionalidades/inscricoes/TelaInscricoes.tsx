@@ -211,7 +211,7 @@ function Vagas({
   const cheio = capacidade !== null && confirmadas >= capacidade
   const falado =
     capacidade !== null
-      ? `${confirmadas} de ${capacidade} vagas preenchidas`
+      ? `${confirmadas} de ${capacidade} ${capacidade === 1 ? 'vaga preenchida' : 'vagas preenchidas'}`
       : `${confirmadas} ${confirmadas === 1 ? 'inscrição confirmada' : 'inscrições confirmadas'}`
   return (
     <Cartao
@@ -232,7 +232,7 @@ function Vagas({
           </Texto>
           <Texto variante="tituloItem" accessibilityRole="text">
             {capacidade !== null
-              ? `de ${capacidade} vagas`
+              ? `de ${capacidade} ${capacidade === 1 ? 'vaga' : 'vagas'}`
               : confirmadas === 1
                 ? 'confirmada'
                 : 'confirmadas'}

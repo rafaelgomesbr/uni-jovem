@@ -190,7 +190,7 @@ function Moderacao({ comunidadeId, sugestao }: { comunidadeId: string; sugestao:
                   resposta: resposta.trim() || null,
                   versao: sugestao.versao,
                 },
-                { onSuccess: () => mostrarToast({ texto: 'Moderação salva' }) },
+                { onSuccess: () => mostrarToast({ texto: 'Resposta salva' }) },
               )
             }
           />
@@ -198,9 +198,9 @@ function Moderacao({ comunidadeId, sugestao }: { comunidadeId: string; sugestao:
       }
     >
       <Leitura sugestao={sugestao} />
-      <Secao titulo="Moderar">
+      <Secao titulo="Responder à ideia">
         <Segmentos
-          rotulo="Status"
+          rotulo="Situação"
           valor={status}
           aoMudar={setStatus}
           segmentos={STATUS_DA_SUGESTAO.map((v) => ({ valor: v, rotulo: NOME_DO_STATUS[v] }))}

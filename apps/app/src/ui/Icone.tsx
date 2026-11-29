@@ -117,6 +117,20 @@ export const ICONES = {
   // Foto de perfil e logotipo (D33): "Tirar foto" e "Escolher da galeria".
   camera: { ios: 'camera', android: 'photo_camera', web: 'photo_camera' },
   galeria: { ios: 'photo.on.rectangle', android: 'photo_library', web: 'photo_library' },
+  // "Tenho interesse" (D85): a mão levantada ("eu quero ajudar") e um ícone por grupo de áreas.
+  tenhoInteresse: { ios: 'hand.raised', android: 'back_hand', web: 'back_hand' },
+  criancas: {
+    ios: 'figure.and.child.holdinghands',
+    android: 'child_care',
+    web: 'child_care',
+  },
+  jovens: { ios: 'figure.2', android: 'diversity_3', web: 'diversity_3' },
+  ensino: { ios: 'book', android: 'menu_book', web: 'menu_book' },
+  bastidores: {
+    ios: 'wrench.and.screwdriver',
+    android: 'construction',
+    web: 'construction',
+  },
 } as const
 
 export type NomeDoIcone = keyof typeof ICONES

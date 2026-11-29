@@ -35,6 +35,48 @@ import { COR_PADRAO, SeletorDeCor, type CorDaComunidade } from './SeletorDeCor'
 
 type Passo = 1 | 2 | 3
 
+/** "Você tem 18 anos ou mais?": grava a faixa (PUT /eu/faixa-etaria) e a tela segue. */
+function PerguntaDaIdade() {
+  const consultas = useQueryClient()
+  const declarar = useMutation({
+    mutationFn: (faixa: '18_mais' | '16_17') => api.put('/api/v1/eu/faixa-etaria', { faixa }),
+    onSuccess: () => consultas.invalidateQueries({ queryKey: CHAVES.eu }),
+  })
+  return (
+    <Tela pilha modal titulo="Criar comunidade">
+      <CartaoDeVidro>
+        <Texto variante="tituloCartao" accessibilityRole="header">
+          Você tem 18 anos ou mais?
+        </Texto>
+        <Texto variante="corpo" cor="textoSuave">
+          Quem cria uma comunidade responde pelos dados das pessoas que entram. Por isso, só quem
+          tem 18 anos ou mais pode criar. A partir dos 16 você já pode participar.
+        </Texto>
+        <View style={{ gap: ESPACO.e12 }}>
+          <Botao
+            titulo="Sim, tenho 18 ou mais"
+            carregando={declarar.isPending && declarar.variables === '18_mais'}
+            aoPressionar={() => declarar.mutate('18_mais')}
+          />
+          <Botao
+            titulo="Não, tenho 16 ou 17"
+            variante="secundario"
+            carregando={declarar.isPending && declarar.variables === '16_17'}
+            aoPressionar={() => declarar.mutate('16_17')}
+          />
+        </View>
+      </CartaoDeVidro>
+      {declarar.error ? (
+        <AvisoDeFalha
+          erro={declarar.error}
+          titulo="Não deu para guardar a sua idade."
+          mensagem="Confira a internet e tente de novo."
+        />
+      ) : null}
+    </Tela>
+  )
+}
+
 const TITULO: Readonly<Record<Passo, string>> = {
   1: 'Nome e cidade',
   2: 'Cor e logotipo',
@@ -74,8 +116,9 @@ export function TermoDoAdministrador({
   )
 }
 
-/** 403: e-mail ainda não confirmado; 409: acima dos limites (ADR 0007). */
+/** 403: idade ou e-mail ainda não confirmado; 409: acima dos limites (ADR 0007). */
 function tituloDoErro(erro: unknown): string {
+  if (ehErroDaApi(erro, 'idade_para_criar')) return 'É preciso ter 18 anos ou mais'
   if (ehErroDaApi(erro) && erro.status === 403) return 'Confirme seu e-mail primeiro'
   if (ehErroDaApi(erro) && erro.status === 409) return 'Não dá para criar outra agora'
   return 'A comunidade não foi criada'
@@ -112,6 +155,9 @@ export function TelaCriarComunidade() {
       </Tela>
     )
   }
+  // Conta sem idade registrada (entrou antes da pergunta): pergunta aqui, antes dos 3 passos,
+  // em vez de deixar a pessoa descobrir no fim (revisão de 29/11/2026).
+  if (conta && !conta.criador && conta.faixaEtaria === null) return <PerguntaDaIdade />
   if (conta?.criador) {
     return (
       <Tela pilha modal titulo="Criar comunidade">

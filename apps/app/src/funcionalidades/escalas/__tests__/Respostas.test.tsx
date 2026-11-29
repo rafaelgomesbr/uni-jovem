@@ -119,7 +119,31 @@ describe('aceitar e "Não posso ir" com Desfazer', () => {
     expect(pedidosPara(servidor, 'POST', `${BASE}/atribuicoes/a1/recusar`)).toHaveLength(0)
   })
 
-  test('falha ao enviar: volta ao estado de antes e o toast oferece "Tentar de novo"', async () => {
+  test('o servidor recusa (4xx): volta ao estado de antes e a faixa diz o motivo, sem oferecer repetir', async () => {
+    await renderizarTela(<Sonda />, {
+      papel: 'membro',
+      rotas: {
+        [`POST ${BASE}/atribuicoes/a1/confirmar`]: () => ({
+          status: 409,
+          corpo: { erro: 'substituicao_em_aberto', mensagem: 'Há um pedido de troca em aberto.' },
+        }),
+        [`GET ${BASE}/minhas-escalas`]: () => ({ status: 200, corpo: { escalas: [] } }),
+      },
+    })
+    await userEvent.setup().press(await screen.findByText('aceitar'))
+    await act(async () => confirmarAgora())
+    expect(
+      await screen.findByText(
+        'Não deu para registrar sua resposta. Há um pedido de troca em aberto.',
+      ),
+    ).toBeOnTheScreen()
+    expect(screen.getByRole('button', { name: 'Entendi' })).toBeOnTheScreen()
+    expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull()
+    expect(screen.getByText('estado: pendente')).toBeOnTheScreen()
+  })
+
+  test('falha de servidor (5xx): volta ao estado de antes e o toast oferece "Tentar de novo"', async () => {
+    jest.useFakeTimers({ advanceTimers: true })
     let tentativas = 0
     const { servidor } = await renderizarTela(<Sonda />, {
       papel: 'membro',
@@ -127,14 +151,20 @@ describe('aceitar e "Não posso ir" com Desfazer', () => {
         [`POST ${BASE}/atribuicoes/a1/confirmar`]: () => {
           tentativas += 1
           return tentativas === 1
-            ? { status: 409, corpo: { erro: 'conflito', mensagem: 'Falhou.' } }
-            : { status: 200, corpo: { estado: 'confirmada' } }
+            ? { status: 503, corpo: { erro: 'indisponivel', mensagem: 'Falhou.' } }
+            : tentativas <= 3
+              ? { status: 503, corpo: { erro: 'indisponivel', mensagem: 'Falhou.' } }
+              : { status: 200, corpo: { estado: 'confirmada' } }
         },
         [`GET ${BASE}/minhas-escalas`]: () => ({ status: 200, corpo: { escalas: [] } }),
       },
     })
     await userEvent.setup().press(await screen.findByText('aceitar'))
     await act(async () => confirmarAgora())
+    // O envio repete sozinho duas vezes (2 s e 6 s) antes de mostrar a faixa.
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(9000)
+    })
     expect(await screen.findByRole('button', { name: 'Tentar de novo' })).toBeOnTheScreen()
     expect(
       screen.getByText('Não deu para registrar sua resposta. Toque em Tentar de novo.'),
@@ -143,9 +173,10 @@ describe('aceitar e "Não posso ir" com Desfazer', () => {
     // "Tentar de novo" envia de novo na hora (D74: sem outra contagem) e a resposta vale.
     await userEvent.setup().press(screen.getByRole('button', { name: 'Tentar de novo' }))
     await waitFor(() =>
-      expect(pedidosPara(servidor, 'POST', `${BASE}/atribuicoes/a1/confirmar`)).toHaveLength(2),
+      expect(pedidosPara(servidor, 'POST', `${BASE}/atribuicoes/a1/confirmar`)).toHaveLength(4),
     )
     expect(haDesfazerPendente()).toBe(false)
+    jest.useRealTimers()
   })
 })
 

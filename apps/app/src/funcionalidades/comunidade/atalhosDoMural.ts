@@ -27,7 +27,7 @@ export interface AcaoRapida {
  * - **Ações rápidas:** quem organiza ganha "Novo aviso" e, se a matriz deixa, "Convidar";
  *   o par se completa com "Pedir oração" e "Sugerir uma ideia" quando falta (o organizador
  *   não convida: só a administração cria convite). O membro tem as duas últimas.
- * - **Mais:** Biblioteca, Louvor (de toda a comunidade: o repertório e a banda são de todos, D73) e
+ * - **Mais:** Tenho interesse (todos), Quem quer ajudar (liderança, D85), Biblioteca, Louvor (de toda a comunidade: o repertório e a banda são de todos, D73) e
  *   Sugestões.
  * - **Organização:** o que a matriz libera, dobrado na tela. Comunidade que não está ativa
  *   (suspensa) não convida nem muda configuração.
@@ -82,6 +82,22 @@ export function useAtalhosDoMural(ativa: boolean) {
         : [pedirOracao, sugerir]
 
   const mais: AtalhoDoMural[] = [
+    {
+      href: '/tenho-interesse',
+      rotulo: 'Tenho interesse',
+      descricao: 'Diga em que área da igreja você gostaria de servir.',
+      icone: 'tenhoInteresse',
+    },
+    ...(pode('interesse', 'ler')
+      ? [
+          {
+            href: '/quem-quer-ajudar' as const,
+            rotulo: 'Quem quer ajudar',
+            descricao: 'As áreas em que cada pessoa gostaria de servir.',
+            icone: 'pessoas' as const,
+          },
+        ]
+      : []),
     {
       href: '/conteudos',
       rotulo: 'Biblioteca',

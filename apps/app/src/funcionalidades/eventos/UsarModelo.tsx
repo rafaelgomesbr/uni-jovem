@@ -37,13 +37,13 @@ export function useUsarModelo(evento: { id: string }, comunidadeId: string) {
   const doApp: AcaoDoMenu[] = MODELOS_EMBUTIDOS.map((m) => ({
     titulo: m.nome,
     icone: 'etapas',
-    descricao: `${m.etapas.length} etapas, ${formatarDuracao(duracaoTotal(m.etapas))}`,
+    descricao: `${m.etapas.length} ${m.etapas.length === 1 ? 'etapa' : 'etapas'}, ${formatarDuracao(duracaoTotal(m.etapas))}`,
     aoPressionar: () => aplicar.mutate({ chave: m.chave, nome: m.nome }),
   }))
   const daComunidade: AcaoDoMenu[] = (modelos.data?.daComunidade ?? []).map((m) => ({
     titulo: m.nome,
     icone: 'modelo',
-    descricao: `Da comunidade. ${m.etapas.length} etapas, ${formatarDuracao(duracaoTotal(m.etapas))}`,
+    descricao: `Da comunidade. ${m.etapas.length} ${m.etapas.length === 1 ? 'etapa' : 'etapas'}, ${formatarDuracao(duracaoTotal(m.etapas))}`,
     aoPressionar: () => aplicar.mutate({ chave: m.id, nome: m.nome }),
   }))
 

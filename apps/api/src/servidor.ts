@@ -18,6 +18,7 @@ import { registrarRotasDeAbertura } from './rotas/abertura.ts'
 import { registrarRotasDeEventos } from './rotas/eventos.ts'
 import { registrarRotasDeSeries } from './rotas/series.ts'
 import { registrarRotasDeEscalas } from './rotas/escalas.ts'
+import { registrarRotasDeInteresses } from './rotas/interesses.ts'
 import { registrarRotaDeInicio } from './rotas/inicio.ts'
 import { registrarRotaDeVisaoGeral } from './rotas/visao-geral.ts'
 import { registrarRotasAoVivo } from './rotas/ao-vivo.ts'
@@ -220,6 +221,7 @@ export function criarServidor(
       registrarRotasDeEventos(app, recursos.api)
       registrarRotasDeSeries(app, recursos.api)
       registrarRotasDeEscalas(app, recursos.api)
+      registrarRotasDeInteresses(app, recursos.api)
       registrarRotaDeInicio(app, recursos.api)
       registrarRotaDeVisaoGeral(app, recursos.api)
       registrarRotasAoVivo(app, recursos.api)

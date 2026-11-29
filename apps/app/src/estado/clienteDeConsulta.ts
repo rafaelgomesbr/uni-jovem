@@ -34,6 +34,10 @@ export const CHAVES = {
   substituicoes: (id: string) => ['c', id, 'substituicoes'] as const,
   disponibilidade: (id: string, de: string, ate: string) =>
     ['c', id, 'disponibilidade', de, ate] as const,
+  /** Prefixo do "Tenho interesse" (D85): salvar recarrega o próprio e a lista da liderança. */
+  interesses: (id: string) => ['c', id, 'interesses'] as const,
+  meusInteresses: (id: string) => ['c', id, 'interesses', 'meus'] as const,
+  quemQuerAjudar: (id: string) => ['c', id, 'interesses', 'todos'] as const,
   aoVivo: (id: string, eventoId: string) => ['c', id, 'ao-vivo', eventoId] as const,
   inscricoes: (id: string, eventoId: string) => ['c', id, 'inscricoes', eventoId] as const,
   minhaInscricao: (id: string, eventoId: string) => ['c', id, 'minha-inscricao', eventoId] as const,

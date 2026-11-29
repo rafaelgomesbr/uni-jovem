@@ -209,14 +209,14 @@ describe('Segmentos: trilho e polegar em cápsula (D64)', () => {
     )
   }
 
-  test('o trilho tem 48 e raio de cápsula; cada polegar tem 40 e também é cápsula', async () => {
+  test('o trilho tem 48 e raio de cápsula; cada polegar tem o alvo mínimo de toque (48 no teste) e também é cápsula', async () => {
     await render(<Dois />)
     expect(plano(screen.getByLabelText('Escolha'))).toMatchObject({
       minHeight: 48,
       borderRadius: 999,
     })
     expect(plano(screen.getByRole('radio', { name: 'Lista' }))).toMatchObject({
-      minHeight: 40,
+      minHeight: 48,
       borderRadius: 999,
     })
   })

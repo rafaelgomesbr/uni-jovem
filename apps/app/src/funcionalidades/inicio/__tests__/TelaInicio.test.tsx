@@ -46,7 +46,7 @@ jest.mock('@/utilidades/compartilhar', () => ({
 
 const ok = (corpo: unknown) => () => ({ status: 200, corpo })
 
-// O "Seu resumo" tem a própria rota; estes testes são do cartão e do resto do Início.
+// A visão geral não é mais pedida pelo Início (D85); as rotas ficam para não mudar os outros testes.
 const VISAO = {
   [`GET ${BASE}/visao-geral?escopo=minha`]: ok({
     escopo: 'minha',
@@ -115,10 +115,11 @@ describe('Início do membro: o cartão do momento (3.1 do UX)', () => {
     ).toBeOnTheScreen()
   })
 
-  test('a ordem fixa: versículo, cartão do momento, resumo, aviso', async () => {
+  test('a ordem fixa: versículo, cartão do momento, sua semana, aviso', async () => {
     await comoMembro(momentoDeTeste({ suaParte: [parteDoMomento()] }), {
       [`GET ${BASE}/inicio`]: ok(
         inicioComMomento(momentoDeTeste({ suaParte: [parteDoMomento()] }), {
+          semana: [],
           avisos: [
             {
               id: 'av1',
@@ -136,8 +137,9 @@ describe('Início do membro: o cartão do momento (3.1 do UX)', () => {
     const posicao = (trecho: string) => arvore.indexOf(trecho)
     expect(posicao('Versículo do dia, ')).toBeGreaterThan(-1)
     expect(posicao('Versículo do dia, ')).toBeLessThan(posicao('Sábado Jovem'))
-    expect(posicao('Sábado Jovem')).toBeLessThan(posicao('Seu resumo'))
-    expect(posicao('Seu resumo')).toBeLessThan(posicao('Aviso fixado: Ensaio às 15h'))
+    expect(posicao('Sábado Jovem')).toBeLessThan(posicao('Sua semana'))
+    expect(posicao('Sua semana')).toBeLessThan(posicao('Aviso fixado: Ensaio às 15h'))
+    expect(posicao('Seu resumo')).toBe(-1)
   })
 
   test('confirmado e toca no louvor: o primário é "Abrir o repertório" (vai para Meu repertório)', async () => {
@@ -445,34 +447,6 @@ describe('Para responder: as convocações de outros encontros', () => {
     await comoMembro(momentoDeTeste({ suaParte: [parteDoMomento({ estado: 'confirmada' })] }))
     await screen.findByText('Sua parte: Louvor · Vocal')
     expect(screen.queryByText(/^Para responder/)).toBeNull()
-  })
-})
-
-describe('"Seu resumo": acordeão fechado', () => {
-  test('nasce fechado, com o que espera a pessoa; "Tudo em dia" não abre', async () => {
-    await comoMembro()
-    const resumo = await screen.findByRole('button', {
-      name: /^Seu resumo: 1 coisa esperando você\. Recolhido/,
-    })
-    expect(resumo).toBeOnTheScreen()
-    expect(screen.queryByText('Responder 1 convocação')).toBeNull()
-    await userEvent.setup().press(resumo)
-    expect(await screen.findByText('Responder 1 convocação')).toBeOnTheScreen()
-  })
-
-  test('tudo em dia: o recado com o sol, sem seta', async () => {
-    await comoMembro(undefined, {
-      [`GET ${BASE}/visao-geral?escopo=minha`]: ok({
-        escopo: 'minha',
-        convocacoesParaResponder: 0,
-        convocacoesProximas: 0,
-        tarefasAbertas: 0,
-        inscricoes: 0,
-        presenca30dias: { presentes: 0, encontros: 0 },
-        oracoesAtivas: 0,
-      }),
-    })
-    expect(await screen.findByLabelText('Seu resumo: Tudo em dia')).toBeOnTheScreen()
   })
 })
 
@@ -934,45 +908,6 @@ describe('os momentos de encanto do sol: uma vez por conta, um por sessão', () 
     await screen.findByText('Confirmado')
     expect(screen.queryByText('Que bom ter você no Louvor.')).toBeNull()
     expect(screen.queryByTestId('halo-do-encanto', { includeHiddenElements: true })).toBeNull()
-  })
-
-  test('"Tudo em dia" pela primeira vez: a faixa "Tudo em dia." e o sol sobe; depois, nunca mais', async () => {
-    const semPendencia = {
-      [`GET ${BASE}/visao-geral?escopo=minha`]: ok({
-        escopo: 'minha',
-        convocacoesParaResponder: 0,
-        convocacoesProximas: 0,
-        tarefasAbertas: 0,
-        inscricoes: 0,
-        presenca30dias: { presentes: 0, encontros: 0 },
-        oracoesAtivas: 0,
-      }),
-    }
-    await comoMembro(momentoDeTeste(), semPendencia)
-    expect(await screen.findByText('Tudo em dia.')).toBeOnTheScreen()
-    expect(JSON.parse(cofre.get('uj.encantos.conta-eu')!)).toEqual({ tudoEmDia: true })
-  })
-
-  test('um encanto por sessão: o segundo fica para a próxima abertura (e não é gravado)', async () => {
-    const semPendencia = {
-      [`GET ${BASE}/visao-geral?escopo=minha`]: ok({
-        escopo: 'minha',
-        convocacoesParaResponder: 0,
-        convocacoesProximas: 0,
-        tarefasAbertas: 0,
-        inscricoes: 0,
-        presenca30dias: { presentes: 0, encontros: 0 },
-        oracoesAtivas: 0,
-      }),
-    }
-    await comoMembro(momentoDeTeste({ suaParte: [parteDoMomento()] }), semPendencia)
-    await screen.findByText('Tudo em dia.')
-    await userEvent
-      .setup()
-      .press(await screen.findByRole('button', { name: /^Aceitar a convocação/ }))
-    await screen.findByText('Confirmado')
-    expect(screen.queryByText('Que bom ter você no Louvor.')).toBeNull()
-    expect(JSON.parse(cofre.get('uj.encantos.conta-eu')!)).toEqual({ tudoEmDia: true })
   })
 
   test('banda completa: o líder vê o encanto "Banda completa: 2 de 2."', async () => {

@@ -9,6 +9,7 @@ import { DESFAZER } from '@uj/tokens'
 import type { useSyncExternalStore as UsarArmazenamento } from 'react'
 import { AccessibilityInfo, Text } from 'react-native'
 
+import { aoEncerrarSessao } from '@/estado/aoEncerrarSessao'
 import { emDescarga } from '@/servicos/descarga'
 import { ErroDaApi, SemConexao } from '@/servicos/erros'
 
@@ -180,7 +181,7 @@ describe('a ação pendente nunca se perde (D74)', () => {
     expect(haDesfazerPendente()).toBe(false)
   })
 
-  test('recusa do servidor (4xx) não repete sozinha: vai direto para "Tentar de novo"', async () => {
+  test('recusa do servidor (4xx) não repete: a faixa diz o motivo em palavras e oferece "Entendi", não "Tentar de novo"', async () => {
     const aoConfirmar = jest
       .fn()
       .mockRejectedValue(new ErroDaApi(409, 'encontro_fora_do_ar', 'Não está no ar.'))
@@ -191,7 +192,23 @@ describe('a ação pendente nunca se perde (D74)', () => {
     await act(async () => confirmarAgora())
     await passar(20_000)
     expect(aoConfirmar).toHaveBeenCalledTimes(1)
-    expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeOnTheScreen()
+    expect(screen.getByText('Não deu para enviar agora. Não está no ar.')).toBeOnTheScreen()
+    expect(screen.getByRole('button', { name: 'Entendi' })).toBeOnTheScreen()
+    expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull()
+  })
+
+  test('sair da conta esquece a ação em espera sem enviar (a próxima conta não herda nada)', async () => {
+    const aoConfirmar = jest.fn()
+    await render(<HospedeiroDeToast />)
+    await act(async () => {
+      mostrarDesfazer({ texto: 'Convocando.', aoConfirmar })
+    })
+    await act(async () => {
+      await aoEncerrarSessao('conta-a')
+    })
+    await act(async () => confirmarAgora())
+    await passar(20_000)
+    expect(aoConfirmar).not.toHaveBeenCalled()
   })
 
   test('uma falha que chega com outro pedido em curso espera a vez: o outro não é enviado antes da hora', async () => {

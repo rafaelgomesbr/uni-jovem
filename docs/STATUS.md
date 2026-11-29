@@ -1,6 +1,30 @@
 # Status do projeto
 
-Atualizado em 23/11/2026.
+Atualizado em 29/11/2026.
+
+## Revisão completa de pré-lançamento, em 29/11/2026 (E39)
+
+- **Como:** dois revisores em paralelo, só leitura: QA de ponta a ponta na prévia (Playwright, 390 e 320 de largura, claro e escuro, admin, organizador, membro, outra comunidade e conta nova) e revisão de código (contrato app e API, textos, bugs lógicos). Veredicto do QA: aprovado com ressalvas, nada crítico; isolamento entre comunidades confirmado na tela e na API.
+- **Corrigido nesta etapa:**
+  - Desfazer: a ação em espera é esquecida ao sair da conta (antes, podia ser enviada com a sessão da próxima conta no mesmo aparelho); recusa do servidor (4xx) mostra o motivo em palavras com "Entendi", sem oferecer repetir; na web o tempo volta a 5 s (o react-native-web dizia sempre "leitor de tela ligado").
+  - Barra de ação solta: o botão secundário ficava translúcido sobre o texto (letra sobre letra no Novo encontro, Igual ao último e Ao vivo); agora é opaco.
+  - Criar comunidade: quem não tem idade registrada responde "Você tem 18 anos ou mais?" no começo, em vez de descobrir no fim; o título do erro de idade é o certo; o `/eu` manda `faixaEtaria`, `temSenha` e `versaoDosTermosAceita` (o aviso "Os Termos mudaram" não aparece mais para quem acabou de aceitar; Excluir conta não pede senha a quem entra com Google ou Apple).
+  - Denúncia de comunidade: os motivos "Risco a criança ou adolescente" e "Pessoa com menos de 16 anos" (a API já aceitava; exigência de segurança infantil das lojas).
+  - Ao vivo: encerrar no meio não marca como concluídas as etapas que não aconteceram ("Não aconteceu"); "Adiantado: 1885 min" vira "1 dia"; o botão da etapa anterior chama "Etapa anterior" (era "Voltar", igual ao Voltar que sai da tela).
+  - Novo aviso: o membro vê na hora que só a organização publica (antes preenchia e só descobria depois da contagem).
+  - Segmentos com 48 de toque (eram 40 na web); campos de data e hora da web com nome para o leitor de tela.
+  - Agenda: no fim do mês, o dia do mês seguinte marcado em "Dias em que posso ajudar" não aparecia na frase "Posso ajudar:" (o teste falhava hoje, 29/11, por isso).
+  - Textos: caminhos reais ("Perfil, Mais opções, Uso sem internet", "Perfil, Ajustes de notificação", "role até Outras coisas"), "Marcar o primeiro encontro" no lugar de "Criar o encontro do sábado", plurais ("1 etapa", "1 vaga"), "Baixar planilha", "Responder à ideia" e "Situação", "Ir para a entrada".
+- **Ficou para depois, registrado:** a revisão completa e os achados não corrigidos estão em [`docs/qa/revisao-pre-lancamento-2026-11-29.md`](qa/revisao-pre-lancamento-2026-11-29.md).
+- **Evidência:** testes novos ou ajustados na API (`ao-vivo`, `comunidades`) e no app (`DesfazerNuncaPerde`, `Segmentos`, `tempo`, `BoasVindas`, `LinkDoCodigo`, `TelaAoVivo`, `Relatorios`); `npm run verificar` verde em 29/11/2026.
+
+## Início com "Sua semana" e a seção "Tenho interesse", em 29/11/2026 (D85, E39)
+
+- Pedido do dono olhando o iPhone: o "Seu resumo" era inútil, queria de volta a visão da escala da semana, uma seção "Tenho interesse" para as áreas da igreja e uma Home atrativa. Decisão D85 em [DECISOES.md](DECISOES.md).
+- **Início:** sai o "Seu resumo"; entra "Sua semana" (faixa dos 7 dias e cada encontro com a escala, a sua parte em destaque) e o cartão do "Tenho interesse". Ordem: versículo, cartão do momento, encontros do dia, Para responder, Sua semana, Tenho interesse, avisos.
+- **Tenho interesse:** `/tenho-interesse` (todos) e `/quem-quer-ajudar` (liderança), migração `0032_interesses.sql`, rotas `GET/PUT /c/:id/interesses/meus` e `GET /c/:id/interesses`, catálogo em `packages/dominio/src/interesses.ts`, permissão `interesse` na matriz (documento regenerado).
+- **Evidência:** testes novos na API (`interesses.test.ts`: 10 casos, inclusive RLS sem a API, saída da comunidade, exportação e a semana do Início), isolamento com as 3 rotas novas, exclusão de comunidade apagando os interesses, domínio (`interesses.test.ts`, matriz), app (`SuaSemana.test.tsx`, `TenhoInteresse.test.tsx`). `npm run verificar` verde em 29/11/2026.
+- **Não verificado ainda:** em aparelho.
 
 ## Capturas das lojas refeitas e Apple já aprovou o 1.0.0, em 23/11/2026 (E37)
 

@@ -85,7 +85,7 @@ describe('boas-vindas depois de entrar numa comunidade (UX v3, fluxo a)', () => 
     await fireEvent.press(await screen.findByRole('button', { name: 'Ligar os avisos' }))
     expect(await screen.findByText(FALHA_AO_LIGAR_OS_AVISOS)).toBeOnTheScreen()
     expect(FALHA_AO_LIGAR_OS_AVISOS).toBe(
-      'Não deu para ligar os avisos. Você pode ligar depois em Perfil, Notificações.',
+      'Não deu para ligar os avisos. Você pode ligar depois em Perfil, Ajustes de notificação.',
     )
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/'))
   })
@@ -124,7 +124,7 @@ describe('boas-vindas depois de entrar numa comunidade (UX v3, fluxo a)', () => 
 
   test('quem criou a comunidade: a única ação é montar o primeiro encontro', async () => {
     await abrir(<BoasVindas comunidade="Jovens Esperança" lider />)
-    await fireEvent.press(await screen.findByRole('button', { name: 'Criar o encontro do sábado' }))
+    await fireEvent.press(await screen.findByRole('button', { name: 'Marcar o primeiro encontro' }))
     expect(router.replace).toHaveBeenCalledWith('/evento/novo')
     expect(screen.queryByRole('button', { name: 'Ligar os avisos' })).toBeNull()
   })

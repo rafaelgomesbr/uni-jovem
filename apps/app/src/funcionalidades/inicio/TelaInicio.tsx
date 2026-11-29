@@ -29,6 +29,7 @@ import { usePermissaoDoSistema } from '../notificacoes/permissao'
 import { EventosPreparados } from '../offline/EventosPreparados'
 import { CartaoDaMissao, useMissaoPendente } from '../onboarding/CartaoDaMissao'
 import { AvisoDosTermos } from '../privacidade/AvisoDosTermos'
+import { ConviteDoInteresse } from '../interesses/ConviteDoInteresse'
 import { CartaoDoVersiculo } from '../versiculo/CartaoDoVersiculo'
 import { AvisosDoInicio } from './AvisosDoInicio'
 import { useBandaCompleta } from './banda'
@@ -37,7 +38,6 @@ import { CartaoDoMembro } from './CartaoDoMembro'
 import { useAndamentoDoCartao, useInicio, type RespostaDoInicioComMomento } from './consultas'
 import { FaixaDoEncanto, HaloDoEncanto, useEncantoDoInicio } from './EncantoDoSol'
 import { EncontrosDoDia } from './EncontrosDoDia'
-import { MinhaVisaoGeral } from './MinhaVisaoGeral'
 import {
   emOnde,
   momentoDoDia,
@@ -48,6 +48,7 @@ import {
 } from './momento'
 import { ParaResponder } from './ParaResponder'
 import { AvisoDeEspera } from './PecasDoCartao'
+import { SuaSemana } from './SuaSemana'
 
 export { useInicio } from './consultas'
 
@@ -106,9 +107,10 @@ export function TelaInicio() {
 type ConsultaDoInicio = ReturnType<typeof useInicio>
 
 /**
- * O Início da comunidade (D62, D68). Ordem fixa, nunca muda de lugar, só o conteúdo: saudação (o
- * título da tela), versículo em uma linha, cartão do momento, "Para responder", "Seu resumo"
- * (acordeão fechado) e o aviso em uma linha. Cada estado assíncrono tem a sua tela: esqueleto
+ * O Início da comunidade (D62, D68, D85). Ordem fixa, nunca muda de lugar, só o conteúdo: saudação
+ * (o título da tela), versículo em uma linha, cartão do momento, "Para responder", "Sua semana"
+ * (a escala dos próximos 7 dias), o "Tenho interesse" e os avisos. O "Seu resumo" saiu (D85): era
+ * contagem sem ação; os números da liderança seguem em Comunidade, Relatórios. Cada estado assíncrono tem a sua tela: esqueleto
  * com a forma final, erro com saída no lugar do cartão e o que o aparelho já guardou.
  */
 function Inicio({
@@ -152,7 +154,7 @@ function Inicio({
     )
   }
   if (!inicio.data) {
-    // O versículo, o resumo e o aviso não dependem do cartão: seguem, e o erro fica no lugar dele.
+    // O versículo e o "Tenho interesse" não dependem do cartão: seguem, e o erro fica no lugar dele.
     return (
       <>
         <CartaoDoVersiculo />
@@ -166,11 +168,7 @@ function Inicio({
           mensagem="Confira a internet e tente de novo."
           aoTentarDeNovo={() => void inicio.refetch()}
         />
-        <MinhaVisaoGeral
-          comunidadeId={comunidadeId}
-          substituicoesAbertas={0}
-          eventoDaTarefa={null}
-        />
+        <ConviteDoInteresse comunidadeId={comunidadeId} organiza={organiza} />
         <EventosPreparados />
       </>
     )
@@ -231,7 +229,6 @@ function ConteudoDoInicio({
     partes.filter((p) => otimistas.has(p.atribuicaoId)).map((p) => p.atribuicaoId),
   )
 
-  const aoTudoEmDia = useCallback(() => mostrar('tudoEmDia', 'Tudo em dia.'), [mostrar])
   const aoEncanto = useCallback(
     (tipo: Parameters<typeof mostrar>[0], texto: string) => void mostrar(tipo, texto),
     [mostrar],
@@ -279,10 +276,6 @@ function ConteudoDoInicio({
 
   const faixaAoLado =
     emCena && emCena.tipo !== 'tudoEmDia' && emCena.tipo !== 'presenca' ? (
-      <FaixaDoEncanto key={emCena.texto} texto={emCena.texto} aoTerminar={encerrar} />
-    ) : null
-  const faixaDoResumo =
-    emCena?.tipo === 'tudoEmDia' ? (
       <FaixaDoEncanto key={emCena.texto} texto={emCena.texto} aoTerminar={encerrar} />
     ) : null
   const encantoDoCartao = emCena?.tipo === 'aceitar' || emCena?.tipo === 'publicou'
@@ -380,20 +373,18 @@ function ConteudoDoInicio({
         </EntradaEmCascata>
       ) : null}
 
-      <EntradaEmCascata ordem={4}>
-        <View style={{ gap: ESPACO.e4 }}>
-          <MinhaVisaoGeral
-            comunidadeId={comunidadeId}
-            substituicoesAbertas={dados.substituicoesAbertas}
-            eventoDaTarefa={dados.minhasTarefas[0]?.eventoId ?? null}
-            aoTudoEmDia={aoTudoEmDia}
-          />
-          {faixaDoResumo}
-        </View>
+      {dados.semana ? (
+        <EntradaEmCascata ordem={4}>
+          <SuaSemana encontros={dados.semana} fuso={fuso} agora={new Date(momento.agora)} />
+        </EntradaEmCascata>
+      ) : null}
+
+      <EntradaEmCascata ordem={5}>
+        <ConviteDoInteresse comunidadeId={comunidadeId} organiza={organiza} />
       </EntradaEmCascata>
 
       {(dados.avisos ?? []).length ? (
-        <EntradaEmCascata ordem={5}>
+        <EntradaEmCascata ordem={6}>
           <AvisosDoInicio avisos={dados.avisos ?? []} />
         </EntradaEmCascata>
       ) : null}

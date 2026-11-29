@@ -514,12 +514,12 @@ function NovoEvento({
                   ...embutidos.map((m) => ({
                     valor: m.chave,
                     rotulo: m.nome,
-                    descricao: `${m.etapas.length} etapas, ${formatarDuracao(duracaoTotal(m.etapas))}.`,
+                    descricao: `${m.etapas.length} ${m.etapas.length === 1 ? 'etapa' : 'etapas'}, ${formatarDuracao(duracaoTotal(m.etapas))}.`,
                   })),
                   ...daComunidade.map((m) => ({
                     valor: m.id,
                     rotulo: m.nome,
-                    descricao: `Da comunidade. ${m.etapas.length} etapas, ${formatarDuracao(duracaoTotal(m.etapas))}.`,
+                    descricao: `Da comunidade. ${m.etapas.length} ${m.etapas.length === 1 ? 'etapa' : 'etapas'}, ${formatarDuracao(duracaoTotal(m.etapas))}.`,
                   })),
                 ]}
               />

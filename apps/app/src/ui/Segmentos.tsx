@@ -256,7 +256,8 @@ export function Segmentos<T extends string>({
               style={({ pressed }) => [
                 medida,
                 {
-                  minHeight: disposicao.pilha ? ALVO : ALTURA.polegar,
+                  // 44 de toque em qualquer disposição (QA de 29/11/2026: 40 na web, a folga do trilho não conta).
+                  minHeight: ALVO,
                   paddingHorizontal: padding,
                   borderRadius: RAIO.pilula,
                   alignItems: 'center',

@@ -59,7 +59,7 @@ export function TelaPendencias() {
     >
       <AlteracoesDescartadas />
       {!offline.disponivel ? (
-        <Aviso tipo="info" titulo="Sem modo offline aqui">
+        <Aviso tipo="info" titulo="Uso sem internet não funciona aqui">
           {offline.motivoIndisponivel ?? MENSAGEM_DA_WEB}
         </Aviso>
       ) : comunidadeAtiva ? (
@@ -169,7 +169,7 @@ function Pendencias({
         <EstadoVazio
           icone="confirmado"
           titulo="Nada pendente"
-          descricao="Tudo o que você fez já está no servidor. Para usar um encontro sem internet, abra o encontro, toque em Mais e depois em Baixar para usar sem internet."
+          descricao="Tudo o que você fez já está no servidor. Para usar um encontro sem internet, abra o encontro, role até Outras coisas e toque em Baixar para usar sem internet."
           acao={{
             titulo: 'Ver a agenda',
             icone: 'programacoes',

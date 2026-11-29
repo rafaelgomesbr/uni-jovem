@@ -132,7 +132,9 @@ describe('ao vivo no visual A (D71)', () => {
         }),
       )
       // Os controles dizem o que fazem em texto, não só em ícone.
-      expect(screen.getByRole('button', { name: 'Voltar uma etapa' })).toHaveTextContent('Voltar')
+      expect(screen.getByRole('button', { name: 'Voltar uma etapa' })).toHaveTextContent(
+        'Etapa anterior',
+      )
       expect(screen.getByRole('button', { name: 'Pausar' })).toHaveTextContent('Pausar')
     })
 

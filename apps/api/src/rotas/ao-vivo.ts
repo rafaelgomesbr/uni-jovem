@@ -109,12 +109,18 @@ export async function montarRetrato(c: pg.PoolClient, comunidadeId: string, even
       inicioPrevisto: horarios[i]!.inicio,
       fimPrevisto: horarios[i]!.fim,
       inicioReal: reais.get(e.id) ?? null,
+      // Encerrado no meio (QA de 29/11/2026): o que veio até a etapa em curso aconteceu; o resto
+      // fica "pulada", e o histórico não diz "7 de 7" quando foram 2.
       situacao:
-        i < indiceAtual || estado.situacao === 'encerrado'
-          ? 'concluida'
-          : i === indiceAtual
-            ? 'atual'
-            : 'proxima',
+        estado.situacao === 'encerrado'
+          ? indiceAtual < 0 || i <= indiceAtual
+            ? 'concluida'
+            : 'pulada'
+          : i < indiceAtual
+            ? 'concluida'
+            : i === indiceAtual
+              ? 'atual'
+              : 'proxima',
     })),
     agora: new Date().toISOString(),
   }

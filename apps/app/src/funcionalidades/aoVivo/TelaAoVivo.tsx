@@ -48,6 +48,7 @@ import {
   calcularTempo,
   CONTROLES_POR_SITUACAO,
   descreverAtraso,
+  duracaoLegivel,
   motivoDaRecusa,
   type ControleDoAoVivo,
 } from './tempo'
@@ -364,7 +365,7 @@ function Painel({ r, conexao, comandar, enviando, erro, eventoId }: PropsDoPaine
         <View style={{ flexDirection: 'row', alignItems: 'stretch', gap: ESPACO.e8 }}>
           {r.situacao === 'em_andamento' ? (
             <Botao
-              titulo="Voltar"
+              titulo="Etapa anterior"
               icone="etapaAnterior"
               variante="secundario"
               tamanho="alto"
@@ -646,7 +647,7 @@ function LinhaDoAtraso({ atrasoMin, final }: { atrasoMin: number | null; final: 
     ? `${final ? 'Atraso final' : 'Atraso acumulado'}: ${descreverAtraso(atrasoMin)}`
     : atrasoMin === 0
       ? 'No horário'
-      : `Adiantado: ${-atrasoMin} min`
+      : `Adiantado: ${duracaoLegivel(atrasoMin)}`
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e8 }}>
       <Icone
@@ -692,13 +693,17 @@ function LinhaDaEtapaAoVivo({
       ? real !== null
         ? `Concluída em ${real} min, previsto ${e.duracaoMin}`
         : `Concluída · ${formatarDuracao(e.duracaoMin)}`
-      : formatarDuracao(e.duracaoMin)
+      : e.situacao === 'pulada'
+        ? `Não aconteceu · ${formatarDuracao(e.duracaoMin)}`
+        : formatarDuracao(e.duracaoMin)
   const situacao =
     e.situacao === 'concluida'
       ? 'Concluída'
       : e.situacao === 'atual'
         ? 'Em curso agora'
-        : 'A seguir'
+        : e.situacao === 'pulada'
+          ? 'Não aconteceu'
+          : 'A seguir'
   // A linha atual tem fundo quente e o chip "Agora"; a situação também vai escrita no rótulo.
   return (
     <LinhaDeLista

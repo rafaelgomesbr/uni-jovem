@@ -111,7 +111,7 @@ const MENSAGEM_DO_BANCO: Record<string, [string, number, string]> = {
   UJ093: [
     'idade_para_criar',
     403,
-    'Para criar uma comunidade é preciso ter 18 anos ou mais. A partir dos 16 você já pode participar de comunidades. Se ainda não informou a sua idade, informe no Perfil.',
+    'Para criar uma comunidade é preciso ter 18 anos ou mais. A partir dos 16 você já pode participar de comunidades. Se você tem 18 anos ou mais, confirme a sua idade no começo de Criar comunidade.',
   ],
   P0002: ['nao_encontrado', 404, 'Não encontramos o que você procurou.'],
 }

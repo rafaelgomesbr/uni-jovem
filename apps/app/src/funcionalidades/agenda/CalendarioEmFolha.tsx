@@ -81,8 +81,10 @@ export function CalendarioEmFolha({
       .map((d) => [d.data, d.disponivel]),
   )
   const posso = (dia: DataLocal) => otimista[dia] ?? minhas.get(dia) === true
+  // Todos os dias da grade, inclusive os do mês vizinho que aparecem nela (eles também são
+  // marcáveis): no fim do mês, o sábado desta semana pode ser do mês seguinte.
   const marcados = gradeDoMes(referencia)
-    .filter((d) => d.startsWith(referencia.slice(0, 7)) && posso(d))
+    .filter((d) => posso(d))
     .map((d) => diaEMesCurto(d))
 
   function tocar(dia: DataLocal) {

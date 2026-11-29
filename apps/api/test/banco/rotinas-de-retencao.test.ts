@@ -180,6 +180,10 @@ describe('exclusão de comunidade ao fim da carência', () => {
       'insert into uj.disponibilidades (comunidade_id, vinculo_id, data, disponivel) values ($1, $2, current_date + 3, true)',
       [x, vMembro],
     )
+    await b.dono.query(
+      "insert into uj.interesses (comunidade_id, vinculo_id, areas) values ($1, $2, '{cozinha}')",
+      [x, vMembro],
+    )
     await b.dono.query('insert into uj.andamentos (evento_id, comunidade_id) values ($1, $2)', [
       evento,
       x,

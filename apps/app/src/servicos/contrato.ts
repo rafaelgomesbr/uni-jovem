@@ -280,8 +280,9 @@ export interface CodigoDaComunidade {
   modoEntrada?: ModoDeEntrada
 }
 
-/** Os motivos que a API aceita hoje (TC-19.v1). */
-export type MotivoDaDenunciaDeComunidade = 'falsa' | 'golpe' | 'ofensiva' | 'spam' | 'outro'
+/** Os motivos que a API aceita (TC-19.v1), os de proteção a menores primeiro. */
+export type MotivoDaDenunciaDeComunidade =
+  'risco_a_menor' | 'menor_de_16' | 'falsa' | 'golpe' | 'ofensiva' | 'spam' | 'outro'
 
 /** Item de `GET /api/v1/plataforma/comunidades` com os campos da ADR 0007. */
 export interface ComunidadeDaPlataformaAberta {

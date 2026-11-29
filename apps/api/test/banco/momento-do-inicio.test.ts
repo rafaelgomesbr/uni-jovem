@@ -140,6 +140,7 @@ describe('estado e dados do encontro do cartão', () => {
         'minhasTarefas',
         'momento',
         'proximosEventos',
+        'semana',
         'substituicoesAbertas',
       ].sort(),
     )

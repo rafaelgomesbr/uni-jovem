@@ -60,6 +60,8 @@ da plataforma, um atributo global e não um papel de comunidade. Tudo que não e
 | escala | assumir_substituicao | Membro ou acima |
 | disponibilidade | ler | Organizador ou acima; Membro ou acima, só o próprio |
 | disponibilidade | informar | Membro ou acima, só o próprio |
+| interesse | ler | Organizador ou acima; Membro ou acima, só o próprio |
+| interesse | informar | Membro ou acima, só o próprio |
 | tarefa | ler | Membro ou acima |
 | tarefa | gerenciar | Organizador ou acima |
 | tarefa | concluir | Organizador ou acima; Membro ou acima, só o próprio |

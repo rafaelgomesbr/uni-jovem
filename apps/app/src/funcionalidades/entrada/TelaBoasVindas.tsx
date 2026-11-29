@@ -18,7 +18,7 @@ import { pedirPermissaoEmContexto, usePermissaoDoSistema } from '../notificacoes
 
 export const AVISOS_LIGADOS = 'Avisos ligados.'
 export const FALHA_AO_LIGAR_OS_AVISOS =
-  'Não deu para ligar os avisos. Você pode ligar depois em Perfil, Notificações.'
+  'Não deu para ligar os avisos. Você pode ligar depois em Perfil, Ajustes de notificação.'
 
 interface PropsDasBoasVindas {
   /** O nome da comunidade em que a pessoa acabou de entrar. */
@@ -60,7 +60,7 @@ export function BoasVindas({ comunidade, cor, lider = false }: PropsDasBoasVinda
   }
 
   const principal = lider
-    ? { titulo: 'Criar o encontro do sábado', aoPressionar: () => router.replace('/evento/novo') }
+    ? { titulo: 'Marcar o primeiro encontro', aoPressionar: () => router.replace('/evento/novo') }
     : permissao === 'concedida'
       ? { titulo: 'Ver o próximo encontro', aoPressionar: () => router.replace('/') }
       : permissao === 'indisponivel'
@@ -99,8 +99,9 @@ export function BoasVindas({ comunidade, cor, lider = false }: PropsDasBoasVinda
         <View style={{ gap: ESPACO.e12 }}>
           <Avatar nome={comunidade} {...(cor ? { cor } : {})} lado={56} decorativo />
           <Texto variante="corpo" cor="textoSuave">
-            Quando a liderança marcar um encontro ou chamar você para servir, a gente avisa pelo
-            celular.
+            {lider
+              ? 'Marque o primeiro encontro e chame a equipe. Quem for chamado recebe o aviso no celular.'
+              : 'Quando a liderança marcar um encontro ou chamar você para servir, a gente avisa pelo celular.'}
           </Texto>
         </View>
       </Cartao>

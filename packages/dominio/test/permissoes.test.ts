@@ -75,6 +75,8 @@ const ESPERADO: Record<string, string> = {
   'escala.assumir_substituicao': 'M',
   'disponibilidade.ler': 'O|M:p',
   'disponibilidade.informar': 'M:p',
+  'interesse.ler': 'O|M:p',
+  'interesse.informar': 'M:p',
   'tarefa.ler': 'M',
   'tarefa.gerenciar': 'O',
   'tarefa.concluir': 'O|M:p',

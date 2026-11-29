@@ -66,6 +66,55 @@ export function registrarRotaDeInicio(app: FastifyInstance, api: pg.Pool): void 
           [pedido.comunidade!.id],
         )
       ).rows
+      // "Sua semana" (D85): os encontros dos próximos 7 dias com a escala de cada um (quem faz o
+      // quê). A escala é visível a toda a comunidade (D73); recusas não entram.
+      const daSemana = (
+        await c.query<{
+          id: string
+          titulo: string
+          inicio: Date
+          duracaoMin: number
+          status: string
+          localNome: string | null
+        }>(
+          `select e.id, e.titulo, e.inicio, e.duracao_min as "duracaoMin", e.status,
+                  l.nome as "localNome"
+             from uj.eventos e left join uj.locais l on l.id = e.local_id
+            where e.comunidade_id = $1 and e.inicio >= now() - interval '3 hours'
+              and e.inicio < now() + interval '7 days'
+              and e.status in ('publicado', 'adiado', 'rascunho')
+            order by e.inicio limit 20`,
+          [pedido.comunidade!.id],
+        )
+      ).rows
+      const escalaDaSemana = daSemana.length
+        ? (
+            await c.query<{
+              eventoId: string
+              nome: string
+              funcao: string
+              estado: string
+              etapaTitulo: string | null
+              eu: boolean
+            }>(
+              `select a.evento_id as "eventoId", p.nome, a.funcao, a.estado,
+                      t.titulo as "etapaTitulo",
+                      a.vinculo_id = (select uj.vinculo_da_conta_no_contexto()) as eu
+                 from uj.atribuicoes a
+                 join uj.pessoas_da_comunidade() p on p.vinculo_id = a.vinculo_id
+                 left join uj.etapas t on t.id = a.etapa_id
+                where a.evento_id = any ($1::uuid[]) and a.estado <> 'recusada'
+                order by a.evento_id, t.ordem nulls first, a.funcao, p.nome`,
+              [daSemana.map((e) => e.id)],
+            )
+          ).rows
+        : []
+      const semana = daSemana.map((e) => ({
+        ...e,
+        escala: escalaDaSemana
+          .filter((a) => a.eventoId === e.id)
+          .map(({ eventoId: _eventoId, ...a }) => a),
+      }))
       // Campo novo do app v3 (D66): os de cima seguem iguais para a tela atual.
       const momento = await montarMomento(c, pedido)
       return {
@@ -74,6 +123,7 @@ export function registrarRotaDeInicio(app: FastifyInstance, api: pg.Pool): void 
         minhasTarefas,
         substituicoesAbertas,
         avisos,
+        semana,
         momento,
       }
     })

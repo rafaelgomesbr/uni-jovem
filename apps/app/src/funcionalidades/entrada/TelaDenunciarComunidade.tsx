@@ -21,10 +21,12 @@ import { Texto } from '@/ui/Texto'
 import { parametro } from '@/utilidades/parametros'
 
 /**
- * TC-19.v1: os motivos que a API aceita hoje. "Risco a criança ou
- * adolescente" e "Pessoa com menos de 16 anos" entram quando a API aceitar.
+ * TC-19.v1: os motivos que a API aceita, a proteção de crianças e adolescentes primeiro (exigência
+ * de segurança infantil das lojas).
  */
 export const NOME_DO_MOTIVO_DA_DENUNCIA: Readonly<Record<MotivoDaDenunciaDeComunidade, string>> = {
+  risco_a_menor: 'Risco a criança ou adolescente',
+  menor_de_16: 'Pessoa com menos de 16 anos',
   falsa: 'Comunidade falsa ou que se passa por outra',
   golpe: 'Golpe',
   ofensiva: 'Conteúdo ofensivo ou ilegal',

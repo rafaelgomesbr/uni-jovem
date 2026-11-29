@@ -1,6 +1,6 @@
 import { minutos, retratoDeTeste } from '@/testes/fixturas'
 
-import { calcularTempo, descreverAtraso, motivoDaRecusa } from '../tempo'
+import { calcularTempo, descreverAtraso, duracaoLegivel, motivoDaRecusa } from '../tempo'
 
 const ms = (iso: string) => Date.parse(iso)
 
@@ -34,5 +34,16 @@ describe('tempo do ao vivo', () => {
     expect(motivoDaRecusa(retratoDeTeste(), 'iniciar')).toBe('O evento já foi iniciado.')
     const naPrimeira = retratoDeTeste({ etapaAtualId: retratoDeTeste().etapas[0]!.id })
     expect(motivoDaRecusa(naPrimeira, 'voltar')).toBe('Já está na primeira etapa.')
+  })
+})
+
+describe('duracaoLegivel (QA de 29/11/2026: "Adiantado: 1885 min")', () => {
+  test('minutos, horas e dias, sem sinal', () => {
+    expect(duracaoLegivel(45)).toBe('45 min')
+    expect(duracaoLegivel(-60)).toBe('1 h')
+    expect(duracaoLegivel(80)).toBe('1 h 20 min')
+    expect(duracaoLegivel(-1885)).toBe('1 dia')
+    expect(duracaoLegivel(3 * 24 * 60)).toBe('3 dias')
+    expect(descreverAtraso(-1885)).toBe('1 dia adiantado')
   })
 })

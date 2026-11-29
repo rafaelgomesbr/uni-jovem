@@ -85,6 +85,18 @@ describe('ao vivo', () => {
     expect(r.json().etapas[1].inicioReal).not.toBeNull()
   })
 
+  it('encerrar no meio: o que aconteceu fica concluído, o resto fica "pulada" (não "7 de 7")', async () => {
+    const id = await eventoPublicado()
+    await cmd(id, org1, { comando: 'iniciar', versao: 0 })
+    await cmd(id, org1, { comando: 'avancar', versao: 1 })
+    const r = await cmd(id, org1, { comando: 'encerrar', versao: 2 })
+    expect(r.statusCode).toBe(200)
+    const situacoes = r.json().etapas.map((e: { situacao: string }) => e.situacao) as string[]
+    expect(situacoes.slice(0, 2)).toEqual(['concluida', 'concluida'])
+    expect(situacoes.length).toBeGreaterThan(2)
+    expect(situacoes.slice(2).every((x) => x === 'pulada')).toBe(true)
+  })
+
   it('outro organizador não comanda; só assume confirmando, e fica registrado', async () => {
     const id = await eventoPublicado()
     await cmd(id, org1, { comando: 'iniciar', versao: 0 })

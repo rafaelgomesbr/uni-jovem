@@ -91,7 +91,7 @@ function ConviteDoLink({ codigo }: { codigo: string }) {
         </Texto>
       )}
       <Botao
-        titulo={recusado ? 'Ir para o login' : 'Entrar ou criar conta'}
+        titulo={recusado ? 'Ir para a entrada' : 'Entrar ou criar conta'}
         tamanho="grande"
         larguraTotal
         aoPressionar={() => router.push('/entrar')}
