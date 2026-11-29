@@ -26,13 +26,12 @@ import type { AvatarDaConta, Conta } from '@/servicos/contrato'
 import { mensagemDoErro } from '@/servicos/erros'
 import { Avatar, SIMBOLO_DO_AVATAR } from '@/ui/Avatar'
 import { Aviso } from '@/ui/Aviso'
-import { BarraDeAcao } from '@/ui/BarraDeAcao'
-import { Botao } from '@/ui/Botao'
+import { BotaoDoCabecalho } from '@/ui/BotaoDoCabecalho'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { ALFA_DESABILITADO, comOpacidade } from '@/ui/cor'
 import { ajusteDoSimbolo, Icone } from '@/ui/Icone'
 import { ALVO } from '@/ui/medidas'
-import { Tela } from '@/ui/Tela'
+import { RolarAoTopoQuando, Tela } from '@/ui/Tela'
 import { Texto } from '@/ui/Texto'
 import { useTema } from '@/ui/tema'
 import { mostrarToast } from '@/ui/Toast'
@@ -45,8 +44,8 @@ const LADO = Math.max(ALVO, TAMANHO_DO_AVATAR.linha + ESPACO.e12)
 
 /**
  * Rota `/escolher-avatar`: o avatar de ícone e cor (D31), alternativa à foto
- * (D33). Prévia ao vivo, grade de ícones e de cores e "Salvar avatar" na barra
- * de ação.
+ * (D33). Prévia ao vivo, grade de ícones e de cores e "Salvar" no cabeçalho (o
+ * "Voltar" ao lado dele é o cancelar).
  */
 export function TelaEscolherAvatar() {
   const { conta } = useSessao()
@@ -89,26 +88,23 @@ function EscolhaDoAvatar({ conta }: { conta: Conta }) {
     <Tela
       pilha
       titulo="Escolher avatar"
-      barraDeAcao={
-        <BarraDeAcao>
-          <Botao
-            titulo="Cancelar"
-            variante="secundario"
-            tamanho="grande"
-            aoPressionar={() => voltarOu('/perfil')}
-          />
-          <Botao
-            titulo="Salvar avatar"
-            tamanho="grande"
-            carregando={salvar.isPending}
-            desabilitado={!mudou}
-            motivo="Escolha outro ícone ou outra cor para salvar."
-            aoPressionar={() => salvar.mutate(escolha)}
-          />
-        </BarraDeAcao>
+      acao={
+        <BotaoDoCabecalho
+          titulo="Salvar"
+          carregando={salvar.isPending}
+          desabilitado={!mudou}
+          motivo="Escolha outro ícone ou outra cor para salvar."
+          aoPressionar={() => salvar.mutate(escolha)}
+        />
       }
     >
       <Stack.Screen options={{ title: 'Avatar' }} />
+      <RolarAoTopoQuando pedido={salvar.isError ? salvar.submittedAt : 0} />
+      {salvar.error ? (
+        <Aviso tipo="erro" titulo="Não deu para salvar o avatar" anunciar>
+          {mensagemDoErro(salvar.error)}
+        </Aviso>
+      ) : null}
       {temFoto ? (
         <Aviso
           tipo="info"
@@ -183,12 +179,6 @@ function EscolhaDoAvatar({ conta }: { conta: Conta }) {
           ))}
         </Grade>
       </CartaoDeVidro>
-
-      {salvar.error ? (
-        <Aviso tipo="erro" titulo="Não deu para salvar o avatar" anunciar>
-          {mensagemDoErro(salvar.error)}
-        </Aviso>
-      ) : null}
     </Tela>
   )
 }

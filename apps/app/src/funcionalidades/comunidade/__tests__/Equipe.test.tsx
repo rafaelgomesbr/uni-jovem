@@ -80,7 +80,7 @@ describe('papéis que cada um concede', () => {
   test('admin concede até administrador (em "Mais opções", fechado por padrão)', async () => {
     await renderizarTela(<TelaConvidar />, { papel: 'admin' })
     expect(
-      await screen.findByRole('button', { name: 'Convidar para Jovens Centro' }),
+      await screen.findByRole('button', { name: 'Criar o convite para Jovens Centro' }),
     ).toBeOnTheScreen()
     expect(screen.queryByRole('radio', { name: 'Administrador' })).toBeNull()
     await fireEvent.press(
@@ -117,7 +117,7 @@ describe('convites', () => {
       },
     })
     await fireEvent.press(
-      await screen.findByRole('button', { name: 'Convidar para Jovens Centro' }),
+      await screen.findByRole('button', { name: 'Criar o convite para Jovens Centro' }),
     )
 
     expect(await screen.findByRole('button', { name: 'Copiar link' })).toBeOnTheScreen()

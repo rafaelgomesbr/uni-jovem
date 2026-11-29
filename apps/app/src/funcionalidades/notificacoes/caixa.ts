@@ -40,6 +40,10 @@ export type DestinoDaNotificacao =
   | { tela: 'pedidos_de_entrada'; comunidadeId?: string }
   /** ADR 0007: decisão do próprio pedido (quem pediu ainda não é da comunidade). */
   | { tela: 'meus_pedidos' }
+  /** D86: alguém quer ajudar (liderança). */
+  | { tela: 'quem_quer_ajudar'; comunidadeId?: string }
+  /** D86: a liderança vai falar com a pessoa sobre o interesse dela. */
+  | { tela: 'tenho_interesse'; comunidadeId?: string }
   | null
 
 /**
@@ -81,6 +85,7 @@ export const ICONE_DO_TIPO: Readonly<
   avisos: 'aviso',
   pedido_de_entrada: 'convidar',
   pedido_decidido: 'convidar',
+  interesses: 'tenhoInteresse',
 }
 
 /** A lista de pedidos da Equipe (segmento "Pedidos"). */
@@ -94,6 +99,10 @@ export function rotaDoDestino(destino: DestinoDaNotificacao): Href | null {
       return ROTA_DOS_PEDIDOS
     case 'meus_pedidos':
       return '/comece-por-aqui'
+    case 'quem_quer_ajudar':
+      return '/quem-quer-ajudar'
+    case 'tenho_interesse':
+      return '/tenho-interesse'
     case 'aviso':
       return { pathname: '/avisos/[avisoId]', params: { avisoId: destino.avisoId } }
     case 'avisos':

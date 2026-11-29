@@ -345,6 +345,34 @@ describe('log de mudanças', () => {
     expect(recomecar).toBe(true)
   })
 
+  it('a partir do ponto de agora, a mudança feita depois aparece', async () => {
+    const ponto = await req('GET', '/sync/ponto', membro)
+    expect(ponto.statusCode).toBe(200)
+    const inicio = ponto.json().cursor as string
+    expect(inicio).toMatch(/^\d+:0$/)
+    const novo = await req('POST', '/oracao', outro, {
+      texto: 'Depois do ponto',
+      visibilidade: 'comunidade',
+    })
+    const chave = `pedidos_oracao:${novo.json().id}`
+    // Marca d'água do cluster inteiro (outros testes em paralelo): até 10 s.
+    const vistos: string[] = []
+    let cursor = inicio
+    for (let i = 0; i < 100 && !vistos.includes(chave); i++) {
+      const r = await req('GET', `/sync/mudancas?cursor=${cursor}`, membro)
+      vistos.push(
+        ...(r.json().mudancas as { id: string; tabela: string }[]).map(
+          (m) => `${m.tabela}:${m.id}`,
+        ),
+      )
+      cursor = r.json().cursor
+      if (!vistos.includes(chave)) await new Promise((x) => setTimeout(x, 100))
+    }
+    // A marca d'água pode reentregar algo de pouco antes do ponto (atraso, nunca
+    // perda, D13): para o app isso é só uma atualização a mais, nunca uma a menos.
+    expect(vistos).toContain(chave)
+  })
+
   it('cursor malformado: 400', async () => {
     expect((await req('GET', '/sync/mudancas?cursor=abc', membro)).statusCode).toBe(400)
   })

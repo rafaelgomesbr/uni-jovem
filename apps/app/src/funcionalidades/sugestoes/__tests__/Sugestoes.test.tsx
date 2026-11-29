@@ -76,7 +76,7 @@ describe('sugestões', () => {
     expect(screen.getByText(TEXTO_DO_ANONIMATO)).toBeOnTheScreen()
     await fireEvent.press(caixa)
     expect(screen.getByText(/inclusive para a liderança/)).toBeOnTheScreen()
-    await fireEvent.press(screen.getByRole('button', { name: 'Enviar sugestão' }))
+    await fireEvent.press(screen.getByRole('button', { name: 'Enviar' }))
 
     await waitFor(() => expect(pedidosPara(servidor, 'POST', `${BASE}/sugestoes`)).toHaveLength(1))
     expect(pedidosPara(servidor, 'POST', `${BASE}/sugestoes`)[0]!.corpo).toEqual({
@@ -104,7 +104,7 @@ describe('sugestões', () => {
       screen.getByLabelText('Resposta (quem sugeriu lê)'),
       'Começamos em dezembro.',
     )
-    await fireEvent.press(screen.getByRole('button', { name: 'Salvar status e resposta' }))
+    await fireEvent.press(screen.getByRole('button', { name: 'Salvar situação e resposta' }))
     await waitFor(() =>
       expect(pedidosPara(servidor, 'PATCH', `${BASE}/sugestoes/${SUGESTAO.id}`)).toHaveLength(1),
     )

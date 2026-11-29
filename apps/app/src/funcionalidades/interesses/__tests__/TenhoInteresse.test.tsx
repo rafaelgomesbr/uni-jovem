@@ -40,15 +40,17 @@ describe('Tenho interesse (D85)', () => {
     ])
       expect(screen.getByText(grupo)).toBeOnTheScreen()
     expect(screen.getByText('Nenhuma área marcada ainda')).toBeOnTheScreen()
-    // Sem mudança, o botão diz por que não salva.
-    expect(screen.getByRole('button', { name: /^Salvar meus interesses/ })).toBeDisabled()
+    // Sem mudança, o botão do cabeçalho diz por que não salva (e mostra o cadeado).
+    const salvar = screen.getByRole('button', { name: /^Salvar$/ })
+    expect(salvar).toBeDisabled()
+    expect(salvar.props.accessibilityHint).toBe('Marque ou desmarque uma área para salvar.')
 
     const usuario = userEvent.setup()
     await usuario.press(screen.getByRole('checkbox', { name: /^Cozinha/ }))
     await usuario.press(screen.getByRole('checkbox', { name: /^Desbravadores/ }))
     expect(screen.getByText('2 áreas marcadas')).toBeOnTheScreen()
 
-    await usuario.press(screen.getByRole('button', { name: /^Salvar meus interesses/ }))
+    await usuario.press(screen.getByRole('button', { name: /^Salvar$/ }))
     await waitFor(() => expect(router.back).toHaveBeenCalled())
     const [pedido] = pedidosPara(servidor, 'PUT', `${BASE}/interesses/meus`)
     expect(pedido?.corpo).toEqual({ areas: ['desbravadores', 'cozinha'], observacao: null })
@@ -107,6 +109,8 @@ describe('Quem quer ajudar (D85)', () => {
       },
     })
     expect(await screen.findByText('2 pessoas querem ajudar')).toBeOnTheScreen()
+    // D86: a lista abre em "Novos primeiro"; a vista por área fica a um toque.
+    await userEvent.setup().press(screen.getByRole('radio', { name: /Por área/ }))
     const arvore = JSON.stringify(screen.toJSON())
     expect(arvore.indexOf('Cozinha')).toBeLessThan(arvore.indexOf('Recepção'))
     expect(screen.getByText('Recados')).toBeOnTheScreen()

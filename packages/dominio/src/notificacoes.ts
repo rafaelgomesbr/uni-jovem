@@ -11,6 +11,8 @@ export const TIPOS_DE_NOTIFICACAO = [
   'substituicoes',
   'alteracoes_importantes',
   'avisos',
+  // D86: quem quer ajudar (para a liderança) e "a liderança vai falar com você" (para a pessoa).
+  'interesses',
 ] as const
 export type TipoDeNotificacao = (typeof TIPOS_DE_NOTIFICACAO)[number]
 
@@ -22,6 +24,7 @@ export const NOME_DO_TIPO_DE_NOTIFICACAO: Readonly<Record<TipoDeNotificacao, str
   substituicoes: 'Substituições',
   alteracoes_importantes: 'Cancelamentos e adiamentos',
   avisos: 'Avisos',
+  interesses: 'Quem quer ajudar',
 }
 
 /** Versículo do dia: preferência da conta, ligada por padrão às 07:00. */

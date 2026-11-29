@@ -15,6 +15,7 @@ import { BarraDeAcao } from '@/ui/BarraDeAcao'
 import { BarraDeProgresso } from '@/ui/BarraDeProgresso'
 import { BotaoDeAcessoRapido } from '@/ui/BotaoDeAcessoRapido'
 import { Botao, BotaoIcone, ParDeBotoes, type VarianteDoBotao } from '@/ui/Botao'
+import { BotaoDoCabecalho } from '@/ui/BotaoDoCabecalho'
 import { CabecalhoDeTela } from '@/ui/CabecalhoDeTela'
 import { CaixaDeMarcar } from '@/ui/CaixaDeMarcar'
 import { Acordeao } from '@/ui/Acordeao'
@@ -620,6 +621,35 @@ function ListasECartoes() {
             modal
             titulo="Novo encontro"
             abaixoDoTitulo={<Chip texto="Rascunho" tom="neutro" />}
+          />
+        </CartaoDeVidro>
+        {/* A ação que conclui a tela, na linha do "Voltar": liberada, travada e salvando. */}
+        <CartaoDeVidro>
+          <CabecalhoDeTela
+            tipo="pilha"
+            titulo="Tenho interesse"
+            acao={<BotaoDoCabecalho titulo="Salvar" aoPressionar={nada} />}
+          />
+        </CartaoDeVidro>
+        <CartaoDeVidro>
+          <CabecalhoDeTela
+            tipo="pilha"
+            titulo="Editar perfil"
+            acao={
+              <BotaoDoCabecalho
+                titulo="Salvar"
+                desabilitado
+                motivo="Altere o nome ou o WhatsApp para salvar."
+                aoPressionar={nada}
+              />
+            }
+          />
+        </CartaoDeVidro>
+        <CartaoDeVidro>
+          <CabecalhoDeTela
+            tipo="pilha"
+            titulo="Novo aviso"
+            acao={<BotaoDoCabecalho titulo="Publicar" carregando aoPressionar={nada} />}
           />
         </CartaoDeVidro>
       </Grupo>

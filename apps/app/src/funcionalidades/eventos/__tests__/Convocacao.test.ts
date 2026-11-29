@@ -1,6 +1,10 @@
 import type { EstadoDaAtribuicao } from '@/servicos/contratoDosEventos'
 
-import { resumoDosConvocados, textoDepoisDeConvocar } from '../Convocacao'
+import {
+  resumoDosConvocados,
+  textoDepoisDeConvocar,
+  textoDepoisDeConvocarEmLote,
+} from '../Convocacao'
 
 const com = (...estados: EstadoDaAtribuicao[]) => estados.map((estado) => ({ estado }))
 
@@ -45,6 +49,41 @@ describe('toast depois de convocar', () => {
     )
     expect(textoDepoisDeConvocar({ status: 'publicado', inicio: ontem })).toBe(
       'Convocação salva. A resposta aparece aqui.',
+    )
+  })
+})
+
+describe('autoconvocação de quem organiza (D86)', () => {
+  const base = { emPalavras: 'Bateria', avisa: true }
+
+  test('só você: já confirmado, sem falar em aviso', () => {
+    expect(
+      textoDepoisDeConvocarEmLote({ ...base, outros: 0, nomeDoOutro: null, incluiVoce: true }),
+    ).toBe('Pronto. Você já está confirmado em Bateria.')
+  })
+
+  test('você e outra pessoa: você confirmado, ela avisada', () => {
+    expect(
+      textoDepoisDeConvocarEmLote({ ...base, outros: 1, nomeDoOutro: 'Ana', incluiVoce: true }),
+    ).toBe(
+      'Pronto. Você já está confirmado em Bateria. Ana foi convocada para Bateria e recebeu o aviso.',
+    )
+  })
+
+  test('sem você, igual a antes; no rascunho ninguém é avisado ainda', () => {
+    expect(
+      textoDepoisDeConvocarEmLote({ ...base, outros: 2, nomeDoOutro: null, incluiVoce: false }),
+    ).toBe('Pronto. 2 pessoas foram convocadas para Bateria e receberam o aviso.')
+    expect(
+      textoDepoisDeConvocarEmLote({
+        emPalavras: 'Bateria',
+        avisa: false,
+        outros: 1,
+        nomeDoOutro: 'Ana',
+        incluiVoce: true,
+      }),
+    ).toBe(
+      'Salvo. Você já está confirmado em Bateria. Ana recebe a convocação quando você publicar.',
     )
   })
 })

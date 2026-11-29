@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import { StyleSheet } from 'react-native'
 import { Alert } from 'react-native'
 
@@ -232,6 +232,23 @@ describe('avatar com e sem foto', () => {
     // Nada da foto alheia no disco do aparelho.
     expect(foto.props.cachePolicy).toBe('memory')
     expect(screen.getByLabelText('Avatar de Ana Souza')).toBeOnTheScreen()
+  })
+
+  test('foto carregada (logotipo com cantos transparentes): sem cor nem iniciais por baixo', async () => {
+    definirAcessoDasImagens(async (caminho) => ({
+      url: `https://api.teste${caminho}`,
+      cabecalhos: { authorization: 'Bearer acesso-de-teste' },
+    }))
+    await render(
+      <Avatar nome="Universitária" foto={{ caminho: '/api/v1/c/x/logo', versao: '1' }} proprio />,
+    )
+    const foto = await screen.findByTestId('foto-do-avatar', { includeHiddenElements: true })
+    expect(screen.getByText('U', { includeHiddenElements: true })).toBeOnTheScreen()
+    await act(async () => foto.props.onLoad())
+    const circulo = screen.getByLabelText('Avatar de Universitária')
+    expect(StyleSheet.flatten(circulo.props.style).backgroundColor).toBe('transparent')
+    expect(StyleSheet.flatten(circulo.props.style).borderWidth).toBe(0)
+    expect(screen.queryByText('U', { includeHiddenElements: true })).toBeNull()
   })
 
   test('sem foto, ou sem como baixar: o avatar de sempre, sem imagem', async () => {

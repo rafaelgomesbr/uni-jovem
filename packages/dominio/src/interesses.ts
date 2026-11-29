@@ -254,3 +254,30 @@ export function quemQuerAjudarPorArea<P extends PessoaComInteresses>(
         (ordem.get(a.area.id) ?? 0) - (ordem.get(b.area.id) ?? 0),
     )
 }
+
+// ---------------------------------------------------------------- acompanhamento (D86)
+
+/**
+ * Onde a liderança está com cada pessoa que quer ajudar. "Novo" é o padrão e volta sozinho
+ * quando a pessoa acrescenta uma área; "Vou falar com a pessoa" guarda quem assumiu e quando.
+ */
+export const ESTADOS_DO_ACOMPANHAMENTO = ['novo', 'vou_falar', 'conversamos'] as const
+export type EstadoDoAcompanhamento = (typeof ESTADOS_DO_ACOMPANHAMENTO)[number]
+
+/** Em palavras comuns, para o botão e para o selo da pessoa. */
+export const NOME_DO_ACOMPANHAMENTO: Readonly<Record<EstadoDoAcompanhamento, string>> = {
+  novo: 'Novo',
+  vou_falar: 'Vou falar com a pessoa',
+  conversamos: 'Já conversamos',
+}
+
+/**
+ * "Cozinha", "Cozinha e Música: tocar", "Cozinha, Música: tocar e Recepção" e, passando de
+ * `maximo`, "Cozinha, Música: tocar, Recepção e mais 2". Na ordem do catálogo.
+ */
+export function areasEmFrase(ids: readonly string[], maximo = 3): string {
+  const nomes = areasEmOrdem(ids).map((id) => PELO_ID.get(id)!.nome)
+  if (nomes.length <= 1) return nomes[0] ?? ''
+  if (nomes.length <= maximo) return `${nomes.slice(0, -1).join(', ')} e ${nomes.at(-1)}`
+  return `${nomes.slice(0, maximo).join(', ')} e mais ${nomes.length - maximo}`
+}

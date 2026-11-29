@@ -7,8 +7,8 @@ import { NOME_DO_APP } from '@/constantes'
 import { api } from '@/servicos/api'
 import type { MotivoDaDenunciaDeComunidade } from '@/servicos/contrato'
 import { Aviso } from '@/ui/Aviso'
-import { BarraDeAcao } from '@/ui/BarraDeAcao'
 import { Botao } from '@/ui/Botao'
+import { BotaoDoCabecalho } from '@/ui/BotaoDoCabecalho'
 import { Campo } from '@/ui/Campo'
 import { Cartao } from '@/ui/Cartao'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
@@ -16,7 +16,7 @@ import { EstadoVazio } from '@/ui/EstadoVazio'
 import { AvisoDeFalha } from '@/ui/Falha'
 import { ListaDeOpcoes, type Opcao } from '@/ui/ListaDeOpcoes'
 import { useConfirmarDescarte, useTravaDeEnvio, voltarOu } from '@/ui/navegacao'
-import { Tela } from '@/ui/Tela'
+import { RolarAoTopoQuando, Tela } from '@/ui/Tela'
 import { Texto } from '@/ui/Texto'
 import { parametro } from '@/utilidades/parametros'
 
@@ -99,22 +99,24 @@ export function TelaDenunciarComunidade() {
     <Tela
       pilha
       titulo={`Denunciar ${nome}?`}
-      barraDeAcao={
-        <BarraDeAcao>
-          <Botao
-            titulo="Enviar denúncia"
-            tamanho="grande"
-            desabilitado={motivo === null}
-            motivo="Escolha o motivo."
-            carregando={enviar.isPending}
-            aoPressionar={() => {
-              if (!motivo || !trava.pegar()) return
-              enviar.mutate()
-            }}
-          />
-        </BarraDeAcao>
+      acao={
+        <BotaoDoCabecalho
+          titulo="Enviar"
+          rotuloAcessivel="Enviar denúncia"
+          desabilitado={motivo === null}
+          motivo="Escolha o motivo."
+          carregando={enviar.isPending}
+          aoPressionar={() => {
+            if (!motivo || !trava.pegar()) return
+            enviar.mutate()
+          }}
+        />
       }
     >
+      <RolarAoTopoQuando pedido={enviar.isError ? enviar.submittedAt : 0} />
+      {enviar.error ? (
+        <AvisoDeFalha erro={enviar.error} titulo="A denúncia não foi enviada" />
+      ) : null}
       {/* Em cartão: texto nu sob o brilho coral do topo não tem o contraste provado (fundação, regra 12). */}
       <Cartao>
         <Texto variante="corpo">
@@ -134,9 +136,6 @@ export function TelaDenunciarComunidade() {
           mostrarContador
         />
       </CartaoDeVidro>
-      {enviar.error ? (
-        <AvisoDeFalha erro={enviar.error} titulo="A denúncia não foi enviada" />
-      ) : null}
       <Botao titulo="Cancelar" variante="terciario" alinhado aoPressionar={() => voltarOu('/')} />
     </Tela>
   )

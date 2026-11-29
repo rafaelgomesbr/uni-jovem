@@ -14,6 +14,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  useWindowDimensions,
   View,
   type LayoutChangeEvent,
   type NativeScrollEvent,
@@ -134,6 +135,12 @@ interface PropsDaTela {
   acaoDoTitulo?: ReactNode
   /** Pilha: ações de 44 à direita do voltar. */
   acoes?: ReactNode
+  /**
+   * Pilha: a ação que conclui a tela (`BotaoDoCabecalho`), na linha do voltar. Aparece também no
+   * cabeçalho compacto, para salvar sem rolar de volta ao topo. No lugar da `barraDeAcao` sempre
+   * que a ação é concluir um formulário (pedido do dono, 29/11/2026).
+   */
+  acao?: ReactNode
   /** Pilha sem voltar (convite aberto pelo link). */
   semVoltar?: boolean
   passos?: { atual: number; total: number }
@@ -173,6 +180,7 @@ export function Tela({
   topoCompacto,
   acaoDoTitulo,
   acoes,
+  acao,
   semVoltar,
   passos,
   rolar = true,
@@ -222,6 +230,7 @@ export function Tela({
         {...(topo ? { linhaDoTopo: topo } : {})}
         {...(acaoDoTitulo ? { acaoDoTitulo } : {})}
         {...(acoes ? { acoes } : {})}
+        {...(pilha && acao ? { acao } : {})}
         {...(semVoltar ? { semVoltar } : {})}
         {...(passos ? { passos } : {})}
         {...(refDoTitulo ? { refDoTitulo } : {})}
@@ -351,6 +360,7 @@ export function Tela({
             topoCompacto={topoCompacto}
             semVoltar={!!semVoltar}
             modal={modal}
+            acao={pilha ? acao : undefined}
           />
         ) : null}
       </View>
@@ -362,7 +372,9 @@ export function Tela({
  * Cabeçalho compacto (2.12.16): barra de vidro com a área segura mais 52 e
  * borda de baixo, que dissolve em 200 ms quando o título sai da tela
  * (instantâneo com "Reduzir movimento"). Raiz: pílula compacta e status;
- * pilha: voltar e o título em uma linha.
+ * pilha: voltar, o título em uma linha e a ação da tela ("Salvar"), se houver.
+ * A altura é mínima: com fonte grande os botões crescem e a barra cresce junto
+ * (nada vaza nem é cortado); a 150% ou mais o título sai e fica o essencial.
  */
 function CabecalhoCompacto({
   altura,
@@ -372,6 +384,7 @@ function CabecalhoCompacto({
   topoCompacto,
   semVoltar,
   modal,
+  acao,
 }: {
   altura: number
   topo: number
@@ -380,8 +393,12 @@ function CabecalhoCompacto({
   topoCompacto: ReactNode
   semVoltar: boolean
   modal: boolean
+  acao?: ReactNode
 }) {
   const { elevacao } = useTema()
+  const { fontScale } = useWindowDimensions()
+  // Com fonte grande, voltar e ação já ocupam a linha: o título, espremido, viraria só "…".
+  const semTitulo = !!acao && fontScale >= 1.5
   const { reduzirMovimento } = usePreferenciasDeAcessibilidade()
   const [entrada] = useState(() => new Animated.Value(reduzirMovimento ? 1 : 0))
   // A animação é um sistema externo (o motor de animação): começa ao montar.
@@ -400,16 +417,20 @@ function CabecalhoCompacto({
   const dissolver = { opacity: entrada }
   return (
     <Animated.View
-      style={[{ position: 'absolute', top: 0, left: 0, right: 0, height: altura }, dissolver]}
+      style={[{ position: 'absolute', top: 0, left: 0, right: 0, minHeight: altura }, dissolver]}
     >
       <Vidro tipo="cabecalho" borda="baixo" style={[{ flex: 1 }, sombra(elevacao.flutuante)]}>
         <View
           style={{
             flex: 1,
+            minHeight: altura - topo,
             marginTop: topo,
             paddingHorizontal: RITMO.margemDaTela,
+            paddingVertical: acao ? ESPACO.e2 : 0,
             flexDirection: 'row',
+            flexWrap: acao ? 'wrap' : 'nowrap',
             alignItems: 'center',
+            justifyContent: 'space-between',
             gap: ESPACO.e8,
             width: '100%',
             maxWidth: LARGURA_MAXIMA_DO_CONTEUDO + RITMO.margemDaTela * 2,
@@ -423,16 +444,22 @@ function CabecalhoCompacto({
               ) : (
                 <BotaoDeSaida modal={modal} aoPressionar={voltar} />
               )}
-              <Texto
-                variante="tituloItem"
-                numberOfLines={1}
-                centralizado
-                accessibilityRole="text"
-                style={{ flex: 1 }}
-              >
-                {titulo}
-              </Texto>
-              <View style={{ width: ALTURA.iconeSo }} />
+              {semTitulo ? null : (
+                <Texto
+                  variante="tituloItem"
+                  numberOfLines={1}
+                  centralizado
+                  accessibilityRole="text"
+                  style={{ flex: 1, minWidth: 0 }}
+                >
+                  {titulo}
+                </Texto>
+              )}
+              {acao ? (
+                <View style={{ marginLeft: 'auto' }}>{acao}</View>
+              ) : (
+                <View style={{ width: ALTURA.iconeSo }} />
+              )}
             </>
           ) : (
             <View style={{ flex: 1 }}>{topoCompacto}</View>

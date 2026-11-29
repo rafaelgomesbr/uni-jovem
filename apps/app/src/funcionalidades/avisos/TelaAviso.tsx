@@ -13,12 +13,13 @@ import { parametro } from '@/utilidades/parametros'
 import { Aviso as CaixaDeAviso } from '@/ui/Aviso'
 import { BarraDeAcao } from '@/ui/BarraDeAcao'
 import { Botao, BotaoIcone } from '@/ui/Botao'
+import { BotaoDoCabecalho } from '@/ui/BotaoDoCabecalho'
 import { Cartao } from '@/ui/Cartao'
 import { Chip } from '@/ui/Chip'
 import { BlocoDeEsqueleto, CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { ErroDaTela } from '@/ui/Falha'
 import { useConfirmarDescarte, voltarOu } from '@/ui/navegacao'
-import { Tela } from '@/ui/Tela'
+import { RolarAoTopoQuando, Tela } from '@/ui/Tela'
 import { Texto } from '@/ui/Texto'
 import { mostrarToast } from '@/ui/Toast'
 import { frasePraDesfazer, mostrarDesfazer, useSegundosDoDesfazer } from '@/ui/ToastComDesfazer'
@@ -219,32 +220,33 @@ function Gestao({ comunidadeId, aviso }: { comunidadeId: string; aviso: Aviso })
       <Tela
         pilha
         titulo="Editar aviso"
-        barraDeAcao={
-          <BarraDeAcao>
-            <Botao
-              titulo="Cancelar"
-              variante="secundario"
-              tamanho="grande"
-              desabilitado={editar.isPending}
-              aoPressionar={() => {
-                setValores(valoresIniciais(aviso, fuso))
-                setErros({})
-                setEditando(false)
-              }}
-            />
-            <Botao
-              titulo="Salvar alterações"
-              tamanho="grande"
-              carregando={editar.isPending}
-              aoPressionar={salvar}
-            />
-          </BarraDeAcao>
+        acao={
+          <BotaoDoCabecalho
+            titulo="Salvar"
+            rotuloAcessivel="Salvar alterações"
+            carregando={editar.isPending}
+            aoPressionar={salvar}
+          />
         }
       >
+        <RolarAoTopoQuando pedido={editar.isError ? editar.submittedAt : 0} />
+        {editar.error ? <ErroDaAcao erro={editar.error} /> : null}
         <Cartao variante="plano" style={{ gap: ESPACO.e16 }}>
           <CamposDoAviso valores={valores} aoMudar={setValores} erros={erros} fuso={fuso} />
         </Cartao>
-        {editar.error ? <ErroDaAcao erro={editar.error} /> : null}
+        {/* Sair da edição sem salvar e continuar no aviso (o "Voltar" sai do aviso). */}
+        <Botao
+          titulo="Cancelar"
+          variante="secundario"
+          tamanho="grande"
+          larguraTotal
+          desabilitado={editar.isPending}
+          aoPressionar={() => {
+            setValores(valoresIniciais(aviso, fuso))
+            setErros({})
+            setEditando(false)
+          }}
+        />
       </Tela>
     )
   }

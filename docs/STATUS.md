@@ -2,6 +2,20 @@
 
 Atualizado em 29/11/2026.
 
+## Ajustes depois do teste do build 15 no iPhone, em 29/11/2026 (D86 a D88, E42)
+
+- **Pedido do dono** (com capturas do build 15): atualização sozinha, aviso à liderança de quem tem interesse, push da convocação que não chegou, pergunta das notificações ao entrar, anel laranja no logotipo, "Salvar" no cabeçalho no app todo, fazer algo com "Quem quer ajudar", autoconvocação sem sentido, e opinião sobre departamentos, chat ou WhatsApp e cobrança.
+- **Feito:**
+  - Quem quer ajudar com acompanhamento ("Novo", "Vou falar com a pessoa", "Já conversamos"), ficha, "Chamar no WhatsApp", "Limpar a lista"; aviso à liderança quando alguém marca área nova e à pessoa quando alguém assume; quem organiza e se convoca já nasce confirmado (D86, migração `0033_acompanhamento_e_autoconvocacao.sql`).
+  - "Salvar" e os outros verbos de conclusão no cabeçalho, na linha do Voltar (D87).
+  - App aberto que se atualiza sozinho a cada 15 s pelo log de mudanças (rota `GET /c/:id/sync/ponto`), pergunta das notificações logo depois de entrar e logotipo sem anel (D88).
+  - No "Tenho interesse", a pessoa vê quem da liderança vai falar com ela e o convite para pôr o WhatsApp no perfil.
+  - Estudo de cobrança em [`negocio/cobranca.md`](negocio/cobranca.md) (proposta, nada decidido).
+- **Sem chat dentro do app:** o WhatsApp opcional do perfil já existe e a ficha já abre o WhatsApp; a lista "Quem quer ajudar" ganhou o atalho.
+- **Evidência:** testes novos na API (`acompanhamento-de-interesses`, `autoconvocacao`, `sincronizacao` com o ponto, isolamento com as 3 rotas novas) e no app (`QuemQuerAjudar`, `BotaoDoCabecalho`, `AtualizacaoAutomatica`, `PedidoDeNotificacoes`, `RetornoDaLideranca`, `FotoEImagens`); `npm run verificar` verde em 29/11/2026.
+- **Não verificado:** aparelho, push chegando de verdade, fonte grande do sistema. A migração 0033 e a rota nova ainda não estão em produção; o app precisa de build novo.
+- **Aberto para o dono:** departamentos dentro da comunidade (mudança estrutural), cobrança (CNPJ e gasto), texto do push da liderança na tela bloqueada (hoje sem nome, por privacidade).
+
 ## API com a 0032 e builds iOS 15 e Android 18, em 29/11/2026 (E41)
 
 - Com o "sim" do dono: backup, API implantada em produção com a migração `0032_interesses.sql` (rotas de interesses respondem 401 sem login; saúde 200), iOS 1.0.0 (15) `VALID` no TestFlight e `tmp/uni-jovem-1.0.0-18.aab` assinado e conferido. Detalhes e evidência em [`lojas/estado-das-lojas.md`](lojas/estado-das-lojas.md), seção 7.14.

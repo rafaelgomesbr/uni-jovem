@@ -12,14 +12,14 @@ import {
 } from '@/utilidades/datas'
 import { Acordeao } from '@/ui/Acordeao'
 import { Aviso } from '@/ui/Aviso'
-import { BarraDeAcao } from '@/ui/BarraDeAcao'
 import { Botao } from '@/ui/Botao'
+import { BotaoDoCabecalho, MotivoDoCabecalho } from '@/ui/BotaoDoCabecalho'
 import { Campo } from '@/ui/Campo'
 import { CampoDeData } from '@/ui/CampoDeMomento'
 import { Cartao } from '@/ui/Cartao'
 import { Interruptor } from '@/ui/Interruptor'
 import { useConfirmarDescarte, useTravaDeEnvio, voltarOu } from '@/ui/navegacao'
-import { Tela } from '@/ui/Tela'
+import { RolarAoTopoQuando, Tela } from '@/ui/Tela'
 import { Texto } from '@/ui/Texto'
 import { mostrarToast } from '@/ui/Toast'
 import { frasePraDesfazer, mostrarDesfazer, useSegundosDoDesfazer } from '@/ui/ToastComDesfazer'
@@ -36,6 +36,8 @@ interface ValoresDoFormulario {
   /** Último dia no ar (`AAAA-MM-DD`, escolhido no seletor) ou vazio. */
   ate: string
 }
+
+const SEM_INTERNET_PARA_AVISAR = 'Precisa de internet para avisar as pessoas.'
 
 export function valoresIniciais(
   aviso: { titulo: string; texto: string; visivelAte: string | null } | null,
@@ -244,28 +246,27 @@ function Formulario({ comunidadeId }: { comunidadeId: string }) {
     <Tela
       pilha
       titulo="Novo aviso"
-      barraDeAcao={
-        <BarraDeAcao>
-          <Botao
-            titulo="Guardar rascunho"
-            variante="secundario"
-            tamanho="grande"
-            carregando={criar.isPending && criar.variables?.publicar === false}
-            desabilitado={ocupado}
-            aoPressionar={() => salvar(false)}
-          />
-          <Botao
-            titulo={esperando && !criar.isPending ? 'Publicando…' : rotuloDePublicar(aAvisar)}
-            tamanho="grande"
-            carregando={criar.isPending && criar.variables?.publicar === true}
-            desabilitado={ocupado || !online}
-            {...(online ? {} : { motivo: 'Precisa de internet para avisar as pessoas.' })}
-            aoPressionar={() => salvar(true)}
-            dica={`Membros veem o aviso e recebem notificação, se tiverem ligado. ${frasePraDesfazer(segundosDoDesfazer)}`}
-          />
-        </BarraDeAcao>
+      acao={
+        <BotaoDoCabecalho
+          titulo="Publicar"
+          // O nome completo diz quantas pessoas serão avisadas ("Publicar e avisar 12 pessoas").
+          rotuloAcessivel={rotuloDePublicar(aAvisar)}
+          // Na espera do Desfazer, já é "Publicando...": a chamada sai quando o tempo acaba.
+          carregando={esperando || (criar.isPending && criar.variables?.publicar === true)}
+          desabilitado={ocupado || !online}
+          {...(online ? {} : { motivo: SEM_INTERNET_PARA_AVISAR })}
+          aoPressionar={() => salvar(true)}
+          dica={`Membros veem o aviso e recebem notificação, se tiverem ligado. ${frasePraDesfazer(segundosDoDesfazer)}`}
+        />
       }
     >
+      {online ? null : <MotivoDoCabecalho>{SEM_INTERNET_PARA_AVISAR}</MotivoDoCabecalho>}
+      <RolarAoTopoQuando pedido={criar.isError ? criar.submittedAt : 0} />
+      {criar.error ? (
+        <Aviso tipo="erro" titulo="Não deu para publicar" anunciar>
+          {`${mensagemDoErro(criar.error)} Seu texto continua aqui. Tente de novo.`}
+        </Aviso>
+      ) : null}
       <Cartao variante="plano" style={{ gap: ESPACO.e16 }}>
         <CamposDoAviso
           valores={valores}
@@ -286,11 +287,16 @@ function Formulario({ comunidadeId }: { comunidadeId: string }) {
           }
         />
       </Cartao>
-      {criar.error ? (
-        <Aviso tipo="erro" titulo="Não deu para publicar" anunciar>
-          {`${mensagemDoErro(criar.error)} Seu texto continua aqui. Tente de novo.`}
-        </Aviso>
-      ) : null}
+      {/* O rascunho é a saída menos comum: no fim do formulário; o "Publicar" fica no cabeçalho. */}
+      <Botao
+        titulo="Guardar rascunho"
+        variante="secundario"
+        tamanho="grande"
+        larguraTotal
+        carregando={criar.isPending && criar.variables?.publicar === false}
+        desabilitado={ocupado}
+        aoPressionar={() => salvar(false)}
+      />
     </Tela>
   )
 }

@@ -125,6 +125,8 @@ export const MATRIZ = {
   interesse: {
     ler: [papel('organizador'), proprio('membro')],
     informar: [proprio('membro')],
+    // D86: "Vou falar com a pessoa", "Já conversamos" e "Limpar a lista" (sem apagar o que ela marcou).
+    acompanhar_pessoas: [papel('organizador')],
   },
   tarefa: {
     ler: [papel('membro')],

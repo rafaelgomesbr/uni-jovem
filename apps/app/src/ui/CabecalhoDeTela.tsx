@@ -27,6 +27,12 @@ export interface PropsDoCabecalhoDeTela {
   acaoDoTitulo?: ReactNode
   /** Pilha: ações de 44 à direita do voltar, com intervalo de 12 (chip e botão não se encostam). */
   acoes?: ReactNode
+  /**
+   * Pilha: a ação que conclui a tela (`BotaoDoCabecalho`: "Salvar", "Publicar"), na linha do
+   * voltar, encostada à direita. Sem espaço (fonte grande, tela estreita), desce para a linha de
+   * baixo, ainda à direita: nunca corta nem cobre o voltar.
+   */
+  acao?: ReactNode
   /** Pilha sem voltar (o link é a entrada, como no convite). */
   semVoltar?: boolean
   /**
@@ -62,6 +68,7 @@ export function CabecalhoDeTela({
   linhaDoTopo,
   acaoDoTitulo,
   acoes,
+  acao,
   semVoltar = false,
   modal = false,
   aoVoltar = voltar,
@@ -98,20 +105,31 @@ export function CabecalhoDeTela({
   const linha =
     tipo === 'raiz' ? (
       linhaDoTopo
-    ) : semVoltar && !acoes ? null : (
+    ) : semVoltar && !acoes && !acao ? null : (
       <View
         style={{
           minHeight: ALTURA.iconeSo,
           flexDirection: 'row',
+          // Com fonte grande o voltar e a ação podem não caber lado a lado: a ação desce.
+          flexWrap: 'wrap',
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: ESPACO.e8,
         }}
       >
         {semVoltar ? <View /> : <BotaoDeSaida modal={modal} aoPressionar={aoVoltar} />}
-        {acoes ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e12 }}>
+        {acoes || acao ? (
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: ESPACO.e12,
+              // Na linha de baixo, continua à direita (onde o polegar e o olho esperam a ação).
+              marginLeft: 'auto',
+            }}
+          >
             {acoes}
+            {acao}
           </View>
         ) : null}
       </View>

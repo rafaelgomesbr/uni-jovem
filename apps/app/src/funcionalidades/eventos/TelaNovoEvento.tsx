@@ -11,8 +11,8 @@ import { api } from '@/servicos/api'
 import type { Visibilidade } from '@/servicos/contratoDosEventos'
 import { Acordeao } from '@/ui/Acordeao'
 import { Aviso } from '@/ui/Aviso'
-import { BarraDeAcao } from '@/ui/BarraDeAcao'
 import { Botao } from '@/ui/Botao'
+import { BotaoDoCabecalho } from '@/ui/BotaoDoCabecalho'
 import { CampoDeHora } from '@/ui/CampoDeMomento'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
@@ -20,7 +20,7 @@ import { AvisoDeFalha } from '@/ui/Falha'
 import { ListaDeOpcoes } from '@/ui/ListaDeOpcoes'
 import { useConfirmarDescarte, useTravaDeEnvio } from '@/ui/navegacao'
 import { Secao } from '@/ui/Secao'
-import { Tela } from '@/ui/Tela'
+import { RolarAoTopoQuando, Tela } from '@/ui/Tela'
 import { Icone } from '@/ui/Icone'
 import { Texto } from '@/ui/Texto'
 import { TextoAnunciado } from '@/ui/TextoAnunciado'
@@ -416,38 +416,24 @@ function NovoEvento({
     <Tela
       pilha
       titulo="Novo encontro"
-      barraDeAcao={
-        <BarraDeAcao solta>
-          <Botao
-            titulo="Salvar rascunho"
-            variante="secundario"
-            tamanho="grande"
-            dica={
-              ehSerie
-                ? 'Cria a repetição com as datas em rascunho. Só a organização vê.'
-                : 'Só a organização vê rascunhos.'
-            }
-            carregando={salvar.isPending && !salvar.variables?.publicar}
-            desabilitado={salvar.isPending}
-            aoPressionar={() => void enviar(false)}
-          />
-          <Botao
-            titulo="Publicar"
-            tamanho="grande"
-            dica={
-              ehSerie
-                ? 'Cria a repetição e publica as datas. Todos da comunidade passam a ver.'
-                : varios
-                  ? 'Cria os encontros e publica. Todos da comunidade passam a ver.'
-                  : 'Todos da comunidade passam a ver.'
-            }
-            carregando={salvar.isPending && !!salvar.variables?.publicar}
-            desabilitado={salvar.isPending}
-            aoPressionar={() => void enviar(true)}
-          />
-        </BarraDeAcao>
+      acao={
+        <BotaoDoCabecalho
+          titulo="Publicar"
+          dica={
+            ehSerie
+              ? 'Cria a repetição e publica as datas. Todos da comunidade passam a ver.'
+              : varios
+                ? 'Cria os encontros e publica. Todos da comunidade passam a ver.'
+                : 'Todos da comunidade passam a ver.'
+          }
+          carregando={salvar.isPending && !!salvar.variables?.publicar}
+          desabilitado={salvar.isPending}
+          aoPressionar={() => void enviar(true)}
+        />
       }
     >
+      {/* Recusa do servidor depois de tocar no "Publicar" do cabeçalho compacto: a tela sobe até o aviso. */}
+      <RolarAoTopoQuando pedido={salvar.isError ? salvar.submittedAt : 0} />
       {resumo ? (
         <AvisoDeFalha titulo={resumo} mensagem="As mensagens estão junto de cada campo." />
       ) : null}
@@ -586,6 +572,21 @@ function NovoEvento({
               ajudaDaDuracao: `Em branco, usa a soma das etapas do modelo (${formatarDuracao(duracaoTotal(etapasDoModelo))}).`,
             }
           : {})}
+      />
+      {/* O rascunho é a saída menos comum: fica no fim do formulário, o "Publicar" no cabeçalho. */}
+      <Botao
+        titulo="Salvar rascunho"
+        variante="secundario"
+        tamanho="grande"
+        larguraTotal
+        dica={
+          ehSerie
+            ? 'Cria a repetição com as datas em rascunho. Só a organização vê.'
+            : 'Só a organização vê rascunhos.'
+        }
+        carregando={salvar.isPending && !salvar.variables?.publicar}
+        desabilitado={salvar.isPending}
+        aoPressionar={() => void enviar(false)}
       />
     </Tela>
   )

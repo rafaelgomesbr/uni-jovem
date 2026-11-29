@@ -12,8 +12,8 @@ import type { ComunidadeDoVinculo, Membro } from '@/servicos/contrato'
 import { ehErroDaApi } from '@/servicos/erros'
 import { Avatar } from '@/ui/Avatar'
 import { Aviso } from '@/ui/Aviso'
-import { BarraDeAcao } from '@/ui/BarraDeAcao'
-import { Botao, BotaoIcone } from '@/ui/Botao'
+import { BotaoIcone } from '@/ui/Botao'
+import { BotaoDoCabecalho } from '@/ui/BotaoDoCabecalho'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { Chip } from '@/ui/Chip'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
@@ -97,7 +97,7 @@ interface Alteracao {
  * Detalhe da pessoa (3.6.1): avatar de 72 com o papel em chip, "CONTATO"
  * com copiar e abrir o WhatsApp, "PAPEL" em lista de opções, o interruptor
  * "Equipe de oração", a situação com "Remover da comunidade" em vermelho e
- * "Salvar" (o papel) na barra.
+ * "Salvar" (o papel) no cabeçalho, na linha do "Voltar".
  */
 function EditarMembro({ membro, comunidade }: { membro: Membro; comunidade: ComunidadeDoVinculo }) {
   const pode = usePode()
@@ -155,18 +155,15 @@ function EditarMembro({ membro, comunidade }: { membro: Membro; comunidade: Comu
       descricao={`Na comunidade desde ${formatarData(membro.desde)}`}
       {...(podeMudarPapel
         ? {
-            barraDeAcao: (
-              <BarraDeAcao>
-                <Botao
-                  titulo="Salvar"
-                  rotuloAcessivel="Salvar papel"
-                  tamanho="grande"
-                  desabilitado={papel === membro.papel}
-                  motivo="Escolha um papel diferente do atual."
-                  carregando={alterar.isPending && alterar.variables?.corpo.papel !== undefined}
-                  aoPressionar={salvarPapel}
-                />
-              </BarraDeAcao>
+            acao: (
+              <BotaoDoCabecalho
+                titulo="Salvar"
+                rotuloAcessivel="Salvar papel"
+                desabilitado={papel === membro.papel}
+                motivo="Escolha um papel diferente do atual."
+                carregando={alterar.isPending && alterar.variables?.corpo.papel !== undefined}
+                aoPressionar={salvarPapel}
+              />
             ),
           }
         : {})}

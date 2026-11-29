@@ -10,8 +10,7 @@ import type { Conta } from '@/servicos/contrato'
 import { mensagemDoErro } from '@/servicos/erros'
 import { normalizarWhatsApp } from '@/utilidades/formatos'
 import { Aviso } from '@/ui/Aviso'
-import { BarraDeAcao } from '@/ui/BarraDeAcao'
-import { Botao } from '@/ui/Botao'
+import { BotaoDoCabecalho } from '@/ui/BotaoDoCabecalho'
 import { Campo } from '@/ui/Campo'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { LinhaDeLista } from '@/ui/LinhaDeLista'
@@ -23,7 +22,7 @@ import { fotoDaConta, useFotoDePerfil } from './imagens'
 
 /**
  * Rota `/editar-perfil` ("Seus dados", 3.6.4): a foto de perfil (D33), nome e
- * WhatsApp com "Salvar dados" na barra de ação, e o e-mail, que é o da
+ * WhatsApp com "Salvar" no cabeçalho, e o e-mail, que é o da
  * entrada e não muda aqui.
  */
 export function TelaEditarPerfil() {
@@ -77,17 +76,14 @@ export function DadosDaConta({ conta }: { conta: Conta }) {
     <Tela
       pilha
       titulo="Editar perfil"
-      barraDeAcao={
-        <BarraDeAcao>
-          <Botao
-            titulo="Salvar dados"
-            tamanho="grande"
-            aoPressionar={enviar}
-            carregando={salvar.isPending}
-            desabilitado={!mudouNome && !mudouWhatsapp}
-            motivo="Altere o nome ou o WhatsApp para salvar."
-          />
-        </BarraDeAcao>
+      acao={
+        <BotaoDoCabecalho
+          titulo="Salvar"
+          aoPressionar={enviar}
+          carregando={salvar.isPending}
+          desabilitado={!mudouNome && !mudouWhatsapp}
+          motivo="Altere o nome ou o WhatsApp para salvar."
+        />
       }
     >
       <Stack.Screen options={{ title: 'Editar perfil' }} />

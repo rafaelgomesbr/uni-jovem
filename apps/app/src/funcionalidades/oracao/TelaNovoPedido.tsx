@@ -10,14 +10,14 @@ import { AvisoDeFalha } from '@/ui/Falha'
 import { FolhaNaTela } from '@/ui/FolhaNaTela'
 import { abrirLink } from '@/utilidades/compartilhar'
 import { Aviso } from '@/ui/Aviso'
-import { BarraDeAcao } from '@/ui/BarraDeAcao'
 import { Botao, ParDeBotoes } from '@/ui/Botao'
+import { BotaoDoCabecalho, MotivoDoCabecalho } from '@/ui/BotaoDoCabecalho'
 import { Campo } from '@/ui/Campo'
 import { Cartao } from '@/ui/Cartao'
 import { Interruptor } from '@/ui/Interruptor'
 import { ListaDeOpcoes } from '@/ui/ListaDeOpcoes'
 import { useConfirmarDescarte, useTravaDeEnvio, voltarOu } from '@/ui/navegacao'
-import { Tela } from '@/ui/Tela'
+import { RolarAoTopoQuando, Tela } from '@/ui/Tela'
 import { Texto } from '@/ui/Texto'
 import { TextoAnunciado } from '@/ui/TextoAnunciado'
 
@@ -40,6 +40,9 @@ import {
  */
 export const AVISO_DO_TEXTO =
   'Só quem você escolher vê o pedido. Ele é guardado em código, mas quem cuida do servidor consegue lê-lo, se precisar. Evite nomes e doenças de outras pessoas sem a permissão delas.'
+
+const SEM_INTERNET_PARA_PUBLICAR =
+  'Precisa de internet para publicar. O texto não é guardado no aparelho.'
 
 /**
  * O estado do interruptor em texto (o sinal além da cor): UMA frase só, a do
@@ -135,23 +138,26 @@ function FormularioDoPedido({
     <Tela
       pilha
       titulo="Pedir oração"
-      barraDeAcao={
-        <BarraDeAcao>
-          <Botao
-            titulo="Publicar pedido"
-            tamanho="grande"
-            carregando={criar.isPending}
-            desabilitado={!online}
-            {...(online
-              ? {}
-              : {
-                  motivo: 'Precisa de internet para publicar. O texto não é guardado no aparelho.',
-                })}
-            aoPressionar={publicar}
-          />
-        </BarraDeAcao>
+      acao={
+        <BotaoDoCabecalho
+          titulo="Publicar"
+          rotuloAcessivel="Publicar pedido"
+          carregando={criar.isPending}
+          desabilitado={!online}
+          {...(online ? {} : { motivo: SEM_INTERNET_PARA_PUBLICAR })}
+          aoPressionar={publicar}
+        />
       }
     >
+      {online ? null : <MotivoDoCabecalho>{SEM_INTERNET_PARA_PUBLICAR}</MotivoDoCabecalho>}
+      <RolarAoTopoQuando pedido={criar.isError ? criar.submittedAt : 0} />
+      {criar.error ? (
+        <AvisoDeFalha
+          erro={criar.error}
+          titulo="Não deu para publicar"
+          mensagem={`${mensagemDoErro(criar.error)} O texto está só nesta tela: não é guardado no aparelho, então tente de novo antes de sair.`}
+        />
+      ) : null}
       <Cartao variante="plano">
         <Campo
           rotulo="Seu pedido"
@@ -188,13 +194,6 @@ function FormularioDoPedido({
             descricao={estadoDoAnonimato(anonimo)}
           />
         </Cartao>
-      ) : null}
-      {criar.error ? (
-        <AvisoDeFalha
-          erro={criar.error}
-          titulo="Não deu para publicar"
-          mensagem={`${mensagemDoErro(criar.error)} O texto está só nesta tela: não é guardado no aparelho, então tente de novo antes de sair.`}
-        />
       ) : null}
       <ResumoDaPublicacao
         aberta={resumoAberto}

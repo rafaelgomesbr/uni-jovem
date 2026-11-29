@@ -222,20 +222,22 @@ export function registrarRotasDeMontarEncontro(app: FastifyInstance, api: pg.Poo
         [eventoId, novo],
       )
 
-      // A equipe: tudo "aguardando resposta" (estado padrão), só quem ainda é da comunidade.
+      // A equipe: tudo "aguardando resposta" (estado padrão), só quem ainda é da comunidade. Quem
+      // organiza e está na equipe volta já confirmado (D86, gatilho de 0033).
       const convocados = (
         await c.query<{
           id: string
           vinculoId: string
           funcao: string
           etapaId: string | null
+          estado: string
         }>(
           `insert into uj.atribuicoes (comunidade_id, evento_id, etapa_id, vinculo_id, funcao)
            select X.comunidade_id, $2, ${novaDaOrigem}, X.vinculo_id, X.funcao
              from uj.atribuicoes X
             where X.evento_id = $1 and X.comunidade_id = $3
               and X.vinculo_id in (select vinculo_id from uj.pessoas_da_comunidade() where estado = 'ativo')
-           returning id, vinculo_id as "vinculoId", funcao, etapa_id as "etapaId"`,
+           returning id, vinculo_id as "vinculoId", funcao, etapa_id as "etapaId", estado`,
           [eventoId, novo, comunidadeId],
         )
       ).rows
@@ -326,7 +328,10 @@ export function registrarRotasDeMontarEncontro(app: FastifyInstance, api: pg.Poo
             .map((i) => ({ vinculoId: i.vinculoId, nome: i.nome, funcao: i.funcao })),
           musicas: { copiadas: musicasCopiadas, naOrigem: naOrigemMusicas },
           // Quantas pessoas serão avisadas quando o encontro for publicado.
-          avisariaAoPublicar: pessoas.size,
+          // Quem já está confirmado (a própria pessoa que copiou) não recebe aviso.
+          avisariaAoPublicar: new Set(
+            convocados.filter((a) => a.estado === 'pendente').map((a) => a.vinculoId),
+          ).size,
         },
       }
     })

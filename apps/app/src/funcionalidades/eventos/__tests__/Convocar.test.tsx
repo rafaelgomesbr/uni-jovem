@@ -483,10 +483,11 @@ describe('a folha "Convocar" em lote', () => {
     const { usuario, servidor } = await abrirParaBateria()
     await usuario.press(await screen.findByRole('checkbox', { name: /^Carla Dias/ }))
     await usuario.press(screen.getByRole('checkbox', { name: /^Ana Souza/ }))
-    // O texto diz o que acontece e a quem, com o número de segundos que a faixa vai contar.
+    // O texto diz o que acontece e a quem, com o número de segundos que a faixa vai contar. Ana é
+    // quem está convocando: quem organiza e se marca entra já confirmado (D86).
     expect(
       await screen.findByText(
-        'Elas serão avisadas depois da contagem. Você tem 5 segundos para desfazer.',
+        'Você entra já confirmado. Elas serão avisadas depois da contagem. Você tem 5 segundos para desfazer.',
       ),
     ).toBeOnTheScreen()
     await usuario.press(
@@ -508,10 +509,10 @@ describe('a folha "Convocar" em lote', () => {
         vinculoIds: [CARLA.vinculoId, ANA.vinculoId],
       }),
     )
-    // E a mensagem final diz o que houve, com quem e para quê.
+    // E a mensagem final diz o que houve, com quem e para quê (Ana, que convocou, já está confirmada).
     expect(
       await screen.findByText(
-        'Pronto. 2 pessoas foram convocadas para Bateria e receberam o aviso.',
+        'Pronto. Você já está confirmado em Bateria. Carla foi convocada para Bateria e recebeu o aviso.',
       ),
     ).toBeOnTheScreen()
   })
@@ -678,8 +679,9 @@ describe('convocar quem já serve o encontro: o bloqueio é só da mesma combina
     await usuario.press(
       await screen.findByRole('button', { name: 'Convocar 1 pessoa para o Louvor' }),
     )
-    // A lista já mostra a líder na banda, "A enviar", na espera do Desfazer.
-    expect(await screen.findByText('Convocando 1 pessoa para Violão.')).toBeOnTheScreen()
+    // A lista já mostra a líder na banda, "A enviar", na espera do Desfazer. É ela mesma quem
+    // convoca: entra já confirmada (D86).
+    expect(await screen.findByText('Confirmando você em Violão.')).toBeOnTheScreen()
     await act(async () => confirmarAgora())
     await waitFor(() =>
       expect(pedidosPara(servidor, 'POST', `${CAMINHO}/atribuicoes/lote`)[0]?.corpo).toEqual({

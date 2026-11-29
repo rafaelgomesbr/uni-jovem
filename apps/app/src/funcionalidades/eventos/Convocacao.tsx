@@ -11,6 +11,7 @@ import { ESPACO } from '@uj/tokens'
 import { useState } from 'react'
 import { View } from 'react-native'
 
+import { useSessao } from '@/estado/sessao'
 import { api } from '@/servicos/api'
 import { chamadasV3 } from '@/servicos/contratoV3'
 import type {
@@ -71,6 +72,35 @@ export function textoDepoisDeConvocar(evento: Pick<DetalheDoEvento, 'status' | '
     return 'Convocação enviada. A resposta aparece aqui.'
   }
   return 'Convocação salva. A resposta aparece aqui.'
+}
+
+/**
+ * O retorno de "Convocar" (D86): quem organiza e se convoca já está confirmado, sem aviso para si.
+ * `outros` são as demais pessoas convocadas; `nomeDoOutro`, o primeiro nome quando é uma só.
+ */
+export function textoDepoisDeConvocarEmLote(p: {
+  outros: number
+  nomeDoOutro: string | null
+  incluiVoce: boolean
+  emPalavras: string
+  avisa: boolean
+}): string {
+  const voce = p.incluiVoce ? `Você já está confirmado em ${p.emPalavras}.` : null
+  if (p.outros === 0) return `Pronto. ${voce ?? ''}`.trim()
+  const um = p.outros === 1
+  const quem = um && p.nomeDoOutro ? p.nomeDoOutro : quantasPessoas(p.outros)
+  if (p.avisa) {
+    return [
+      'Pronto.',
+      voce,
+      `${quem} ${um ? 'foi' : 'foram'} convocad${um ? 'a' : 'as'} para ${p.emPalavras} e ${um ? 'recebeu o aviso' : 'receberam o aviso'}.`,
+    ]
+      .filter(Boolean)
+      .join(' ')
+  }
+  return voce
+    ? `Salvo. ${voce} ${quem} ${um ? 'recebe' : 'recebem'} a convocação quando você publicar.`
+    : `Salvo. Ninguém foi avisado ainda: ${quem} ${um ? 'recebe' : 'recebem'} a convocação quando você publicar.`
 }
 
 /** "1 pessoa" ou "3 pessoas". */
@@ -276,6 +306,9 @@ export function FolhaDeConvocar({
   }
 
   const pessoas = usePessoasAtivas(comunidadeId)
+  const { conta } = useSessao()
+  // Quem convoca e se marca entra já confirmado (D86): só quem convoca abre esta folha.
+  const meuVinculo = (pessoas.pessoas ?? []).find((p) => p.contaId === conta?.id)?.vinculoId
   const sugestoes = useQuery({
     queryKey: [
       'c',
@@ -351,6 +384,8 @@ export function FolhaDeConvocar({
     const corpo = { funcao: nomeDaFuncao, etapaId, vinculoIds: alvo.map((a) => a.vinculoId) }
     const emPalavras = papelEmPalavras(papel, nomeDaFuncao)
     const avisa = avisaAoConvocar(evento)
+    const incluiVoce = meuVinculo !== undefined && corpo.vinculoIds.includes(meuVinculo)
+    const outros = alvo.filter((a) => a.vinculoId !== meuVinculo)
     let chaves = esperarConvocados(evento.id, alvo)
 
     // Sai ao fim da contagem, ao sair da tela ou do app, e de novo se a rede falhar (D74).
@@ -360,16 +395,22 @@ export function FolhaDeConvocar({
       await invalidar(evento.id)
       tirarConvocadosEmEspera(chaves)
       chaves = []
-      const quem = n === 1 ? primeiroNome(alvo[0]!.nome) : quantasPessoas(n)
       mostrarToast({
-        texto: avisa
-          ? `Pronto. ${quem} ${n === 1 ? 'foi' : 'foram'} convocad${n === 1 ? 'a' : 'as'} para ${emPalavras} e ${n === 1 ? 'recebeu o aviso' : 'receberam o aviso'}.`
-          : `Salvo. Ninguém foi avisado ainda: ${quem} ${n === 1 ? 'recebe' : 'recebem'} a convocação quando você publicar.`,
+        texto: textoDepoisDeConvocarEmLote({
+          outros: outros.length,
+          nomeDoOutro: outros.length === 1 ? primeiroNome(outros[0]!.nome) : null,
+          incluiVoce,
+          emPalavras,
+          avisa,
+        }),
       })
     }
 
     mostrarDesfazer({
-      texto: `Convocando ${quantasPessoas(n)} para ${emPalavras}.`,
+      texto:
+        incluiVoce && n === 1
+          ? `Confirmando você em ${emPalavras}.`
+          : `Convocando ${quantasPessoas(n)} para ${emPalavras}.`,
       textoDaFalha: `Não deu para convocar para ${emPalavras}. Ninguém foi avisado. Toque em Tentar de novo.`,
       aoDesfazer: () => {
         tirarConvocadosEmEspera(chaves)
@@ -437,12 +478,19 @@ export function FolhaDeConvocar({
       : n === 0
         ? 'Marque quem convocar'
         : `Convocar ${quantasPessoas(n)} para ${destino}`
-  const legenda =
+  const marcouVoce = meuVinculo !== undefined && marcadas.includes(meuVinculo)
+  const legendaDosOutros =
     evento.status === 'rascunho'
       ? AVISO_DE_RASCUNHO
       : avisaAoConvocar(evento)
         ? `${n === 1 ? 'A pessoa será avisada' : 'Elas serão avisadas'} depois da contagem. ${frasePraDesfazer(segundos)}`
         : 'Este encontro já passou ou não está no ar: a convocação fica salva, sem aviso.'
+  // D86: quem organiza e se marca não precisa responder à própria convocação.
+  const legenda = !marcouVoce
+    ? legendaDosOutros
+    : n === 1
+      ? `Você entra já confirmado, sem aviso para responder. ${frasePraDesfazer(segundos)}`
+      : `Você entra já confirmado. ${legendaDosOutros}`
 
   return (
     <FolhaNaTela aberta={aberta} titulo={titulo} aoFechar={aoFechar}>

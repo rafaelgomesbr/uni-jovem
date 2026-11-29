@@ -4,13 +4,12 @@ import { useState } from 'react'
 import { useSessao } from '@/estado/sessao'
 import { mensagemDoErro } from '@/servicos/erros'
 import { Aviso } from '@/ui/Aviso'
-import { BarraDeAcao } from '@/ui/BarraDeAcao'
-import { Botao } from '@/ui/Botao'
+import { BotaoDoCabecalho } from '@/ui/BotaoDoCabecalho'
 import { Campo } from '@/ui/Campo'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { Interruptor } from '@/ui/Interruptor'
 import { useConfirmarDescarte, useTravaDeEnvio, voltarOu } from '@/ui/navegacao'
-import { Tela } from '@/ui/Tela'
+import { RolarAoTopoQuando, Tela } from '@/ui/Tela'
 import { Texto } from '@/ui/Texto'
 import { mostrarToast } from '@/ui/Toast'
 
@@ -71,18 +70,14 @@ function Formulario({ comunidadeId }: { comunidadeId: string }) {
     <Tela
       pilha
       titulo="Sugerir uma ideia"
-      barraDeAcao={
-        <BarraDeAcao>
-          <Botao
-            titulo="Enviar sugestão"
-            icone="publicar"
-            tamanho="grande"
-            carregando={criar.isPending}
-            aoPressionar={enviar}
-          />
-        </BarraDeAcao>
-      }
+      acao={<BotaoDoCabecalho titulo="Enviar" carregando={criar.isPending} aoPressionar={enviar} />}
     >
+      <RolarAoTopoQuando pedido={criar.isError ? criar.submittedAt : 0} />
+      {criar.error ? (
+        <Aviso tipo="erro" titulo="Não deu para enviar a sugestão" anunciar>
+          {mensagemDoErro(criar.error)}
+        </Aviso>
+      ) : null}
       <CartaoDeVidro opaco intervalo={ESPACO.e16}>
         <Campo
           rotulo="Título"
@@ -116,11 +111,6 @@ function Formulario({ comunidadeId }: { comunidadeId: string }) {
           {TEXTO_DO_ANONIMATO}
         </Texto>
       </CartaoDeVidro>
-      {criar.error ? (
-        <Aviso tipo="erro" titulo="Não deu para enviar a sugestão" anunciar>
-          {mensagemDoErro(criar.error)}
-        </Aviso>
-      ) : null}
     </Tela>
   )
 }

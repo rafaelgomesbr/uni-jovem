@@ -39,7 +39,14 @@ export function ConviteDoInteresse({
   const todos = useQuemQuerAjudar(comunidadeId, organiza)
   if (!meus.data) return null
   const marcou = meus.data.areas.length > 0
-  const quantos = todos.data?.length ?? 0
+  const quantos = todos.data?.pessoas.length ?? 0
+  const novos = todos.data?.comAcompanhamento
+    ? todos.data.pessoas.filter((p) => p.acompanhamento.estado === 'novo').length
+    : 0
+  const textoDaLista =
+    novos > 0
+      ? `${textoDeQuantasPessoas(quantos)}. ${novos === 1 ? '1 nova' : `${novos} novas`} para ver`
+      : textoDeQuantasPessoas(quantos)
 
   return (
     <View style={{ gap: ESPACO.e12 }}>
@@ -101,13 +108,13 @@ export function ConviteDoInteresse({
       {organiza && quantos > 0 ? (
         <Cartao
           aoPressionar={() => router.push('/quem-quer-ajudar')}
-          rotuloAcessivel={textoDeQuantasPessoas(quantos)}
+          rotuloAcessivel={textoDaLista}
           dica="Abre a lista de quem quer ajudar"
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e12 }}>
             <Icone nome="pessoas" cor={cores.destaque} tamanho={24} />
             <Texto variante="corpo" peso="medio" style={{ flex: 1 }}>
-              {textoDeQuantasPessoas(quantos)}
+              {textoDaLista}
             </Texto>
             <Icone nome="avancar" cor={cores.textoSuave} tamanho={20} />
           </View>

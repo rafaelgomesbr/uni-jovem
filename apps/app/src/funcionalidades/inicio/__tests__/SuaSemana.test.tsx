@@ -258,6 +258,31 @@ describe('Tenho interesse no Início (D85)', () => {
     expect(router.push).toHaveBeenCalledWith('/quem-quer-ajudar')
   })
 
+  test('com o acompanhamento (D86), o cartão diz quantas pessoas ainda são novas', async () => {
+    const acompanhamento = (estado: string) => ({ estado, porNome: null, porMim: false, em: null })
+    await renderizarTela(<TelaInicio />, {
+      papel: 'organizador',
+      rotas: rotasDeBase(undefined, {
+        [`GET ${BASE}/interesses/meus`]: ok({ areas: [], observacao: null, atualizadoEm: null }),
+        [`GET ${BASE}/interesses`]: ok({
+          pessoas: [
+            { ...PESSOA, vinculoId: 'v1', nome: 'Ana', acompanhamento: acompanhamento('novo') },
+            {
+              ...PESSOA,
+              vinculoId: 'v2',
+              nome: 'Beto',
+              acompanhamento: acompanhamento('conversamos'),
+            },
+          ],
+          foraDaLista: 0,
+        }),
+      }),
+    })
+    expect(
+      await screen.findByRole('button', { name: '2 pessoas querem ajudar. 1 nova para ver' }),
+    ).toBeOnTheScreen()
+  })
+
   test('API sem a rota: nada aparece e o Início segue', async () => {
     await renderizarTela(<TelaInicio />, { papel: 'membro', rotas: rotasDeBase() })
     await screen.findByText('Sua semana')

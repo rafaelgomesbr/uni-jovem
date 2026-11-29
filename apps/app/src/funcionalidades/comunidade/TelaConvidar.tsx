@@ -11,8 +11,8 @@ import { useSessao } from '@/estado/sessao'
 import { api } from '@/servicos/api'
 import type { ComunidadeDoVinculo, ConviteCriado } from '@/servicos/contrato'
 import { Acordeao } from '@/ui/Acordeao'
-import { BarraDeAcao } from '@/ui/BarraDeAcao'
 import { Botao } from '@/ui/Botao'
+import { BotaoDoCabecalho } from '@/ui/BotaoDoCabecalho'
 import { Campo } from '@/ui/Campo'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { EstadoVazio } from '@/ui/EstadoVazio'
@@ -23,7 +23,7 @@ import { ListaDeOpcoes } from '@/ui/ListaDeOpcoes'
 import { useTravaDeEnvio, voltarOu } from '@/ui/navegacao'
 import { Secao } from '@/ui/Secao'
 import { Segmentos } from '@/ui/Segmentos'
-import { Tela } from '@/ui/Tela'
+import { RolarAoTopoQuando, Tela } from '@/ui/Tela'
 import { Texto } from '@/ui/Texto'
 
 import { SemComunidade } from '../navegacao/SemComunidade'
@@ -163,18 +163,16 @@ function FormularioDeConvite({ comunidade }: { comunidade: ComunidadeDoVinculo }
       titulo="Convidar"
       descricao={`Um link para uma pessoa entrar em ${comunidade.nome}.`}
       refDoTitulo={tituloRef}
-      barraDeAcao={
-        <BarraDeAcao>
-          <Botao
-            titulo={`Convidar para ${comunidade.nome}`}
-            tamanho="grande"
-            icone="convidar"
-            carregando={criar.isPending}
-            aoPressionar={enviar}
-          />
-        </BarraDeAcao>
+      acao={
+        <BotaoDoCabecalho
+          titulo="Criar"
+          rotuloAcessivel={`Criar o convite para ${comunidade.nome}`}
+          carregando={criar.isPending}
+          aoPressionar={enviar}
+        />
       }
     >
+      <RolarAoTopoQuando pedido={criar.isError ? criar.submittedAt : 0} />
       {criar.error ? <AvisoDeFalha erro={criar.error} titulo="O convite não foi criado" /> : null}
       <Texto variante="corpo" cor="textoSuave">
         {resumoDoConvite(papel, validade, emailLimpo)}

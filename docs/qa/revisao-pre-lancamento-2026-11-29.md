@@ -55,6 +55,7 @@ Ver o resumo em [`../STATUS.md`](../STATUS.md). Os itens: Desfazer ao sair da co
 - Calendário: o nome do mês aparece duas vezes; os dias do mês vizinho têm o mesmo estilo; "hoje" na mesma cor dos pontos.
 - Rotas da API sem uso no app (convite e cadastro em duas etapas, duplicar, atribuições, auditoria, notificações da comunidade, membros da Plataforma): apagar ou registrar como reservadas.
 - Código morto: `TelaEntrarComConvite`, `chamadasV3.pacoteDoRepertorio` e `naoLidasDoSino`.
+- Testes de banco no Windows: 3 vezes em 29/11/2026 o `npm run verificar` parou com "No test files found" e "Unknown Error: undefined" porque a subida do Postgres embutido (`apps/api/test/apoio/postgres-global.ts`, `initialise`) falhou sem mensagem; a repetição passou. Investigar (dois projetos sobem dois Postgres ao mesmo tempo, porta aleatória, pasta temporária) e registrar o erro real.
 - `CLAUDE.md` (seção 8) diz "RLS forçada"; o projeto usa RLS habilitada sem `FORCE` (ADR 0002). Corrigir o texto (pedido ao dono: o arquivo é das regras).
 
 ## 3. O que se explicou sem mudança

@@ -11,8 +11,8 @@ import { abrirLink } from '@/utilidades/compartilhar'
 import { confirmar } from '@/utilidades/confirmar'
 import { parametro } from '@/utilidades/parametros'
 import { Aviso } from '@/ui/Aviso'
-import { BarraDeAcao } from '@/ui/BarraDeAcao'
 import { Botao } from '@/ui/Botao'
+import { BotaoDoCabecalho } from '@/ui/BotaoDoCabecalho'
 import { CaixaDeMarcar } from '@/ui/CaixaDeMarcar'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { Chip } from '@/ui/Chip'
@@ -21,7 +21,7 @@ import { EstadoVazio } from '@/ui/EstadoVazio'
 import { ErroDaTela } from '@/ui/Falha'
 import { LinhaDeLista, Lista } from '@/ui/LinhaDeLista'
 import { Secao } from '@/ui/Secao'
-import { Tela } from '@/ui/Tela'
+import { RolarAoTopoQuando, Tela } from '@/ui/Tela'
 import { Texto } from '@/ui/Texto'
 import { mostrarToast } from '@/ui/Toast'
 import { voltarOu } from '@/ui/navegacao'
@@ -155,21 +155,13 @@ function NovoConteudo({ comunidadeId, def }: { comunidadeId: string; def: Defini
     <Tela
       pilha
       titulo={titulo}
-      barraDeAcao={
-        <BarraDeAcao>
-          <Botao
-            titulo="Salvar"
-            tamanho="grande"
-            carregando={criar.isPending}
-            aoPressionar={salvar}
-          />
-        </BarraDeAcao>
-      }
+      acao={<BotaoDoCabecalho titulo="Salvar" carregando={criar.isPending} aoPressionar={salvar} />}
     >
+      <RolarAoTopoQuando pedido={criar.isError ? criar.submittedAt : 0} />
+      {criar.error ? <Erro titulo="Não deu para salvar" erro={criar.error} /> : null}
       <CartaoDeVidro opaco intervalo={ESPACO.e16}>
         <Formulario def={def} valores={valores} aoMudar={setValores} erros={erros} />
       </CartaoDeVidro>
-      {criar.error ? <Erro titulo="Não deu para salvar" erro={criar.error} /> : null}
     </Tela>
   )
 }
@@ -216,19 +208,17 @@ function NovaMusica({ comunidadeId, def }: { comunidadeId: string; def: Definica
       pilha
       titulo={titulo}
       descricao="Depois de salvar, você escolhe quem toca esta música."
-      barraDeAcao={
-        <BarraDeAcao>
-          <Botao
-            titulo="Salvar"
-            tamanho="grande"
-            carregando={criar.isPending || anexar.isPending}
-            aoPressionar={salvar}
-          />
-        </BarraDeAcao>
+      acao={
+        <BotaoDoCabecalho
+          titulo="Salvar"
+          carregando={criar.isPending || anexar.isPending}
+          aoPressionar={salvar}
+        />
       }
     >
-      <CamposDaMusicaNova form={form} enviandoPdf={anexar.isPending} />
+      <RolarAoTopoQuando pedido={criar.isError ? criar.submittedAt : 0} />
       {criar.error ? <Erro titulo="Não deu para salvar" erro={criar.error} /> : null}
+      <CamposDaMusicaNova form={form} enviandoPdf={anexar.isPending} />
     </Tela>
   )
 }
@@ -286,16 +276,12 @@ function Item({
       titulo={String(registro[def.principal] ?? '')}
       {...(gerencia
         ? {
-            barraDeAcao: (
-              <BarraDeAcao>
-                <Botao
-                  titulo="Editar"
-                  icone="editar"
-                  tamanho="grande"
-                  rotuloAcessivel={`Editar ${def.artigo} ${def.singular}`}
-                  aoPressionar={() => setEditando(true)}
-                />
-              </BarraDeAcao>
+            acao: (
+              <BotaoDoCabecalho
+                titulo="Editar"
+                rotuloAcessivel={`Editar ${def.artigo} ${def.singular}`}
+                aoPressionar={() => setEditando(true)}
+              />
             ),
           }
         : {})}
@@ -576,24 +562,17 @@ function Edicao({
       pilha
       titulo={nome}
       descricao={`Editando ${def.artigo} ${def.singular}`}
-      barraDeAcao={
-        <BarraDeAcao>
-          <Botao
-            titulo="Cancelar"
-            variante="secundario"
-            tamanho="grande"
-            desabilitado={editar.isPending}
-            aoPressionar={aoTerminar}
-          />
-          <Botao
-            titulo="Salvar alterações"
-            tamanho="grande"
-            carregando={editar.isPending && !alternando}
-            aoPressionar={salvar}
-          />
-        </BarraDeAcao>
+      acao={
+        <BotaoDoCabecalho
+          titulo="Salvar"
+          rotuloAcessivel="Salvar alterações"
+          carregando={editar.isPending && !alternando}
+          aoPressionar={salvar}
+        />
       }
     >
+      <RolarAoTopoQuando pedido={editar.isError ? editar.submittedAt : 0} />
+      {editar.error ? <Erro titulo="Não deu para salvar" erro={editar.error} /> : null}
       <CartaoDeVidro opaco intervalo={ESPACO.e16}>
         <Formulario
           def={def}
@@ -640,7 +619,15 @@ function Edicao({
           aoRemover={() => void pedirRemocaoDoPdf()}
         />
       ) : null}
-      {editar.error ? <Erro titulo="Não deu para salvar" erro={editar.error} /> : null}
+      {/* Sair da edição sem salvar e continuar na leitura (o "Voltar" sai da tela). */}
+      <Botao
+        titulo="Cancelar"
+        variante="secundario"
+        tamanho="grande"
+        larguraTotal
+        desabilitado={editar.isPending}
+        aoPressionar={aoTerminar}
+      />
       {excluir.error ? <Erro titulo="Não deu para excluir" erro={excluir.error} /> : null}
       <CartaoDeVidro lista opaco>
         <Lista>

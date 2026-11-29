@@ -82,6 +82,11 @@ export interface PropsDoBotao {
   marcado?: boolean
   /** Só o catálogo: desenha o estado pressionado ou o anel de foco sem toque nem teclado. */
   estadoDeVitrine?: 'pressionado' | 'foco'
+  /**
+   * Carregando, a largura fica travada na do estado normal (o botão não "pula"). Desligado no botão
+   * do cabeçalho: "Salvando..." não cabe na largura de "Salvar" e quebraria em duas linhas.
+   */
+  travarLargura?: boolean
   ref?: Ref<NoDeView>
 }
 
@@ -158,6 +163,7 @@ export function Botao({
   expandido,
   marcado,
   estadoDeVitrine,
+  travarLargura = true,
   ref,
 }: PropsDoBotao) {
   const noPar = useContext(ContextoDoPar)
@@ -171,7 +177,8 @@ export function Botao({
     usePreferenciasDeAcessibilidade()
   const idProprio = `motivo-${useId()}`
   // Carregando: a largura fica travada na medida do estado normal (o botão não "pula").
-  const [larguraNormal, setLarguraNormal] = useState<number | null>(null)
+  const [larguraMedida, setLarguraNormal] = useState<number | null>(null)
+  const larguraNormal = travarLargura ? larguraMedida : null
   const anel = useAnelDeFoco(cores.foco)
   const toque = useToqueComMola()
   const inativo = desabilitado || carregando

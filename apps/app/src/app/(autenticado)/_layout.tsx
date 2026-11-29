@@ -1,10 +1,12 @@
 import { Redirect, Stack } from 'expo-router'
 
+import { AtualizacaoAutomatica } from '@/estado/AtualizacaoAutomatica'
 import { useSessao } from '@/estado/sessao'
 import { BarraDaPilha, leiauteDaTelaNaPilha } from '@/funcionalidades/navegacao/BarraDaPilha'
 import { useOpcoesDaPilha } from '@/funcionalidades/navegacao/opcoesDaPilha'
 import { TermoDoAdminPendente } from '@/funcionalidades/comunidade/TermoDoAdminPendente'
 import { AgendadorDoAparelho } from '@/funcionalidades/notificacoes/AgendadorDoAparelho'
+import { PedidoDeNotificacoes } from '@/funcionalidades/notificacoes/PedidoDeNotificacoes'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { opcoesDaFolhaNativa } from '@/ui/opcoesDaFolha'
 import { Tela } from '@/ui/Tela'
@@ -33,6 +35,8 @@ export default function LayoutAutenticado() {
     <>
       {/* Versículo local e token de push, sempre em dia com a conta (sem interface). */}
       <AgendadorDoAparelho />
+      {/* Com o app aberto, o que outra pessoa mudou na comunidade aparece sozinho. */}
+      <AtualizacaoAutomatica />
       {/* Sem cabeçalho nativo: cada tela tem o próprio cabeçalho (2.12.16) sobre a Aurora. */}
       {/* Cada tela recebe o espaço da barra flutuante (0 nas abas e nas exceções, D56). */}
       <Stack
@@ -151,6 +155,8 @@ export default function LayoutAutenticado() {
       <BarraDaPilha />
       {/* TC-16 pendente (admin promovido depois ou termo novo): folha antes de administrar. */}
       <TermoDoAdminPendente />
+      {/* Quem nunca respondeu ao pedido do sistema: a pergunta logo depois de entrar. */}
+      <PedidoDeNotificacoes />
     </>
   )
 }

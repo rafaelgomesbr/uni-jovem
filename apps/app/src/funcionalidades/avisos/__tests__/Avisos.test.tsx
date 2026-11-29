@@ -190,8 +190,11 @@ describe('novo aviso (fluxo g): publicar espera 5 s com Desfazer', () => {
     expect(mostrarDesfazer).toHaveBeenCalledWith(
       expect.objectContaining({ texto: 'Publicando e avisando 2 pessoas.' }),
     )
-    // Na espera: o botão diz o que está acontecendo, o texto continua na tela e nada saiu.
-    expect(await screen.findByRole('button', { name: 'Publicando…' })).toBeDisabled()
+    // Na espera: o botão do cabeçalho diz o que está acontecendo, o texto continua e nada saiu.
+    expect(
+      await screen.findByRole('button', { name: 'Publicar e avisar 2 pessoas' }),
+    ).toBeDisabled()
+    expect(screen.getByText('Publicando...')).toBeOnTheScreen()
     expect(screen.getByLabelText('Título')).toHaveDisplayValue('Ensaio extra')
     expect(pedidosPara(servidor, 'POST', `${BASE}/avisos`)).toHaveLength(0)
 
@@ -216,7 +219,7 @@ describe('novo aviso (fluxo g): publicar espera 5 s com Desfazer', () => {
     await fireEvent.press(
       await screen.findByRole('button', { name: 'Publicar e avisar 2 pessoas' }),
     )
-    await screen.findByRole('button', { name: 'Publicando…' })
+    await screen.findByText('Publicando...')
 
     await act(async () => desfazerAgora())
     expect(await screen.findByRole('button', { name: 'Publicar e avisar 2 pessoas' })).toBeEnabled()

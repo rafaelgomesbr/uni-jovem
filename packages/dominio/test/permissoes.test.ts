@@ -77,6 +77,7 @@ const ESPERADO: Record<string, string> = {
   'disponibilidade.informar': 'M:p',
   'interesse.ler': 'O|M:p',
   'interesse.informar': 'M:p',
+  'interesse.acompanhar_pessoas': 'O',
   'tarefa.ler': 'M',
   'tarefa.gerenciar': 'O',
   'tarefa.concluir': 'O|M:p',

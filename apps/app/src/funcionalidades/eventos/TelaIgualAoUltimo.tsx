@@ -11,8 +11,8 @@ import { mensagemDoErro } from '@/servicos/erros'
 import type { RespostaDeCopiarEncontro } from '@/servicos/contratoV3'
 import { Acordeao } from '@/ui/Acordeao'
 import { Aviso } from '@/ui/Aviso'
-import { BarraDeAcao } from '@/ui/BarraDeAcao'
 import { Botao } from '@/ui/Botao'
+import { BotaoDoCabecalho } from '@/ui/BotaoDoCabecalho'
 import { CaixaDeMarcar } from '@/ui/CaixaDeMarcar'
 import { CampoDeData, CampoDeHora } from '@/ui/CampoDeMomento'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
@@ -24,7 +24,7 @@ import { AvisoDeFalha, ErroDaTela } from '@/ui/Falha'
 import { LinhaDeLista, Lista, RECUO_DA_LISTA } from '@/ui/LinhaDeLista'
 import { ListaDeOpcoes } from '@/ui/ListaDeOpcoes'
 import { Sol } from '@/ui/Sol'
-import { Tela } from '@/ui/Tela'
+import { RolarAoTopoQuando, Tela } from '@/ui/Tela'
 import { Texto } from '@/ui/Texto'
 import { TextoAnunciado } from '@/ui/TextoAnunciado'
 import { mostrarToast } from '@/ui/Toast'
@@ -228,6 +228,8 @@ function Conferencia({
 
   const detalhe = evento.data ?? null
   const equipe = rascunho ? equipeDoRascunho(detalhe, rascunho.resumo) : []
+  // Quem organiza e estava na equipe volta já confirmado (D86): não precisa responder a si mesmo.
+  const voceJaConfirmado = detalhe?.atribuicoes.some((a) => a.estado === 'confirmada') ?? false
   const pessoas = detalhe
     ? pessoasDistintas(detalhe.atribuicoes)
     : (rascunho?.resumo.convocados.pessoas ?? 0)
@@ -389,27 +391,17 @@ function Conferencia({
     <Tela
       pilha
       titulo={TITULO}
-      barraDeAcao={
-        <BarraDeAcao solta>
-          {publicando ? null : (
-            <Botao
-              titulo="Salvar rascunho"
-              variante="secundario"
-              tamanho="grande"
-              desabilitado={ocupada}
-              aoPressionar={salvarRascunho}
-            />
-          )}
-          <Botao
-            titulo={publicando ? 'Publicando...' : 'Publicar'}
-            tamanho="grande"
-            carregando={publicando}
-            desabilitado={ocupada || publicando}
-            aoPressionar={() => void publicar()}
-          />
-        </BarraDeAcao>
+      acao={
+        <BotaoDoCabecalho
+          titulo="Publicar"
+          carregando={publicando}
+          desabilitado={ocupada || publicando}
+          {...(ocupada ? { motivo: 'Espere a cópia terminar de atualizar.' } : {})}
+          aoPressionar={() => void publicar()}
+        />
       }
     >
+      <RolarAoTopoQuando pedido={publicarMutacao.isError ? publicarMutacao.submittedAt : 0} />
       {copiar.error ? (
         <AvisoDeFalha
           erro={copiar.error}
@@ -435,6 +427,16 @@ function Conferencia({
           {publicando ? 'Ninguém foi avisado ainda.' : fraseDoRascunho(pessoas)}
         </Texto>
       </CartaoDoMomento>
+      {/* Logo abaixo do cartão que diz "Rascunho": sair pelo "Voltar" descarta a cópia, então a
+          outra saída (guardar sem avisar ninguém) fica à vista desde a abertura, não no fim. */}
+      {publicando ? null : (
+        <Botao
+          titulo="Salvar rascunho"
+          variante="secundario"
+          desabilitado={ocupada}
+          aoPressionar={salvarRascunho}
+        />
+      )}
 
       {noMesmoDia.length > 0 ? (
         <Aviso tipo="alerta" titulo="Já existe encontro neste dia">
@@ -581,7 +583,11 @@ function Conferencia({
               {resumo.naoCopiados > 0
                 ? `${resumo.naoCopiados} ${resumo.naoCopiados === 1 ? 'pessoa saiu' : 'pessoas saíram'} da comunidade e não ${resumo.naoCopiados === 1 ? 'foi copiada' : 'foram copiadas'}. `
                 : ''}
-              {equipe.length > 0 ? 'Todos voltam como "aguardando resposta".' : ''}
+              {equipe.length === 0
+                ? ''
+                : voceJaConfirmado
+                  ? 'Todos voltam como "aguardando resposta", menos você, que volta já confirmado.'
+                  : 'Todos voltam como "aguardando resposta".'}
             </TextoDoAcordeao>
           </Acordeao>
         </CartaoDeVidro>

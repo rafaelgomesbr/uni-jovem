@@ -317,15 +317,17 @@ export function Avatar({
         width: lado,
         height: lado,
         borderRadius: lado / 2,
-        backgroundColor: fundo,
+        // Com a foto carregada, nada de cor nem iniciais por baixo: um logotipo
+        // com cantos transparentes ganhava um anel coral que o original não tem.
+        backgroundColor: comFoto ? 'transparent' : fundo,
         alignItems: 'center',
         justifyContent: 'center',
-        borderWidth: aumentarContraste ? 2 : comFoto ? 1 : 0,
-        borderColor: aumentarContraste ? cores.texto : comFoto ? cores.tonalBorda : 'transparent',
+        borderWidth: aumentarContraste ? 2 : 0,
+        borderColor: aumentarContraste ? cores.texto : 'transparent',
         overflow: 'hidden',
       }}
     >
-      {aparencia.icone ? (
+      {comFoto ? null : aparencia.icone ? (
         <SymbolView
           name={SIMBOLO_DO_AVATAR[aparencia.icone]}
           tintColor={frente}

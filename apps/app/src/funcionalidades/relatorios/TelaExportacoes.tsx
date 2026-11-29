@@ -15,8 +15,8 @@ import { hojeNoFuso } from '@/utilidades/datas'
 import { formatarData, formatarDataEHora } from '@/utilidades/formatos'
 import { salvarArquivo } from '@/utilidades/salvarArquivo'
 import { Aviso } from '@/ui/Aviso'
-import { BarraDeAcao } from '@/ui/BarraDeAcao'
 import { Botao, ParDeBotoes } from '@/ui/Botao'
+import { BotaoDoCabecalho } from '@/ui/BotaoDoCabecalho'
 import { CaixaDeMarcar } from '@/ui/CaixaDeMarcar'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { Chip } from '@/ui/Chip'
@@ -59,8 +59,8 @@ const TITULO = 'Exportar CSV'
 
 /**
  * Rota `/relatorios/exportacoes` (3.7.5): o tipo de arquivo numa lista de
- * opções, o período, o aviso de que o arquivo expira em 24 h, "Gerar arquivo"
- * na barra de ação e as exportações recentes num cartão.
+ * opções, o período, o aviso de que o arquivo expira em 24 h, "Gerar" no
+ * cabeçalho e as exportações recentes num cartão.
  */
 export function TelaExportacoes() {
   const { comunidadeAtiva } = useSessao()
@@ -110,21 +110,19 @@ function Exportacoes({
       pilha
       titulo={TITULO}
       descricao="Cada exportação fica registrada."
-      barraDeAcao={
-        <BarraDeAcao>
-          <Botao
-            titulo="Gerar arquivo"
-            tamanho="grande"
-            carregando={gerar.isPending}
-            aoPressionar={() =>
-              gerar.mutate({
-                tipo,
-                comContatos: comContatosPermitido && comContatos,
-                ...(tipo !== 'membros' ? { de: periodo.de, ate: periodo.ate } : {}),
-              })
-            }
-          />
-        </BarraDeAcao>
+      acao={
+        <BotaoDoCabecalho
+          titulo="Gerar"
+          rotuloAcessivel="Gerar arquivo"
+          carregando={gerar.isPending}
+          aoPressionar={() =>
+            gerar.mutate({
+              tipo,
+              comContatos: comContatosPermitido && comContatos,
+              ...(tipo !== 'membros' ? { de: periodo.de, ate: periodo.ate } : {}),
+            })
+          }
+        />
       }
     >
       <ListaDeOpcoes

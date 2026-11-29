@@ -9,8 +9,7 @@ import { api } from '@/servicos/api'
 import type { ComunidadeDoVinculo, DetalheDaComunidade, ModoDeEntrada } from '@/servicos/contrato'
 import { NOME_DO_APP } from '@/constantes'
 import { Aviso } from '@/ui/Aviso'
-import { BarraDeAcao } from '@/ui/BarraDeAcao'
-import { Botao } from '@/ui/Botao'
+import { BotaoDoCabecalho } from '@/ui/BotaoDoCabecalho'
 import { Campo } from '@/ui/Campo'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
@@ -20,7 +19,7 @@ import { Interruptor } from '@/ui/Interruptor'
 import { LinhaDeLista } from '@/ui/LinhaDeLista'
 import { ListaDeOpcoes } from '@/ui/ListaDeOpcoes'
 import { Secao } from '@/ui/Secao'
-import { Tela } from '@/ui/Tela'
+import { RolarAoTopoQuando, Tela } from '@/ui/Tela'
 import { Texto } from '@/ui/Texto'
 import { mostrarToast } from '@/ui/Toast'
 import { useConfirmarDescarte, useTravaDeEnvio, voltarOu } from '@/ui/navegacao'
@@ -151,20 +150,18 @@ function Formulario({
       pilha
       titulo="Configurações"
       descricao={detalhe.nome}
-      barraDeAcao={
-        <BarraDeAcao>
-          <Botao
-            titulo="Salvar"
-            rotuloAcessivel={`Salvar configurações de ${detalhe.nome}`}
-            tamanho="grande"
-            desabilitado={!mudou}
-            motivo="Nada foi alterado ainda."
-            carregando={salvar.isPending}
-            aoPressionar={enviar}
-          />
-        </BarraDeAcao>
+      acao={
+        <BotaoDoCabecalho
+          titulo="Salvar"
+          rotuloAcessivel={`Salvar configurações de ${detalhe.nome}`}
+          desabilitado={!mudou}
+          motivo="Nada foi alterado ainda."
+          carregando={salvar.isPending}
+          aoPressionar={enviar}
+        />
       }
     >
+      <RolarAoTopoQuando pedido={salvar.isError ? salvar.submittedAt : 0} />
       {salvar.error ? (
         <AvisoDeFalha erro={salvar.error} titulo="As configurações não foram salvas" />
       ) : null}

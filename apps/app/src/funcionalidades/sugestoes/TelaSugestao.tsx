@@ -14,8 +14,7 @@ import { confirmar } from '@/utilidades/confirmar'
 import { formatarData } from '@/utilidades/formatos'
 import { parametro } from '@/utilidades/parametros'
 import { Aviso } from '@/ui/Aviso'
-import { BarraDeAcao } from '@/ui/BarraDeAcao'
-import { Botao } from '@/ui/Botao'
+import { BotaoDoCabecalho } from '@/ui/BotaoDoCabecalho'
 import { voltar } from '@/ui/CabecalhoDeTela'
 import { Campo } from '@/ui/Campo'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
@@ -149,8 +148,8 @@ function Leitura({ sugestao: s }: { sugestao: Sugestao }) {
 }
 
 /**
- * Moderação (3.7.2): segmentos de situação, o campo de resposta e "Salvar
- * status e resposta" na barra de ação; excluir fica isolado numa linha
+ * Moderação (3.7.2): segmentos de situação, o campo de resposta e "Salvar"
+ * no cabeçalho (fica também no cabeçalho compacto, ao rolar); excluir fica isolado numa linha
  * destrutiva, com confirmação nativa.
  */
 function Moderacao({ comunidadeId, sugestao }: { comunidadeId: string; sugestao: Sugestao }) {
@@ -174,27 +173,25 @@ function Moderacao({ comunidadeId, sugestao }: { comunidadeId: string; sugestao:
     <Tela
       pilha
       titulo={sugestao.titulo}
-      barraDeAcao={
-        <BarraDeAcao>
-          <Botao
-            titulo="Salvar status e resposta"
-            tamanho="grande"
-            desabilitado={!mudou}
-            motivo="Mude o status ou a resposta para salvar."
-            carregando={moderar.isPending}
-            aoPressionar={() =>
-              moderar.mutate(
-                {
-                  id: sugestao.id,
-                  status,
-                  resposta: resposta.trim() || null,
-                  versao: sugestao.versao,
-                },
-                { onSuccess: () => mostrarToast({ texto: 'Resposta salva' }) },
-              )
-            }
-          />
-        </BarraDeAcao>
+      acao={
+        <BotaoDoCabecalho
+          titulo="Salvar"
+          rotuloAcessivel="Salvar situação e resposta"
+          desabilitado={!mudou}
+          motivo="Mude o status ou a resposta para salvar."
+          carregando={moderar.isPending}
+          aoPressionar={() =>
+            moderar.mutate(
+              {
+                id: sugestao.id,
+                status,
+                resposta: resposta.trim() || null,
+                versao: sugestao.versao,
+              },
+              { onSuccess: () => mostrarToast({ texto: 'Resposta salva' }) },
+            )
+          }
+        />
       }
     >
       <Leitura sugestao={sugestao} />

@@ -10,8 +10,8 @@ import { useSessao } from '@/estado/sessao'
 import { api } from '@/servicos/api'
 import type { ComunidadeCriada } from '@/servicos/contrato'
 import { Aviso } from '@/ui/Aviso'
-import { BarraDeAcao } from '@/ui/BarraDeAcao'
 import { Botao, ParDeBotoes } from '@/ui/Botao'
+import { BotaoDoCabecalho } from '@/ui/BotaoDoCabecalho'
 import { Campo } from '@/ui/Campo'
 import { Cartao } from '@/ui/Cartao'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
@@ -142,16 +142,13 @@ export function TelaNovaComunidade() {
       titulo="Nova comunidade"
       descricao="Depois dá para ajustar tudo nas configurações."
       refDoTitulo={tituloRef}
-      barraDeAcao={
-        <BarraDeAcao>
-          <Botao
-            titulo="Criar comunidade"
-            tamanho="grande"
-            rotuloAcessivel={nome.trim() ? `Criar a comunidade ${nome.trim()}` : 'Criar comunidade'}
-            aoPressionar={enviar}
-            carregando={criar.executando}
-          />
-        </BarraDeAcao>
+      acao={
+        <BotaoDoCabecalho
+          titulo="Criar"
+          rotuloAcessivel={nome.trim() ? `Criar a comunidade ${nome.trim()}` : 'Criar comunidade'}
+          aoPressionar={enviar}
+          carregando={criar.executando}
+        />
       }
     >
       {criar.erro ? <AvisoDeFalha erro={criar.erro} titulo="A comunidade não foi criada" /> : null}

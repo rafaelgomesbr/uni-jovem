@@ -8,8 +8,8 @@ import { useSessao } from '@/estado/sessao'
 import { api } from '@/servicos/api'
 import type { Local, TipoDeLocal } from '@/servicos/contratoDosEventos'
 import { Aviso } from '@/ui/Aviso'
-import { BarraDeAcao } from '@/ui/BarraDeAcao'
-import { Botao, BotaoIcone } from '@/ui/Botao'
+import { BotaoIcone } from '@/ui/Botao'
+import { BotaoDoCabecalho } from '@/ui/BotaoDoCabecalho'
 import { Campo } from '@/ui/Campo'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { Chip } from '@/ui/Chip'
@@ -19,7 +19,7 @@ import { AvisoDeFalha, ErroDaTela } from '@/ui/Falha'
 import { MenuDeAcoes } from '@/ui/FolhaNaTela'
 import { LinhaDeLista, Lista } from '@/ui/LinhaDeLista'
 import { Segmentos } from '@/ui/Segmentos'
-import { Tela } from '@/ui/Tela'
+import { RolarAoTopoQuando, Tela } from '@/ui/Tela'
 import { mostrarToast } from '@/ui/Toast'
 import { confirmar } from '@/utilidades/confirmar'
 import { parametro } from '@/utilidades/parametros'
@@ -270,17 +270,16 @@ function Formulario({ comunidadeId, local }: { comunidadeId: string; local: Loca
             ),
           }
         : {})}
-      barraDeAcao={
-        <BarraDeAcao solta>
-          <Botao
-            titulo={local ? 'Salvar' : 'Cadastrar local'}
-            tamanho="grande"
-            carregando={salvar.isPending}
-            aoPressionar={enviar}
-          />
-        </BarraDeAcao>
+      acao={
+        <BotaoDoCabecalho
+          titulo={local ? 'Salvar' : 'Cadastrar'}
+          rotuloAcessivel={local ? `Salvar ${local.nome}` : 'Cadastrar local'}
+          carregando={salvar.isPending}
+          aoPressionar={enviar}
+        />
       }
     >
+      <RolarAoTopoQuando pedido={salvar.isError ? salvar.submittedAt : 0} />
       {local?.arquivado ? (
         <Aviso tipo="info" titulo="Local arquivado">
           Ele não aparece na escolha de novos encontros. Para voltar, use Mais ações.

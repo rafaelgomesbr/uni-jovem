@@ -6,14 +6,14 @@ import {
   type GrupoDeInteresse,
 } from '@uj/dominio'
 import { ESPACO, RAIO } from '@uj/tokens'
+import { router } from 'expo-router'
 import { useState } from 'react'
 import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
 import { mensagemDoErro } from '@/servicos/erros'
 import { Aviso } from '@/ui/Aviso'
-import { BarraDeAcao } from '@/ui/BarraDeAcao'
-import { Botao } from '@/ui/Botao'
+import { BotaoDoCabecalho } from '@/ui/BotaoDoCabecalho'
 import { CaixaDeMarcar } from '@/ui/CaixaDeMarcar'
 import { Campo } from '@/ui/Campo'
 import { Cartao } from '@/ui/Cartao'
@@ -23,7 +23,7 @@ import { AvisoDeFalha } from '@/ui/Falha'
 import { Icone, type NomeDoIcone } from '@/ui/Icone'
 import { useConfirmarDescarte, useTravaDeEnvio, voltarOu } from '@/ui/navegacao'
 import { Sol } from '@/ui/Sol'
-import { Tela } from '@/ui/Tela'
+import { RolarAoTopoQuando, Tela } from '@/ui/Tela'
 import { Texto } from '@/ui/Texto'
 import { useTema } from '@/ui/tema'
 import { mostrarToast } from '@/ui/Toast'
@@ -119,6 +119,7 @@ function Formulario({
   const [marcadas, setMarcadas] = useState<ReadonlySet<string>>(() => new Set(inicial.areas))
   const [recado, setRecado] = useState(inicial.observacao ?? '')
   const salvar = useSalvarInteresses(comunidadeId)
+  const { conta } = useSessao()
   const trava = useTravaDeEnvio()
   const areas = areasEmOrdem([...marcadas])
   const mudou =
@@ -160,20 +161,23 @@ function Formulario({
     <Tela
       pilha
       titulo="Tenho interesse"
-      barraDeAcao={
-        <BarraDeAcao>
-          <Botao
-            titulo="Salvar meus interesses"
-            icone="check"
-            tamanho="grande"
-            carregando={salvar.isPending}
-            desabilitado={!mudou}
-            motivo="Marque ou desmarque uma área para salvar."
-            aoPressionar={enviar}
-          />
-        </BarraDeAcao>
+      acao={
+        <BotaoDoCabecalho
+          titulo="Salvar"
+          carregando={salvar.isPending}
+          desabilitado={!mudou}
+          motivo="Marque ou desmarque uma área para salvar."
+          aoPressionar={enviar}
+        />
       }
     >
+      {/* O "Salvar" fica no topo: o erro aparece logo abaixo dele, e a tela sobe até lá. */}
+      <RolarAoTopoQuando pedido={salvar.isError ? salvar.submittedAt : 0} />
+      {salvar.error ? (
+        <Aviso tipo="erro" titulo="Não deu para salvar" anunciar>
+          {mensagemDoErro(salvar.error)}
+        </Aviso>
+      ) : null}
       <CartaoDeVidro>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e16 }}>
           <Sol pose="pleno" lado={64} />
@@ -189,6 +193,11 @@ function Formulario({
         </View>
         <ContagemDeMarcadas n={areas.length} />
       </CartaoDeVidro>
+      <RetornoDaLideranca
+        acompanhamento={inicial.acompanhamento ?? null}
+        temAreas={inicial.areas.length > 0}
+        semWhatsapp={!conta?.whatsapp}
+      />
 
       {GRUPOS_DE_INTERESSE.map((grupo) => (
         <View key={grupo.id} style={{ gap: ESPACO.e8 }}>
@@ -226,12 +235,6 @@ function Formulario({
           ajuda="Por exemplo: toco flauta, posso ajudar aos domingos."
         />
       </CartaoDeVidro>
-
-      {salvar.error ? (
-        <Aviso tipo="erro" titulo="Não deu para salvar" anunciar>
-          {mensagemDoErro(salvar.error)}
-        </Aviso>
-      ) : null}
     </Tela>
   )
 }
@@ -258,5 +261,46 @@ function ContagemDeMarcadas({ n }: { n: number }) {
         {textoDasMarcadas(n)}
       </Texto>
     </View>
+  )
+}
+
+/**
+ * O que a liderança fez com o interesse (D86) e, sem WhatsApp no perfil, o convite para pôr:
+ * é por ali que a liderança costuma falar (a ficha da pessoa abre o WhatsApp).
+ */
+export function RetornoDaLideranca({
+  acompanhamento,
+  temAreas,
+  semWhatsapp,
+}: {
+  acompanhamento: MeusInteresses['acompanhamento'] | null
+  temAreas: boolean
+  semWhatsapp: boolean
+}) {
+  if (!temAreas) return null
+  const estado = acompanhamento?.estado ?? 'novo'
+  return (
+    <>
+      {estado === 'vou_falar' ? (
+        <Aviso tipo="sucesso" titulo="A liderança viu o seu interesse">
+          {`${acompanhamento?.quemVaiFalar ?? 'Alguém da liderança'} vai falar com você.`}
+        </Aviso>
+      ) : estado === 'conversamos' ? (
+        <Aviso tipo="sucesso" titulo="Vocês já conversaram">
+          Se quiser ajudar em outra área, é só marcar e salvar.
+        </Aviso>
+      ) : null}
+      {semWhatsapp ? (
+        <Aviso
+          titulo="Quer que falem com você pelo WhatsApp?"
+          acao={{
+            titulo: 'Colocar meu WhatsApp',
+            aoPressionar: () => router.push('/editar-perfil'),
+          }}
+        >
+          Coloque o seu número no perfil. Só a liderança da comunidade vê.
+        </Aviso>
+      ) : null}
+    </>
   )
 }

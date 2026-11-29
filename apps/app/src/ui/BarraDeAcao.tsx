@@ -36,7 +36,14 @@ export function fimComBarraDeAcao(margemDeBaixo: number): number {
 
 /**
  * Barra de ação (seção 2.12.18): rodapé fixo das telas de pilha com ação
- * principal. Vidro da barra com borda de cima, padding 12 por 20 e a área
+ * principal. Desde 29/11/2026 (pedido do dono), a ação que conclui um
+ * formulário ou edição (salvar, publicar, enviar, criar) não vem aqui: vai
+ * para o cabeçalho, na linha do "Voltar" (`BotaoDoCabecalho` na prop `acao` da
+ * `Tela`). A barra fica para controle de operação contínua (Ao vivo, check-in,
+ * leitor de cifra, ações do encontro), a confirmação destrutiva perto do texto
+ * que a explica e o passo das telas de entrada e de fluxo em etapas.
+ *
+ * Vidro da barra com borda de cima, padding 12 por 20 e a área
  * segura (ou a barra de abas flutuante) mais 12 embaixo. Até 2 botões
  * grandes (56) lado a lado, intervalo de 12 (secundário à esquerda, primário à
  * direita) ou o primário com o botão de ícone "Mais".

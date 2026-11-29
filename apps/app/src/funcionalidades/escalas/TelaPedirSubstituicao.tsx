@@ -7,13 +7,12 @@ import { api } from '@/servicos/api'
 import { AvisoDeFalha } from '@/ui/Falha'
 import { parametro } from '@/utilidades/parametros'
 import { Aviso } from '@/ui/Aviso'
-import { BarraDeAcao } from '@/ui/BarraDeAcao'
-import { Botao } from '@/ui/Botao'
+import { BotaoDoCabecalho } from '@/ui/BotaoDoCabecalho'
 import { Campo } from '@/ui/Campo'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { ListaDeOpcoes } from '@/ui/ListaDeOpcoes'
 import { useTravaDeEnvio, voltarOu } from '@/ui/navegacao'
-import { Tela } from '@/ui/Tela'
+import { RolarAoTopoQuando, Tela } from '@/ui/Tela'
 import { Texto } from '@/ui/Texto'
 import { mostrarToast } from '@/ui/Toast'
 
@@ -96,17 +95,17 @@ function PedirSubstituicao({
       modal
       titulo="Preciso de alguém no meu lugar"
       descricao="Você continua na sua parte até alguém assumir. Quem assumir fica no seu lugar."
-      barraDeAcao={
-        <BarraDeAcao solta>
-          <Botao
-            titulo="Enviar pedido"
-            tamanho="grande"
-            carregando={pedir.isPending}
-            aoPressionar={enviar}
-          />
-        </BarraDeAcao>
+      acao={
+        <BotaoDoCabecalho
+          titulo="Enviar"
+          rotuloAcessivel="Enviar pedido"
+          carregando={pedir.isPending}
+          aoPressionar={enviar}
+        />
       }
     >
+      <RolarAoTopoQuando pedido={pedir.isError ? pedir.submittedAt : 0} />
+      {pedir.error ? <AvisoDeFalha erro={pedir.error} /> : null}
       {escala ? (
         <CartaoDeVidro
           sobrancelha={`${dataCurtaDoEncontro(escala.eventoInicio, fuso)}`}
@@ -169,7 +168,6 @@ function PedirSubstituicao({
           {erro}
         </Aviso>
       ) : null}
-      {pedir.error ? <AvisoDeFalha erro={pedir.error} /> : null}
     </Tela>
   )
 }

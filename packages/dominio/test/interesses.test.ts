@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   AREAS_DE_INTERESSE,
+  areasEmFrase,
   areasEmOrdem,
   ehAreaDeInteresse,
   GRUPOS_DE_INTERESSE,
@@ -43,5 +44,17 @@ describe('catálogo do "Tenho interesse"', () => {
     ])
     expect(r.map((x) => x.area.id)).toEqual(['cozinha', 'recepcao'])
     expect(r[0]!.pessoas.map((p) => p.nome)).toEqual(['Ana', 'Zeca'])
+  })
+
+  it('areasEmFrase junta os nomes em palavras e resume quando passa do máximo', () => {
+    expect(areasEmFrase([])).toBe('')
+    expect(areasEmFrase(['cozinha'])).toBe('Cozinha')
+    expect(areasEmFrase(['cozinha', 'musica_tocar'])).toBe('Música: tocar e Cozinha')
+    expect(areasEmFrase(['cozinha', 'recepcao', 'musica_tocar'])).toBe(
+      'Música: tocar, Recepção e Cozinha',
+    )
+    expect(areasEmFrase(['cozinha', 'recepcao', 'musica_tocar', 'saude', 'decoracao'])).toBe(
+      'Música: tocar, Recepção, Cozinha e mais 2',
+    )
   })
 })

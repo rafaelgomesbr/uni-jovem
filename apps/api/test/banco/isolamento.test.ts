@@ -143,6 +143,11 @@ const CASOS: Record<string, Record<string, unknown> | undefined> = {
   'GET /api/v1/c/:comunidadeId/interesses': undefined,
   'GET /api/v1/c/:comunidadeId/interesses/meus': undefined,
   'PUT /api/v1/c/:comunidadeId/interesses/meus': { areas: ['cozinha'], observacao: 'Invasão' },
+  // D86: acompanhamento de quem quer ajudar e "Limpar a lista".
+  'PUT /api/v1/c/:comunidadeId/interesses/:vinculoId/acompanhamento': { estado: 'conversamos' },
+  'POST /api/v1/c/:comunidadeId/interesses/limpar': {
+    vinculoIds: ['00000000-0000-4000-8000-000000000000'],
+  },
   // F10
   'GET /api/v1/c/:comunidadeId/inicio': undefined,
   // D59: visão geral do Início (a minha e a da comunidade).
@@ -287,6 +292,8 @@ const CASOS: Record<string, Record<string, unknown> | undefined> = {
     ],
   },
   'GET /api/v1/c/:comunidadeId/sync/mudancas': undefined,
+  // 29/11/2026: o ponto de partida do app que se atualiza sozinho.
+  'GET /api/v1/c/:comunidadeId/sync/ponto': undefined,
   'GET /api/v1/c/:comunidadeId/eventos/:eventoId/pacote-offline': undefined,
   // D33: foto de perfil e logotipo
   'GET /api/v1/c/:comunidadeId/pessoas/:vinculoId/foto': undefined,
@@ -558,7 +565,7 @@ async function estadoDeB() {
             (select json_agg(row(estado, assumida_por) order by id) from uj.substituicoes where comunidade_id = $1) as sb,
             (select json_agg(row(estado, vinculo_id) order by id) from uj.atribuicoes where comunidade_id = $1) as at,
             (select count(*) from uj.disponibilidades where comunidade_id = $1) as d,
-            (select json_agg(row(areas, observacao) order by id) from uj.interesses where comunidade_id = $1) as it,
+            (select json_agg(row(areas, observacao, acompanhamento, acompanhado_por, fora_da_lista_em) order by id) from uj.interesses where comunidade_id = $1) as it,
             (select json_agg(row(estado) order by id) from uj.inscricoes where comunidade_id = $1) as i,
             (select count(*) from uj.presencas where comunidade_id = $1) as p,
             (select json_agg(row(texto_cifrado, visibilidade, respondido_em, versao) order by id) from uj.pedidos_oracao where comunidade_id = $1) as po,

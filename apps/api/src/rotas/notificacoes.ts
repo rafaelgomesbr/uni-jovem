@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import type pg from 'pg'
 import { z } from 'zod'
-import { TIPOS_DE_NOTIFICACAO, VERSICULO_PADRAO } from '@uj/dominio'
+import { areasEmFrase, TIPOS_DE_NOTIFICACAO, VERSICULO_PADRAO } from '@uj/dominio'
 import { emTransacao } from '../banco/contexto.ts'
 import { ErroHttp, NAO_ENCONTRADO, traduzirErroDoBanco, validar } from '../http.ts'
 import { exigir, idDoCaminho, naComunidade } from './contexto.ts'
@@ -39,7 +39,15 @@ interface LinhaDaCaixa {
   alvo: string | null
   assunto: string | null
   evento_id: string | null
+  /** Notificação de interesse (D86): lidos na hora por `uj.interesse_da_notificacao`. */
+  interesse_nome: string | null
+  interesse_areas: string[] | null
+  interesse_para_mim: boolean | null
+  interesse_quem: string | null
 }
+
+/** Título gravado em 0033 para a notificação que vai à própria pessoa. */
+const TITULO_DO_INTERESSE_DA_PESSOA = 'Sobre o seu interesse'
 
 /** A tela que a notificação abre no app. Nulo quando o alvo não existe mais. */
 export type DestinoDaNotificacao =
@@ -49,6 +57,8 @@ export type DestinoDaNotificacao =
   | { tela: 'escalas' }
   | { tela: 'pedidos_de_entrada'; comunidadeId: string }
   | { tela: 'meus_pedidos' }
+  | { tela: 'quem_quer_ajudar'; comunidadeId: string }
+  | { tela: 'tenho_interesse'; comunidadeId: string }
   | null
 
 function destinoDe(l: LinhaDaCaixa): DestinoDaNotificacao {
@@ -58,6 +68,13 @@ function destinoDe(l: LinhaDaCaixa): DestinoDaNotificacao {
     return { tela: 'pedidos_de_entrada', comunidadeId: l.comunidade_id }
   }
   if (l.tipo === 'pedido_decidido') return { tela: 'meus_pedidos' }
+  // Quem quer ajudar (D86): a liderança abre a lista; a pessoa abre o próprio "Tenho interesse".
+  if (l.tipo === 'interesses') {
+    const paraMim = l.interesse_para_mim ?? l.titulo === TITULO_DO_INTERESSE_DA_PESSOA
+    return paraMim
+      ? { tela: 'tenho_interesse', comunidadeId: l.comunidade_id }
+      : { tela: 'quem_quer_ajudar', comunidadeId: l.comunidade_id }
+  }
   const { recurso_tipo: recursoTipo, alvo } = l
   switch (recursoTipo) {
     case 'aviso':
@@ -71,6 +88,23 @@ function destinoDe(l: LinhaDaCaixa): DestinoDaNotificacao {
     default:
       return null
   }
+}
+
+/**
+ * O assunto da notificação de interesse, só dentro do app: "Ana quer ajudar em Cozinha e
+ * Música: tocar" para a liderança; "Olga viu seu interesse em Cozinha e vai falar com você"
+ * para a pessoa. Nulo quando a pessoa desmarcou tudo, saiu ou quem lê deixou a liderança.
+ */
+function assuntoDoInteresse(l: LinhaDaCaixa): string | null {
+  if (!l.interesse_nome || !l.interesse_areas) return null
+  const areas = areasEmFrase(l.interesse_areas)
+  if (l.interesse_para_mim) {
+    const quem = l.interesse_quem ?? 'A liderança'
+    return areas
+      ? `${quem} viu seu interesse em ${areas} e vai falar com você`
+      : `${quem} viu seu interesse e vai falar com você`
+  }
+  return areas ? `${l.interesse_nome} quer ajudar em ${areas}` : `${l.interesse_nome} quer ajudar`
 }
 
 /**
@@ -88,7 +122,7 @@ function itemDaCaixa(l: LinhaDaCaixa) {
     destino: destinoDe(l),
     // Título real do aviso ou do encontro (D66): só dentro do app, para quem já o vê.
     // O texto acima segue genérico (NOT-02); pedido de oração, música e pessoa nunca entram.
-    assunto: l.assunto,
+    assunto: l.tipo === 'interesses' ? assuntoDoInteresse(l) : l.assunto,
     eventoId: l.evento_id,
     lida: l.lida_em !== null,
     lidaEm: l.lida_em,
@@ -239,9 +273,12 @@ export function registrarRotasDeNotificacoes(app: FastifyInstance, api: pg.Pool)
                 n.comunidade_id,
                 uj.nome_da_comunidade_da_notificacao(n.id) as comunidade_nome,
                 uj.alvo_da_notificacao(n.id) as alvo,
-                x.assunto, x.evento_id
+                x.assunto, x.evento_id,
+                ix.nome as interesse_nome, ix.areas as interesse_areas,
+                ix.para_mim as interesse_para_mim, ix.quem_vai_falar as interesse_quem
            from uj.notificacoes n
            left join lateral uj.assunto_da_notificacao(n.id) x on true
+           left join lateral uj.interesse_da_notificacao(n.id) ix on true
           where $1::bigint is null
              or (n.criado_em, n.id) < (timestamptz 'epoch' + $1::bigint * interval '1 microsecond',
                                        $2::uuid)

@@ -57,7 +57,12 @@ describe('Tenho interesse', () => {
   it('começa vazio para quem nunca marcou', async () => {
     const r = await req('GET', '/interesses/meus', ana)
     expect(r.statusCode).toBe(200)
-    expect(r.json()).toEqual({ areas: [], observacao: null, atualizadoEm: null })
+    expect(r.json()).toEqual({
+      areas: [],
+      observacao: null,
+      atualizadoEm: null,
+      acompanhamento: null,
+    })
   })
 
   it('a pessoa marca as áreas e o recado, e lê de volta na ordem do catálogo', async () => {

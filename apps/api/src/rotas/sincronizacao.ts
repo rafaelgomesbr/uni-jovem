@@ -523,6 +523,20 @@ export function registrarRotasDeSincronizacao(app: FastifyInstance, api: pg.Pool
     })
   })
 
+  // O ponto de agora no log de mudanças, sem baixar o log: o app aberto guarda este
+  // cursor e pergunta por `sync/mudancas` de tempos em tempos para se atualizar sozinho.
+  app.get(`${base}/sync/ponto`, naCom, async (pedido) => {
+    exigir(pedido, 'sincronizacao', 'ler_mudancas')
+    return naComunidade(api, pedido, async (c) => {
+      const marca = (
+        await c.query<{ limite: string }>(
+          'select pg_snapshot_xmin(pg_current_snapshot())::text as limite',
+        )
+      ).rows[0]!.limite
+      return { cursor: `${marca}:0` }
+    })
+  })
+
   // ---------------------------------------------------------------- pacote offline
 
   app.get(`${base}/eventos/:eventoId/pacote-offline`, naCom, async (pedido) => {
