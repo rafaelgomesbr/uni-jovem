@@ -2,6 +2,12 @@
 
 Atualizado em 29/11/2026.
 
+## API com a 0032 e builds iOS 15 e Android 18, em 29/11/2026 (E41)
+
+- Com o "sim" do dono: backup, API implantada em produção com a migração `0032_interesses.sql` (rotas de interesses respondem 401 sem login; saúde 200), iOS 1.0.0 (15) `VALID` no TestFlight e `tmp/uni-jovem-1.0.0-18.aab` assinado e conferido. Detalhes e evidência em [`lojas/estado-das-lojas.md`](lojas/estado-das-lojas.md), seção 7.14.
+- **Não feito:** web interna `/app` (o `publicar-web.sh` foi barrado pela permissão do ambiente), envio do AAB ao Play (do dono), versão 1.0.1 na Apple (a 1.0.0 aprovada e não liberada impede criar outra; PH-18).
+- **Próximo passo:** o dono decide a PH-18, arrasta o AAB 18 no Play e testa o build 15 no iPhone ("Sua semana", "Tenho interesse").
+
 ## Revisão completa de pré-lançamento, em 29/11/2026 (E39)
 
 - **Como:** dois revisores em paralelo, só leitura: QA de ponta a ponta na prévia (Playwright, 390 e 320 de largura, claro e escuro, admin, organizador, membro, outra comunidade e conta nova) e revisão de código (contrato app e API, textos, bugs lógicos). Veredicto do QA: aprovado com ressalvas, nada crítico; isolamento entre comunidades confirmado na tela e na API.
