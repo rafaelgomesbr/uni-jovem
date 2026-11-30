@@ -18,7 +18,7 @@ import {
 } from '@/utilidades/datas'
 
 import { useMeuVinculo } from '../comunidade/consultas'
-import { usePode } from '../comunidade/permissoes'
+import { MOTIVO_SO_PARA_CONSULTA, usePode, useSoParaConsulta } from '../comunidade/permissoes'
 import { SeletorDePessoa } from '../comunidade/SeletorDePessoa'
 import { useMarcarNoEvento } from '../offline/acoes'
 import { MENSAGEM_EXIGE_CONEXAO } from '../offline/mensagens'
@@ -63,6 +63,8 @@ export function descreverTarefa(t: Tarefa, fuso: string): string {
 /** Tarefas do evento. A própria pessoa conclui as suas; a organização gerencia todas. */
 export function SecaoTarefas({ evento, comunidadeId, local }: PropsDaSecao) {
   const pode = usePode()
+  // ADR 0011: só para consulta, a caixa trava pelo estado da comunidade, não por ser de outra pessoa.
+  const soConsulta = useSoParaConsulta()
   const euOnline = useMeuVinculo()
   const eu = local ? local.eu : euOnline
   const gerenciar = pode('tarefa', 'gerenciar')
@@ -98,7 +100,7 @@ export function SecaoTarefas({ evento, comunidadeId, local }: PropsDaSecao) {
           })
           const descricao = [
             descreverTarefa(t, evento.fuso),
-            podeMarcar ? null : MOTIVO_SO_RESPONSAVEL,
+            podeMarcar ? null : soConsulta ? MOTIVO_SO_PARA_CONSULTA : MOTIVO_SO_RESPONSAVEL,
             local?.pendentes.has(t.id) ? PENDENTE : null,
           ]
             .filter(Boolean)

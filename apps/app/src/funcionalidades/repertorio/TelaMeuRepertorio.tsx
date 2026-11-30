@@ -16,6 +16,7 @@ import { Texto } from '@/ui/Texto'
 import { formatarQuando } from '@/utilidades/datas'
 import { momentoDoEncontro } from '@/utilidades/momentoDoEncontro'
 
+import { useTravaDeGravacao } from '../comunidade/permissoes'
 import { estadoEfetivo, useRespostasOtimistas } from '../escalas/respostasOtimistas'
 import { useResponderComDesfazer } from '../escalas/consultas'
 import { useInicio } from '../inicio/consultas'
@@ -180,6 +181,7 @@ function Encontro({
   const responder = useResponderComDesfazer(comunidadeId)
   const otimistas = useRespostasOtimistas()
   const online = useEstaOnline()
+  const trava = useTravaDeGravacao(!online, 'Precisa de internet para responder.')
   const { evento, itens } = encontro
 
   // A resposta em espera (os 10 s do Desfazer) vale mais que a do servidor.
@@ -227,15 +229,15 @@ function Encontro({
         titulo="Não posso ir"
         variante="secundario"
         rotuloAcessivel={`Não posso ir: avisar a organização sobre ${evento.titulo}`}
-        desabilitado={!online}
-        motivo="Precisa de internet para responder."
+        desabilitado={trava.travado}
+        {...(trava.motivo ? { motivo: trava.motivo } : {})}
         aoPressionar={() => responder.recusar(parte)}
       />
       <Botao
         titulo="Aceitar"
         rotuloAcessivel={`Aceitar a convocação em ${evento.titulo}, ${parte.funcao}`}
-        desabilitado={!online}
-        motivo="Precisa de internet para responder."
+        desabilitado={trava.travado}
+        {...(trava.motivo ? { motivo: trava.motivo } : {})}
         aoPressionar={() => responder.aceitar(parte)}
       />
     </ParDeBotoes>

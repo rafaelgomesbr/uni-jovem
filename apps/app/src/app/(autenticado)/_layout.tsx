@@ -4,10 +4,12 @@ import { AtualizacaoAutomatica } from '@/estado/AtualizacaoAutomatica'
 import { useSessao } from '@/estado/sessao'
 import { BarraDaPilha, leiauteDaTelaNaPilha } from '@/funcionalidades/navegacao/BarraDaPilha'
 import { useOpcoesDaPilha } from '@/funcionalidades/navegacao/opcoesDaPilha'
+import { FaixaNasTelas } from '@/funcionalidades/comunidade/SoParaConsulta'
 import { TermoDoAdminPendente } from '@/funcionalidades/comunidade/TermoDoAdminPendente'
 import { VigiaDaFrequencia } from '@/funcionalidades/frequencia/consultas'
 import { AgendadorDoAparelho } from '@/funcionalidades/notificacoes/AgendadorDoAparelho'
 import { PedidoDeNotificacoes } from '@/funcionalidades/notificacoes/PedidoDeNotificacoes'
+import { TITULO_DO_PAINEL_DE_ASSINATURAS } from '@/funcionalidades/plataforma/assinaturas'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { opcoesDaFolhaNativa } from '@/ui/opcoesDaFolha'
 import { Tela } from '@/ui/Tela'
@@ -40,6 +42,8 @@ export default function LayoutAutenticado() {
       <AtualizacaoAutomatica />
       {/* O papel ou a liderança mudou: a frequência e o resumo daquela comunidade são relidos. */}
       <VigiaDaFrequencia />
+      {/* ADR 0011: com a comunidade só para consulta, toda tela mostra a faixa (sem ela, nada). */}
+      <FaixaNasTelas />
       {/* Sem cabeçalho nativo: cada tela tem o próprio cabeçalho (2.12.16) sobre a Aurora. */}
       {/* Cada tela recebe o espaço da barra flutuante (0 nas abas e nas exceções, D56). */}
       <Stack
@@ -77,6 +81,10 @@ export default function LayoutAutenticado() {
         <Stack.Screen name="plataforma/index" options={{ title: 'Plataforma' }} />
         <Stack.Screen name="plataforma/nova" options={{ title: 'Nova comunidade' }} />
         <Stack.Screen name="plataforma/[comunidadeId]" options={{ title: 'Comunidade' }} />
+        <Stack.Screen
+          name="plataforma/assinaturas"
+          options={{ title: TITULO_DO_PAINEL_DE_ASSINATURAS }}
+        />
         {/* D78: páginas comuns da pilha (não modais): o encontro que elas criam abre por cima com a
             barra de abas, que um modal nativo cobriria. */}
         <Stack.Screen name="evento/novo" options={{ title: 'Novo encontro' }} />
@@ -141,6 +149,10 @@ export default function LayoutAutenticado() {
         <Stack.Screen
           name="ministerios/[ministerioId]/editar"
           options={{ title: 'Editar ministério' }}
+        />
+        <Stack.Screen
+          name="ministerios/[ministerioId]/convidar"
+          options={{ title: 'Convidar para o ministério' }}
         />
         <Stack.Screen name="locais/index" options={{ title: 'Locais' }} />
         <Stack.Screen name="locais/[localId]" options={{ title: 'Local' }} />

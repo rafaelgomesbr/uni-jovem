@@ -47,6 +47,7 @@ import type {
 } from '@/servicos/contrato'
 import type { FaixaEtaria } from '@/servicos/contratoDosModulos'
 import { ErroDaApi, MENSAGEM_MUITA_GENTE, SemConexao } from '@/servicos/erros'
+import { aoFicarSoParaConsulta } from '@/servicos/sinalDeSoConsulta'
 
 import {
   aoEncerrarSessao as ganchosDeEncerramento,
@@ -306,6 +307,22 @@ export function ProvedorDeSessao({
     void encerrarLocalmente()
   })
   useEffect(() => cliente.aoPerderSessao(() => aoPerder()), [cliente])
+
+  // ADR 0011: uma gravação voltou "só para consulta". Relê a sessão (de onde a faixa e a matriz
+  // leem) e o detalhe daquela comunidade, uma vez por erro; o pedido que falhou não se repete.
+  useEffect(
+    () =>
+      aoFicarSoParaConsulta((comunidadeId) => {
+        void consultas.invalidateQueries({ queryKey: CHAVES.eu, exact: true })
+        if (comunidadeId) {
+          void consultas.invalidateQueries({
+            queryKey: CHAVES.comunidade(comunidadeId),
+            exact: true,
+          })
+        }
+      }),
+    [consultas],
+  )
 
   // Foto de perfil e logotipo (D33): o avatar pede a imagem ao cliente da API,
   // que baixa com a sessão e devolve só os bytes (o token não sai do cliente).

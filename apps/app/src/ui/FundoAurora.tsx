@@ -7,7 +7,7 @@ import {
   type MomentoDoDia,
 } from '@uj/tokens'
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { AppState, StyleSheet, View } from 'react-native'
+import { AppState, View } from 'react-native'
 import Animated, {
   cancelAnimation,
   Easing,
@@ -32,6 +32,21 @@ export type { PropsDoFundoAurora } from './propsDoFundoAurora'
  * (fundo chapado e opaco, D67). A `Tela` usa `movimento="ambiente"` (a deriva lenta,
  * D63 e D67) e o `momento` do encontro, que esquenta o coral.
  */
+/**
+ * A camada sobe além do topo do conteúdo: no iOS, puxar a tela para baixo mostra a área acima
+ * do conteúdo, e com a camada cortada em zero o brilho coral aparecia com uma borda reta (dono,
+ * 30/11/2026). Com a sangria, o puxão revela a continuação do brilho se apagando.
+ */
+const SANGRIA_SUPERIOR = 600
+const CAMADA = {
+  position: 'absolute',
+  left: 0,
+  right: 0,
+  bottom: 0,
+  top: -SANGRIA_SUPERIOR,
+  overflow: 'hidden',
+} as const
+
 export function FundoAurora({
   intensidade = 1,
   movimento = 'estatico',
@@ -49,11 +64,11 @@ export function FundoAurora({
   } as const
   if (movimento === 'estatico' && !amanhecer && !momento) {
     return (
-      <View {...envoltorio} style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}>
+      <View {...envoltorio} style={CAMADA}>
         <View
           style={{
             position: 'absolute',
-            top: g.coral.top,
+            top: g.coral.top + SANGRIA_SUPERIOR,
             right: g.coral.right,
             width: g.coral.lado,
             height: g.coral.lado,
@@ -64,7 +79,7 @@ export function FundoAurora({
         <View
           style={{
             position: 'absolute',
-            top: g.violeta.top,
+            top: g.violeta.top + SANGRIA_SUPERIOR,
             left: g.violeta.left,
             width: g.violeta.lado,
             height: g.violeta.lado,
@@ -76,10 +91,10 @@ export function FundoAurora({
     )
   }
   return (
-    <View {...envoltorio} style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}>
+    <View {...envoltorio} style={CAMADA}>
       <BrilhoAnimado
         brilho="coral"
-        posicao={{ top: g.coral.top, right: g.coral.right }}
+        posicao={{ top: g.coral.top + SANGRIA_SUPERIOR, right: g.coral.right }}
         lado={g.coral.lado}
         fundo={g.coral.fundo}
         ambiente={movimento === 'ambiente'}
@@ -89,7 +104,7 @@ export function FundoAurora({
       />
       <BrilhoAnimado
         brilho="violeta"
-        posicao={{ top: g.violeta.top, left: g.violeta.left }}
+        posicao={{ top: g.violeta.top + SANGRIA_SUPERIOR, left: g.violeta.left }}
         lado={g.violeta.lado}
         fundo={g.violeta.fundo}
         ambiente={movimento === 'ambiente'}

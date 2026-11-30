@@ -14,6 +14,7 @@ import { Texto } from '@/ui/Texto'
 
 import { nomeDaParte } from '../agenda/semanas'
 import { useMeuVinculo } from '../comunidade/consultas'
+import { useTravaDeGravacao } from '../comunidade/permissoes'
 import {
   useInvalidarEscalas,
   useMinhasEscalas,
@@ -27,8 +28,9 @@ import { naComunidade } from './consultas'
  * "Sua parte" (D69, seção 3.4): a primeira coisa depois do título, para quem foi convocado.
  * Pendente: "Aceitar" e "Não posso ir" aqui mesmo, sem diálogo (Desfazer de 10 s). Aceita:
  * "Louvor · Vocal" com o chip "Confirmado", "Abrir o repertório" para quem toca e "Preciso de
- * alguém no meu lugar" (só depois de aceitar). Sem internet, os botões ficam desabilitados com o
- * motivo escrito. Nada aparece para quem não tem parte neste encontro.
+ * alguém no meu lugar" (só depois de aceitar). Sem internet ou com a comunidade só para consulta
+ * (ADR 0011), os botões ficam desabilitados com o motivo escrito, e nada muda na tela antes de
+ * gravar. Nada aparece para quem não tem parte neste encontro.
  */
 export function SuaParte({
   evento,
@@ -85,7 +87,9 @@ function CartaoDaParte({
   }
   // Em rascunho a convocação ainda não saiu: não há o que responder.
   const respondivel = evento.status === 'publicado'
-  const motivoSemInternet = online ? undefined : 'Precisa de internet para responder.'
+  const trava = useTravaDeGravacao(!online, 'Precisa de internet para responder.')
+  // Pedir alguém no lugar e cancelar o pedido não esperam a internet (a tela avisa), só a consulta.
+  const travaDaConsulta = useTravaDeGravacao()
 
   const chip =
     estado === 'pendente' ? (
@@ -104,14 +108,16 @@ function CartaoDaParte({
         <Botao
           titulo="Não posso ir"
           variante="secundario"
-          desabilitado={!online}
-          {...(motivoSemInternet ? { motivo: motivoSemInternet } : {})}
+          desabilitado={trava.travado}
+          {...(trava.motivo ? { motivo: trava.motivo } : {})}
           rotuloAcessivel={`Não posso ir: ${nome}`}
           aoPressionar={() => recusar(parte)}
         />
         <Botao
           titulo="Aceitar"
-          desabilitado={!online}
+          desabilitado={trava.travado}
+          // O motivo aparece uma vez, sob o par; aqui ele vai só para o leitor de tela.
+          {...(trava.motivo ? { dica: trava.motivo } : {})}
           rotuloAcessivel={`Aceitar: ${nome}`}
           aoPressionar={() => aceitar(parte)}
         />
@@ -130,6 +136,8 @@ function CartaoDaParte({
           titulo="Preciso de alguém no meu lugar"
           variante="terciario"
           alinhado
+          desabilitado={travaDaConsulta.travado}
+          {...(travaDaConsulta.motivo ? { motivo: travaDaConsulta.motivo } : {})}
           aoPressionar={() =>
             router.push({
               pathname: '/escalas/substituicao/[atribuicaoId]',
@@ -142,6 +150,8 @@ function CartaoDaParte({
       <Botao
         titulo="Cancelar o pedido"
         variante="secundario"
+        desabilitado={travaDaConsulta.travado}
+        {...(travaDaConsulta.motivo ? { motivo: travaDaConsulta.motivo } : {})}
         carregando={cancelarPedido.isPending}
         aoPressionar={() => cancelarPedido.mutate(pedidoAberto)}
       />
@@ -150,8 +160,8 @@ function CartaoDaParte({
         titulo="Mudei de ideia: aceitar"
         variante="terciario"
         alinhado
-        desabilitado={!online}
-        {...(motivoSemInternet ? { motivo: motivoSemInternet } : {})}
+        desabilitado={trava.travado}
+        {...(trava.motivo ? { motivo: trava.motivo } : {})}
         aoPressionar={() => aceitar(parte)}
       />
     ) : null

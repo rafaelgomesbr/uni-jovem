@@ -3,7 +3,7 @@ import type { Href } from 'expo-router'
 import type { NomeDoIcone } from '@/ui/Icone'
 
 import { usePermissoesDaFrequencia } from '../frequencia/permissoes'
-import { usePode, usePodeEmAlgumMinisterio } from './permissoes'
+import { usePode, usePodeEmAlgumMinisterio, useSoParaConsulta } from './permissoes'
 
 export interface AtalhoDoMural {
   href: Href
@@ -37,6 +37,8 @@ export interface AcaoRapida {
 export function useAtalhosDoMural(ativa: boolean) {
   const pode = usePode()
   const podeEmAlgum = usePodeEmAlgumMinisterio()
+  // ADR 0011: só para consulta, nenhuma ação rápida grava (a faixa explica o porquê).
+  const soConsulta = useSoParaConsulta()
   const modera = pode('sugestao', 'moderar')
   // "Quem está sumido" (F23): a organização e quem lidera um ministério.
   const { verSumidos } = usePermissoesDaFrequencia()
@@ -79,8 +81,9 @@ export function useAtalhosDoMural(ativa: boolean) {
         ]
       : []),
   ]
-  const acoes: AcaoRapida[] =
-    daOrganizacao.length >= 2
+  const acoes: AcaoRapida[] = soConsulta
+    ? []
+    : daOrganizacao.length >= 2
       ? daOrganizacao.slice(0, 2)
       : daOrganizacao.length === 1
         ? [...daOrganizacao, pedirOracao]
@@ -210,6 +213,18 @@ export function useAtalhosDoMural(ativa: boolean) {
             rotulo: 'Código da comunidade',
             descricao: 'Código, QR e envio pelo WhatsApp.',
             icone: 'qr' as const,
+          },
+        ]
+      : []),
+    // ADR 0011: as Configurações (onde mora a exclusão) somem na consulta, mas excluir a
+    // comunidade continua com a administração: o caminho fica aqui.
+    ...(soConsulta && pode('comunidade', 'excluir')
+      ? [
+          {
+            href: '/excluir-comunidade' as const,
+            rotulo: 'Excluir a comunidade',
+            descricao: 'Apaga a comunidade depois de 30 dias. Dá para desfazer até lá.',
+            icone: 'excluir' as const,
           },
         ]
       : []),

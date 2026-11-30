@@ -15,6 +15,7 @@ import { Icone } from '@/ui/Icone'
 import { Texto } from '@/ui/Texto'
 import { useTema } from '@/ui/tema'
 
+import { useTravaDeGravacao } from '../comunidade/permissoes'
 import { BotaoDenunciar } from '../denuncias/BotaoDenunciar'
 import { useEstouOrando, useExcluirPedido, useMarcarRespondido } from './consultas'
 import { NOME_DA_VISIBILIDADE } from './visibilidade'
@@ -107,6 +108,7 @@ export function MaisAcoesDoPedido({
 }) {
   const respondido = useMarcarRespondido(comunidadeId)
   const excluir = useExcluirPedido(comunidadeId)
+  const consulta = useTravaDeGravacao()
   const autor = autorDoPedido(pedido).toLowerCase()
 
   async function pedirExclusao() {
@@ -124,6 +126,7 @@ export function MaisAcoesDoPedido({
         {
           titulo: pedido.respondidoEm ? 'Desmarcar respondido' : 'Marcar como respondido',
           icone: 'confirmado',
+          motivo: consulta.motivo ?? null,
           aoPressionar: () =>
             respondido.mutate({ id: pedido.id, respondido: !pedido.respondidoEm }),
         },
@@ -192,6 +195,8 @@ export function CartaoDoPedido({
   completo?: boolean
 }) {
   const orar = useEstouOrando(comunidadeId)
+  // ADR 0011: só para consulta, "Estou orando" trava com o motivo (excluir e mudar quem vê, não).
+  const consulta = useTravaDeGravacao()
   const [folhaAberta, setFolhaAberta] = useState(false)
   const [linhas, setLinhas] = useState(0)
   const autor = autorDoPedido(pedido)
@@ -242,6 +247,8 @@ export function CartaoDoPedido({
                     // O nome não muda ao marcar: quem ouve o botão ouve o estado ("pressionado").
                     rotuloAcessivel={`Estou orando pelo ${autor.toLowerCase()}`}
                     carregando={orar.isPending}
+                    desabilitado={consulta.travado}
+                    {...(consulta.motivo ? { motivo: consulta.motivo } : {})}
                     aoPressionar={() =>
                       orar.mutate({ id: pedido.id, orando: !pedido.orando.euEstouOrando })
                     }

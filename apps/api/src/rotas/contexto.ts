@@ -5,9 +5,11 @@ import { doisFatoresRecente } from '../autenticacao/jwt.ts'
 import { Limitador, truncarIp } from '../autenticacao/limitador.ts'
 import { emTransacao } from '../banco/contexto.ts'
 import {
+  acaoDeLeitura,
   ehPapel,
   permite,
   permiteEmAlgumMinisterio,
+  valeEmSoConsulta,
   type Acao,
   type Alvo,
   type Ator,
@@ -29,6 +31,11 @@ export interface ComunidadeDoPedido {
   estado: 'ativa' | 'suspensa'
   /** ADR 0010: os ministérios ativos que a pessoa lidera aqui (do banco, não do pedido). */
   ministeriosQueLidera: string[]
+  /**
+   * ADR 0011: só para consulta por falta de pagamento (interruptor ligado e situação
+   * `so_leitura`). Motivo separado da suspensão por moderação: pagar não tira uma suspensão.
+   */
+  soLeitura: boolean
 }
 
 declare module 'fastify' {
@@ -70,10 +77,12 @@ export function registrarContextoDeComunidade(app: FastifyInstance, api: pg.Pool
             designacoes: string[]
             estado: string | null
             lidera: string[]
+            so_leitura: boolean
           }>(
             `select uj.nivel_no_contexto() as nivel, uj.designacoes_no_contexto() as designacoes,
                     (select estado from uj.comunidades where id = $1) as estado,
-                    uj.ministerios_que_lidero()::text[] as lidera`,
+                    uj.ministerios_que_lidero()::text[] as lidera,
+                    uj.so_leitura_no_contexto() as so_leitura`,
             [comunidadeId],
           )
         ).rows[0],
@@ -88,6 +97,7 @@ export function registrarContextoDeComunidade(app: FastifyInstance, api: pg.Pool
       designacoes: linha.designacoes.filter((d): d is Designacao => d === 'equipe_oracao'),
       estado: linha.estado,
       ministeriosQueLidera: linha.lidera,
+      soLeitura: linha.so_leitura,
     }
   })
 }
@@ -110,7 +120,10 @@ export function atorDoPedido(pedido: FastifyRequest): Ator {
 }
 
 function recusarSeSuspensa(pedido: FastifyRequest, acao: string): void {
-  // Escrita em comunidade suspensa: o banco recusa; aqui a mensagem é clara.
+  // Escrita em comunidade suspensa: o banco recusa; aqui a mensagem é clara. Leitura nunca é
+  // recusada: GET e HEAD passam mesmo quando a porta da rota é uma ação de escrita (ex.:
+  // notificações usam `configurar_proprias`), como em só consulta.
+  if (pedido.method === 'GET' || pedido.method === 'HEAD') return
   if (pedido.comunidade?.estado === 'suspensa' && !acaoDeLeitura(acao)) {
     throw new ErroHttp(
       'comunidade_suspensa',
@@ -118,6 +131,30 @@ function recusarSeSuspensa(pedido: FastifyRequest, acao: string): void {
       'Esta comunidade está suspensa: dá para consultar, mas não alterar.',
     )
   }
+}
+
+export const COMUNIDADE_SO_LEITURA = () =>
+  new ErroHttp(
+    'comunidade_so_leitura',
+    409,
+    'Esta comunidade está só para consulta. Fale com o administrador.',
+  )
+
+/**
+ * Escrita com a assinatura em só consulta (ADR 0011): o banco recusa; aqui a frase é a do ADR.
+ * O que continua valendo vem da fonte única em `@uj/dominio` (`valeEmSoConsulta`), a mesma que o
+ * app usa. GET e HEAD nunca são recusados: várias leituras usam uma ação de escrita como porta
+ * (notificações, escalas, eventos, inscrições, montar o encontro, séries, `ver_codigo`).
+ */
+function recusarSeSoLeitura<R extends Recurso>(
+  pedido: FastifyRequest,
+  recurso: R,
+  acao: Acao<R>,
+): void {
+  if (pedido.comunidade?.soLeitura !== true) return
+  if (pedido.method === 'GET' || pedido.method === 'HEAD') return
+  if (valeEmSoConsulta(recurso, acao)) return
+  throw COMUNIDADE_SO_LEITURA()
 }
 
 export function exigir<R extends Recurso>(
@@ -128,6 +165,7 @@ export function exigir<R extends Recurso>(
 ): void {
   if (!permite(atorDoPedido(pedido), recurso, acao, alvo)) throw SEM_PERMISSAO()
   recusarSeSuspensa(pedido, acao)
+  recusarSeSoLeitura(pedido, recurso, acao)
 }
 
 /**
@@ -144,6 +182,7 @@ export function exigirEmAlgumMinisterio<R extends Recurso>(
 ): void {
   if (!permiteEmAlgumMinisterio(atorDoPedido(pedido), recurso, acao, alvo)) throw SEM_PERMISSAO()
   recusarSeSuspensa(pedido, acao)
+  recusarSeSoLeitura(pedido, recurso, acao)
 }
 
 /** A ação vale para este ministério (`null` é o Geral, só da organização)? */
@@ -187,17 +226,6 @@ export async function exigirNoEncontro<R extends Recurso>(
   )
   if (!rows[0]) throw NAO_ENCONTRADO()
   exigirNoMinisterio(pedido, recurso, acao, rows[0].ministerio_id, alvo)
-}
-
-function acaoDeLeitura(acao: string): boolean {
-  // `ver` (D94: aniversários, frequência e resumo) também só lê.
-  return (
-    acao === 'ler' ||
-    acao === 'ver' ||
-    acao.startsWith('ler_') ||
-    acao === 'listar' ||
-    acao === 'acompanhar'
-  )
 }
 
 function criadorComProva(pedido: FastifyRequest): boolean {

@@ -1,5 +1,10 @@
 import type { ClienteDaApi } from '@/servicos/api'
-import { ErroLocal } from '@/servicos/erros'
+import {
+  CODIGO_COMUNIDADE_SO_LEITURA,
+  MENSAGEM_SO_PARA_CONSULTA,
+} from '@/servicos/contratoDaAssinatura'
+import { ehErroDaApi, ErroLocal } from '@/servicos/erros'
+import { avisarSoParaConsulta } from '@/servicos/sinalDeSoConsulta'
 import { formatarDataEHora } from '@/utilidades/formatos'
 
 import { MENSAGEM_SEM_PREPARO } from './mensagens'
@@ -186,6 +191,17 @@ async function aplicarResultado(
       await particao.removerOperacao(op.chave)
       return 'aceitas'
     case 'rejeitada':
+      // ADR 0011: a comunidade ficou só para consulta. A sessão é relida (a faixa aparece) e a
+      // operação fica em Pendências com a frase do app, sem voltar à fila sozinha.
+      if (r.motivo === CODIGO_COMUNIDADE_SO_LEITURA) {
+        avisarSoParaConsulta(op.comunidadeId)
+        await particao.atualizarOperacao(op.chave, {
+          estado: 'rejeitada',
+          motivo: CODIGO_COMUNIDADE_SO_LEITURA,
+          mensagem: MENSAGEM_SO_PARA_CONSULTA,
+        })
+        return 'rejeitadas'
+      }
       await particao.atualizarOperacao(op.chave, {
         estado: 'rejeitada',
         motivo: r.motivo ?? 'rejeitada',
@@ -234,10 +250,28 @@ export async function enviarFila(
     for (const op of lote) {
       await particao.atualizarOperacao(op.chave, { tentativas: op.tentativas + 1 })
     }
-    const resposta = await cliente.post<RespostaDasOperacoes>(
-      `/api/v1/c/${particao.comunidadeId}/sync/operacoes`,
-      { operacoes: lote.map(paraEnvio) },
-    )
+    let resposta: RespostaDasOperacoes
+    try {
+      resposta = await cliente.post<RespostaDasOperacoes>(
+        `/api/v1/c/${particao.comunidadeId}/sync/operacoes`,
+        { operacoes: lote.map(paraEnvio) },
+      )
+    } catch (erro) {
+      if (!ehErroDaApi(erro, CODIGO_COMUNIDADE_SO_LEITURA)) throw erro
+      // ADR 0011: o lote inteiro voltou "só para consulta" (nada foi aplicado). Este lote e os
+      // que viriam depois ficam recusados com a frase do app: nenhum volta a ser enviado sozinho
+      // a cada sincronização (sem laço). A pessoa decide em Pendências.
+      avisarSoParaConsulta(particao.comunidadeId)
+      for (const op of envio.slice(i)) {
+        await particao.atualizarOperacao(op.chave, {
+          estado: 'rejeitada',
+          motivo: CODIGO_COMUNIDADE_SO_LEITURA,
+          mensagem: MENSAGEM_SO_PARA_CONSULTA,
+        })
+        resumo.rejeitadas++
+      }
+      return resumo
+    }
     resumo.enviadas += lote.length
     for (const [indice, r] of (resposta.resultados ?? []).entries()) {
       const op = (r.chave ? lote.find((o) => o.chave === r.chave) : undefined) ?? lote[indice]

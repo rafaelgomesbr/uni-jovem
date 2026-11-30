@@ -5,6 +5,7 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type ComponentRef,
   type ReactNode,
   type Ref,
@@ -47,6 +48,28 @@ import { Vidro } from './Vidro'
 export const ContextoDaBarraDeAbas = createContext(0)
 
 const ContextoDoTopo = createContext<(() => void) | null>(null)
+
+/**
+ * Uma faixa que toda tela mostra logo abaixo do cabeçalho, enquanto valer (ex.: a comunidade só
+ * para consulta, ADR 0011). Quem sabe quando ela vale a define (`definirFaixaDaTela`); sem
+ * ninguém definir, nada aparece e a tela fica como sempre foi.
+ */
+let faixaDaTela: ReactNode = null
+const ouvintesDaFaixa = new Set<() => void>()
+
+export function definirFaixaDaTela(faixa: ReactNode): void {
+  faixaDaTela = faixa
+  for (const ouvinte of ouvintesDaFaixa) ouvinte()
+}
+
+function assinarFaixa(ouvinte: () => void) {
+  ouvintesDaFaixa.add(ouvinte)
+  return () => {
+    ouvintesDaFaixa.delete(ouvinte)
+  }
+}
+
+const lerFaixa = () => faixaDaTela
 
 /**
  * Leva a rolagem da `Tela` ao topo cada vez que `pedido` sobe (0 não faz nada). Vai como filho da
@@ -195,6 +218,7 @@ export function Tela({
   const { reduzirMovimento, aumentarContraste } = usePreferenciasDeAcessibilidade()
   const margens = useSafeAreaInsets()
   const espacoDaBarra = useContext(ContextoDaBarraDeAbas)
+  const faixa = useSyncExternalStore(assinarFaixa, lerFaixa, lerFaixa)
   const teclado = useTecladoAberto()
   const rolagem = useRef<ComponentRef<typeof ScrollView>>(null)
   // Último ponto para onde a tela mandou a rolagem sozinha (zera quando a pessoa toca de novo).
@@ -250,6 +274,7 @@ export function Tela({
       }}
     >
       {cabecalho}
+      {semCabecalho ? null : faixa}
       {children}
     </View>
   )

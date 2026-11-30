@@ -1,4 +1,4 @@
-import { NOME_DO_APP } from '@uj/dominio'
+import { LIMITES_DE_PEDIDOS, NOME_DO_APP } from '@uj/dominio'
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto'
 import type pg from 'pg'
 import type { Config } from '../config.ts'
@@ -22,6 +22,7 @@ import type { IdentidadeDoProvedor } from './provedores.ts'
 import { MENSAGEM_DO_PROBLEMA, problemasDaSenha } from './senha.ts'
 import {
   MENSAGEM_MENOR_DE_16,
+  MENSAGEM_SEM_CONSENTIMENTO_DE_FE,
   MENSAGEM_SEM_RESPONSAVEL,
   VERSAO_DO_TEXTO,
   type FaixaEtaria,
@@ -625,62 +626,236 @@ export async function redefinirSenha(
 
 // ------------------------------------------------------------ convites
 
+export type FuncaoNoConvite = 'membro' | 'lider'
+
 export interface SituacaoDoConvite {
   situacao: 'valido' | 'expirado' | 'revogado' | 'usado' | 'indisponivel' | 'inexistente'
-  comunidade?: { nome: string; cor: string }
+  /** O nome só quando o convite vale (`situacao: 'valido'`); senão nulo. */
+  comunidade?: { nome: string | null; cor: string }
   papel?: string
   emailDestinoMascarado?: string | null
+  /**
+   * D97: convite de ministério (o nome do ministério é o departamento, que todo membro vê). O
+   * nome só quando o convite vale; senão nulo.
+   */
+  ministerio?: { nome: string | null; funcao: FuncaoNoConvite } | null
+}
+
+/**
+ * D97, compatibilidade: o app das lojas de antes do convite de ministério (build 18 e a web
+ * `/app` antiga) não sabe mostrar nem aceitar convite de ministério. O app novo manda
+ * `entendeMinisterio: true`; sem isso, a prévia do convite de ministério responde `indisponivel`
+ * (que o app antigo já conhece) e o aceite e os cadastros, 409 `atualize_o_app`.
+ */
+export const ATUALIZE_O_APP = () =>
+  new ErroDeAuth('atualize_o_app', 409, `Atualize o ${NOME_DO_APP} para entrar no ministério.`)
+
+/** O que o aceite fez (D97). `vinculoId` nulo quando virou pedido de entrada. */
+export interface ResultadoDoAceite {
+  resultado: 'entrou' | 'pedido_enviado' | 'ja_participava'
+  comunidadeId: string
+  ministerioId: string | null
+  vinculoId: string | null
 }
 
 function hmacDoConvite(d: DependenciasAuth, token: string): Buffer {
   return hmacDeToken(token, d.config.CONVITE_SEGREDO)
 }
 
+interface LinhaDoConvite {
+  convite_id: string
+  comunidade_id: string
+  /** Nulo quando o convite não vale (0041). */
+  comunidade_nome: string | null
+  comunidade_cor: string
+  papel: string
+  email_destino: string | null
+  situacao: SituacaoDoConvite['situacao']
+  ministerio_id: string | null
+  ministerio_nome: string | null
+  funcao_no_ministerio: FuncaoNoConvite | null
+}
+
+async function lerConvite(
+  c: pg.PoolClient | pg.Pool,
+  d: DependenciasAuth,
+  token: string,
+): Promise<LinhaDoConvite | undefined> {
+  return (
+    await c.query<LinhaDoConvite>('select * from uj.consultar_convite($1)', [
+      hmacDoConvite(d, token),
+    ])
+  ).rows[0]
+}
+
 export async function consultarConvite(
   d: DependenciasAuth,
   token: string,
+  entendeMinisterio = false,
 ): Promise<SituacaoDoConvite> {
-  const { rows } = await d.auth.query<{
-    comunidade_nome: string
-    comunidade_cor: string
-    papel: string
-    email_destino: string | null
-    situacao: SituacaoDoConvite['situacao']
-  }>('select * from uj.consultar_convite($1)', [hmacDoConvite(d, token)])
-  const c = rows[0]
+  const c = await lerConvite(d.auth, d, token)
   if (!c) return { situacao: 'inexistente' }
+  // App antigo com convite de ministério: `indisponivel`, sem os nomes (como todo convite que não
+  // vale para quem pergunta).
+  const paraAppAntigo = c.ministerio_id !== null && !entendeMinisterio
+  const situacao = paraAppAntigo ? 'indisponivel' : c.situacao
+  const vale = situacao === 'valido'
   return {
-    situacao: c.situacao,
-    comunidade: { nome: c.comunidade_nome, cor: c.comunidade_cor },
+    situacao,
+    comunidade: { nome: vale ? c.comunidade_nome : null, cor: c.comunidade_cor },
     papel: c.papel,
     emailDestinoMascarado: c.email_destino ? mascararEmail(c.email_destino) : null,
+    ministerio:
+      c.ministerio_id && c.funcao_no_ministerio
+        ? { nome: vale ? c.ministerio_nome : null, funcao: c.funcao_no_ministerio }
+        : null,
   }
 }
 
 const MENSAGEM_DO_CONVITE: Record<string, string> = {
   UJ001: 'Este convite não vale mais. Peça um novo a quem convidou você.',
+  // Dois aceites ao mesmo tempo esbarraram (a conta travada evita quase sempre; isto é a rede).
+  '23505': 'Recebemos dois pedidos ao mesmo tempo. Abra o convite de novo para conferir.',
   UJ002: 'Este convite foi enviado para outro e-mail.',
   UJ003: 'Você já participa desta comunidade.',
   UJ004: 'Sua conta não está ativa.',
   UJ005: 'Este e-mail já tem conta. Entre com ela para aceitar o convite.',
   UJ080:
     'Esta comunidade chegou ao limite de 30 participantes enquanto não é verificada. Fale com quem convidou você.',
+  UJ084: `Você já tem ${LIMITES_DE_PEDIDOS.pendentesPorConta} pedidos de entrada esperando resposta. Espere uma resposta ou desista de um deles em "Meus pedidos".`,
+  UJ085: `Seu pedido para esta comunidade não foi aprovado há pouco tempo. Você pode pedir de novo ${LIMITES_DE_PEDIDOS.diasDepoisDeRecusa} dias depois da resposta.`,
+  UJ088: 'Sua participação nesta comunidade está pausada pela liderança. Fale com ela para voltar.',
+  UJ111: 'Este ministério foi arquivado pela liderança. Peça um convite novo a quem convidou você.',
+  // O aceite do convite de ministério ia criar vínculo ou pedido sem o TC-03 ou sem o responsável.
+  UJ112: MENSAGEM_SEM_CONSENTIMENTO_DE_FE,
+  UJ087: MENSAGEM_SEM_RESPONSAVEL,
+  // Quem criou um convite de líder tentou usá-lo em si mesmo (0041).
+  NINGUEM_SE_NOMEIA:
+    'Este convite é para outra pessoa: ninguém se torna líder pelo próprio convite.',
 }
 const CODIGO_DO_CONVITE: Record<string, string> = {
   UJ001: 'convite_indisponivel',
+  '23505': 'conflito',
   UJ002: 'convite_de_outro_email',
   UJ003: 'ja_participa',
   UJ004: 'conta_inativa',
   UJ005: 'conta_existente',
   UJ080: 'limite_de_participantes',
+  UJ084: 'limite_de_pedidos',
+  UJ085: 'pedido_recusado_recentemente',
+  UJ088: 'vinculo_desativado',
+  UJ111: 'ministerio_arquivado',
+  // Os mesmos códigos e respostas da validação de hoje (rota e serviço do convite comum).
+  UJ112: 'dados_invalidos',
+  UJ087: 'responsavel_necessario',
+  NINGUEM_SE_NOMEIA: 'proprio_convite_de_lider',
+}
+const STATUS_DO_CONVITE: Record<string, number> = {
+  UJ112: 400,
+  UJ087: 422,
+  NINGUEM_SE_NOMEIA: 403,
 }
 
+/** Sem o TC-03: a mesma resposta que a validação da rota dava antes (400, `dados_invalidos`). */
+const SEM_CONSENTIMENTO_DE_FE = () =>
+  new ErroHttp('dados_invalidos', 400, MENSAGEM_SEM_CONSENTIMENTO_DE_FE)
+
 export function traduzirErroDeConvite(e: unknown): never {
-  const codigo = (e as { code?: string }).code
+  const erro = e as { code?: string; message?: string }
+  const codigo =
+    erro.code === '42501' && erro.message?.includes('ninguem se nomeia lider')
+      ? 'NINGUEM_SE_NOMEIA'
+      : erro.code
   if (codigo && MENSAGEM_DO_CONVITE[codigo]) {
-    throw new ErroDeAuth(CODIGO_DO_CONVITE[codigo]!, 409, MENSAGEM_DO_CONVITE[codigo]!)
+    throw new ErroDeAuth(
+      CODIGO_DO_CONVITE[codigo]!,
+      STATUS_DO_CONVITE[codigo] ?? 409,
+      MENSAGEM_DO_CONVITE[codigo]!,
+    )
   }
   throw e
+}
+
+/**
+ * Aceite na transação de quem chama, pela conta dada (existente ou recém-criada). O convite de
+ * ministério (D97, 0041) vai por `uj.aceitar_convite_de_ministerio`, que já grava o TC-03 (no
+ * vínculo novo ou no pedido de entrada) e decide entre entrar e pedir; o de comunidade, pelo
+ * aceite de sempre, com o TC-03 em seguida. `responsavel` é a ciência do responsável (16 e 17);
+ * `consentimento`, o TC-03 marcado na tela. No convite de ministério, quem já é membro ativo da
+ * comunidade passa sem os dois (a função decide, com o vínculo travado); no comum, o TC-03 é
+ * sempre exigido.
+ */
+export async function aceitarNaTransacao(
+  c: pg.PoolClient,
+  d: DependenciasAuth,
+  pedido: {
+    token: string
+    contaId: string
+    forma: Plataforma
+    responsavel: boolean | null
+    consentimento: boolean
+    /** D97: o app sabe lidar com convite de ministério (o app antigo não manda). */
+    entendeMinisterio: boolean
+  },
+): Promise<ResultadoDoAceite> {
+  const hmac = hmacDoConvite(d, pedido.token)
+  const convite = await lerConvite(c, d, pedido.token)
+  if (convite?.ministerio_id && !pedido.entendeMinisterio) throw ATUALIZE_O_APP()
+  if (convite?.ministerio_id) {
+    try {
+      const { rows } = await c.query<{
+        resultado: ResultadoDoAceite['resultado']
+        comunidade_id: string
+        ministerio_id: string
+        vinculo_id: string | null
+      }>(
+        `select resultado, comunidade_id, ministerio_id, vinculo_id
+           from uj.aceitar_convite_de_ministerio($1, $2, $3, $4, $5, $6)`,
+        [
+          hmac,
+          pedido.contaId,
+          VERSAO_DO_TEXTO['TC-03'],
+          pedido.forma,
+          pedido.responsavel,
+          pedido.consentimento,
+        ],
+      )
+      const r = rows[0]!
+      return {
+        resultado: r.resultado,
+        comunidadeId: r.comunidade_id,
+        ministerioId: r.ministerio_id,
+        vinculoId: r.vinculo_id,
+      }
+    } catch (e) {
+      traduzirErroDeConvite(e)
+    }
+  }
+  if (!pedido.consentimento) throw SEM_CONSENTIMENTO_DE_FE()
+  let vinculoId: string
+  try {
+    const { rows } = await c.query<{ v: string }>('select uj.aceitar_convite($1, $2) as v', [
+      hmac,
+      pedido.contaId,
+    ])
+    vinculoId = rows[0]!.v
+  } catch (e) {
+    traduzirErroDeConvite(e)
+  }
+  await registrarConsentimento(
+    c,
+    pedido.contaId,
+    vinculoId,
+    'TC-03',
+    pedido.forma,
+    pedido.responsavel,
+  )
+  return {
+    resultado: 'entrou',
+    comunidadeId: convite!.comunidade_id,
+    ministerioId: null,
+    vinculoId,
+  }
 }
 
 /** Por que o convite não vale, em linguagem de gente (mesmas situações de consultar_convite). */
@@ -696,11 +871,22 @@ const MENSAGEM_DA_SITUACAO: Record<string, string> = {
  * Convite que não vale: o código continua `convite_indisponivel` (o mesmo do
  * aceite atômico) e a `situacao` diz o motivo, para a tela explicar.
  */
-function conviteIndisponivel(situacao: string): ErroDeAuth {
+function conviteIndisponivel(situacao: string, deMinisterio = false, papel = 'membro'): ErroDeAuth {
+  // D97: o convite de ministério "indisponível" é o ministério arquivado, quem convidou que não
+  // pode mais dar aquilo ou a igreja que não recebe gente agora; o convite de coordenador ou
+  // admin, também quem o criou ter deixado de administrar a comunidade (0041).
+  const mensagem =
+    situacao !== 'indisponivel'
+      ? MENSAGEM_DA_SITUACAO[situacao]
+      : deMinisterio
+        ? 'Este convite do ministério não vale mais. Peça um convite novo a quem convidou você.'
+        : papel !== 'membro'
+          ? 'Este convite não vale mais. Peça um novo a quem administra a comunidade.'
+          : MENSAGEM_DA_SITUACAO[situacao]
   const erro = new ErroDeAuth(
     'convite_indisponivel',
     409,
-    MENSAGEM_DA_SITUACAO[situacao] ?? MENSAGEM_DO_CONVITE['UJ001']!,
+    mensagem ?? MENSAGEM_DO_CONVITE['UJ001']!,
   ) as ErroDeAuth & { extra?: Record<string, unknown> }
   erro.extra = { situacao: situacao in MENSAGEM_DA_SITUACAO ? situacao : 'inexistente' }
   return erro
@@ -824,8 +1010,9 @@ export async function concluirCadastroPorConvite(
     /** TC-01 (a rota já recusou menos de 16), TC-02 e TC-03 aceitos na tela. */
     faixaEtaria: FaixaEtaria
     responsavelCiente: boolean
+    entendeMinisterio: boolean
   },
-): Promise<SessaoAberta> {
+): Promise<SessaoAberta & { convite: ResultadoDoAceite }> {
   // Primeiro o código, numa transação curta (a tentativa errada precisa ficar gravada).
   const email = await emTx(d.auth, async (c) => {
     const { rows } = await c.query<{
@@ -873,17 +1060,18 @@ export async function concluirCadastroPorConvite(
       throw new ErroDeAuth('codigo_vencido', 410, 'Este código já foi usado. Peça um novo.')
     }
     // O e-mail foi verificado para ESTE convite; outro token não aproveita a verificação.
-    const doToken = await c.query<{ convite_id: string }>(
-      'select convite_id from uj.consultar_convite($1)',
-      [hmacDoConvite(d, pedido.token)],
-    )
-    if (doToken.rows[0]?.convite_id !== consumida.rows[0]!.convite_id) {
+    const doToken = await lerConvite(c, d, pedido.token)
+    if (doToken?.convite_id !== consumida.rows[0]!.convite_id) {
       traduzirErroDeConvite({ code: 'UJ001' })
     }
+    // Antes de criar a conta: o app antigo não leva a pessoa ao ministério (a transação desfaz
+    // inclusive o uso do código, que continua valendo depois de atualizar o app).
+    if (doToken!.ministerio_id && !pedido.entendeMinisterio) throw ATUALIZE_O_APP()
     let contaId: string
-    let vinculoId: string
+    let vinculoId: string | null
     try {
-      const { rows } = await c.query<{ conta_id: string; vinculo_id: string }>(
+      // Com convite de ministério, só a conta nasce aqui (vínculo nulo); o aceite vem abaixo.
+      const { rows } = await c.query<{ conta_id: string; vinculo_id: string | null }>(
         'select conta_id, vinculo_id from uj.criar_conta_por_convite($1, $2, $3, $4, $5)',
         [hmacDoConvite(d, pedido.token), pedido.nome, email, pedido.whatsapp, senhaHash],
       )
@@ -900,15 +1088,32 @@ export async function concluirCadastroPorConvite(
       pedido.plataforma,
     ])
     await registrarConsentimento(c, contaId, null, 'TC-02', pedido.plataforma, null)
-    await registrarConsentimento(
-      c,
-      contaId,
-      vinculoId,
-      'TC-03',
-      pedido.plataforma,
-      pedido.faixaEtaria === '16_17' ? pedido.responsavelCiente : null,
-    )
-    return abrirSessao(d, c, contaId, { aparelho: pedido.aparelho, plataforma: pedido.plataforma })
+    const responsavel = pedido.faixaEtaria === '16_17' ? pedido.responsavelCiente : null
+    let convite: ResultadoDoAceite
+    if (vinculoId === null) {
+      // A rota já exigiu o TC-03 e, para 16 e 17, o responsável.
+      convite = await aceitarNaTransacao(c, d, {
+        token: pedido.token,
+        contaId,
+        forma: pedido.plataforma,
+        responsavel,
+        consentimento: true,
+        entendeMinisterio: pedido.entendeMinisterio,
+      })
+    } else {
+      await registrarConsentimento(c, contaId, vinculoId, 'TC-03', pedido.plataforma, responsavel)
+      convite = {
+        resultado: 'entrou',
+        comunidadeId: doToken!.comunidade_id,
+        ministerioId: null,
+        vinculoId,
+      }
+    }
+    const sessao = await abrirSessao(d, c, contaId, {
+      aparelho: pedido.aparelho,
+      plataforma: pedido.plataforma,
+    })
+    return { ...sessao, convite }
   })
 }
 
@@ -933,7 +1138,10 @@ async function registrarConsentimento(
 /**
  * Conta existente aceita o convite (já autenticada), com o consentimento sobre
  * a fé daquela comunidade (TC-03). Conta criada antes da F18 declara a idade
- * aqui (TC-01); 16 e 17 anos confirmam a ciência do responsável.
+ * aqui (TC-01); 16 e 17 anos confirmam a ciência do responsável. D97: no convite
+ * de ministério, quem já é membro ativo da comunidade não repete o TC-03 nem a
+ * ciência do responsável (`uj.aceitar_convite_de_ministerio` decide e recusa
+ * só quando vai criar vínculo ou pedido).
  */
 export async function aceitarConviteComConta(
   d: DependenciasAuth,
@@ -943,8 +1151,10 @@ export async function aceitarConviteComConta(
     token: string
     faixaEtaria: FaixaEtaria | 'menos_16' | undefined
     responsavelCiente: boolean
+    consentimentoFe: boolean
+    entendeMinisterio: boolean
   },
-): Promise<{ vinculoId: string }> {
+): Promise<ResultadoDoAceite> {
   if (pedido.faixaEtaria === 'menos_16') throw MENOR_DE_16()
   const declarada: FaixaEtaria | undefined = pedido.faixaEtaria
   return emTx(d.auth, async (c) => {
@@ -964,18 +1174,21 @@ export async function aceitarConviteComConta(
     // ativa, e-mail certo); só depois a idade. Pedir a faixa de idade para um
     // convite que não vale faria a pessoa responder à toa. O aceite atômico
     // (uj.aceitar_convite) confere tudo de novo, com o convite travado.
-    const convite = (
-      await c.query<{ email_destino: string | null; situacao: string }>(
-        'select email_destino, situacao from uj.consultar_convite($1)',
-        [hmacDoConvite(d, pedido.token)],
-      )
-    ).rows[0]
+    const convite = await lerConvite(c, d, pedido.token)
+    if (convite?.ministerio_id && !pedido.entendeMinisterio) throw ATUALIZE_O_APP()
     if (!convite || convite.situacao !== 'valido') {
-      throw conviteIndisponivel(convite?.situacao ?? 'inexistente')
+      throw conviteIndisponivel(
+        convite?.situacao ?? 'inexistente',
+        !!convite?.ministerio_id,
+        convite?.papel,
+      )
     }
     if (convite.email_destino !== null && convite.email_destino !== conta?.email) {
       traduzirErroDeConvite({ code: 'UJ002' })
     }
+    const deMinisterio = convite.ministerio_id !== null
+    // Convite comum: o TC-03 continua obrigatório, como sempre.
+    if (!deMinisterio && !pedido.consentimentoFe) throw SEM_CONSENTIMENTO_DE_FE()
     const forma = conta?.plataforma ?? 'web'
     let faixa = conta?.faixa_etaria ?? null
     if (!faixa) {
@@ -994,28 +1207,17 @@ export async function aceitarConviteComConta(
         forma,
       ])
     }
-    if (faixa === '16_17' && !pedido.responsavelCiente) {
+    if (!deMinisterio && faixa === '16_17' && !pedido.responsavelCiente) {
       throw new ErroDeAuth('responsavel_necessario', 422, MENSAGEM_SEM_RESPONSAVEL)
     }
-    let vinculoId: string
-    try {
-      const { rows } = await c.query<{ v: string }>('select uj.aceitar_convite($1, $2) as v', [
-        hmacDoConvite(d, pedido.token),
-        pedido.contaId,
-      ])
-      vinculoId = rows[0]!.v
-    } catch (e) {
-      traduzirErroDeConvite(e)
-    }
-    await registrarConsentimento(
-      c,
-      pedido.contaId,
-      vinculoId,
-      'TC-03',
+    return aceitarNaTransacao(c, d, {
+      token: pedido.token,
+      contaId: pedido.contaId,
       forma,
-      faixa === '16_17' ? true : null,
-    )
-    return { vinculoId }
+      responsavel: faixa === '16_17' ? pedido.responsavelCiente : null,
+      consentimento: pedido.consentimentoFe,
+      entendeMinisterio: pedido.entendeMinisterio,
+    })
   })
 }
 

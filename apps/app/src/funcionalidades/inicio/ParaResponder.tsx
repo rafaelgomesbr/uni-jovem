@@ -17,6 +17,7 @@ import { DeslizarParaResponder } from '@/ui/DeslizarParaResponder'
 import { Secao } from '@/ui/Secao'
 import { formatarHora } from '@/utilidades/datas'
 
+import { useTravaDeGravacao } from '../comunidade/permissoes'
 import { useRespostasOtimistas } from '../escalas/respostasOtimistas'
 import { descreverParte } from './momento'
 import { dataCurta } from './quando'
@@ -121,11 +122,12 @@ function LinhaQueEncolhe({
  * parte da pessoa, e tem "Aceitar" e "Não posso ir" sempre visíveis (sem o chip "Aguardando": o
  * título do bloco já diz que espera resposta) e, como atalho, deslizar para a direita aceita (a esquerda só revela "Não
  * posso ir"). O toque no nome abre o encontro. Quem responde encolhe em 200 ms (a resposta
- * em espera vem de `useRespostasOtimistas`) e volta se a pessoa desfaz. Sem internet, os botões
- * ficam desabilitados com o motivo escrito.
+ * em espera vem de `useRespostasOtimistas`) e volta se a pessoa desfaz. Sem internet, ou com a
+ * comunidade só para consulta (ADR 0011), os botões ficam desabilitados com o motivo escrito.
  */
 export function ParaResponder({ itens, fuso, semInternet, aoAceitar, aoRecusar }: Props) {
   const otimistas = useRespostasOtimistas()
+  const trava = useTravaDeGravacao(semInternet, MOTIVO_SEM_INTERNET)
   // Linhas que já terminaram de encolher: só somem de vez enquanto a resposta segue em espera.
   const [ocultas, setOcultas] = useState<ReadonlySet<string>>(new Set())
   const aindaPrecisam = itens.filter((i) => !otimistas.has(i.id))
@@ -145,8 +147,8 @@ export function ParaResponder({ itens, fuso, semInternet, aoAceitar, aoRecusar }
               {...textosDaLinhaParaResponder(item, fuso)}
               aoAceitar={() => aoAceitar(item)}
               aoRecusar={() => aoRecusar(item)}
-              desabilitado={semInternet}
-              motivo={MOTIVO_SEM_INTERNET}
+              desabilitado={trava.travado}
+              {...(trava.motivo ? { motivo: trava.motivo } : {})}
               aoPressionar={() =>
                 router.push({
                   pathname: '/evento/[eventoId]',

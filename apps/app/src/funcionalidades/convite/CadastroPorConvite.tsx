@@ -1,4 +1,4 @@
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ESPACO } from '@uj/tokens'
 import { router } from 'expo-router'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
@@ -8,6 +8,12 @@ import { useSessao } from '@/estado/sessao'
 import { nomeDoAparelho, plataformaAtual } from '@/servicos/aparelho'
 import { api } from '@/servicos/api'
 import type { SessaoAberta } from '@/servicos/contrato'
+import {
+  ENTENDE_MINISTERIO,
+  type MinisterioDoConvite,
+  type RespostaDoAceite,
+  type SessaoComConvite,
+} from '@/servicos/contratoDosConvites'
 import type { FaixaEtaria } from '@/servicos/contratoDosModulos'
 import { ehErroDaApi } from '@/servicos/erros'
 import { anunciar } from '@/ui/anunciar'
@@ -35,6 +41,13 @@ import { guardarUltimoMetodo } from '../autenticacao/ultimoMetodo'
 import { FaltaPouco } from '../cadastro/FaltaPouco'
 import { CadastroTravado, ConsentimentoDeFe, motivoDoConsentimento } from './Consentimentos'
 import { guardarConviteEmEspera } from './conviteEmEspera'
+import {
+  abrirOMinisterio,
+  ATUALIZE_O_APP,
+  atualizarDepoisDoAceite,
+  ficouDentro,
+  PrecisaAtualizar,
+} from './ResultadoDoMinisterio'
 import { useCadastroTravado } from './travaDeIdade'
 
 type Passo = 'inicio' | 'dados' | 'idade' | 'fe'
@@ -63,13 +76,20 @@ export function CadastroPorConvite({
   token,
   comunidade,
   cartaoDoConvite,
+  ministerio = null,
+  aoPedidoEnviado,
 }: {
   token: string
   comunidade: string
   /** O convite em destaque, no topo do primeiro passo. */
   cartaoDoConvite?: ReactNode
+  /** Convite de ministério: conta criada, a pessoa vai ao ministério (ou espera o pedido). */
+  ministerio?: MinisterioDoConvite | null
+  /** A conta foi criada, mas a entrada virou pedido (convite de organizador ou de líder). */
+  aoPedidoEnviado?: () => void
 }) {
   const sessao = useSessao()
+  const consultas = useQueryClient()
   const [passo, setPassoAtual] = useState<Passo>('inicio')
   const [direcao, setDirecao] = useState<1 | -1>(1)
   // Ao trocar de passo, o que tinha o foco some: o título do passo novo recebe o foco.
@@ -101,10 +121,11 @@ export function CadastroPorConvite({
 
   const concluir = useMutation({
     mutationFn: async () => {
-      const resposta = await api.post<SessaoAberta>(
+      const resposta = await api.post<SessaoAberta & SessaoComConvite>(
         '/api/auth/convite/criar',
         {
           token,
+          ...ENTENDE_MINISTERIO,
           email: email.trim(),
           aceites: { termos, responsavelCiente: adolescente && responsavel },
           nome: nome.trim(),
@@ -119,12 +140,37 @@ export function CadastroPorConvite({
         { autenticado: false },
       )
       guardarUltimoMetodo('email')
+      // O pedido vem antes de abrir a sessão: a tela do pedido não pisca no aceite.
+      // A sessão traz o resultado do convite em `convite` (o mesmo formato do aceite).
+      const convite: RespostaDoAceite = resposta.convite ?? {}
+      if (ministerio && convite.resultado === 'pedido_enviado') aoPedidoEnviado?.()
       await sessao.abrirSessao(resposta)
+      // Só quem ficou dentro troca de igreja: no pedido enviado, a pessoa ainda não está nela.
+      if (ministerio && convite.comunidadeId && ficouDentro(convite)) {
+        await sessao.trocarComunidade(convite.comunidadeId)
+      }
+      await atualizarDepoisDoAceite(consultas, convite.comunidadeId)
       anunciar('Conta criada.')
+      return convite
     },
-    // Conta criada e já dentro da comunidade: o degrau de boas-vindas vem antes do Início.
-    onSuccess: () => router.replace({ pathname: '/boas-vindas', params: { comunidade } }),
+    onSuccess: (resposta) => {
+      if (ministerio && resposta.resultado === 'pedido_enviado') return
+      // Conta nova que entrou pelo convite de ministério: as boas-vindas ("Ligar os avisos") vêm
+      // antes, como em toda entrada, e de lá a pessoa vai à página do ministério.
+      if (ministerio && resposta.resultado === 'entrou' && resposta.ministerioId) {
+        router.replace({
+          pathname: '/boas-vindas',
+          params: { comunidade, ministerioId: resposta.ministerioId, ministerio: ministerio.nome },
+        })
+        return
+      }
+      if (ministerio && abrirOMinisterio(resposta, ministerio.nome)) return
+      // Conta criada e já dentro da comunidade: o degrau de boas-vindas vem antes do Início.
+      router.replace({ pathname: '/boas-vindas', params: { comunidade } })
+    },
     onError: (erro) => {
+      // O 409 de atualizar o app não é "e-mail já tem conta": tem tela própria.
+      if (ehErroDaApi(erro, ATUALIZE_O_APP)) return
       // Os erros que nascem na tela de e-mail e senha voltam para ela.
       if (ehErroDaApi(erro, 'senha_fraca')) {
         setErros({ senha: erro.mensagem })
@@ -135,9 +181,10 @@ export function CadastroPorConvite({
       }
     },
   })
+  const precisaAtualizar = ehErroDaApi(concluir.error, ATUALIZE_O_APP)
   const jaTemConta =
     ehErroDaApi(concluir.error, 'conta_existente') ||
-    (ehErroDaApi(concluir.error) && concluir.error.status === 409)
+    (ehErroDaApi(concluir.error) && concluir.error.status === 409 && !precisaAtualizar)
   // O papel `alert` não fala no iOS: o aviso novo é anunciado nas três plataformas.
   useAnunciar(jaTemConta ? 'Este e-mail já tem conta.' : null)
 
@@ -148,6 +195,8 @@ export function CadastroPorConvite({
       params: { modo: 'email', ...(email.trim() ? { email: email.trim() } : {}) },
     })
   }
+
+  if (precisaAtualizar) return <PrecisaAtualizar conectado={false} />
 
   if (travado) {
     return (

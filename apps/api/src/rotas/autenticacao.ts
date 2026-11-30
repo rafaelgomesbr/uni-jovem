@@ -94,6 +94,12 @@ const tokenDeLink = (mensagem: string) =>
     .min(20, mensagem)
     .max(200, mensagem)
     .regex(/^[\w-]+$/, mensagem)
+/**
+ * D97, compatibilidade com o app antigo das lojas: só o app que sabe lidar com convite de
+ * ministério manda `true` (ver `ATUALIZE_O_APP`).
+ */
+const entendeMinisterio = z.boolean().default(false)
+
 export const MENSAGEM_CONVITE_INVALIDO =
   'Este link de convite não é válido. Peça um novo a quem convidou você.'
 const tokenDeConvite = tokenDeLink(MENSAGEM_CONVITE_INVALIDO)
@@ -378,8 +384,8 @@ export function registrarRotasDeAutenticacao(
 
   app.post('/api/auth/convite/consultar', async (pedido, resposta) => {
     limitar(lim.conviteConsultarIp, ip(pedido), resposta)
-    const corpo = validar(z.object({ token: tokenDeConvite }), pedido.body)
-    return consultarConvite(d, corpo.token)
+    const corpo = validar(z.object({ token: tokenDeConvite, entendeMinisterio }), pedido.body)
+    return consultarConvite(d, corpo.token, corpo.entendeMinisterio)
   })
 
   app.post('/api/auth/convite/iniciar', async (pedido, resposta) => {
@@ -423,6 +429,7 @@ export function registrarRotasDeAutenticacao(
         aceiteTermos: marcado(MENSAGEM_SEM_TERMOS),
         consentimentoFe: marcado(MENSAGEM_SEM_CONSENTIMENTO_DE_FE),
         responsavelCiente: z.boolean().default(false),
+        entendeMinisterio,
       }),
       pedido.body,
     )
@@ -442,27 +449,34 @@ export function registrarRotasDeAutenticacao(
       aparelho: corpo.aparelho ?? null,
       faixaEtaria: corpo.faixaEtaria,
       responsavelCiente: corpo.responsavelCiente,
+      entendeMinisterio: corpo.entendeMinisterio,
     })
-    return responderSessao(sessao, corpo.plataforma, resposta)
+    // D97: o que o aceite fez (entrou, pedido de entrada), para o app dizer à pessoa.
+    return { ...responderSessao(sessao, corpo.plataforma, resposta), convite: sessao.convite }
   })
 
   app.post('/api/auth/convite/aceitar', { preHandler: exigirSessao }, async (pedido) => {
     const corpo = validar(
       z.object({
         token: tokenDeConvite,
-        // TC-03 desta comunidade; a idade só é pedida a conta que ainda não declarou.
-        consentimentoFe: marcado(MENSAGEM_SEM_CONSENTIMENTO_DE_FE),
+        // TC-03 desta comunidade; a idade só é pedida a conta que ainda não declarou. D97: quem
+        // já é membro ativo aceita convite de ministério sem repetir o TC-03; o serviço exige o
+        // consentimento (mesma resposta de antes) quando o aceite cria vínculo ou pedido.
+        consentimentoFe: z.boolean().default(false),
         faixaEtaria: faixaEtaria.optional(),
         responsavelCiente: z.boolean().default(false),
+        entendeMinisterio,
       }),
       pedido.body,
     )
     return aceitarConviteComConta(d, {
+      consentimentoFe: corpo.consentimentoFe,
       contaId: pedido.sessao!.contaId,
       sessaoId: pedido.sessao!.sessaoId,
       token: corpo.token,
       faixaEtaria: corpo.faixaEtaria,
       responsavelCiente: corpo.responsavelCiente,
+      entendeMinisterio: corpo.entendeMinisterio,
     })
   })
 
@@ -591,6 +605,7 @@ export function registrarRotasDeAutenticacao(
             ? dadosSimplificados.extend({
                 token: tokenDeConvite,
                 consentimentoFe: marcado(MENSAGEM_SEM_CONSENTIMENTO_DE_FE),
+                entendeMinisterio,
               })
             : dadosSimplificados,
           pedido.body,
@@ -614,7 +629,8 @@ export function registrarRotasDeAutenticacao(
           whatsapp: corpo.whatsapp ?? null,
           ...('token' in corpo ? { token: corpo.token as string } : {}),
         })
-        return responderSessao(sessao, corpo.plataforma, resposta)
+        const r = responderSessao(sessao, corpo.plataforma, resposta)
+        return sessao.convite ? { ...r, convite: sessao.convite } : r
       },
     )
   }

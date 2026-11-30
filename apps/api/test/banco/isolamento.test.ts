@@ -168,6 +168,10 @@ const CASOS: Record<string, Record<string, unknown> | undefined> = {
   'DELETE /api/v1/c/:comunidadeId/ministerios/:ministerioId/membros/:vinculoId': undefined,
   'PUT /api/v1/c/:comunidadeId/ministerios/:ministerioId/lideres/:vinculoId': undefined,
   'DELETE /api/v1/c/:comunidadeId/ministerios/:ministerioId/lideres/:vinculoId': undefined,
+  // D97: convites de ministério (o conviteId de B é um convite da comunidade B).
+  'POST /api/v1/c/:comunidadeId/ministerios/:ministerioId/convites': { funcao: 'membro' },
+  'GET /api/v1/c/:comunidadeId/ministerios/:ministerioId/convites': undefined,
+  'DELETE /api/v1/c/:comunidadeId/ministerios/:ministerioId/convites/:conviteId': undefined,
   // F10
   'GET /api/v1/c/:comunidadeId/inicio': undefined,
   // D59: visão geral do Início (a minha e a da comunidade).

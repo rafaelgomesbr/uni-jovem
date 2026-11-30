@@ -14,7 +14,11 @@ import { novoBanco, type BancoDeTeste } from '../apoio/banco.ts'
 // log contaria aos membros que alguém denunciou a comunidade.
 // `exclusoes_de_comunidade` (D77) guarda quem pediu a exclusão da comunidade: ela só vale
 // quando a comunidade já saiu de todas as listas, então não há a quem anunciar a mudança.
+// `assinaturas` e `cobrancas` (ADR 0011) são da cobrança, fora do app: anunciá-las no log
+// levaria situação e valor aos aparelhos dos membros (o app recebe só `soLeitura`).
 const SEM_LOG = new Set([
+  'assinaturas',
+  'cobrancas',
   'auditoria',
   'mudancas',
   'sync_operacoes',

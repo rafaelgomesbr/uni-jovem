@@ -7,6 +7,7 @@ import type {
   ComunidadeEmExclusao,
   ResultadoDoPedidoDeExclusao,
 } from '@/servicos/contratoDaExclusao'
+import type { RespostaDaAprovacao } from '@/servicos/contratoDosConvites'
 import { chamadasV3 } from '@/servicos/contratoV3'
 import type {
   CodigoDaComunidade,
@@ -104,17 +105,24 @@ export function usePedidosDeEntrada(comunidadeId: string | null, habilitado: boo
   })
 }
 
-/** Aceitar cria o vínculo de membro; recusar deixa "Não aprovado" para quem pediu. */
+/**
+ * Aceitar cria o vínculo de membro (e, no pedido que veio de convite de ministério, já põe a
+ * pessoa no ministério: a lista e o detalhe dos ministérios relêem); recusar deixa "Não aprovado"
+ * para quem pediu.
+ */
 export function useDecidirPedido(comunidadeId: string) {
   const consultas = useQueryClient()
   return useMutation({
     mutationFn: ({ pedidoId, decisao }: { pedidoId: string; decisao: 'aceitar' | 'recusar' }) =>
-      api.post(`/api/v1/c/${comunidadeId}/pedidos/${pedidoId}/${decisao}`),
+      api.post<RespostaDaAprovacao | null>(
+        `/api/v1/c/${comunidadeId}/pedidos/${pedidoId}/${decisao}`,
+      ),
     onSuccess: () =>
       Promise.all([
         consultas.invalidateQueries({ queryKey: CHAVES.pedidosDeEntrada(comunidadeId) }),
         consultas.invalidateQueries({ queryKey: CHAVES.membros(comunidadeId) }),
         consultas.invalidateQueries({ queryKey: CHAVES.comunidade(comunidadeId) }),
+        consultas.invalidateQueries({ queryKey: CHAVES.ministerios(comunidadeId) }),
       ]),
   })
 }

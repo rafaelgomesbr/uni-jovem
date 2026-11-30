@@ -11,6 +11,7 @@ import { Texto } from '@/ui/Texto'
 import { useTema } from '@/ui/tema'
 import { falarQuando, formatarHora } from '@/utilidades/datas'
 
+import { useTravaDeGravacao } from '../comunidade/permissoes'
 import { estadoEfetivo, type RespostaOtimista } from '../escalas/respostasOtimistas'
 import { EtiquetaDoMinisterio, falaDoMinisterio } from '../ministerios/EtiquetaDoMinisterio'
 import { NOME_DO_STATUS } from '../eventos/nomes'
@@ -55,6 +56,7 @@ export function LinhaDoEncontro({
   aoAceitar,
   aoRecusar,
 }: PropsDaLinhaDoEncontro) {
+  const trava = useTravaDeGravacao(semInternet, 'Precisa de internet para responder.')
   const efetivas = partes.map((p) => ({ ...p, estado: estadoEfetivo(p.id, p.estado, otimistas) }))
   // Em rascunho a convocação ainda não saiu: não há o que responder.
   const pendente =
@@ -85,8 +87,8 @@ export function LinhaDoEncontro({
         aoPressionar={aoAbrir}
         aoAceitar={() => aoAceitar(original)}
         aoRecusar={() => aoRecusar(original)}
-        desabilitado={semInternet}
-        {...(semInternet ? { motivo: 'Precisa de internet para responder.' } : {})}
+        desabilitado={trava.travado}
+        {...(trava.motivo ? { motivo: trava.motivo } : {})}
       />
     )
   }

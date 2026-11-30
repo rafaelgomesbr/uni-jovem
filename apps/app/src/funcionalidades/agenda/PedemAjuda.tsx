@@ -10,6 +10,7 @@ import { useTema } from '@/ui/tema'
 import { falarQuando } from '@/utilidades/datas'
 
 import { useFusoDaComunidade } from '../comunidade/consultas'
+import { useTravaDeGravacao } from '../comunidade/permissoes'
 import { useAssumirComDesfazer, useSubstituicoes } from '../escalas/consultas'
 import { dataCurtaDoEncontro, primeiraMaiuscula } from './semanas'
 
@@ -29,6 +30,7 @@ export function PedemAjuda({
   const fuso = useFusoDaComunidade()
   const pedidos = useSubstituicoes(comunidadeId)
   const { assumidos, assumir } = useAssumirComDesfazer(comunidadeId)
+  const trava = useTravaDeGravacao(semInternet, 'Precisa de internet para responder.')
 
   if (pedidos.isPending) return null
   if (pedidos.error) {
@@ -82,7 +84,8 @@ export function PedemAjuda({
                   <Botao
                     titulo="Assumir"
                     tamanho="medio"
-                    desabilitado={semInternet}
+                    desabilitado={trava.travado}
+                    {...(trava.motivo ? { dica: trava.motivo } : {})}
                     rotuloAcessivel={`Assumir ${nome}, ${falarQuando(s.evento.inicio, fuso)}`}
                     aoPressionar={() =>
                       assumir({
@@ -100,11 +103,11 @@ export function PedemAjuda({
           )
         })}
       </CartaoDeVidro>
-      {semInternet ? (
+      {trava.motivo ? (
         <View style={{ flexDirection: 'row', gap: ESPACO.e8, alignItems: 'flex-start' }}>
           <Icone nome="cadeado" cor={cores.textoSuave} tamanho={14} />
           <Texto variante="legenda" cor="textoSuave" style={{ flex: 1 }}>
-            Precisa de internet para responder.
+            {trava.motivo}
           </Texto>
         </View>
       ) : null}

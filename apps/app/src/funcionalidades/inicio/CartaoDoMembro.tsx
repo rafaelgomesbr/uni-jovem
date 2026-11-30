@@ -19,6 +19,7 @@ import {
   semVerRepetido,
   tocaNoLouvor,
 } from './momento'
+import { useTravaDeGravacao } from '../comunidade/permissoes'
 import { falaDoMinisterio } from '../ministerios/EtiquetaDoMinisterio'
 import { dataEHoraDoCartao } from './quando'
 import {
@@ -64,8 +65,9 @@ function descricaoDasPartes(partes: readonly ParteDoMomento[]): string {
  * O cartão do momento do MEMBRO (3.1 do UX, D68 e D79), ENXUTO: a etiqueta do relógio, o título,
  * a data e a hora numa linha, UMA linha do que importa ("Sua parte" com a situação), o botão
  * principal e UM botão secundário de verdade. O botão principal muda com o relógio, a convocação e o
- * instrumento; a pendência vence o relógio ("Aceitar" até no dia). Sem internet os botões de
- * resposta ficam desabilitados com o motivo escrito embaixo.
+ * instrumento; a pendência vence o relógio ("Aceitar" até no dia). Sem internet, ou com a
+ * comunidade só para consulta (ADR 0011), os botões de resposta ficam desabilitados com o motivo
+ * escrito embaixo (e dito ao leitor de tela em cada um).
  */
 export function CartaoDoMembro({
   momento,
@@ -85,6 +87,7 @@ export function CartaoDoMembro({
   const destinos = useDestinosDoEncontro(evento, { toco, musicas, organiza: false })
   const esperaDoDesfazer = useDesfazerPendente()
   const dia = momentoDoDia(momento)
+  const trava = useTravaDeGravacao(semInternet, MOTIVO_SEM_INTERNET_PARA_RESPONDER)
 
   const pendente = partes.find((p) => p.estado === 'pendente') ?? null
   const ativas = partes.filter((p) => p.estado !== 'recusada')
@@ -112,7 +115,8 @@ export function CartaoDoMembro({
           key={acao}
           titulo="Aceitar"
           variante={variante}
-          desabilitado={semInternet}
+          desabilitado={trava.travado}
+          {...(trava.motivo ? { dica: trava.motivo } : {})}
           rotuloAcessivel={`Aceitar a convocação em ${evento.titulo}, ${descreverParte(pendente)}`}
           aoPressionar={() => aoAceitar(pendente)}
         />
@@ -124,7 +128,8 @@ export function CartaoDoMembro({
           key={acao}
           titulo="Não posso ir"
           variante={variante}
-          desabilitado={semInternet}
+          desabilitado={trava.travado}
+          {...(trava.motivo ? { dica: trava.motivo } : {})}
           rotuloAcessivel={`Não posso ir: avisar a liderança sobre ${evento.titulo}, ${descreverParte(pendente)}`}
           aoPressionar={() => aoRecusar(pendente)}
         />
@@ -196,9 +201,7 @@ export function CartaoDoMembro({
           <ParDeBotoes empilhar={!respondendo} larguraMinima={150}>
             {botoes}
           </ParDeBotoes>
-          {semInternet && respondendo ? (
-            <LinhaDoMotivo texto={MOTIVO_SEM_INTERNET_PARA_RESPONDER} />
-          ) : null}
+          {trava.motivo && respondendo ? <LinhaDoMotivo texto={trava.motivo} /> : null}
         </View>
       }
     >

@@ -27,6 +27,11 @@ import {
   type FiltroDaPlataforma,
 } from './consultas'
 import { VazioComSol } from '../entrada/VazioComSol'
+import {
+  ENTRADA_DO_PAINEL_DE_ASSINATURAS,
+  ROTA_DO_PAINEL_DE_ASSINATURAS,
+  TITULO_DO_PAINEL_DE_ASSINATURAS,
+} from './assinaturas'
 import { exigeProvaDeSegundoFator, ProvaDeSegundoFator } from './ProvaDeSegundoFator'
 
 /** Espera de digitação antes de buscar na API. */
@@ -148,6 +153,18 @@ export function TelaPlataforma() {
           ) : null}
         </Secao>
       )}
+
+      {/* ADR 0011: a situação da assinatura de cada igreja (painel interno, sem valores). */}
+      <Secao titulo={TITULO_DO_PAINEL_DE_ASSINATURAS}>
+        <CartaoDeVidro lista>
+          <LinhaDeLista
+            icone="documento"
+            titulo={ENTRADA_DO_PAINEL_DE_ASSINATURAS}
+            descricao="Situação, isenção, piloto, plano e ciclo de cada igreja"
+            aoPressionar={() => router.push(ROTA_DO_PAINEL_DE_ASSINATURAS)}
+          />
+        </CartaoDeVidro>
+      </Secao>
 
       <Secao titulo="Propriedade">
         <CartaoDeVidro lista>

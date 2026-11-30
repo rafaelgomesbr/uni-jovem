@@ -25,6 +25,9 @@ encontro (ou o próprio ministério, ou o ligado às áreas da pessoa). Encontro
 | plataforma | verificar_comunidade | Criador (sem 2FA) |
 | plataforma | ler_denuncias_de_comunidade | Criador (sem 2FA) |
 | plataforma | resolver_denuncia_de_comunidade | Criador (sem 2FA) |
+| plataforma | ler_assinaturas | Criador (sem 2FA) |
+| plataforma | alterar_assinatura | Criador (sem 2FA) |
+| plataforma | simular_pagamento | Criador (sem 2FA) |
 | comunidade | ler | Membro ou acima |
 | comunidade | configurar | Administrador ou acima |
 | comunidade | trocar_logo | Administrador ou acima |
@@ -71,6 +74,7 @@ encontro (ou o próprio ministério, ou o ligado às áreas da pessoa). Encontro
 | ministerio | gerenciar | Organizador ou acima |
 | ministerio | nomear_lider | Organizador ou acima |
 | ministerio | gerenciar_membros | Organizador ou acima; líder do ministério do registro |
+| ministerio | convidar | Organizador ou acima; líder do ministério do registro |
 | ministerio | sair | Membro ou acima, só o próprio |
 | tarefa | ler | Membro ou acima |
 | tarefa | gerenciar | Organizador ou acima; líder do ministério do registro |
@@ -111,6 +115,7 @@ encontro (ou o próprio ministério, ou o ligado às áreas da pessoa). Encontro
 | aniversario | ver | Membro ou acima |
 | frequencia | ver | Organizador ou acima; Membro ou acima, só o próprio; líder do ministério do registro |
 | resumo | ver | Organizador ou acima |
+| assinatura | ver | Administrador ou acima |
 | exportacao | sem_contatos | Organizador ou acima |
 | exportacao | com_contatos | Administrador ou acima |
 | exportacao | baixar | Organizador ou acima, só o próprio |

@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useSessao } from '@/estado/sessao'
 import { mensagemDoErro } from '@/servicos/erros'
 import { Aviso } from '@/ui/Aviso'
-import { BotaoDoCabecalho } from '@/ui/BotaoDoCabecalho'
+import { BotaoDoCabecalho, MotivoDoCabecalho } from '@/ui/BotaoDoCabecalho'
 import { Campo } from '@/ui/Campo'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { Interruptor } from '@/ui/Interruptor'
@@ -13,6 +13,7 @@ import { RolarAoTopoQuando, Tela } from '@/ui/Tela'
 import { Texto } from '@/ui/Texto'
 import { mostrarToast } from '@/ui/Toast'
 
+import { useTravaDeGravacao } from '../comunidade/permissoes'
 import { SemComunidade } from '../navegacao/SemComunidade'
 import { useCriarSugestao } from './consultas'
 
@@ -44,6 +45,8 @@ function Formulario({ comunidadeId }: { comunidadeId: string }) {
   const [erros, setErros] = useState<{ titulo?: string; texto?: string }>({})
   const criar = useCriarSugestao(comunidadeId)
   const trava = useTravaDeEnvio()
+  // ADR 0011: só para consulta, "Enviar" trava com o motivo (antes de escrever, não depois).
+  const consulta = useTravaDeGravacao()
   const liberar = useConfirmarDescarte(!!titulo.trim() || !!texto.trim())
 
   function enviar() {
@@ -70,8 +73,17 @@ function Formulario({ comunidadeId }: { comunidadeId: string }) {
     <Tela
       pilha
       titulo="Sugerir uma ideia"
-      acao={<BotaoDoCabecalho titulo="Enviar" carregando={criar.isPending} aoPressionar={enviar} />}
+      acao={
+        <BotaoDoCabecalho
+          titulo="Enviar"
+          carregando={criar.isPending}
+          desabilitado={consulta.travado}
+          {...(consulta.motivo ? { motivo: consulta.motivo } : {})}
+          aoPressionar={enviar}
+        />
+      }
     >
+      {consulta.motivo ? <MotivoDoCabecalho>{consulta.motivo}</MotivoDoCabecalho> : null}
       <RolarAoTopoQuando pedido={criar.isError ? criar.submittedAt : 0} />
       {criar.error ? (
         <Aviso tipo="erro" titulo="Não deu para enviar a sugestão" anunciar>

@@ -7,7 +7,7 @@ import { api } from '@/servicos/api'
 import { AvisoDeFalha } from '@/ui/Falha'
 import { parametro } from '@/utilidades/parametros'
 import { Aviso } from '@/ui/Aviso'
-import { BotaoDoCabecalho } from '@/ui/BotaoDoCabecalho'
+import { BotaoDoCabecalho, MotivoDoCabecalho } from '@/ui/BotaoDoCabecalho'
 import { Campo } from '@/ui/Campo'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { ListaDeOpcoes } from '@/ui/ListaDeOpcoes'
@@ -17,6 +17,7 @@ import { Texto } from '@/ui/Texto'
 import { mostrarToast } from '@/ui/Toast'
 
 import { useFusoDaComunidade, useMeuVinculo } from '../comunidade/consultas'
+import { useTravaDeGravacao } from '../comunidade/permissoes'
 import { SeletorDePessoa } from '../comunidade/SeletorDePessoa'
 import { naComunidade } from '../eventos/consultas'
 import { dataCurtaDoEncontro, nomeDaParte } from '../agenda/semanas'
@@ -63,6 +64,8 @@ function PedirSubstituicao({
   const [motivo, setMotivo] = useState('')
   const [erro, setErro] = useState<string | null>(null)
   const trava = useTravaDeEnvio()
+  // ADR 0011: só para consulta, o pedido não sai; o botão diz o porquê.
+  const consulta = useTravaDeGravacao()
 
   const pedir = useMutation({
     mutationFn: () =>
@@ -100,10 +103,13 @@ function PedirSubstituicao({
           titulo="Enviar"
           rotuloAcessivel="Enviar pedido"
           carregando={pedir.isPending}
+          desabilitado={consulta.travado}
+          {...(consulta.motivo ? { motivo: consulta.motivo } : {})}
           aoPressionar={enviar}
         />
       }
     >
+      {consulta.motivo ? <MotivoDoCabecalho>{consulta.motivo}</MotivoDoCabecalho> : null}
       <RolarAoTopoQuando pedido={pedir.isError ? pedir.submittedAt : 0} />
       {pedir.error ? <AvisoDeFalha erro={pedir.error} /> : null}
       {escala ? (

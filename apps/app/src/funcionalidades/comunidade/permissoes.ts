@@ -6,11 +6,17 @@ import {
   type Ator,
   type Recurso,
 } from '@uj/dominio'
+import { useQuery } from '@tanstack/react-query'
 import { createContext, createElement, use, type ReactNode } from 'react'
 
+import { CHAVES } from '@/estado/clienteDeConsulta'
 import { useSessao } from '@/estado/sessao'
-import type { ComunidadeDoVinculo } from '@/servicos/contrato'
+import { api } from '@/servicos/api'
+import type { ComunidadeDoVinculo, DetalheDaComunidade } from '@/servicos/contrato'
+import type { CamposDaAssinaturaNaComunidade } from '@/servicos/contratoDaAssinatura'
 import { participacoesAtivas } from '@/servicos/contratoDasPontas'
+
+import { acaoContinuaNaConsulta } from './consulta'
 
 /**
  * O encontro aberto na tela, para a matriz saber de qual ministério ele é (ADR 0010). `null` em
@@ -48,6 +54,86 @@ export function ministeriosQueLidera(comunidade: ComunidadeDoVinculo | null): st
     .map((m) => m.id)
 }
 
+// A regra do que continua valendo na consulta tem um ponto só (`./consulta`): reexportada aqui
+// para quem já pergunta à matriz.
+export { acaoContinuaNaConsulta }
+
+/**
+ * A comunidade está só para consulta? A API manda `soLeitura` no detalhe (`GET /api/v1/c/:id`) e
+ * pode mandar também na comunidade do `GET /eu`: vale qualquer um dos dois. Ausente (API anterior,
+ * cobrança desligada): não.
+ */
+export function estaSoParaConsulta(
+  ...fontes: (CamposDaAssinaturaNaComunidade | null | undefined)[]
+): boolean {
+  return fontes.some((f) => f?.soLeitura === true)
+}
+
+/**
+ * O detalhe da comunidade ativa como está no cache, sem buscar nada (`enabled: false`): quem busca
+ * é a `FaixaNasTelas`, montada uma vez na área logada. Assim cada botão que pergunta à matriz não
+ * vira um pedido a mais. A função de busca é a de verdade (não `skipToken`): quando o 409 de "só
+ * consulta" invalida o detalhe, a nova busca não pode pegar a deste observador e falhar.
+ */
+export function useDetalheEmCache(comunidadeId: string | null): DetalheDaComunidade | undefined {
+  return useQuery<DetalheDaComunidade>({
+    queryKey: CHAVES.comunidade(comunidadeId ?? ''),
+    queryFn: () => api.get<DetalheDaComunidade>(`/api/v1/c/${comunidadeId}`),
+    enabled: false,
+  }).data
+}
+
+/** A comunidade ativa e se ela está só para consulta (ADR 0011). */
+function useComunidadeEConsulta() {
+  const { comunidadeAtiva } = useSessao()
+  const detalhe = useDetalheEmCache(comunidadeAtiva?.id ?? null)
+  return { comunidadeAtiva, soConsulta: estaSoParaConsulta(comunidadeAtiva, detalhe) }
+}
+
+/** A comunidade ativa está só para consulta (ADR 0011)? */
+export function useSoParaConsulta(): boolean {
+  return useComunidadeEConsulta().soConsulta
+}
+
+/**
+ * O motivo curto, escrito junto do botão de gravar travado e lido como dica pelo leitor de tela.
+ * A faixa no alto da tela explica o resto; o botão sozinho já diz por que não responde (inclusive
+ * nas telas sem cabeçalho, onde a faixa não aparece).
+ */
+export const MOTIVO_SO_PARA_CONSULTA = 'Só para consulta'
+
+export interface TravaDeGravacao {
+  /** O botão de gravar fica desabilitado. */
+  travado: boolean
+  /** Por quê, em palavras (o botão mostra e o leitor de tela lê). `undefined` quando livre. */
+  motivo: string | undefined
+}
+
+/**
+ * A trava de um botão de gravação de membro que não passa pela matriz (responder convocação,
+ * "Tenho interesse", pedido de oração, sugestão...). A consulta vence a falta de internet: com a
+ * internet de volta, continuaria sem gravar. Puro, para quem já recebe `soConsulta` pronto.
+ */
+export function travaDeGravacao(
+  soConsulta: boolean,
+  semInternet = false,
+  motivoSemInternet?: string,
+): TravaDeGravacao {
+  if (soConsulta) return { travado: true, motivo: MOTIVO_SO_PARA_CONSULTA }
+  if (semInternet) return { travado: true, motivo: motivoSemInternet }
+  return { travado: false, motivo: undefined }
+}
+
+/** `travaDeGravacao` com a consulta da comunidade ativa. */
+export function useTravaDeGravacao(semInternet = false, motivoSemInternet?: string) {
+  return travaDeGravacao(useSoParaConsulta(), semInternet, motivoSemInternet)
+}
+
+/** Na consulta, a gravação some: a matriz diz sim só ao que continua valendo. */
+function naConsulta(soConsulta: boolean, recurso: string, acao: string, permitido: boolean) {
+  return permitido && (!soConsulta || acaoContinuaNaConsulta(recurso, acao))
+}
+
 function atorDa(comunidade: ComunidadeDoVinculo | null): Ator {
   return {
     papel: comunidade?.papel ?? null,
@@ -75,22 +161,39 @@ function atorNoEncontro(ator: Ator, encontro: EncontroDaPermissao): Ator {
  * conta (para "posso criar algum encontro?", use `usePodeEmAlgumMinisterio`).
  */
 export function usePode(encontro?: EncontroDaPermissao | null) {
-  const { comunidadeAtiva } = useSessao()
+  const { comunidadeAtiva, soConsulta } = useComunidadeEConsulta()
   const doContexto = use(ContextoDoEncontro)
   const doEncontro = encontro ?? doContexto
   const ator = atorDa(comunidadeAtiva)
   if (!doEncontro) {
     return <R extends Recurso>(recurso: R, acao: Acao<R>, alvo?: Alvo) =>
-      permite(ator, recurso, acao, alvo)
+      naConsulta(soConsulta, recurso, acao, permite(ator, recurso, acao, alvo))
   }
   const noEncontro = atorNoEncontro(ator, doEncontro)
   const ministerioId = doEncontro.ministerio?.id ?? null
   return <R extends Recurso>(recurso: R, acao: Acao<R>, alvo?: Alvo) =>
-    permite(noEncontro, recurso, acao, {
-      proprio: false,
-      ...alvo,
-      ministerioId: alvo?.ministerioId !== undefined ? alvo.ministerioId : ministerioId,
-    })
+    naConsulta(
+      soConsulta,
+      recurso,
+      acao,
+      permite(noEncontro, recurso, acao, {
+        proprio: false,
+        ...alvo,
+        ministerioId: alvo?.ministerioId !== undefined ? alvo.ministerioId : ministerioId,
+      }),
+    )
+}
+
+/**
+ * Só o papel, sem a consulta: para MOSTRAR o que é da pessoa (a própria inscrição com o QR de
+ * entrada) mesmo com a comunidade só para consulta. O botão de gravar ali dentro trava à parte,
+ * com `useTravaDeGravacao`. Para decidir se oferece uma gravação, use `usePode`.
+ */
+export function usePodePeloPapel() {
+  const { comunidadeAtiva } = useSessao()
+  const ator = atorDa(comunidadeAtiva)
+  return <R extends Recurso>(recurso: R, acao: Acao<R>, alvo?: Alvo) =>
+    permite(ator, recurso, acao, alvo)
 }
 
 /**
@@ -98,10 +201,10 @@ export function usePode(encontro?: EncontroDaPermissao | null) {
  * Para "Novo encontro" e "Quem quer ajudar" fora de um encontro (ADR 0010).
  */
 export function usePodeEmAlgumMinisterio() {
-  const { comunidadeAtiva } = useSessao()
+  const { comunidadeAtiva, soConsulta } = useComunidadeEConsulta()
   const ator = atorDa(comunidadeAtiva)
   return <R extends Recurso>(recurso: R, acao: Acao<R>) =>
-    permiteEmAlgumMinisterio(ator, recurso, acao)
+    naConsulta(soConsulta, recurso, acao, permiteEmAlgumMinisterio(ator, recurso, acao))
 }
 
 /**
@@ -109,11 +212,12 @@ export function usePodeEmAlgumMinisterio() {
  * líder de um ministério: cadastrar local, repetição, modelos (D89).
  */
 export function useOrganizaAComunidade(): boolean {
-  const { comunidadeAtiva } = useSessao()
-  return permite(
-    { ...atorDa(comunidadeAtiva), ministeriosQueLidera: [] },
+  const { comunidadeAtiva, soConsulta } = useComunidadeEConsulta()
+  return naConsulta(
+    soConsulta,
     'evento',
     'limpar_proximos',
+    permite({ ...atorDa(comunidadeAtiva), ministeriosQueLidera: [] }, 'evento', 'limpar_proximos'),
   )
 }
 
@@ -123,6 +227,11 @@ export function useOrganizaAComunidade(): boolean {
  * Editar e apagar música continua só da organização (`conteudo.gerenciar`).
  */
 export function usePodeCadastrarMusica(): boolean {
-  const { comunidadeAtiva } = useSessao()
-  return permiteEmAlgumMinisterio(atorDa(comunidadeAtiva), 'conteudo', 'cadastrar')
+  const { comunidadeAtiva, soConsulta } = useComunidadeEConsulta()
+  return naConsulta(
+    soConsulta,
+    'conteudo',
+    'cadastrar',
+    permiteEmAlgumMinisterio(atorDa(comunidadeAtiva), 'conteudo', 'cadastrar'),
+  )
 }

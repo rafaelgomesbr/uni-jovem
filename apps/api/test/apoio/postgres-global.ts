@@ -1,4 +1,5 @@
 import { rm } from 'node:fs/promises'
+import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import EmbeddedPostgres from 'embedded-postgres'
@@ -32,6 +33,40 @@ declare module 'vitest' {
  * ("Unknown Error: undefined"), o que derrubava a execução inteira como "No test files found"
  * (29/11/2026). Outra porta resolve.
  */
+/**
+ * Uma porta que este processo consegue abrir em 127.0.0.1 AGORA. No Windows, faixas inteiras de
+ * 55000 a 59000 ficam reservadas (Hyper-V, WSL; `netsh int ipv4 show excludedportrange`) e o
+ * sorteio caía nelas uma vez em cinco; testar antes evita gastar a tentativa do Postgres.
+ */
+async function portaLivre(): Promise<number> {
+  for (let i = 0; i < 50; i++) {
+    const porta = 55000 + Math.floor(Math.random() * 4000)
+    const ok = await new Promise<boolean>((resolver) => {
+      const s = createServer()
+      s.once('error', () => resolver(false))
+      s.listen(porta, '127.0.0.1', () => s.close(() => resolver(true)))
+    })
+    if (ok) return porta
+  }
+  throw new Error('nenhuma porta livre entre 55000 e 59000')
+}
+
+/**
+ * `stop()` de um cluster que não chegou a subir pode esperar para sempre o fim de um processo que
+ * já morreu (30/11/2026: a suíte ficou 57 minutos parada, sem nenhuma conexão no banco). Depois
+ * de uma falha, a parada tem prazo.
+ */
+async function pararComPrazo(servidor: EmbeddedPostgres, ms = 15_000): Promise<void> {
+  let relogio: ReturnType<typeof setTimeout> | undefined
+  await Promise.race([
+    servidor.stop().catch(() => undefined),
+    new Promise<void>((resolver) => {
+      relogio = setTimeout(resolver, ms)
+    }),
+  ])
+  clearTimeout(relogio)
+}
+
 async function subirCluster(): Promise<{
   servidor: EmbeddedPostgres
   porta: number
@@ -39,7 +74,7 @@ async function subirCluster(): Promise<{
 }> {
   let ultimo: unknown
   for (let tentativa = 1; tentativa <= 3; tentativa++) {
-    const porta = 55000 + Math.floor(Math.random() * 4000)
+    const porta = await portaLivre()
     const pasta = join(tmpdir(), `uj-pg-${process.pid}-${porta}`)
     const log: string[] = []
     const servidor = new EmbeddedPostgres({
@@ -65,7 +100,7 @@ async function subirCluster(): Promise<{
       console.warn(
         `Postgres de teste não subiu (tentativa ${tentativa} de 3): ${String(e)}\n${log.slice(-15).join('\n')}`,
       )
-      await servidor.stop().catch(() => undefined)
+      await pararComPrazo(servidor)
       await rm(pasta, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }).catch(
         () => undefined,
       )

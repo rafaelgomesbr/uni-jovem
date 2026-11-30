@@ -120,9 +120,11 @@ function Mural({ comunidade }: { comunidade: ComunidadeDoVinculo }) {
         </Aviso>
       ) : null}
 
-      <EntradaEmCascata ordem={0}>
-        <AcoesRapidas acoes={acoes} online={online} />
-      </EntradaEmCascata>
+      {acoes.length ? (
+        <EntradaEmCascata ordem={0}>
+          <AcoesRapidas acoes={acoes} online={online} />
+        </EntradaEmCascata>
+      ) : null}
 
       {mural.isPending ? (
         <EsqueletoDoMural />

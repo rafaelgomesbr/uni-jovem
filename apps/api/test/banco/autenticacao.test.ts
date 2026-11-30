@@ -413,6 +413,8 @@ describe('cadastro por convite', () => {
   it('conta existente aceita convite de outra comunidade autenticada', async () => {
     const sessao = await cadastrar('multi@exemplo.test')
     const outra = await criarComunidade(b, 'Outra comunidade')
+    // O convite de admin só vale enquanto quem o criou é admin ativo daquela comunidade (0041).
+    await vincular(b, admin, outra, 'admin')
     const tk = gerarToken()
     await b.su.query(
       `insert into uj.convites (comunidade_id, papel, token_hmac, expira_em, criado_por)

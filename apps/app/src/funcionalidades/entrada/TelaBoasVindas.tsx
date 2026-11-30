@@ -26,6 +26,11 @@ interface PropsDasBoasVindas {
   cor?: string | undefined
   /** Quem criou a comunidade: a única ação é montar o primeiro encontro. */
   lider?: boolean
+  /**
+   * Entrou também num ministério (conta nova pelo convite de ministério): o card diz qual, e toda
+   * saída daqui leva à página dele em vez do Início.
+   */
+  ministerio?: { id: string; nome: string } | undefined
 }
 
 /**
@@ -38,11 +43,18 @@ interface PropsDasBoasVindas {
  * Para quem já liga os avisos o botão vira "Ver o próximo encontro"; no sistema que bloqueou, vira
  * "Abrir os ajustes"; na web (sem notificação), "Ir para o Início".
  */
-export function BoasVindas({ comunidade, cor, lider = false }: PropsDasBoasVindas) {
+export function BoasVindas({ comunidade, cor, lider = false, ministerio }: PropsDasBoasVindas) {
   const { conta } = useSessao()
   const permissao = usePermissaoDoSistema()
   const [pedindo, setPedindo] = useState(false)
   const nome = primeiroNome(conta?.nome)
+  const seguir = () =>
+    ministerio
+      ? router.replace({
+          pathname: '/ministerios/[ministerioId]',
+          params: { ministerioId: ministerio.id },
+        })
+      : router.replace('/')
 
   async function ligar() {
     setPedindo(true)
@@ -56,15 +68,19 @@ export function BoasVindas({ comunidade, cor, lider = false }: PropsDasBoasVinda
     } finally {
       setPedindo(false)
     }
-    router.replace('/')
+    seguir()
   }
 
   const principal = lider
     ? { titulo: 'Marcar o primeiro encontro', aoPressionar: () => router.replace('/evento/novo') }
     : permissao === 'concedida'
-      ? { titulo: 'Ver o próximo encontro', aoPressionar: () => router.replace('/') }
+      ? ministerio
+        ? { titulo: `Abrir o ministério ${ministerio.nome}`, aoPressionar: seguir }
+        : { titulo: 'Ver o próximo encontro', aoPressionar: seguir }
       : permissao === 'indisponivel'
-        ? { titulo: 'Ir para o Início', aoPressionar: () => router.replace('/') }
+        ? ministerio
+          ? { titulo: `Abrir o ministério ${ministerio.nome}`, aoPressionar: seguir }
+          : { titulo: 'Ir para o Início', aoPressionar: seguir }
         : permissao === 'negada'
           ? { titulo: 'Abrir os ajustes', aoPressionar: () => void abrirAjustes() }
           : { titulo: 'Ligar os avisos', aoPressionar: () => void ligar() }
@@ -76,7 +92,11 @@ export function BoasVindas({ comunidade, cor, lider = false }: PropsDasBoasVinda
         variante="momento"
         momento="dia"
         etiqueta="Bem-vindo"
-        titulo={`Você entrou em ${comunidade}.`}
+        titulo={
+          ministerio
+            ? `Você entrou em ${comunidade} e no ministério ${ministerio.nome}.`
+            : `Você entrou em ${comunidade}.`
+        }
         acoes={
           <View style={{ gap: ESPACO.e8 }}>
             <Botao
@@ -87,11 +107,7 @@ export function BoasVindas({ comunidade, cor, lider = false }: PropsDasBoasVinda
               aoPressionar={principal.aoPressionar}
             />
             {comAgoraNao ? (
-              <Botao
-                titulo="Agora não"
-                variante="terciario"
-                aoPressionar={() => router.replace('/')}
-              />
+              <Botao titulo="Agora não" variante="terciario" aoPressionar={seguir} />
             ) : null}
           </View>
         }
@@ -115,13 +131,20 @@ export function TelaBoasVindas() {
   const parametros = useLocalSearchParams<{
     comunidade?: string | string[]
     lider?: string | string[]
+    ministerioId?: string | string[]
+    ministerio?: string | string[]
   }>()
   const nome = parametro(parametros.comunidade) ?? comunidadeAtiva?.nome ?? 'a sua comunidade'
+  const ministerioId = parametro(parametros.ministerioId)
+  const nomeDoMinisterio = parametro(parametros.ministerio)
   return (
     <BoasVindas
       comunidade={nome}
       cor={comunidadeAtiva?.nome === nome ? comunidadeAtiva.cor : undefined}
       lider={parametro(parametros.lider) === '1'}
+      ministerio={
+        ministerioId && nomeDoMinisterio ? { id: ministerioId, nome: nomeDoMinisterio } : undefined
+      }
     />
   )
 }

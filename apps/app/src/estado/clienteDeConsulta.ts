@@ -93,6 +93,8 @@ export const CHAVES = {
   listaDaPlataforma: (verificacao: string, busca: string) =>
     ['plataforma', 'comunidades', verificacao, busca] as const,
   denunciasDeComunidade: ['plataforma', 'denuncias-de-comunidade'] as const,
+  /** ADR 0011: a situação da assinatura de cada igreja, no painel do Criador. */
+  assinaturas: ['plataforma', 'assinaturas'] as const,
 }
 
 /** Novas tentativas de uma leitura que falhou por rede ou tempo (escritas não repetem). */

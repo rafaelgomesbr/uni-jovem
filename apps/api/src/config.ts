@@ -23,6 +23,13 @@ const chave32 = (nome: string) =>
     .string({ error: `${nome} é obrigatório` })
     .refine((v) => Buffer.from(v, 'base64').length === 32, `${nome} precisa ser 32 bytes em base64`)
 
+/**
+ * Chave opcional que veio vazia (`CHAVE=` no .env, como no .env.example) vale como ausente: sem
+ * isso, a validação do valor (tamanho, formato) derrubava a API por uma chave que ninguém usa.
+ */
+const vazioEhAusente = <T extends z.ZodType>(tipo: T) =>
+  z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? undefined : v), tipo)
+
 const listaSeparadaPorVirgula = z
   .string()
   .default('')
@@ -105,8 +112,13 @@ const esquema = z
     // próprio ambiente (produção: com.solerte.unijovem; os outros: .hml).
     APPLE_AUDIENCES: listaSeparadaPorVirgula,
 
+    // Assinatura por igreja (ADR 0011): segredo que o gateway manda em cada aviso de pagamento
+    // (comparado em tempo constante). Sem valor (ou vazio, como no .env.example), a rota de aviso
+    // recusa tudo (401) e o ciclo da cobrança não roda; a API sobe do mesmo jeito.
+    GATEWAY_AVISO_SEGREDO: vazioEhAusente(segredo('GATEWAY_AVISO_SEGREDO').optional()),
+
     // Página /suporte: sem valor, a página mostra o marcador [PREENCHER] (recusado em produção).
-    SUPORTE_EMAIL: z.email('SUPORTE_EMAIL precisa ser um e-mail').optional(),
+    SUPORTE_EMAIL: vazioEhAusente(z.email('SUPORTE_EMAIL precisa ser um e-mail').optional()),
     // Impressões SHA-256 dos certificados de assinatura Android (assetlinks.json),
     // separadas por vírgula. Sem valor, a lista sai vazia (recusado em produção).
     ANDROID_SHA256_IMPRESSOES: z

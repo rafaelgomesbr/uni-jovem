@@ -9,7 +9,15 @@ import { router } from 'expo-router'
 import { AccessibilityInfo, Share } from 'react-native'
 
 import { ETAPAS, EVENTO_ID, eventoDeTeste, minutos } from '@/testes/fixturas'
-import { BASE, COMUNIDADE, MEU_VINCULO, PESSOAS, pedidosPara, renderizarTela } from '@/testes/telas'
+import {
+  BASE,
+  COMUNIDADE,
+  MEU_VINCULO,
+  PESSOAS,
+  pedidosPara,
+  renderizarTela,
+  respostaEu,
+} from '@/testes/telas'
 import { confirmar } from '@/utilidades/confirmar'
 import { HospedeiroDeToast, mostrarToast } from '@/ui/Toast'
 import { confirmarAgora, desfazerAgora, reiniciarDesfazer } from '@/ui/ToastComDesfazer'
@@ -912,6 +920,57 @@ describe('Encontro: o membro', () => {
     await montar('membro', {}, eventoDeTeste({ status: 'cancelado', motivoStatus: 'Chuva forte' }))
     expect(await screen.findByText('Encontro cancelado')).toBeOnTheScreen()
     expect(screen.getByText('Motivo: Chuva forte')).toBeOnTheScreen()
+  })
+})
+
+describe('Encontro: só para consulta (ADR 0011)', () => {
+  /** `GET /eu` com a comunidade só para consulta. */
+  function soConsulta() {
+    const base = respostaEu('membro')
+    return {
+      'GET /api/v1/eu': () => ({
+        status: 200,
+        corpo: { ...base, comunidades: base.comunidades.map((c) => ({ ...c, soLeitura: true })) },
+      }),
+    }
+  }
+
+  test('"Sua parte" pendente: Aceitar e Não posso ir travados com "Só para consulta", sem mudar nada', async () => {
+    const usuario = userEvent.setup()
+    const { servidor } = await montar(
+      'membro',
+      soConsulta(),
+      eventoDeTeste({ atribuicoes: [MINHA_PARTE] }),
+    )
+    const aceitar = await screen.findByRole('button', { name: 'Aceitar: Louvor · Violão' })
+    const recusar = screen.getByRole('button', { name: 'Não posso ir: Louvor · Violão' })
+    expect(aceitar).toBeDisabled()
+    expect(recusar).toBeDisabled()
+    // O motivo escrito e na dica do leitor de tela.
+    expect(screen.getAllByText('Só para consulta').length).toBeGreaterThan(0)
+    expect(aceitar).toHaveProp('accessibilityHint', 'Só para consulta')
+    expect(recusar).toHaveProp('accessibilityHint', 'Só para consulta')
+
+    await usuario.press(aceitar)
+    await usuario.press(recusar)
+    // Nada de otimismo: continua aguardando, sem toast e sem pedido.
+    expect(screen.getByText('Aguardando sua resposta')).toBeOnTheScreen()
+    expect(screen.queryByText('Confirmado')).toBeNull()
+    expect(screen.queryByText(/^Você está no Louvor/)).toBeNull()
+    expect(pedidosPara(servidor, 'POST', `${BASE}/atribuicoes/atr-eu/confirmar`)).toHaveLength(0)
+    expect(pedidosPara(servidor, 'POST', `${BASE}/atribuicoes/atr-eu/recusar`)).toHaveLength(0)
+  })
+
+  test('aceita: "Preciso de alguém no meu lugar" travado; "Abrir o repertório" (leitura) continua', async () => {
+    await montar(
+      'membro',
+      soConsulta(),
+      eventoDeTeste({ atribuicoes: [{ ...MINHA_PARTE, estado: 'confirmada' }] }),
+    )
+    expect(await screen.findByRole('button', { name: 'Abrir o repertório' })).toBeEnabled()
+    const pedir = screen.getByRole('button', { name: 'Preciso de alguém no meu lugar' })
+    expect(pedir).toBeDisabled()
+    expect(pedir).toHaveProp('accessibilityHint', 'Só para consulta')
   })
 })
 

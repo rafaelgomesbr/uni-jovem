@@ -4,6 +4,7 @@
  */
 import type { Papel } from '@uj/dominio'
 
+import type { CamposDaAssinaturaNaComunidade } from './contratoDaAssinatura'
 import type { AniversarioDaConta } from './contratoDaFrequencia'
 import type { MinisterioDaPessoa } from './contratoDosMinisterios'
 
@@ -53,7 +54,8 @@ export interface Conta {
   aniversario?: AniversarioDaConta | null
 }
 
-export interface ComunidadeDoVinculo {
+/** ADR 0011: `soLeitura` e, só para o admin, `assinaturaPrecisaDeAtencao` (ver `contratoDaAssinatura`). */
+export interface ComunidadeDoVinculo extends CamposDaAssinaturaNaComunidade {
   id: string
   nome: string
   cor: string
@@ -82,7 +84,9 @@ export interface Aparelho {
   atual: boolean
 }
 
-export interface DetalheDaComunidade extends DetalheDaComunidadeAberta {
+/** ADR 0011: a API manda `soLeitura` e `assinaturaPrecisaDeAtencao` aqui (ver `contratoDaAssinatura`). */
+export interface DetalheDaComunidade
+  extends DetalheDaComunidadeAberta, CamposDaAssinaturaNaComunidade {
   id: string
   nome: string
   cor: string

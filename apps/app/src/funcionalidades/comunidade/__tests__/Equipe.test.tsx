@@ -77,18 +77,22 @@ describe('papéis que cada um concede', () => {
     expect(screen.queryByRole('button', { name: 'Salvar papel' })).toBeNull()
   })
 
-  test('admin concede até administrador (em "Mais opções", fechado por padrão)', async () => {
+  test('admin concede até administrador, à vista no topo ("Convidar como")', async () => {
     await renderizarTela(<TelaConvidar />, { papel: 'admin' })
     expect(
       await screen.findByRole('button', { name: 'Criar o convite para Jovens Centro' }),
     ).toBeOnTheScreen()
-    expect(screen.queryByRole('radio', { name: 'Administrador' })).toBeNull()
-    await fireEvent.press(
-      screen.getByRole('button', { name: /^Mais opções: função, validade e e-mail/ }),
-    )
-    expect(await screen.findByRole('radio', { name: 'Administrador' })).toBeOnTheScreen()
-    expect(screen.getByRole('radio', { name: 'Organizador' })).toBeOnTheScreen()
+    // O papel não mora mais em "Mais opções": convidar um coordenador fica à vista.
+    expect(
+      screen.getByRole('radio', { name: 'Administrador (cuida de tudo com você)' }),
+    ).toBeOnTheScreen()
+    expect(
+      screen.getByRole('radio', { name: 'Organizador (coordena a igreja com você)' }),
+    ).toBeOnTheScreen()
     expect(screen.getByRole('radio', { name: 'Membro' })).toBeOnTheScreen()
+    expect(
+      screen.getByRole('button', { name: /^Mais opções: validade e e-mail/ }),
+    ).toBeOnTheScreen()
   })
 })
 

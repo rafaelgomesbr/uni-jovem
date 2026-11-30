@@ -374,6 +374,60 @@ describe('Aceitar e Não posso ir: sem "tem certeza?", com Desfazer de 5 s (5.2)
   })
 })
 
+describe('Início com a comunidade só para consulta (ADR 0011)', () => {
+  const eu = () => {
+    const base = respostaEu('membro')
+    return () => ({
+      status: 200,
+      corpo: { ...base, comunidades: base.comunidades.map((c) => ({ ...c, soLeitura: true })) },
+    })
+  }
+
+  test('o cartão do membro: Aceitar e Não posso ir travados, com o motivo escrito e dito', async () => {
+    const usuario = userEvent.setup()
+    await comoMembro(momentoDeTeste({ suaParte: [parteDoMomento()] }), { 'GET /api/v1/eu': eu() })
+    const aceitar = await screen.findByRole('button', { name: /^Aceitar a convocação/ })
+    const recusar = screen.getByRole('button', { name: /^Não posso ir: avisar a liderança/ })
+    expect(aceitar).toBeDisabled()
+    expect(recusar).toBeDisabled()
+    expect(screen.getByText('Só para consulta')).toBeOnTheScreen()
+    expect(aceitar).toHaveProp('accessibilityHint', 'Só para consulta')
+    await usuario.press(aceitar)
+    // Sem otimismo nem Desfazer: nada mudou na tela.
+    expect(mostrarDesfazer).not.toHaveBeenCalled()
+    expect(screen.queryByText('Confirmado')).toBeNull()
+  })
+
+  test('"Para responder": os dois botões travados com "Só para consulta"', async () => {
+    await comoMembro(undefined, {
+      'GET /api/v1/eu': eu(),
+      [`GET ${BASE}/inicio`]: ok(
+        inicioComMomento(momentoDeTeste({ suaParte: [parteDoMomento({ estado: 'confirmada' })] }), {
+          minhasEscalas: [
+            {
+              id: 'a2',
+              funcao: 'Recepção',
+              estado: 'pendente',
+              eventoId: 'e2',
+              eventoTitulo: 'Sábado Jovem',
+              eventoInicio: INICIO,
+              etapaTitulo: null,
+            },
+          ],
+        }),
+      ),
+    })
+    expect(await screen.findByText('Para responder (1)')).toBeOnTheScreen()
+    for (const nome of ['Aceitar', 'Não posso ir']) {
+      for (const b of screen.getAllByRole('button', { name: nome })) {
+        expect(b).toBeDisabled()
+        expect(b).toHaveProp('accessibilityHint', 'Só para consulta')
+      }
+    }
+    expect(screen.getByText('Só para consulta')).toBeOnTheScreen()
+  })
+})
+
 describe('Para responder: as convocações de outros encontros', () => {
   const outro = {
     id: 'a2',

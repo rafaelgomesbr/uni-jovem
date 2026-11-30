@@ -28,6 +28,7 @@ import { registrarPaginasPublicas } from './publico/rotas.ts'
 import { registrarRotasDeInscricoes } from './rotas/inscricoes.ts'
 import { registrarContextoDeComunidade } from './rotas/contexto.ts'
 import { registrarRotasDePlataforma } from './rotas/plataforma.ts'
+import { registrarRotasDeCobranca } from './rotas/cobranca.ts'
 import { registrarRotasDeOracao } from './rotas/oracao.ts'
 import { registrarRotasDeSugestoes } from './rotas/sugestoes.ts'
 import { registrarRotasDeConteudos } from './rotas/conteudos.ts'
@@ -220,11 +221,12 @@ export function criarServidor(
           : { fatorDeLimitePorIp: recursos.fatorDeLimitePorIp }),
       })
       registrarRotasDePlataforma(app, deps)
+      registrarRotasDeCobranca(app, { config, api: recursos.api })
       registrarRotasDeEventos(app, recursos.api)
       registrarRotasDeSeries(app, recursos.api)
       registrarRotasDeEscalas(app, recursos.api)
       registrarRotasDeInteresses(app, recursos.api)
-      registrarRotasDeMinisterios(app, recursos.api)
+      registrarRotasDeMinisterios(app, recursos.api, config)
       registrarRotaDeInicio(app, recursos.api)
       registrarRotaDeVisaoGeral(app, recursos.api)
       registrarRotasDeFrequenciaAniversariosResumo(app, recursos.api)

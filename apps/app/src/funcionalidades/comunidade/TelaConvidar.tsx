@@ -27,8 +27,7 @@ import { RolarAoTopoQuando, Tela } from '@/ui/Tela'
 import { Texto } from '@/ui/Texto'
 
 import { SemComunidade } from '../navegacao/SemComunidade'
-import { LinkCompartilhavel } from './LinkCompartilhavel'
-import { DESCRICAO_DO_PAPEL } from './nomes'
+import { comecoDaMensagem, LinkCompartilhavel } from './LinkCompartilhavel'
 import { usePode } from './permissoes'
 
 type Validade = '1' | '3' | '7'
@@ -44,6 +43,40 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 /** Papéis que este papel pode conceder (a API confere de novo). */
 export function papeisConcedidosPor(meuPapel: Papel): Papel[] {
   return PAPEIS.filter((p) => podeConcederPapel(meuPapel, p))
+}
+
+/** "Convidar como", em palavras comuns: o que cada papel faz na igreja de quem convida. */
+const OPCAO_DO_PAPEL: Readonly<Record<Papel, { rotulo: string; descricao: string }>> = {
+  membro: {
+    rotulo: 'Membro',
+    descricao: 'Participa, vê a agenda e responde quando é chamado para servir.',
+  },
+  organizador: {
+    rotulo: 'Organizador (coordena a igreja com você)',
+    descricao: 'Monta os encontros, chama as pessoas e cuida das tarefas.',
+  },
+  admin: {
+    rotulo: 'Administrador (cuida de tudo com você)',
+    descricao: 'Além de coordenar, configura a comunidade, convida pessoas e muda papéis.',
+  },
+}
+
+/**
+ * O texto que vai junto do link no WhatsApp: quem convidou e o papel, para a pessoa saber de quem
+ * é o link e o que aceita.
+ */
+export function mensagemDoConvite(
+  papel: Papel,
+  comunidade: string,
+  quemConvida?: string | null,
+): string {
+  const para =
+    papel === 'organizador'
+      ? `para coordenar a igreja ${comunidade}`
+      : papel === 'admin'
+        ? `para administrar a igreja ${comunidade}`
+        : `para participar da igreja ${comunidade}`
+  return `${comecoDaMensagem(quemConvida)} ${para} no app ${NOME_DO_APP}. Toque no link para entrar:`
 }
 
 export function TelaConvidar() {
@@ -73,14 +106,16 @@ export function TelaConvidar() {
 }
 
 /**
- * Convidar (D70, UX 3.6.2): UM botão, "Convidar para Jovens Esperança", com o padrão que
- * serve a quase todo mundo (entra como Membro, o link vale 7 dias, serve a quem abrir
- * primeiro). Função, validade e e-mail ficam em "Mais opções", fechado, e a frase de
- * resumo abaixo do botão diz o que está valendo (nada escondido muda o convite sem aviso).
- * O resultado é o cartão com o link, Copiar e Compartilhar.
+ * Convidar (D70, UX 3.6.2): UM botão, "Criar", com o padrão que serve a quase todo mundo
+ * (entra como Membro, o link vale 7 dias, serve a quem abrir primeiro). "Convidar como" fica no
+ * topo, à vista, em palavras comuns: convidar um coordenador (Organizador) não pode ficar
+ * escondido. Validade e e-mail ficam em "Mais opções", fechado, e a frase de resumo diz o que
+ * está valendo (nada escondido muda o convite sem aviso). O resultado é o cartão com o link,
+ * Copiar, Compartilhar e o QR; a mensagem do WhatsApp diz o papel.
  */
 function FormularioDeConvite({ comunidade }: { comunidade: ComunidadeDoVinculo }) {
   const consultas = useQueryClient()
+  const { conta } = useSessao()
   const parametros = useLocalSearchParams<{ papel?: string; email?: string }>()
   const concedidos = papeisConcedidosPor(comunidade.papel)
   const papelInicial =
@@ -141,7 +176,7 @@ function FormularioDeConvite({ comunidade }: { comunidade: ComunidadeDoVinculo }
           expiraEm={criar.data.expiraEm}
           emailDestino={emailLimpo || null}
           mostrarQr
-          mensagem={`Você foi convidado para participar de ${comunidade.nome} no ${NOME_DO_APP}. Abra o link para aceitar:`}
+          mensagem={mensagemDoConvite(papel, comunidade.nome, conta?.nome)}
         />
         <Botao
           titulo="Criar outro convite"
@@ -174,26 +209,28 @@ function FormularioDeConvite({ comunidade }: { comunidade: ComunidadeDoVinculo }
     >
       <RolarAoTopoQuando pedido={criar.isError ? criar.submittedAt : 0} />
       {criar.error ? <AvisoDeFalha erro={criar.error} titulo="O convite não foi criado" /> : null}
+      {concedidos.length > 1 ? (
+        <ListaDeOpcoes
+          rotulo="Convidar como"
+          valor={papel}
+          aoMudar={setPapel}
+          opcoes={concedidos.map((p) => ({
+            valor: p,
+            rotulo: OPCAO_DO_PAPEL[p].rotulo,
+            descricao: OPCAO_DO_PAPEL[p].descricao,
+          }))}
+        />
+      ) : null}
       <Texto variante="corpo" cor="textoSuave">
         {resumoDoConvite(papel, validade, emailLimpo)}
       </Texto>
       <Acordeao
         chave="convidar-mais-opcoes"
-        rotuloRecolhido="Mais opções: função, validade e e-mail. Recolhido, toque para ver."
-        rotuloAberto="Mais opções: função, validade e e-mail. Aberto, toque para recolher."
+        rotuloRecolhido="Mais opções: validade e e-mail. Recolhido, toque para ver."
+        rotuloAberto="Mais opções: validade e e-mail. Aberto, toque para recolher."
         cabecalho={() => <Texto variante="tituloItem">Mais opções</Texto>}
       >
         <View style={{ gap: ESPACO.e16 }}>
-          <ListaDeOpcoes
-            rotulo="Papel"
-            valor={papel}
-            aoMudar={setPapel}
-            opcoes={concedidos.map((p) => ({
-              valor: p,
-              rotulo: NOME_DO_PAPEL[p],
-              descricao: DESCRICAO_DO_PAPEL[p],
-            }))}
-          />
           <Secao titulo="Validade" rodape="O máximo são 7 dias.">
             <Segmentos
               rotulo="Validade do link"

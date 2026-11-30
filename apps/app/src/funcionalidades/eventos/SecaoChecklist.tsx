@@ -17,7 +17,7 @@ import { abrirLink } from '@/utilidades/compartilhar'
 import { formatarQuando } from '@/utilidades/datas'
 
 import { useMeuVinculo } from '../comunidade/consultas'
-import { usePode } from '../comunidade/permissoes'
+import { MOTIVO_SO_PARA_CONSULTA, usePode, useSoParaConsulta } from '../comunidade/permissoes'
 import { useMarcarNoEvento } from '../offline/acoes'
 import { MENSAGEM_EXIGE_CONEXAO } from '../offline/mensagens'
 import type { ModoLocal } from '../offline/vistaLocal'
@@ -42,6 +42,8 @@ export function SecaoChecklist({
   local?: ModoLocal
 }) {
   const pode = usePode()
+  // ADR 0011: só para consulta, a caixa trava pelo estado da comunidade, não por ser de outra pessoa.
+  const soConsulta = useSoParaConsulta()
   const euOnline = useMeuVinculo()
   const eu = local ? local.eu : euOnline
   const gerenciar = pode('checklist', 'gerenciar')
@@ -64,7 +66,11 @@ export function SecaoChecklist({
       })
       const descricao = [
         item.responsavelNome,
-        podeMarcar ? null : 'Só a pessoa responsável ou a organização marca',
+        podeMarcar
+          ? null
+          : soConsulta
+            ? MOTIVO_SO_PARA_CONSULTA
+            : 'Só a pessoa responsável ou a organização marca',
         local?.pendentes.has(item.id)
           ? 'Pendente de envio: feito neste aparelho, vai quando a internet voltar'
           : null,

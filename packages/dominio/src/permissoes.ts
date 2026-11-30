@@ -60,6 +60,12 @@ export const MATRIZ = {
     verificar_comunidade: [criador],
     ler_denuncias_de_comunidade: [criador],
     resolver_denuncia_de_comunidade: [criador],
+    // ADR 0011 (protótipo de cobrança): ver a situação de cada igreja, marcar isenta ou piloto,
+    // trocar plano e ciclo e, só com o gateway simulado fora da produção, simular o pagamento.
+    // Não destroem nada e ficam na auditoria.
+    ler_assinaturas: [criador],
+    alterar_assinatura: [criador],
+    simular_pagamento: [criador],
   },
   comunidade: {
     ler: [papel('membro')],
@@ -151,6 +157,11 @@ export const MATRIZ = {
     gerenciar: [papel('organizador')],
     nomear_lider: [papel('organizador')],
     gerenciar_membros: [papel('organizador'), lider],
+    // D97: link de convite do ministério (WhatsApp). A organização convida para qualquer
+    // ministério ativo; o líder, só para o dele. Prometer a LIDERANÇA no link é `nomear_lider`.
+    // Quem ainda não é da comunidade só entra direto se quem convidou é admin; senão, vira
+    // pedido de entrada (ADR 0004, seção de 30/11/2026).
+    convidar: [papel('organizador'), lider],
     // Sair do ministério por conta própria (inclusive o líder): ninguém precisa pedir a outra
     // pessoa para deixar de participar.
     sair: [proprio('membro')],
@@ -243,6 +254,11 @@ export const MATRIZ = {
   // D94: o resumo do mês para a comissão da igreja (só números, sem nomes).
   resumo: {
     ver: [papel('organizador')],
+  },
+  // ADR 0011: só a administração fica sabendo que a assinatura precisa de atenção (sem preço,
+  // plano nem link no app: regra das lojas). Quem cuida do pagamento recebe o e-mail.
+  assinatura: {
+    ver: [papel('admin')],
   },
   exportacao: {
     sem_contatos: [papel('organizador')],

@@ -15,6 +15,7 @@ import { confirmar } from '@/utilidades/confirmar'
 import { dataDoInstante, type DataLocal } from '@/utilidades/datas'
 
 import { diaDoToast, diaEMesCurto } from '../agenda/semanas'
+import { useSoParaConsulta } from '../comunidade/permissoes'
 import { naComunidade, textoDeConsulta } from '../eventos/consultas'
 import { definirResposta, limparResposta } from './respostasOtimistas'
 
@@ -151,6 +152,9 @@ export const TEXTO_DE_FALHA_AO_RESPONDER = 'Não deu para registrar sua resposta
  */
 export function useResponderComDesfazer(comunidadeId: string) {
   const invalidar = useInvalidarEscalas(comunidadeId)
+  // ADR 0011: só para consulta, a resposta nem começa (os botões já travam com o motivo). Nada de
+  // mostrar "aceitou" para depois voltar atrás com o 409.
+  const soConsulta = useSoParaConsulta()
 
   /**
    * O envio. A resposta já aparece feita e fica assim enquanto o envio tenta (D74): sai ao fim da
@@ -165,6 +169,7 @@ export function useResponderComDesfazer(comunidadeId: string) {
   }
 
   function responder(parte: ParteParaResponder, resposta: Resposta) {
+    if (soConsulta) return
     definirResposta(parte.atribuicaoId, resposta === 'confirmar' ? 'confirmada' : 'recusada')
     mostrarDesfazer({
       texto:
@@ -191,6 +196,7 @@ export function useResponderComDesfazer(comunidadeId: string) {
 export function useAssumirComDesfazer(comunidadeId: string) {
   const invalidar = useInvalidarEscalas(comunidadeId)
   const [assumidos, setAssumidos] = useState<ReadonlySet<string>>(new Set())
+  const soConsulta = useSoParaConsulta()
 
   const tirar = (id: string) =>
     setAssumidos((atual) => {
@@ -206,6 +212,7 @@ export function useAssumirComDesfazer(comunidadeId: string) {
     inicio: string
     fuso: string
   }) {
+    if (soConsulta) return
     setAssumidos((atual) => new Set(atual).add(pedido.id))
     const dia = diaEMesCurto(dataDoInstante(pedido.inicio, pedido.fuso))
     mostrarDesfazer({

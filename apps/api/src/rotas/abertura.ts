@@ -494,6 +494,15 @@ export function registrarRotasDeAbertura(
         ).rows[0]
         if (!linha) throw NAO_ENCONTRADO()
         if (!linha.semente) {
+          // Criar o código é gravação: na comunidade só para consulta (ADR 0011) ou suspensa, o
+          // banco recusa. Em vez de um 404 sem sentido, a frase do que acontece.
+          if (pedido.comunidade!.soLeitura || pedido.comunidade!.estado === 'suspensa') {
+            throw new ErroHttp(
+              'codigo_ainda_nao_criado',
+              409,
+              'O código ainda não foi criado. Ele aparece quando a comunidade voltar a funcionar normalmente.',
+            )
+          }
           // Comunidade sem código (criada pela Plataforma): nasce no primeiro pedido.
           linha = (
             await c.query<{ semente: Buffer; modo: string }>(
@@ -569,9 +578,22 @@ export function registrarRotasDeAbertura(
     )
     return naComunidade(api, pedido, async (c) => {
       const { rows } = await c.query(
-        `select id, nome, mensagem, origem, estado, criado_em as "criadoEm",
-                decidido_em as "decididoEm"
-           from uj.pedidos_da_comunidade($1)`,
+        // D97: o pedido que veio de convite de ministério diz qual e com que função, para quem
+        // decide saber que está aceitando alguém (talvez como líder) naquele ministério, e quem
+        // convidou (nulo quando quem convidou não aparece mais em Pessoas para quem decide).
+        `select p.id, p.nome, p.mensagem, p.origem, p.estado, p.criado_em as "criadoEm",
+                p.decidido_em as "decididoEm",
+                case when x.ministerio_id is null then null
+                     else json_build_object('id', m.id, 'nome', m.nome,
+                                            'funcao', x.funcao_no_ministerio) end as ministerio,
+                case when q.nome is null then null
+                     else json_build_object('nome', q.nome) end as "convidadoPor"
+           from uj.pedidos_da_comunidade($1) p
+           left join uj.pedidos_de_entrada x on x.id = p.id
+           left join uj.ministerios m on m.id = x.ministerio_id
+           left join uj.convites ct on ct.id = x.convite_id
+           left join uj.pessoas_da_comunidade() q on q.conta_id = ct.criado_por
+          order by p.criado_em desc, p.id`,
         [q.estado === 'todos' ? null : q.estado],
       )
       return { pedidos: rows }
@@ -587,17 +609,43 @@ export function registrarRotasDeAbertura(
         const pedidoId = idDoCaminho(pedido, 'pedidoDeEntradaId')
         return naComunidade(api, pedido, async (c) => {
           try {
-            const { rows } = await c.query<{ estado: string; vinculo_id: string | null }>(
-              'select estado, vinculo_id from uj.decidir_pedido($1, $2)',
+            const { rows } = await c.query<{
+              estado: string
+              vinculo_id: string | null
+              ministerio_id: string | null
+              ministerio_nome: string | null
+              funcao_no_ministerio: 'membro' | 'lider' | null
+              nomeado_por: string | null
+            }>(
+              `select estado, vinculo_id, ministerio_id, ministerio_nome, funcao_no_ministerio,
+                      nomeado_por
+                 from uj.decidir_pedido($1, $2)`,
               [pedidoId, decisao === 'aceitar'],
             )
             const r = rows[0]!
-            await auditar(c, pedido, `pedido_entrada.${r.estado}`, {
-              tipo: 'pedido_de_entrada',
-              id: pedidoId,
-            })
+            // D97: o que aconteceu com o ministério do convite. Nulo quando o pedido não trazia
+            // ministério ou ele foi arquivado nesse meio tempo (a pessoa entrou só na igreja). A
+            // liderança prometida só vale se o convite não foi revogado e quem o criou ainda pode
+            // nomear; senão a pessoa entra como membro.
+            const ministerio =
+              r.ministerio_id && r.ministerio_nome && r.funcao_no_ministerio
+                ? { id: r.ministerio_id, nome: r.ministerio_nome, funcao: r.funcao_no_ministerio }
+                : null
+            await auditar(
+              c,
+              pedido,
+              `pedido_entrada.${r.estado}`,
+              { tipo: 'pedido_de_entrada', id: pedidoId },
+              ministerio
+                ? {
+                    ministerioId: ministerio.id,
+                    funcao: ministerio.funcao,
+                    nomeadoPor: r.nomeado_por,
+                  }
+                : {},
+            )
             return decisao === 'aceitar'
-              ? { estado: r.estado, vinculoId: r.vinculo_id }
+              ? { estado: r.estado, vinculoId: r.vinculo_id, ministerio }
               : { estado: r.estado }
           } catch (e) {
             traduzir(e)

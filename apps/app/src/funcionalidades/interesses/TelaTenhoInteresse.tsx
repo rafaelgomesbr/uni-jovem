@@ -16,7 +16,7 @@ import { useSessao } from '@/estado/sessao'
 import { mensagemDoErro } from '@/servicos/erros'
 import { Aviso } from '@/ui/Aviso'
 import { Botao } from '@/ui/Botao'
-import { BotaoDoCabecalho } from '@/ui/BotaoDoCabecalho'
+import { BotaoDoCabecalho, MotivoDoCabecalho } from '@/ui/BotaoDoCabecalho'
 import { CaixaDeMarcar } from '@/ui/CaixaDeMarcar'
 import { Campo } from '@/ui/Campo'
 import { Cartao } from '@/ui/Cartao'
@@ -32,6 +32,7 @@ import { useTema } from '@/ui/tema'
 import { mostrarToast } from '@/ui/Toast'
 import { parametro } from '@/utilidades/parametros'
 
+import { useTravaDeGravacao } from '../comunidade/permissoes'
 import { SemComunidade } from '../navegacao/SemComunidade'
 import {
   useLembrarLideres,
@@ -158,6 +159,8 @@ function Formulario({
   const salvar = useSalvarInteresses(comunidadeId)
   const { conta } = useSessao()
   const trava = useTravaDeEnvio()
+  // ADR 0011: só para consulta, salvar o interesse trava com o motivo (dá para ver, não gravar).
+  const consulta = useTravaDeGravacao()
   const areas = areasEmOrdem([...marcadas])
   const mudou =
     areas.join(',') !== areasEmOrdem(inicial.areas).join(',') ||
@@ -202,12 +205,13 @@ function Formulario({
         <BotaoDoCabecalho
           titulo="Salvar"
           carregando={salvar.isPending}
-          desabilitado={!mudou}
-          motivo="Marque ou desmarque uma área para salvar."
+          desabilitado={consulta.travado || !mudou}
+          motivo={consulta.motivo ?? 'Marque ou desmarque uma área para salvar.'}
           aoPressionar={enviar}
         />
       }
     >
+      {consulta.motivo ? <MotivoDoCabecalho>{consulta.motivo}</MotivoDoCabecalho> : null}
       {/* O "Salvar" fica no topo: o erro aparece logo abaixo dele, e a tela sobe até lá. */}
       <RolarAoTopoQuando pedido={salvar.isError ? salvar.submittedAt : 0} />
       {salvar.error ? (
@@ -304,6 +308,7 @@ export function textoDeQuemVe(temWhatsapp: boolean): string {
 function AvisarDeNovo({ comunidadeId, areas }: { comunidadeId: string; areas: readonly string[] }) {
   const lembrar = useLembrarLideres(comunidadeId)
   const trava = useTravaDeEnvio()
+  const consulta = useTravaDeGravacao()
   const resultado = lembrar.data
   return (
     <View style={{ gap: ESPACO.e8 }}>
@@ -332,6 +337,8 @@ function AvisarDeNovo({ comunidadeId, areas }: { comunidadeId: string; areas: re
             larguraTotal
             carregando={lembrar.isPending}
             tituloCarregando="Avisando..."
+            desabilitado={consulta.travado}
+            {...(consulta.motivo ? { motivo: consulta.motivo } : {})}
             aoPressionar={() => {
               if (!trava.pegar()) return
               lembrar.mutate(areas, { onSettled: trava.soltar })

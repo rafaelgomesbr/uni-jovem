@@ -23,7 +23,7 @@ import { linkDoMapa } from '@/utilidades/mapas'
 
 import { primeiraMaiuscula } from '../agenda/semanas'
 import { useMeuVinculo } from '../comunidade/consultas'
-import { usePode } from '../comunidade/permissoes'
+import { usePodePeloPapel } from '../comunidade/permissoes'
 import { MinhaInscricao } from '../inscricoes/MinhaInscricao'
 import { pessoasDistintas } from './Convocacao'
 import { SecaoAnexos, SecaoChecklist, SecaoNotas } from './SecaoChecklist'
@@ -206,7 +206,8 @@ export function InscricaoDoMembro({
   evento: DetalheDoEvento
   comunidadeId: string
 }) {
-  const pode = usePode()
+  // Só o papel: com a comunidade só para consulta, a inscrição (e o QR) continua à vista (ADR 0011).
+  const pode = usePodePeloPapel()
   if (!pode('inscricao', 'inscrever_se', { proprio: true })) return null
   if (evento.status !== 'publicado') return null
   const vagas = [

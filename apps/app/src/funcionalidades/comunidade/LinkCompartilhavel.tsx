@@ -11,6 +11,15 @@ import { compartilharTexto, copiarTexto } from '@/utilidades/compartilhar'
 import { NOMES_DOS_DIAS } from '@/utilidades/datas'
 import { formatarDataEHora } from '@/utilidades/formatos'
 
+/**
+ * O começo da mensagem do WhatsApp: quem convidou, pelo nome da conta, para a pessoa saber de
+ * quem é o link. Sem nome, a forma que serve a qualquer pessoa (sem errar o gênero).
+ */
+export function comecoDaMensagem(quemConvida: string | null | undefined): string {
+  const nome = quemConvida?.trim()
+  return nome ? `${nome} convidou você` : 'Você foi convidado ou convidada'
+}
+
 interface Props {
   /** Usado quando não há papel ("Convite para Jovens Central"). */
   titulo: string
@@ -22,8 +31,12 @@ interface Props {
   emailDestino?: string | null
   /** Papel que a pessoa recebe ao aceitar: é o título do cartão. */
   papel?: string
+  /** Para onde o convite leva, logo abaixo do papel ("Ministério Música"). */
+  destino?: string
   /** "Mostrar o QR", para quem está ao lado abrir com a câmera. */
   mostrarQr?: boolean
+  /** Quem pode usar o link, quando não é "uma pessoa" (o convite de ministério para um grupo). */
+  quemPodeUsar?: string
 }
 
 /** "sexta-feira, 21/11/2026 às 18:00" (no relógio do aparelho). */
@@ -45,7 +58,9 @@ export function LinkCompartilhavel({
   mensagem,
   emailDestino,
   papel,
+  destino,
   mostrarQr = false,
+  quemPodeUsar,
 }: Props) {
   const [qrVisivel, setQrVisivel] = useState(false)
 
@@ -104,6 +119,11 @@ export function LinkCompartilhavel({
       }
     >
       <View style={{ gap: ESPACO.e8 }}>
+        {destino ? (
+          <Texto variante="corpo" peso="medio">
+            {destino}
+          </Texto>
+        ) : null}
         <Texto
           variante="legenda"
           selectable
@@ -117,7 +137,8 @@ export function LinkCompartilhavel({
         <Texto variante="legenda" cor="textoSuave">
           {emailDestino
             ? `Só quem entrar com ${emailDestino} consegue usar este convite.`
-            : 'Qualquer pessoa com o link entra uma vez. Mande só para quem você quer convidar.'}
+            : (quemPodeUsar ??
+              'Qualquer pessoa com o link entra uma vez. Mande só para quem você quer convidar.')}
         </Texto>
         {qrVisivel ? (
           <View style={{ alignItems: 'center', gap: ESPACO.e8, marginTop: ESPACO.e8 }}>

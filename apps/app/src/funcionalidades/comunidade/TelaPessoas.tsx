@@ -8,7 +8,7 @@ import { CampoDeBusca } from '@/ui/Campo'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { EstadoVazio } from '@/ui/EstadoVazio'
 import { ErroDaTela } from '@/ui/Falha'
-import { Lista } from '@/ui/LinhaDeLista'
+import { LinhaDeLista, Lista } from '@/ui/LinhaDeLista'
 import { Secao } from '@/ui/Secao'
 import { Tela } from '@/ui/Tela'
 
@@ -16,6 +16,7 @@ import { SemComunidade } from '../navegacao/SemComunidade'
 import { useMembros } from './consultas'
 import { linhaDoMembro } from './LinhaDoMembro'
 import { usePode } from './permissoes'
+import { papeisConcedidosPor } from './TelaConvidar'
 import { VazioComSol } from './VazioComSol'
 
 function semAcento(texto: string): string {
@@ -47,7 +48,7 @@ export function TelaPessoas() {
 function Pessoas({ comunidadeId, podeAlterar }: { comunidadeId: string; podeAlterar: boolean }) {
   const membros = useMembros(comunidadeId)
   const pode = usePode()
-  const { conta } = useSessao()
+  const { conta, comunidadeAtiva } = useSessao()
   const [busca, setBusca] = useState('')
   const podeEditar =
     podeAlterar &&
@@ -98,10 +99,34 @@ function Pessoas({ comunidadeId, podeAlterar }: { comunidadeId: string; podeAlte
     })
   }
 
+  // "Convidar coordenador": o convite já com Organizador escolhido (só quem pode conceder).
+  const convidaCoordenador =
+    pode('convite', 'criar') &&
+    podeAlterar &&
+    !!comunidadeAtiva &&
+    papeisConcedidosPor(comunidadeAtiva.papel).includes('organizador')
+  const atalhoDeCoordenador = convidaCoordenador ? (
+    <Cartao lista>
+      <Lista>
+        <LinhaDeLista
+          icone="convidar"
+          titulo="Convidar coordenador"
+          descricao="Alguém para coordenar a igreja com você, como organizador"
+          linhasDaDescricao={2}
+          dica="Abre o convite já como Organizador"
+          aoPressionar={() =>
+            router.push({ pathname: '/convidar', params: { papel: 'organizador' } })
+          }
+        />
+      </Lista>
+    </Cartao>
+  ) : null
+
   if (ativos.length <= 1 && fora.length === 0) {
     const convida = pode('convite', 'criar') && podeAlterar
     return (
       <>
+        {atalhoDeCoordenador}
         <Cartao lista>
           <Lista>{ativos.map(linha)}</Lista>
         </Cartao>
@@ -130,6 +155,7 @@ function Pessoas({ comunidadeId, podeAlterar }: { comunidadeId: string; podeAlte
   const foraVisiveis = fora.filter(casa)
   return (
     <>
+      {atalhoDeCoordenador}
       <CampoDeBusca rotulo="Buscar pelo nome" valor={busca} aoMudar={setBusca} />
       {ativosVisiveis.length + foraVisiveis.length === 0 ? (
         <EstadoVazio

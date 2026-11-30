@@ -21,6 +21,7 @@ import { RolarAoTopoQuando, Tela } from '@/ui/Tela'
 import { Texto } from '@/ui/Texto'
 import { TextoAnunciado } from '@/ui/TextoAnunciado'
 
+import { useTravaDeGravacao } from '../comunidade/permissoes'
 import { SemComunidade } from '../navegacao/SemComunidade'
 import { useEstaOnline } from '../offline/ProvedorOffline'
 import { useCriarPedido } from './consultas'
@@ -100,6 +101,8 @@ function FormularioDoPedido({
   const [erro, setErro] = useState<string | null>(null)
   const [resumoAberto, setResumoAberto] = useState(false)
   const online = useEstaOnline()
+  // ADR 0011: só para consulta vence a falta de internet (com a rede de volta, ainda não publicaria).
+  const travaDoEnvio = useTravaDeGravacao(!online, SEM_INTERNET_PARA_PUBLICAR)
   const contagem = useContagemDeLeitores(comunidadeId)
   const criar = useCriarPedido(comunidadeId)
   const trava = useTravaDeEnvio()
@@ -143,13 +146,13 @@ function FormularioDoPedido({
           titulo="Publicar"
           rotuloAcessivel="Publicar pedido"
           carregando={criar.isPending}
-          desabilitado={!online}
-          {...(online ? {} : { motivo: SEM_INTERNET_PARA_PUBLICAR })}
+          desabilitado={travaDoEnvio.travado}
+          {...(travaDoEnvio.motivo ? { motivo: travaDoEnvio.motivo } : {})}
           aoPressionar={publicar}
         />
       }
     >
-      {online ? null : <MotivoDoCabecalho>{SEM_INTERNET_PARA_PUBLICAR}</MotivoDoCabecalho>}
+      {travaDoEnvio.motivo ? <MotivoDoCabecalho>{travaDoEnvio.motivo}</MotivoDoCabecalho> : null}
       <RolarAoTopoQuando pedido={criar.isError ? criar.submittedAt : 0} />
       {criar.error ? (
         <AvisoDeFalha

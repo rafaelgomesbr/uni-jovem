@@ -21,6 +21,7 @@ import {
 } from '@/utilidades/datas'
 
 import { useMeuVinculo } from '../comunidade/consultas'
+import { MOTIVO_SO_PARA_CONSULTA, useSoParaConsulta } from '../comunidade/permissoes'
 import { useDisponibilidade } from '../escalas/consultas'
 import { useEventosNoPeriodo } from '../eventos/consultas'
 import { agruparPorDia, contarEventos, intervaloDoModo, limitesParaApi } from './calendario'
@@ -63,7 +64,11 @@ export function CalendarioEmFolha({
   const eu = useMeuVinculo()
   const [referencia, setReferencia] = useState<DataLocal>(hoje)
   // O que o pedido de fora quer (o vazio de "Só o que é meu"): vale ao abrir.
-  const [modoDeAjuda, setModoDeAjuda] = useState(modoDeAjudaInicial)
+  const [modoDeAjudaPedido, setModoDeAjuda] = useState(modoDeAjudaInicial)
+  // ADR 0011: só para consulta, marcar dia é gravar. O calendário continua, sem o modo de marcar,
+  // e o interruptor diz o porquê (nada marca na tela para depois voltar atrás).
+  const soConsulta = useSoParaConsulta()
+  const modoDeAjuda = modoDeAjudaPedido && !soConsulta
   const [otimista, setOtimista] = useState<Readonly<Record<string, boolean>>>({})
   const intervalo = intervaloDoModo('mes', referencia)
   const { de, ate } = limitesParaApi(intervalo, fuso)
@@ -113,9 +118,14 @@ export function CalendarioEmFolha({
       <Interruptor
         rotulo="Dias em que posso ajudar"
         descricao={
-          modoDeAjuda ? 'Ligado: toque nos dias em que você pode' : 'Toque nos dias para marcar'
+          soConsulta
+            ? MOTIVO_SO_PARA_CONSULTA
+            : modoDeAjuda
+              ? 'Ligado: toque nos dias em que você pode'
+              : 'Toque nos dias para marcar'
         }
         ligado={modoDeAjuda}
+        desabilitado={soConsulta}
         aoMudar={setModoDeAjuda}
       />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e8 }}>

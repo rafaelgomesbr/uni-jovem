@@ -21,7 +21,7 @@ import { useTema } from '@/ui/tema'
 import { soNaWeb } from '@/ui/web'
 
 import { useMeuVinculo } from '../comunidade/consultas'
-import { usePode } from '../comunidade/permissoes'
+import { usePodePeloPapel, useTravaDeGravacao } from '../comunidade/permissoes'
 import { naComunidade, useInvalidarEventos } from '../eventos/consultas'
 import { useOffline, usePacoteDoEvento } from '../offline/ProvedorOffline'
 import { EXPLICACAO_SEM_INSCRICAO, motivoSemInscricao } from '../eventos/regras'
@@ -53,7 +53,10 @@ interface Props {
  * entra só o conteúdo, para não haver cartão dentro de cartão.
  */
 export function MinhaInscricao({ evento, comunidadeId, secundario = false }: Props) {
-  const pode = usePode()
+  // ADR 0011: com a comunidade só para consulta, a inscrição da pessoa (o QR de entrada) continua
+  // à vista; só inscrever e cancelar travam, com o motivo.
+  const pode = usePodePeloPapel()
+  const consulta = useTravaDeGravacao()
   const { superficie } = useTema()
   const dentroDeCartao = superficie !== 'fundo'
   const consultas = useQueryClient()
@@ -149,6 +152,8 @@ export function MinhaInscricao({ evento, comunidadeId, secundario = false }: Pro
         variante="secundario"
         rotuloAcessivel={`Cancelar inscrição em ${evento.titulo}`}
         carregando={cancelar.isPending}
+        desabilitado={consulta.travado}
+        {...(consulta.motivo ? { motivo: consulta.motivo } : {})}
         aoPressionar={() => void pedirCancelamento(ativa.inscricaoId)}
       />
     )
@@ -192,8 +197,12 @@ export function MinhaInscricao({ evento, comunidadeId, secundario = false }: Pro
       icone="inscricoes"
       variante={secundario ? 'secundario' : 'primario'}
       carregando={inscrever.isPending}
-      desabilitado={motivo !== null}
-      {...(motivo ? { motivo: EXPLICACAO_SEM_INSCRICAO[motivo] } : {})}
+      desabilitado={consulta.travado || motivo !== null}
+      {...(consulta.motivo
+        ? { motivo: consulta.motivo }
+        : motivo
+          ? { motivo: EXPLICACAO_SEM_INSCRICAO[motivo] }
+          : {})}
       dica="Se você já se inscreveu, mostra a sua inscrição sem duplicar."
       aoPressionar={() => {
         pedirFoco()

@@ -316,6 +316,13 @@ describe('exclusão de comunidade ao fim da carência', () => {
       'insert into uj.exclusoes_de_comunidade (comunidade_id, pedida_por) values ($1, $2)',
       [x, admin.id],
     )
+    // ADR 0011: a assinatura nasce por gatilho; a cobrança também sai com a comunidade.
+    await b.su.query(
+      `insert into uj.cobrancas (comunidade_id, plano, valor_centavos, ciclo, vencimento, id_externo,
+                                link)
+       values ($1, 'igreja', 14900, 'mensal', now(), 'sim_retencao', 'http://localhost/pagar/x')`,
+      [x],
+    )
     // Auditoria da comunidade com tudo que identifica: conta, IP e detalhe livre.
     await b.su.query(
       `insert into uj.auditoria (conta_id, comunidade_id, acao, recurso_tipo, recurso_id, detalhes, ip_truncado)

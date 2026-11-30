@@ -1,5 +1,6 @@
 export * from './papeis.ts'
 export * from './permissoes.ts'
+export * from './consulta.ts'
 export * from './programacao.ts'
 export * from './recorrencia.ts'
 export * from './ao-vivo.ts'

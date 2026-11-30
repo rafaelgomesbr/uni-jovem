@@ -29,7 +29,7 @@ import { parametro } from '@/utilidades/parametros'
 
 import { dataCurtaDoEncontro } from '../agenda/semanas'
 import { useFusoDaComunidade, usePessoasAtivas } from '../comunidade/consultas'
-import { useOrganizaAComunidade } from '../comunidade/permissoes'
+import { useOrganizaAComunidade, useSoParaConsulta } from '../comunidade/permissoes'
 import { SeletorDePessoa } from '../comunidade/SeletorDePessoa'
 import { primeiroNome } from '../interesses/acompanhamento'
 import { useQuemQuerAjudar, type PessoaInteressada } from '../interesses/consultas'
@@ -37,6 +37,8 @@ import { SemComunidade } from '../navegacao/SemComunidade'
 import { NOME_DO_STATUS } from '../eventos/nomes'
 import { usePermissoesDaFrequencia } from '../frequencia/permissoes'
 import { chamadasDosMinisterios, useInvalidarMinisterios, useMinisterio } from './consultas'
+import { quemConvidaNoMinisterio } from './convites'
+import { SecaoConvitesDoMinisterio } from './SecaoConvitesDoMinisterio'
 import {
   frasesDoMinisterio,
   fraseDosEncontrosFuturos,
@@ -140,7 +142,14 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
   const [perguntandoArquivar, setPerguntandoArquivar] = useState(false)
   // A pessoa pediu para sair: a página já mostra como fica, até a contagem do Desfazer acabar.
   const [saindo, setSaindo] = useState(false)
-  const { conta } = useSessao()
+  const { conta, comunidadeAtiva } = useSessao()
+  const soConsulta = useSoParaConsulta()
+  // Convidar por link (WhatsApp): a organização e o líder deste ministério.
+  const convida = quemConvidaNoMinisterio({
+    papel: comunidadeAtiva?.papel,
+    ministerio: m,
+    soConsulta,
+  }).pode
   const pessoasDaIgreja = usePessoasAtivas(comunidadeId)
   const meuVinculo = pessoasDaIgreja.pessoas.find((p) => p.contaId === conta?.id)?.vinculoId ?? null
   const vez = useRef(0)
@@ -657,7 +666,28 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
             aoPressionar={() => setAcrescentando(true)}
           />
         ) : null}
+        {convida ? (
+          <Botao
+            titulo="Convidar para o ministério"
+            icone="convidar"
+            variante="secundario"
+            dica="Cria um link para mandar pelo WhatsApp, a uma pessoa ou a um grupo."
+            aoPressionar={() =>
+              router.push({
+                pathname: '/ministerios/[ministerioId]/convidar',
+                params: { ministerioId: m.id },
+              })
+            }
+          />
+        ) : null}
       </Secao>
+
+      {convida ? (
+        <SecaoConvitesDoMinisterio
+          comunidadeId={comunidadeId}
+          ministerio={{ id: m.id, nome: m.nome }}
+        />
+      ) : null}
 
       {guardados.length > 0 ? (
         <Secao

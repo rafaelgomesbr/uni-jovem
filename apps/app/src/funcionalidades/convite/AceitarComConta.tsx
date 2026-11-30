@@ -5,12 +5,19 @@ import { useRef, useState, type ReactNode } from 'react'
 import { CHAVES } from '@/estado/clienteDeConsulta'
 import { useSessao } from '@/estado/sessao'
 import { api } from '@/servicos/api'
+import {
+  ENTENDE_MINISTERIO,
+  ERROS_QUE_ENCERRAM_O_CONVITE,
+  type MinisterioDoConvite,
+  type RespostaDoAceite,
+} from '@/servicos/contratoDosConvites'
 import type { FaixaEtaria } from '@/servicos/contratoDosModulos'
 import { ehErroDaApi, mensagemDoErro } from '@/servicos/erros'
 import { Aviso } from '@/ui/Aviso'
 import { BarraDeAcao } from '@/ui/BarraDeAcao'
 import { Botao } from '@/ui/Botao'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { EstadoVazio } from '@/ui/EstadoVazio'
 import { focar, type NoDeView } from '@/ui/foco'
 import { Tela } from '@/ui/Tela'
@@ -24,6 +31,12 @@ import {
 } from './Consentimentos'
 import { BoasVindas } from '../entrada/TelaBoasVindas'
 import { descartarConviteEmEspera } from './conviteEmEspera'
+import {
+  abrirOMinisterio,
+  atualizarDepoisDoAceite,
+  ficouDentro,
+  PedidoDoMinisterio,
+} from './ResultadoDoMinisterio'
 
 interface Props {
   token: string
@@ -31,6 +44,13 @@ interface Props {
   papel: string
   /** O convite em destaque, no topo. */
   cartaoDoConvite?: ReactNode
+  /** Convite de ministério: depois do aceite, a pessoa vai ao ministério (ou espera o pedido). */
+  ministerio?: MinisterioDoConvite | null
+  /**
+   * A conta já é da igreja do convite de ministério: entra direto no ministério, sem o
+   * consentimento sobre a fé (já dado quando entrou na igreja).
+   */
+  jaDaIgreja?: boolean
 }
 
 /** Erros da API que a tela resolve pedindo o que falta, em vez de só mostrar. */
@@ -48,6 +68,15 @@ const TITULO_DO_FIM: Readonly<Record<string, string>> = {
   conta_inativa: 'Sua conta não está ativa',
 }
 
+/** O fim do convite em título e texto: os do convite de ministério têm texto próprio. */
+function fimDoConvite(erro: unknown): [string, string] | null {
+  if (!ehErroDaApi(erro)) return null
+  const proprio = ERROS_QUE_ENCERRAM_O_CONVITE[erro.codigo]
+  if (proprio) return [proprio[0], proprio[1]]
+  const titulo = TITULO_DO_FIM[erro.codigo]
+  return titulo ? [titulo, mensagemDoErro(erro)] : null
+}
+
 /**
  * Conta existente e conectada: confirma a entrada na comunidade do convite,
  * com o consentimento sobre a fé desta comunidade (TC-03). A idade (TC-01) só
@@ -57,8 +86,15 @@ const TITULO_DO_FIM: Readonly<Record<string, string>> = {
  * que falta junto da caixa e leva o foco até ela. Toda resposta de erro vira
  * aviso em linguagem humana, acima dos botões, nunca um toque sem efeito.
  */
-export function AceitarComConta({ token, comunidade, papel, cartaoDoConvite }: Props) {
-  const { conta } = useSessao()
+export function AceitarComConta({
+  token,
+  comunidade,
+  papel,
+  cartaoDoConvite,
+  ministerio = null,
+  jaDaIgreja = false,
+}: Props) {
+  const { conta, trocarComunidade } = useSessao()
   const consultas = useQueryClient()
   const [fe, setFe] = useState(false)
   const [precisaIdade, setPrecisaIdade] = useState(false)
@@ -73,15 +109,22 @@ export function AceitarComConta({ token, comunidade, papel, cartaoDoConvite }: P
 
   const aceitar = useMutation({
     mutationFn: () =>
-      api.post<{ vinculoId: string }>('/api/auth/convite/aceitar', {
+      api.post<RespostaDoAceite>('/api/auth/convite/aceitar', {
         token,
+        ...ENTENDE_MINISTERIO,
         consentimentoFe: fe,
         ...(precisaIdade && faixa ? { faixaEtaria: faixa } : {}),
         responsavelCiente: pedirResponsavel && responsavel,
       }),
-    onSuccess: async () => {
+    onSuccess: async (resposta) => {
       descartarConviteEmEspera()
-      await consultas.invalidateQueries({ queryKey: CHAVES.eu })
+      await atualizarDepoisDoAceite(consultas, resposta?.comunidadeId)
+      // Convite de ministério: a página do ministério, já na igreja dele. Pedido enviado não troca
+      // de igreja: a pessoa ainda não está nela.
+      if (ministerio && resposta?.ministerioId && ficouDentro(resposta)) {
+        if (resposta.comunidadeId) await trocarComunidade(resposta.comunidadeId)
+        abrirOMinisterio(resposta, ministerio.nome)
+      }
     },
     onError: (erro) => {
       if (ehErroDaApi(erro, PEDE_IDADE)) setPrecisaIdade(true)
@@ -96,6 +139,20 @@ export function AceitarComConta({ token, comunidade, papel, cartaoDoConvite }: P
   })
 
   if (aceitar.isSuccess) {
+    const resposta = aceitar.data
+    if (ministerio && resposta?.resultado === 'pedido_enviado') {
+      return <PedidoDoMinisterio igreja={comunidade} ministerio={ministerio.nome} />
+    }
+    if (ministerio && resposta?.ministerioId && ficouDentro(resposta)) {
+      // A página do ministério já está abrindo.
+      return (
+        <Tela pilha aurora={1}>
+          <Esqueleto rotulo={`Abrindo o ministério ${ministerio.nome}`}>
+            <CartaoDeEsqueleto titulo />
+          </Esqueleto>
+        </Tela>
+      )
+    }
     // Entrou: o degrau antes do Início, com "Ligar os avisos" (UX v3, fluxo j).
     return <BoasVindas comunidade={comunidade} />
   }
@@ -104,14 +161,14 @@ export function AceitarComConta({ token, comunidade, papel, cartaoDoConvite }: P
     return <JaParticipa comunidade={comunidade} />
   }
 
-  const erroFinal = aceitar.error
-  if (erroFinal && ehErroDaApi(erroFinal) && TITULO_DO_FIM[erroFinal.codigo]) {
+  const fim = fimDoConvite(aceitar.error)
+  if (fim) {
     return (
       <Tela pilha aurora={1}>
         <EstadoVazio
           icone="link"
-          titulo={TITULO_DO_FIM[erroFinal.codigo]!}
-          descricao={mensagemDoErro(erroFinal)}
+          titulo={fim[0]}
+          descricao={fim[1]}
           telaInteira
           acao={{ titulo: 'Ir para o Início', aoPressionar: () => sair() }}
         />
@@ -123,7 +180,9 @@ export function AceitarComConta({ token, comunidade, papel, cartaoDoConvite }: P
   const faltaIdade = precisaIdade && faixa === null
   const motivo = faltaIdade
     ? 'Responda quantos anos você tem.'
-    : motivoDoConsentimento(fe, pedirResponsavel, responsavel)
+    : jaDaIgreja
+      ? null
+      : motivoDoConsentimento(fe, pedirResponsavel, responsavel)
   // Cada caixa mostra só o que falta nela (a idade tem o aviso próprio).
   const erroDaFe = tentou && !fe ? motivoDoConsentimento(false, false, false) : null
   const erroDoResponsavel =
@@ -158,7 +217,15 @@ export function AceitarComConta({ token, comunidade, papel, cartaoDoConvite }: P
               <BarraDeAcao
                 aviso={
                   erroParaMostrar ? (
-                    <Aviso tipo="erro" titulo="Não deu para entrar na comunidade" anunciar>
+                    <Aviso
+                      tipo="erro"
+                      titulo={
+                        ministerio
+                          ? 'Não deu para entrar no ministério'
+                          : 'Não deu para entrar na comunidade'
+                      }
+                      anunciar
+                    >
                       {mensagemDoErro(erroParaMostrar)}
                     </Aviso>
                   ) : null
@@ -171,9 +238,13 @@ export function AceitarComConta({ token, comunidade, papel, cartaoDoConvite }: P
                   aoPressionar={() => sair()}
                 />
                 <Botao
-                  titulo="Entrar na comunidade"
+                  titulo={ministerio ? 'Entrar no ministério' : 'Entrar na comunidade'}
                   tamanho="grande"
-                  rotuloAcessivel={`Entrar em ${comunidade} como ${papel}`}
+                  rotuloAcessivel={
+                    ministerio
+                      ? `Entrar no ministério ${ministerio.nome} da ${comunidade}`
+                      : `Entrar em ${comunidade} como ${papel}`
+                  }
                   aoPressionar={entrar}
                   carregando={aceitar.isPending}
                 />
@@ -185,18 +256,26 @@ export function AceitarComConta({ token, comunidade, papel, cartaoDoConvite }: P
       {precisaIdade ? (
         <>
           <Texto variante="corpo">
-            Antes de entrar na comunidade, informe a sua faixa de idade.
+            {jaDaIgreja
+              ? 'Antes de continuar, informe a sua faixa de idade.'
+              : 'Antes de entrar na comunidade, informe a sua faixa de idade.'}
           </Texto>
           <PerguntaDeIdade valor={faixa} aoMudar={setFaixa} />
           {tentou && faltaIdade ? (
             <Aviso tipo="erro" titulo="Falta a sua idade" anunciar>
-              Escolha uma das opções acima para entrar na comunidade.
+              {jaDaIgreja
+                ? 'Escolha uma das opções acima para continuar.'
+                : 'Escolha uma das opções acima para entrar na comunidade.'}
             </Aviso>
           ) : null}
         </>
       ) : null}
       {menor ? (
         <MenorDe16 />
+      ) : jaDaIgreja ? (
+        <Texto variante="corpo">
+          {`Você já é da ${comunidade}. Tocando em Entrar no ministério, você passa a participar dele.`}
+        </Texto>
       ) : (
         <CartaoDeVidro>
           <ConsentimentoDeFe

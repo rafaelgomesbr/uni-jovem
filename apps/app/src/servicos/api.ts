@@ -14,8 +14,10 @@ import { Platform } from 'react-native'
 import { plataformaAtual } from './aparelho'
 import { criarArmazenamentoDoRefresh } from './armazenamentoDoRefresh'
 import type { Plataforma, SessaoAberta } from './contrato'
+import { CODIGO_COMUNIDADE_SO_LEITURA, MENSAGEM_SO_PARA_CONSULTA } from './contratoDaAssinatura'
 import { emDescarga } from './descarga'
 import { ErroDaApi, MENSAGEM_GENERICA, SemConexao } from './erros'
+import { avisarSoParaConsulta, comunidadeDoCaminho } from './sinalDeSoConsulta'
 
 export interface ArmazenamentoDoRefresh {
   ler(): Promise<string | null>
@@ -168,8 +170,10 @@ function erroDoCorpo(status: number, corpo: unknown): ErroDaApi {
       atual?: unknown
     } & Record<string, unknown>
     if (typeof erro === 'string' && typeof mensagem === 'string') {
+      // ADR 0011: a frase de "só consultar" é a do app (nunca fala de dinheiro, regra das lojas).
+      const texto = erro === CODIGO_COMUNIDADE_SO_LEITURA ? MENSAGEM_SO_PARA_CONSULTA : mensagem
       // Conflito (409) traz o estado atual do servidor: a tela mostra em vez de sobrescrever.
-      return new ErroDaApi(status, erro, mensagem, atual, extra)
+      return new ErroDaApi(status, erro, texto, atual, extra)
     }
   }
   return new ErroDaApi(status, 'desconhecido', MENSAGEM_GENERICA)
@@ -329,6 +333,10 @@ export function criarClienteDaApi(opcoes: OpcoesDoCliente): ClienteDaApi {
       if (resposta.ok) return dados as T
 
       const erro = erroDoCorpo(resposta.status, dados)
+      // ADR 0011: a comunidade virou "só consultar". Quem ouve relê o contexto; este pedido não
+      // se repete (sem laço de tentativas).
+      if (erro.codigo === CODIGO_COMUNIDADE_SO_LEITURA)
+        avisarSoParaConsulta(comunidadeDoCaminho(caminho))
       if (autenticado && resposta.status === 401) {
         if (erro.codigo === 'acesso_expirado' && tentativa === 0) {
           // Outro pedido já renovou enquanto este estava no ar: só repete.

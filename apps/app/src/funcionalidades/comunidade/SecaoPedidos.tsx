@@ -2,7 +2,14 @@ import { ESPACO } from '@uj/tokens'
 import { router } from 'expo-router'
 import { View } from 'react-native'
 
-import type { ComunidadeDoVinculo, PedidoDeEntrada } from '@/servicos/contrato'
+import type {
+  ComunidadeDoVinculo,
+  PedidoDeEntrada as PedidoSemMinisterio,
+} from '@/servicos/contrato'
+import type {
+  CamposDoMinisterioNoPedido,
+  RespostaDaAprovacao,
+} from '@/servicos/contratoDosConvites'
 import { Avatar } from '@/ui/Avatar'
 import { Botao, ParDeBotoes } from '@/ui/Botao'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
@@ -16,6 +23,35 @@ import { formatarData } from '@/utilidades/formatos'
 
 import { useDecidirPedido, type usePedidosDeEntrada } from './consultas'
 import { usePode } from './permissoes'
+
+/** O pedido, com o ministério quando veio de um convite de ministério. */
+type PedidoDeEntrada = PedidoSemMinisterio & CamposDoMinisterioNoPedido
+
+/** "Quer entrar no ministério Música (como líder)": o que a aprovação também faz. */
+export function fraseDoMinisterioNoPedido(p: CamposDoMinisterioNoPedido): string | null {
+  if (!p.ministerio) return null
+  return `Quer entrar no ministério ${p.ministerio.nome}${p.ministerio.funcao === 'lider' ? ' (como líder)' : ''}`
+}
+
+/**
+ * O toast da aprovação, pelo que a API diz que aconteceu: o ministério da resposta (a pessoa pode
+ * ter entrado só na igreja, se o ministério foi arquivado no meio do caminho). Sem o campo (API
+ * anterior), vale o ministério do pedido.
+ */
+export function fraseDaAprovacao(
+  nome: string,
+  pedido: CamposDoMinisterioNoPedido,
+  resposta: RespostaDaAprovacao | null | undefined,
+): string {
+  const ministerio =
+    resposta && 'ministerio' in resposta ? (resposta.ministerio ?? null) : pedido.ministerio
+  if (ministerio) {
+    const comoLider = ministerio.funcao === 'lider' ? ' como líder' : ''
+    return `${nome} entrou na igreja e no ministério ${ministerio.nome}${comoLider}.`
+  }
+  // Sem ministério (pedido pelo código, ou o ministério saiu do caminho): só o que aconteceu.
+  return `${nome} entrou na igreja.`
+}
 
 /**
  * Equipe › Pedidos (ADR 0007, admin e organizador): quem pediu para entrar
@@ -94,14 +130,14 @@ export function SecaoPedidos({
   function aceitar(p: PedidoDeEntrada) {
     decidir.mutate(
       { pedidoId: p.id, decisao: 'aceitar' },
-      { onSuccess: () => mostrarToast({ texto: `${p.nome} entrou como membro.` }) },
+      { onSuccess: (resposta) => mostrarToast({ texto: fraseDaAprovacao(p.nome, p, resposta) }) },
     )
   }
 
   return (
     <View style={{ gap: ESPACO.e12 }}>
       {decidir.error ? <AvisoDeFalha erro={decidir.error} titulo="O pedido não mudou" /> : null}
-      {pedidos.data.map((p) => {
+      {(pedidos.data as PedidoDeEntrada[]).map((p) => {
         const ocupado = decidir.isPending && decidir.variables.pedidoId === p.id
         return (
           <CartaoDeVidro
@@ -143,11 +179,23 @@ export function SecaoPedidos({
                       ? 'pelo código'
                       : p.origem === 'busca'
                         ? 'pela busca'
-                        : null,
+                        : p.origem === 'convite'
+                          ? 'por convite'
+                          : null,
                   ]
                     .filter(Boolean)
                     .join(' · ')}
                 </Texto>
+                {fraseDoMinisterioNoPedido(p) ? (
+                  <Texto variante="corpo" peso="medio">
+                    {fraseDoMinisterioNoPedido(p)}
+                  </Texto>
+                ) : null}
+                {p.convidadoPor?.nome ? (
+                  <Texto variante="meta" cor="textoSuave">
+                    {`Convidado por ${p.convidadoPor.nome}`}
+                  </Texto>
+                ) : null}
                 {p.mensagem ? (
                   <Texto variante="corpo" accessibilityLabel={`Recado: ${p.mensagem}`}>
                     {`“${p.mensagem}”`}

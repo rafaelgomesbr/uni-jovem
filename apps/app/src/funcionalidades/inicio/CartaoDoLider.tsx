@@ -14,6 +14,7 @@ import { mostrarDesfazer, useDesfazerPendente } from '@/ui/ToastComDesfazer'
 import { mostrarToast } from '@/ui/Toast'
 import { formatarHora } from '@/utilidades/datas'
 
+import { useTravaDeGravacao } from '../comunidade/permissoes'
 import { naComunidade, useInvalidarEventos } from '../eventos/consultas'
 import { falaDoMinisterio } from '../ministerios/EtiquetaDoMinisterio'
 import type { TipoDeEncanto } from './encantos'
@@ -216,8 +217,14 @@ export function CartaoDoLider({
         : secundariaCalculada,
   })
 
-  const semInternetParaAvisar =
-    semInternet && ['lembrar', 'publicar', 'marcarProximo', 'convocarFuncao'].includes(primaria)
+  // Lembrar, publicar, convocar e marcar o próximo gravam: sem internet ou com a comunidade só para
+  // consulta (ADR 0011) travam, com o motivo escrito embaixo e dito ao leitor de tela.
+  const trava = useTravaDeGravacao(semInternet, MOTIVO_SEM_INTERNET_PARA_AVISAR)
+  const dicaDaTrava = trava.motivo ? { dica: trava.motivo } : {}
+  const motivoDaTrava =
+    trava.motivo && ['lembrar', 'publicar', 'marcarProximo', 'convocarFuncao'].includes(primaria)
+      ? trava.motivo
+      : null
 
   /** `modo`: o botão em destaque ou o secundário (um botão de verdade, abaixo dele: D79). */
   function botao(acao: AcaoDoMomento, modo: 'primario' | 'secundario') {
@@ -255,7 +262,8 @@ export function CartaoDoLider({
             key={acao}
             titulo={`Lembrar ${pessoas(lider?.lembraveis ?? 0)}`}
             variante={variante}
-            desabilitado={semInternet}
+            desabilitado={trava.travado}
+            {...dicaDaTrava}
             rotuloAcessivel={`Lembrar ${listarNomes(
               faltam.map((f) => f.nome),
               totalQueFalta,
@@ -296,7 +304,8 @@ export function CartaoDoLider({
             key={acao}
             titulo={n > 0 ? `Publicar e avisar ${pessoas(n)}` : 'Publicar'}
             variante={variante}
-            desabilitado={semInternet}
+            desabilitado={trava.travado}
+            {...dicaDaTrava}
             rotuloAcessivel={`Publicar o encontro ${evento?.titulo ?? ''}${
               n > 0 ? ` e avisar ${pessoas(n)}` : ''
             }`}
@@ -312,7 +321,8 @@ export function CartaoDoLider({
             titulo={`Convocar ${funcao}`}
             variante={variante}
             icone="pessoas"
-            desabilitado={semInternet}
+            desabilitado={trava.travado}
+            {...dicaDaTrava}
             aoPressionar={() => destinos.convocarFuncao(lider?.faltaFuncao[0] ?? '')}
           />
         )
@@ -333,7 +343,8 @@ export function CartaoDoLider({
             key={acao}
             titulo="Marcar o próximo encontro"
             variante={variante}
-            desabilitado={semInternet}
+            desabilitado={trava.travado}
+            {...dicaDaTrava}
             aoPressionar={destinos.marcarProximo}
           />
         )
@@ -473,7 +484,7 @@ export function CartaoDoLider({
       acoes={
         <View style={{ gap: ESPACO.e8 }}>
           <ParDeBotoes empilhar>{botoes}</ParDeBotoes>
-          {semInternetParaAvisar ? <LinhaDoMotivo texto={MOTIVO_SEM_INTERNET_PARA_AVISAR} /> : null}
+          {motivoDaTrava ? <LinhaDoMotivo texto={motivoDaTrava} /> : null}
         </View>
       }
     >

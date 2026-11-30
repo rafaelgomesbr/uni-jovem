@@ -277,6 +277,7 @@ export function DeslizarParaResponder({
                       variante="secundario"
                       tamanho="medio"
                       desabilitado={desabilitado || respondida}
+                      {...(desabilitado && motivo ? { dica: motivo } : {})}
                       aoPressionar={recusar}
                     />
                     <Botao
@@ -284,6 +285,7 @@ export function DeslizarParaResponder({
                       variante="primario"
                       tamanho="medio"
                       desabilitado={desabilitado || respondida}
+                      {...(desabilitado && motivo ? { dica: motivo } : {})}
                       aoPressionar={aceitar}
                     />
                   </ParDeBotoes>

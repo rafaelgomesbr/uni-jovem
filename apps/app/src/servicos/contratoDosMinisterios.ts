@@ -7,6 +7,7 @@ import type { FuncaoNoMinisterio, Papel } from '@uj/dominio'
 import type { DadosDoAvatar } from '@/ui/Avatar'
 
 import type { GuardadosDoMinisterio, MarcaDeGuardada } from './contratoDasPontas'
+import type { CamposDeConviteNoMinisterio } from './contratoDosConvites'
 
 /**
  * Um ministério em que a pessoa está (`GET /eu`, `GET /c/:id`, `GET /membros`). Com `guardada`
@@ -64,8 +65,11 @@ export interface EncontroDoMinisterio {
   status: 'rascunho' | 'publicado' | 'adiado' | 'cancelado' | 'encerrado'
 }
 
-/** `GET /c/:id/ministerios/:ministerioId`. `guardados` (C3) só chega para a organização. */
-export interface DetalheDoMinisterio extends GuardadosDoMinisterio {
+/**
+ * `GET /c/:id/ministerios/:ministerioId`. `guardados` (C3) só chega para a organização;
+ * `possoConvidar` (convites de ministério), quando a API mandar.
+ */
+export interface DetalheDoMinisterio extends GuardadosDoMinisterio, CamposDeConviteNoMinisterio {
   id: string
   nome: string
   descricao: string | null

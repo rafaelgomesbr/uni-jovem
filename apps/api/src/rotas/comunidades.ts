@@ -62,12 +62,17 @@ export async function criarConvite(
     email: string | null
     validadeDias: number
     criadoPor: string
+    /** D97: convite de ministério (o papel na comunidade é sempre membro). */
+    ministerio?: { id: string; funcao: 'membro' | 'lider' }
+    usosMaximos?: number
   },
-): Promise<{ id: string; token: string; expiraEm: Date }> {
+): Promise<{ id: string; token: string; expiraEm: Date; usosMaximos: number }> {
   const token = gerarToken()
-  const { rows } = await c.query<{ id: string; expira_em: Date }>(
-    `insert into uj.convites (comunidade_id, papel, email_destino, token_hmac, expira_em, criado_por)
-     values ($1, $2, $3, $4, now() + make_interval(days => $5), $6) returning id, expira_em`,
+  const { rows } = await c.query<{ id: string; expira_em: Date; usos_maximos: number }>(
+    `insert into uj.convites (comunidade_id, papel, email_destino, token_hmac, expira_em, criado_por,
+                              ministerio_id, funcao_no_ministerio, usos_maximos)
+     values ($1, $2, $3, $4, now() + make_interval(days => $5), $6, $7, $8, $9)
+     returning id, expira_em, usos_maximos`,
     [
       dados.comunidadeId,
       dados.papel,
@@ -75,9 +80,17 @@ export async function criarConvite(
       hmacDeToken(token, config.CONVITE_SEGREDO),
       dados.validadeDias,
       dados.criadoPor,
+      dados.ministerio?.id ?? null,
+      dados.ministerio?.funcao ?? null,
+      dados.usosMaximos ?? 1,
     ],
   )
-  return { id: rows[0]!.id, token, expiraEm: rows[0]!.expira_em }
+  return {
+    id: rows[0]!.id,
+    token,
+    expiraEm: rows[0]!.expira_em,
+    usosMaximos: rows[0]!.usos_maximos,
+  }
 }
 
 /** `{ icone, cor }` ou `null` (sem avatar escolhido: o app mostra as iniciais). */
@@ -393,6 +406,16 @@ export function registrarRotasDeComunidade(app: FastifyInstance, d: Dependencias
         meuPapel: pedido.comunidade!.papel,
         meusMinisterios,
         ministeriosQueLidero: pedido.comunidade!.ministeriosQueLidera,
+        // ADR 0011: nada de dinheiro no app (sem preço, plano nem link). `soLeitura` só com o
+        // interruptor da cobrança ligado; o aviso de atenção só para a administração.
+        soLeitura: pedido.comunidade!.soLeitura,
+        assinaturaPrecisaDeAtencao: podeEmTodos(pedido, 'assinatura', 'ver')
+          ? (
+              await c.query<{ atencao: boolean }>(
+                'select uj.assinatura_precisa_de_atencao_no_contexto() as atencao',
+              )
+            ).rows[0]?.atencao === true
+          : false,
       }
     })
   })
@@ -720,7 +743,10 @@ export function registrarRotasDeComunidade(app: FastifyInstance, d: Dependencias
                      when usos >= usos_maximos then 'usado'
                      when expira_em <= now() then 'expirado'
                      else 'valido' end as situacao
-           from uj.convites where comunidade_id = $1 order by criado_em desc limit 200`,
+           from uj.convites
+          -- Os de ministério (D97) ficam na tela do ministério.
+          where comunidade_id = $1 and ministerio_id is null
+          order by criado_em desc limit 200`,
         [pedido.comunidade!.id],
       )
       return { convites: rows }

@@ -1,0 +1,201 @@
+/**
+ * Convites de ministério e o aceite que leva ao ministério: o PONTO ÚNICO do contrato com a API
+ * neste app. Se a API mudar um nome de campo, de rota ou de resultado, muda aqui e só aqui. Os
+ * campos novos são opcionais: com a API anterior, o app continua como antes (convite só da
+ * comunidade, aceite sem resultado).
+ */
+import { NOME_DO_APP, type FuncaoNoMinisterio } from '@uj/dominio'
+
+import type { ConsultaDeConvite, SituacaoDoConvite } from './contrato'
+
+/**
+ * Vai no corpo da prévia, do aceite e dos cadastros por convite: diz à API que este app sabe levar
+ * a pessoa ao ministério. Sem ele (app antigo), a API recusa o convite de ministério com 409
+ * `atualize_o_app` em vez de deixar a pessoa entrar só na igreja sem saber.
+ */
+export const ENTENDE_MINISTERIO = { entendeMinisterio: true } as const
+
+/** Quantas pessoas cada escolha de "Para quantas pessoas" deixa entrar pelo mesmo link. */
+export const USOS_DE_UMA_PESSOA = 1
+export const USOS_DE_VARIAS_PESSOAS = 30
+/** O máximo que a API aceita: a escolha "Várias pessoas" fica abaixo disso. */
+export const USOS_MAXIMOS_DA_API = 50
+export const VALIDADE_MAXIMA_DIAS = 7
+/**
+ * Validade que a tela sugere por função: o convite de líder dá poder, então vence logo (2 dias, o
+ * mesmo padrão da API); o de membro, a semana toda.
+ */
+export const VALIDADE_PADRAO_DIAS: Readonly<Record<FuncaoNoMinisterio, number>> = {
+  membro: 7,
+  lider: 2,
+}
+
+const doMinisterio = (comunidadeId: string, ministerioId: string) =>
+  `/api/v1/c/${comunidadeId}/ministerios/${ministerioId}/convites`
+
+/** As rotas da API dos convites de ministério. */
+export const ROTAS_DOS_CONVITES_DO_MINISTERIO = {
+  /** `POST` cria, `GET` lista os abertos. */
+  lista: doMinisterio,
+  /** `DELETE` cancela (revoga). */
+  um: (comunidadeId: string, ministerioId: string, conviteId: string) =>
+    `${doMinisterio(comunidadeId, ministerioId)}/${conviteId}`,
+}
+
+/**
+ * Corpo de `POST .../ministerios/:ministerioId/convites`. A API tem padrões (membro, 7 dias, 1
+ * uso; líder, 2 dias), mas o app manda sempre os três: o que está na tela é o que vale. O convite
+ * de líder vale para uma pessoa (a API recusa líder com mais de 1 uso). Erros: 403 (sem
+ * permissão, líder de outro ministério, líder pedindo convite de líder), 404 e 409
+ * `ministerio_arquivado`.
+ */
+export interface PedidoDeConviteDoMinisterio {
+  funcao: FuncaoNoMinisterio
+  /** 1 a 7. */
+  validadeDias: number
+  /** 1 a 50. */
+  usosMaximos: number
+}
+
+/** Resposta do `POST`: o link só aparece aqui, uma vez (a API guarda só o HMAC do token). */
+export interface ConviteDoMinisterioCriado {
+  id: string
+  link: string
+  expiraEm: string
+  usosMaximos: number
+}
+
+/** Um convite aberto do ministério, já no formato que a tela usa. */
+export interface ConviteAbertoDoMinisterio {
+  id: string
+  funcao: FuncaoNoMinisterio
+  expiraEm: string
+  usos: number
+  usosMaximos: number
+  /** A API não manda o nome de quem criou, só se foi a própria pessoa. */
+  criadoPorMim: boolean
+}
+
+/** Cada item de `GET .../convites` (só os abertos; a organização vê todos, o líder só os dele). */
+interface ConviteAbertoNaApi {
+  id: string
+  funcao: FuncaoNoMinisterio
+  criadoEm?: string
+  expiraEm: string
+  usos?: number
+  usosMaximos?: number
+  criadoPorMim?: boolean
+}
+
+/** `GET .../convites` responde `{ convites }` (a lista pura também serve): a tela recebe a lista. */
+export function lerConvitesAbertos(
+  resposta: ConviteAbertoNaApi[] | { convites?: ConviteAbertoNaApi[] } | null | undefined,
+): ConviteAbertoDoMinisterio[] {
+  const lista = Array.isArray(resposta) ? resposta : (resposta?.convites ?? [])
+  return lista.map((c) => ({
+    id: c.id,
+    funcao: c.funcao,
+    expiraEm: c.expiraEm,
+    usos: c.usos ?? 0,
+    usosMaximos: c.usosMaximos ?? 1,
+    criadoPorMim: c.criadoPorMim === true,
+  }))
+}
+
+/**
+ * Situações da prévia do convite: as mesmas do convite da comunidade. O ministério arquivado
+ * aparece como `indisponivel`; o link de várias pessoas que já recebeu todas, como `usado`.
+ */
+export type SituacaoDaPrevia = SituacaoDoConvite
+
+/** O ministério do convite, na prévia; `null` (ou ausente) é o convite só da comunidade. */
+export interface MinisterioDoConvite {
+  nome: string
+  funcao: FuncaoNoMinisterio
+}
+
+/**
+ * `POST /api/auth/convite/consultar`, com o ministério quando o convite é de um. Quando o convite
+ * não vale, a API pode mandar os nomes da igreja e do ministério nulos (não revela o que o link
+ * não abre): a tela não depende deles fora do convite válido.
+ */
+export interface PreviaDoConvite extends Omit<ConsultaDeConvite, 'comunidade'> {
+  comunidade?: { nome: string | null; cor: string } | null
+  ministerio?: { nome: string | null; funcao: FuncaoNoMinisterio } | null
+}
+
+/**
+ * `GET /api/v1/c/:id/pedidos`: o pedido que veio de um convite de ministério diz qual (e se é como
+ * líder); a organização aprova e a pessoa já entra nele. `origem` pode ser `'convite'`.
+ */
+export interface CamposDoMinisterioNoPedido {
+  ministerio?: { id: string; nome: string; funcao: FuncaoNoMinisterio } | null
+  /** Quem criou o convite que virou este pedido; ausente (API anterior) ou `null` sem convite. */
+  convidadoPor?: { nome: string } | null
+}
+
+/**
+ * `POST .../pedidos/:id/aceitar`: `ministerio` diz em qual a pessoa entrou de fato (e com que
+ * função); `null` quando entrou só na igreja. Ausente (API anterior), a tela usa o do pedido.
+ */
+export interface RespostaDaAprovacao {
+  ministerio?: { id: string; nome: string; funcao: FuncaoNoMinisterio } | null
+}
+
+export type ResultadoDoAceite = 'entrou' | 'pedido_enviado' | 'ja_participava'
+
+/**
+ * O que o aceite (`/api/auth/convite/aceitar`) responde. Sem `resultado` (API anterior), vale o
+ * caminho de sempre (boas-vindas). `vinculoId` é `null` no pedido enviado.
+ */
+export interface RespostaDoAceite {
+  resultado?: ResultadoDoAceite
+  comunidadeId?: string | null
+  ministerioId?: string | null
+  vinculoId?: string | null
+}
+
+/** A conta nova por convite (`/convite/criar`, e `/convite/concluir`): a sessão traz `convite`. */
+export interface SessaoComConvite {
+  convite?: RespostaDoAceite | null
+}
+
+/**
+ * Erros do aceite que encerram o convite para esta conta: título e texto humanos, sem depender da
+ * mensagem da API. Os outros erros seguem com a mensagem da API acima dos botões.
+ */
+export const ERROS_QUE_ENCERRAM_O_CONVITE: Readonly<Record<string, readonly [string, string]>> = {
+  ministerio_arquivado: [
+    'Este ministério não recebe pessoas agora',
+    'O ministério deste convite foi arquivado. Fale com quem mandou o link.',
+  ],
+  vinculo_desativado: [
+    'Sua participação nesta igreja está pausada',
+    'A liderança desativou sua participação nesta igreja. Fale com ela para voltar; depois, o convite pode ser usado.',
+  ],
+  limite_de_pedidos: [
+    'Você já tem muitos pedidos esperando',
+    'Espere a liderança responder aos pedidos que você já mandou antes de mandar outro.',
+  ],
+  pedido_recusado_recentemente: [
+    'Seu pedido foi recusado há pouco',
+    'A liderança desta igreja recusou um pedido seu há pouco tempo. Fale com quem mandou o link antes de tentar de novo.',
+  ],
+  // 409 do app que não manda `entendeMinisterio`: este app manda sempre, mas a saída fica pronta.
+  atualize_o_app: [
+    `Atualize o ${NOME_DO_APP}`,
+    `Para entrar no ministério, atualize o ${NOME_DO_APP} na loja de aplicativos do seu celular. Depois, toque no link do convite de novo.`,
+  ],
+  proprio_convite_de_lider: [
+    'Este convite é para outra pessoa',
+    'Quem cria um convite de líder não pode usá-lo em si mesmo. Mande o link para quem vai liderar o ministério.',
+  ],
+}
+
+/**
+ * Campo opcional do detalhe do ministério: quando a API mandar, ela decide quem vê "Convidar para
+ * o ministério"; sem ele, o app deduz pelo papel e pela liderança (ver `convites.ts`).
+ */
+export interface CamposDeConviteNoMinisterio {
+  possoConvidar?: boolean
+}

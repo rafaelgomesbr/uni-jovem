@@ -25,6 +25,7 @@ import { Tela } from '@/ui/Tela'
 import { Texto } from '@/ui/Texto'
 import { mostrarToast } from '@/ui/Toast'
 
+import { useTravaDeGravacao } from '../comunidade/permissoes'
 import { SemComunidade } from '../navegacao/SemComunidade'
 import {
   autorDoPedido,
@@ -106,6 +107,8 @@ interface PropsDoPedido {
 function DetalheDoPedido({ comunidadeId, pedidoId }: PropsDoPedido) {
   const pedido = usePedidoDeOracao(comunidadeId, pedidoId)
   const orar = useEstouOrando(comunidadeId)
+  // ADR 0011: só para consulta, "Estou orando" trava com o motivo escrito sob a barra.
+  const consulta = useTravaDeGravacao()
   const [folhaAberta, setFolhaAberta] = useState(false)
   const p = pedido.data
   const autor = p ? autorDoPedido(p).toLowerCase() : ''
@@ -127,6 +130,8 @@ function DetalheDoPedido({ comunidadeId, pedidoId }: PropsDoPedido) {
                   marcado={p.orando.euEstouOrando}
                   rotuloAcessivel={`Estou orando pelo ${autor}`}
                   carregando={orar.isPending}
+                  desabilitado={consulta.travado}
+                  {...(consulta.motivo ? { motivo: consulta.motivo } : {})}
                   aoPressionar={() => orar.mutate({ id: p.id, orando: !p.orando.euEstouOrando })}
                 />
                 {p.minha || podeDenunciar(p) ? (
@@ -301,6 +306,8 @@ function MudarAnonimato({
 function EditarTexto({ comunidadeId, pedido }: { comunidadeId: string; pedido: PedidoDeOracao }) {
   const [texto, setTexto] = useState(pedido.texto ?? '')
   const editar = useEditarPedido(comunidadeId)
+  // ADR 0011: editar o texto grava; excluir e mudar quem vê continuam (direitos da pessoa).
+  const consulta = useTravaDeGravacao()
   const mudou = texto.trim() !== (pedido.texto ?? '').trim()
   // Texto mudado e não salvo: sair pergunta antes (A5). Nada vai para o aparelho.
   useConfirmarDescarte(mudou)
@@ -313,8 +320,11 @@ function EditarTexto({ comunidadeId, pedido }: { comunidadeId: string; pedido: P
         <Botao
           titulo="Salvar texto"
           variante="secundario"
-          desabilitado={!mudou || !texto.trim()}
-          motivo={texto.trim() ? 'Altere o texto para salvar.' : 'O pedido não pode ficar vazio.'}
+          desabilitado={consulta.travado || !mudou || !texto.trim()}
+          motivo={
+            consulta.motivo ??
+            (texto.trim() ? 'Altere o texto para salvar.' : 'O pedido não pode ficar vazio.')
+          }
           carregando={editar.isPending}
           aoPressionar={() =>
             editar.mutate(

@@ -275,6 +275,7 @@ describe('conta existente aceitando convite', () => {
     expect(tentativas).toBe(2)
     expect(pedidosPara(servidor, 'POST', '/api/auth/convite/aceitar')[1]!.corpo).toEqual({
       token: TOKEN,
+      entendeMinisterio: true,
       consentimentoFe: true,
       faixaEtaria: '18_mais',
       responsavelCiente: false,

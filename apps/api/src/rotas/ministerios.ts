@@ -7,11 +7,19 @@ import {
   LIMITE_DA_DESCRICAO_DO_MINISTERIO,
   LIMITE_DO_NOME_DO_MINISTERIO,
   normalizarNomeDoMinisterio,
+  permite,
   type FuncaoNoMinisterio,
 } from '@uj/dominio'
+import type { Config } from '../config.ts'
 import { ErroHttp, NAO_ENCONTRADO, SEM_PERMISSAO, traduzirErroDoBanco, validar } from '../http.ts'
-import { avatarDaLinha } from './comunidades.ts'
 import {
+  avatarDaLinha,
+  criarConvite,
+  linkDoConvite,
+  VALIDADE_MAXIMA_CONVITE_DIAS,
+} from './comunidades.ts'
+import {
+  atorDoPedido,
   auditar,
   exigir,
   exigirEmAlgumMinisterio,
@@ -74,7 +82,26 @@ const pessoa = (p: Pessoa) => ({
   fotoVersao: p.foto_versao,
 })
 
-export function registrarRotasDeMinisterios(app: FastifyInstance, api: pg.Pool): void {
+/** Teto de usos de um link de convite (o mesmo CHECK de `uj.convites`). */
+const USOS_MAXIMOS_DO_CONVITE = 50
+/**
+ * Validade padrão do link (dias). O de líder é mais curto: liderança é para uma pessoa só, e o
+ * link que vaza vale menos tempo. O corpo ainda pode pedir de 1 a 7.
+ */
+const VALIDADE_PADRAO_DO_CONVITE = { membro: 7, lider: 2 } as const
+
+const MINISTERIO_ARQUIVADO = () =>
+  new ErroHttp(
+    'ministerio_arquivado',
+    409,
+    'Este ministério está arquivado. Reative-o antes de convidar pessoas.',
+  )
+
+export function registrarRotasDeMinisterios(
+  app: FastifyInstance,
+  api: pg.Pool,
+  config: Config,
+): void {
   const naCom = { preHandler: app.comComunidade }
   const base = '/api/v1/c/:comunidadeId/ministerios'
   const doMinisterio = `${base}/:ministerioId`
@@ -270,6 +297,13 @@ export function registrarRotasDeMinisterios(app: FastifyInstance, api: pg.Pool):
           (podeEmTodos(pedido, 'ministerio', 'gerenciar_membros') || lidero),
         possoCriarEncontro:
           m.arquivado_em === null && (podeEmTodos(pedido, 'evento', 'criar') || lidero),
+        // D97: o botão "Convidar para o ministério". A organização convida para qualquer um; o
+        // líder, só para o dele. Arquivado, igreja só para consulta ou suspensa: não.
+        possoConvidar:
+          m.arquivado_em === null &&
+          !pedido.comunidade!.soLeitura &&
+          pedido.comunidade!.estado === 'ativa' &&
+          permite(atorDoPedido(pedido), 'ministerio', 'convidar', { proprio: false, ministerioId }),
       }
     })
   })
@@ -496,6 +530,124 @@ export function registrarRotasDeMinisterios(app: FastifyInstance, api: pg.Pool):
         { vinculoId },
       )
       return { vinculoId, funcao: 'membro' as const }
+    })
+  })
+
+  // ---------------------------------------------------------------- convites (D97)
+
+  /**
+   * Link de convite do ministério, para mandar pelo WhatsApp. A organização convida para
+   * qualquer ministério ativo, como membro ou como líder; o líder, só para o dele e só como
+   * membro. O token aparece só nesta resposta (o banco guarda o HMAC). Quem ainda não é da
+   * comunidade entra direto só se quem convidou é admin; senão, o aceite vira pedido de entrada
+   * (ADR 0004, seção de 30/11/2026). A RLS de 0041 confere o mesmo.
+   */
+  app.post(`${doMinisterio}/convites`, naCom, async (pedido) => {
+    exigirEmAlgumMinisterio(pedido, 'ministerio', 'convidar')
+    const ministerioId = idDoCaminho(pedido, 'ministerioId')
+    const corpo = validar(
+      z
+        .object({
+          funcao: z.enum(['membro', 'lider']).default('membro'),
+          validadeDias: z.number().int().min(1).max(VALIDADE_MAXIMA_CONVITE_DIAS).optional(),
+          usosMaximos: z.number().int().min(1).max(USOS_MAXIMOS_DO_CONVITE).default(1),
+        })
+        .strict()
+        // Liderança é para uma pessoa: o banco tem o mesmo CHECK (0041).
+        .refine((o) => o.funcao !== 'lider' || o.usosMaximos === 1, {
+          message: 'O convite para líder vale para uma pessoa só.',
+          path: ['usosMaximos'],
+        }),
+      pedido.body ?? {},
+    )
+    const validadeDias = corpo.validadeDias ?? VALIDADE_PADRAO_DO_CONVITE[corpo.funcao]
+    const convite = await tx(pedido, async (c) => {
+      const m = await exigirMinisterio(c, pedido, ministerioId)
+      exigirNoMinisterio(pedido, 'ministerio', 'convidar', ministerioId)
+      // Prometer a liderança no link é nomear líder: só a organização (o líder convida membros).
+      if (corpo.funcao === 'lider') exigir(pedido, 'ministerio', 'nomear_lider')
+      if (m.arquivado_em !== null) throw MINISTERIO_ARQUIVADO()
+      const novo = await criarConvite(c, config, {
+        comunidadeId: pedido.comunidade!.id,
+        papel: 'membro',
+        email: null,
+        validadeDias,
+        criadoPor: pedido.sessao!.contaId,
+        ministerio: { id: ministerioId, funcao: corpo.funcao },
+        usosMaximos: corpo.usosMaximos,
+      })
+      await auditar(
+        c,
+        pedido,
+        'convite.criado',
+        { tipo: 'convite', id: novo.id },
+        { ministerioId, funcao: corpo.funcao, usosMaximos: novo.usosMaximos },
+      )
+      return novo
+    })
+    return {
+      id: convite.id,
+      link: linkDoConvite(config, convite.token),
+      expiraEm: convite.expiraEm,
+      usosMaximos: convite.usosMaximos,
+    }
+  })
+
+  /**
+   * Os convites ABERTOS do ministério (no prazo, com uso, não revogados). A organização vê todos;
+   * o líder, só os que ele mesmo criou (a RLS segura o mesmo).
+   */
+  app.get(`${doMinisterio}/convites`, naCom, async (pedido) => {
+    exigirEmAlgumMinisterio(pedido, 'ministerio', 'convidar')
+    const ministerioId = idDoCaminho(pedido, 'ministerioId')
+    return tx(pedido, async (c) => {
+      await exigirMinisterio(c, pedido, ministerioId)
+      exigirNoMinisterio(pedido, 'ministerio', 'convidar', ministerioId)
+      const todos = podeEmTodos(pedido, 'ministerio', 'convidar')
+      const { rows } = await c.query(
+        `select id, funcao_no_ministerio as funcao, criado_em as "criadoEm",
+                expira_em as "expiraEm", usos, usos_maximos as "usosMaximos",
+                criado_por = $4 as "criadoPorMim"
+           from uj.convites
+          where comunidade_id = $1 and ministerio_id = $2
+            and revogado_em is null and expira_em > now() and usos < usos_maximos
+            and ($3 or criado_por = $4)
+          order by criado_em desc limit 100`,
+        [pedido.comunidade!.id, ministerioId, todos, pedido.sessao!.contaId],
+      )
+      return { convites: rows }
+    })
+  })
+
+  /** Revogar: a organização, qualquer convite do ministério; o líder, só os que ele criou. */
+  app.delete(`${doMinisterio}/convites/:conviteId`, naCom, async (pedido) => {
+    exigirEmAlgumMinisterio(pedido, 'ministerio', 'convidar')
+    const ministerioId = idDoCaminho(pedido, 'ministerioId')
+    const conviteId = idDoCaminho(pedido, 'conviteId')
+    return tx(pedido, async (c) => {
+      await exigirMinisterio(c, pedido, ministerioId)
+      exigirNoMinisterio(pedido, 'ministerio', 'convidar', ministerioId)
+      const { rowCount } = await c.query(
+        `update uj.convites set revogado_em = now()
+          where id = $1 and comunidade_id = $2 and ministerio_id = $3 and revogado_em is null
+            and ($4 or criado_por = $5)`,
+        [
+          conviteId,
+          pedido.comunidade!.id,
+          ministerioId,
+          podeEmTodos(pedido, 'ministerio', 'convidar'),
+          pedido.sessao!.contaId,
+        ],
+      )
+      if (!rowCount) throw NAO_ENCONTRADO()
+      await auditar(
+        c,
+        pedido,
+        'convite.revogado',
+        { tipo: 'convite', id: conviteId },
+        { ministerioId },
+      )
+      return { ok: true }
     })
   })
 }

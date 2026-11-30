@@ -45,6 +45,7 @@ import { CartaoDaMissao, useMissaoPendente } from '../onboarding/CartaoDaMissao'
 import { AvisoDosTermos } from '../privacidade/AvisoDosTermos'
 import { ConviteDoInteresse } from '../interesses/ConviteDoInteresse'
 import { CartaoDoVersiculo } from '../versiculo/CartaoDoVersiculo'
+import { AvisoDaAssinatura } from './AvisoDaAssinatura'
 import { AvisosDoInicio } from './AvisosDoInicio'
 import { useBandaCompleta } from './banda'
 import { CartaoDoLider } from './CartaoDoLider'
@@ -103,6 +104,7 @@ export function TelaInicio() {
       momento={momento ? momentoDoDia(momento) : 'longe'}
     >
       <AvisoDosTermos />
+      <AvisoDaAssinatura />
       {comunidadeAtiva ? (
         <Inicio
           comunidadeId={comunidadeAtiva.id}
