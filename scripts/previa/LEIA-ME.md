@@ -97,7 +97,7 @@ Apagar a pasta inteira é seguro (com a prévia parada): a próxima execução r
 
 ## Problemas comuns
 
-- **Porta ocupada (8090 ou 3333):** outra prévia aberta, ou outro programa na porta. Encerre-o e rode de novo.
+- **Porta ocupada (8090 ou 3333):** outra prévia aberta, ou outro programa na porta. Encerre-o e rode de novo. Se a 8090 for de outro programa que precisa continuar, troque a porta da prévia com `PREVIA_PORTA_WEB=8095` no ambiente (e, para as capturas, `UJ_CAPTURAS_URL=http://localhost:8095`).
 - **"Uma migração já aplicada mudou no código":** o banco da prévia aplicou uma versão anterior de uma migração que ainda está sendo escrita. Rode `npm run previa -- --recriar`.
 - **A exportação da web falhou:** veja `.previa/logs/exportar.log`. A exportação anterior continua em `.previa/web` e pode ser usada com `--sem-exportar`.
 - **A API não subiu:** veja `.previa/logs/api.log` (o erro de configuração lista o que falta, sem valores).

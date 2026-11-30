@@ -28,12 +28,12 @@ export const LEGENDAS: Record<string, string> = {
   '02-programacao': 'A programação do sábado, etapa por etapa',
   '03-ao-vivo': 'Ao vivo: etapa atual e tempo restante',
   '04-escalas': 'Confirme a escala ou peça substituição',
-  '05-presenca': 'Presença por QR Code ou pelo nome',
-  '06-novo-pedido': 'Você escolhe quem vê o seu pedido',
-  '07-agenda': 'Toda a agenda da comunidade',
-  '08-equipe': 'Equipe, papéis e convites num lugar só',
-  '09-avisos': 'Avisos da liderança, os fixados no topo',
-  '10-convidar': 'Entrada só por convite da liderança',
+  '05-ministerios': 'Cada ministério com líder, pessoas e encontros',
+  '06-presenca': 'Presença por QR Code ou pelo nome',
+  '07-novo-pedido': 'Você escolhe quem vê o seu pedido',
+  '08-agenda': 'Toda a agenda da comunidade',
+  '09-equipe': 'Equipe, papéis e convites num lugar só',
+  '10-avisos': 'Avisos da liderança, os fixados no topo',
 }
 
 function fonte(familia: string, peso: string, arquivo: string): string {

@@ -2,6 +2,14 @@
 
 Atualizado em 30/11/2026.
 
+## Capturas novas das lojas, com "Sua semana" e os Ministérios, em 30/11/2026 (F22-E06)
+
+- **Pedido do dono (via coordenação):** refazer as capturas da App Store e do Play com o app atual antes de enviar o Uni Jovem à revisão.
+- **Feito:** roteiro `scripts/lojas/capturas.ts` com a tela de um ministério (Música: próximos encontros, líder e pessoas) como 5, o Início rolado até "Sua semana", Escalas rolada até o pedido de substituição e o novo pedido de oração rolado até "Quem vai ver"; Convidar saiu e Equipe e Avisos ficaram só na Apple ([`lojas/capturas.md`](lojas/capturas.md), versão 3). `PREVIA_PORTA_WEB` troca a porta da prévia quando a 8090 está ocupada.
+- **Como foi gerado:** a web da prévia foi exportada de uma cópia do commit `0ae0255` (o do build 18), não da árvore de trabalho, para nenhuma tela em andamento aparecer; banco da prévia recriado (dados fictícios da semente).
+- **Evidência:** 10 JPEGs sem alfa por tamanho em `docs/lojas/capturas/final/` (1206 x 2622, 1320 x 2868 e 1080 x 1920), conferidos um a um; na App Store Connect, versão 1.0.0 em `PREPARE_FOR_SUBMISSION`, os conjuntos `APP_IPHONE_67` e `APP_IPHONE_61` em pt-BR substituídos e com as 10 capturas novas em `COMPLETE` (API, 30/11/2026).
+- **Falta:** as 8 primeiras do Play (`final/play/01` a `08`) sobem com a ficha do Play, pela mão de quem cuida do console.
+
 ## Revisão final dos Ministérios, avisos do celular ao abrir o app, API em produção, iOS 18 e Android 21, em 30/11/2026 (D93, F22-E04 e E05)
 
 - **Pedido do dono:** "prossiga depois revise tudo" e "faz um ajuste também de notificações, assim que o usuário abrir o app".

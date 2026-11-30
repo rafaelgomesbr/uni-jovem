@@ -1,6 +1,6 @@
 # Capturas de tela e roteiro de dados fictícios
 
-- **Versão:** 2, de 23/11/2026 (capturas refeitas com a Direção A; o roteiro de geração acompanhou a Agenda em lista, o ao vivo novo e a cópia "Quando?").
+- **Versão:** 3, de 30/11/2026 (capturas refeitas com o Início "Sua semana" e a tela de um ministério, que entrou como 5; Convidar saiu e Equipe passou a só Apple).
 - **Regra de ouro:** captura publicada numa loja não tem como ser recolhida. Só dados fictícios, nunca nome, telefone ou pedido de oração de pessoa real (regra 5 do `CLAUDE.md`).
 - **Regra da Apple (2.3.3):** captura mostra o app em uso, não só a tela de entrada ou a abertura. Texto sobreposto é permitido, desde que descreva o que o app faz de fato.
 
@@ -45,23 +45,24 @@ Fonte: [Add preview assets to showcase your app](https://support.google.com/goog
 
 A ordem conta a história do produto: o que a pessoa vê ao abrir, o que a liderança faz, o dia do evento, a privacidade. As oito primeiras vão para as duas lojas; a 9 e a 10 só para a Apple (limite de 8 no Google). O roteiro `scripts/lojas/capturas.ts` gera exatamente esta lista, e `scripts/lojas/molduras.ts` põe a legenda (seção 3.0).
 
-| #   | Arquivo          | Tela                                    | Estado e dados na tela                                                                                     | Legenda sobreposta (pt-BR)               | Requisitos             |
-| --- | ---------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------- | ---------------------- |
-| 1   | `01-inicio`      | Início                                  | Versículo do dia, o próximo Sábado Jovem em destaque e a escala da pessoa                                  | Sua semana no grupo jovem, num olhar     | VIS-01, VER-01         |
-| 2   | `02-programacao` | Programação do evento (timeline do dia) | Sábado Jovem do próximo sábado, segmento Etapas, com horários e responsáveis                               | A programação do sábado, etapa por etapa | EVT-01, EVT-02, VIS-03 |
-| 3   | `03-ao-vivo`     | Ao vivo                                 | Etapa "Louvor" em andamento, decorrido e restante, cerca de 3 min de atraso, a próxima etapa               | Ao vivo: etapa atual e tempo restante    | LIVE-01                |
-| 4   | `04-escalas`     | Escalas                                 | Escala confirmada com "Pedir substituição" e um pedido de substituição com "Assumir"                       | Confirme a escala ou peça substituição   | ESC-01, ESC-02         |
-| 5   | `05-presenca`    | Presença (check-in)                     | Contador, busca por nome com "Ler QR" ao lado, três presenças marcadas e "Marcar" nas demais               | Presença por QR Code ou pelo nome        | PRE-01                 |
-| 6   | `06-novo-pedido` | Novo pedido de oração                   | "Quem vai ver" (Somente eu, Equipe de oração, Comunidade) com a explicação de quem lê, acima de "Publicar" | Você escolhe quem vê o seu pedido        | ORA-01, ORA-03         |
-| 7   | `07-agenda`      | Agenda do mês                           | Mês com os eventos marcados e o próximo sábado escolhido, com a lista do dia                               | Toda a agenda da comunidade              | VIS-02                 |
-| 8   | `08-equipe`      | Equipe                                  | "Convidar pessoas" em destaque e a lista de pessoas com o papel de cada uma                                | Equipe, papéis e convites num lugar só   | PAP-01, COM-07         |
-| 9   | `09-avisos`      | Avisos (só Apple)                       | Um aviso fixado e dois recentes                                                                            | Avisos da liderança, os fixados no topo  | CNT-02                 |
-| 10  | `10-convidar`    | Convidar (só Apple)                     | Tela de criar convite com o papel escolhido e a validade                                                   | Entrada só por convite da liderança      | AUT-01, AUT-03         |
+| #   | Arquivo          | Tela                                    | Estado e dados na tela                                                                                     | Legenda sobreposta (pt-BR)                     | Requisitos             |
+| --- | ---------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | ---------------------- |
+| 1   | `01-inicio`      | Início                                  | Versículo do dia, o próximo Sábado Jovem em destaque e a escala da pessoa                                  | Sua semana no grupo jovem, num olhar           | VIS-01, VER-01         |
+| 2   | `02-programacao` | Programação do evento (timeline do dia) | Sábado Jovem do próximo sábado, segmento Etapas, com horários e responsáveis                               | A programação do sábado, etapa por etapa       | EVT-01, EVT-02, VIS-03 |
+| 3   | `03-ao-vivo`     | Ao vivo                                 | Etapa "Louvor" em andamento, decorrido e restante, cerca de 3 min de atraso, a próxima etapa               | Ao vivo: etapa atual e tempo restante          | LIVE-01                |
+| 4   | `04-escalas`     | Escalas                                 | Escala confirmada com "Pedir substituição" e um pedido de substituição com "Assumir"                       | Confirme a escala ou peça substituição         | ESC-01, ESC-02         |
+| 5   | `05-ministerios` | Ministério (detalhe)                    | Ministério Música: próximos encontros, quem lidera e as pessoas do ministério                              | Cada ministério com líder, pessoas e encontros | MIN-01                 |
+| 6   | `06-presenca`    | Presença (check-in)                     | Contador, busca por nome com "Ler QR" ao lado, três presenças marcadas e "Marcar" nas demais               | Presença por QR Code ou pelo nome              | PRE-01                 |
+| 7   | `07-novo-pedido` | Novo pedido de oração                   | "Quem vai ver" (Somente eu, Equipe de oração, Comunidade) com a explicação de quem lê, acima de "Publicar" | Você escolhe quem vê o seu pedido              | ORA-01, ORA-03         |
+| 8   | `08-agenda`      | Agenda do mês                           | Mês com os eventos marcados e o próximo sábado escolhido, com a lista do dia                               | Toda a agenda da comunidade                    | VIS-02                 |
+| 9   | `09-equipe`      | Equipe (só Apple)                       | "Convidar pessoas" em destaque e a lista de pessoas com o papel de cada uma                                | Equipe, papéis e convites num lugar só         | PAP-01, COM-07         |
+| 10  | `10-avisos`      | Avisos (só Apple)                       | Um aviso fixado e dois recentes                                                                            | Avisos da liderança, os fixados no topo        | CNT-02                 |
 
 Ficaram fora desta leva, com o motivo:
 
 - **Pronto para usar sem internet:** o modo sem internet não existe na web, e as capturas saem da prévia web. Entra quando houver captura do simulador.
 - **Inscrições do evento:** cabe no lugar de Avisos se o dono preferir; as duas existem no app.
+- **Convidar:** saiu em 30/11/2026 para dar lugar aos Ministérios; a entrada por convite continua visível na captura da Equipe.
 - **Lista de pedidos de oração e Perfil:** a lista mostra pedidos com família e nomes de pessoas (fora da regra da seção 4.4), e o Perfil mostra um e-mail `.invalid`.
 
 Regras para as legendas: no máximo uma linha curta, sem promessa que a tela não mostre, sem preço, sem "grátis", sem marca de terceiros. Na Apple, nenhuma moldura ou imagem de aparelho Android; no Google, nenhuma de iPhone (diretriz 2.3.10 da Apple).

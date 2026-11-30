@@ -25,7 +25,8 @@ export const CAMINHOS = {
 } as const
 
 export const PORTA_DA_API = 3333
-export const PORTA_DA_WEB = 8090
+// PREVIA_PORTA_WEB troca a porta quando outro programa já ocupa a 8090 nesta máquina.
+export const PORTA_DA_WEB = Number(process.env['PREVIA_PORTA_WEB'] ?? 8090)
 export const ENDERECO_DA_API = `http://127.0.0.1:${PORTA_DA_API}`
 
 /** Falha esperada: a mensagem já é para gente ler; `detalhe` costuma ser o fim de um log. */

@@ -94,15 +94,34 @@ function idDoEvento(page: Page): string {
   return id
 }
 
-/** Rola o conteúdo da tela até o fim (o ScrollView da web é um div com overflow). */
-async function rolarAteOFim(page: Page) {
-  await page.evaluate(() => {
-    const rolaveis = [...document.querySelectorAll('div')].filter(
-      (d) => d.scrollHeight > d.clientHeight + 4 && getComputedStyle(d).overflowY !== 'visible',
+/**
+ * Rola o conteúdo até o título `texto` ficar no alto da tela, logo abaixo do cabeçalho.
+ * Sem diferença de maiúsculas: a "sobrancelha" das seções sai em caixa alta.
+ */
+async function rolarAte(page: Page, texto: string) {
+  await page.waitForFunction(
+    (alvo) =>
+      [...document.querySelectorAll('body *')].some(
+        (d) => d.children.length === 0 && d.textContent?.trim().toLowerCase() === alvo,
+      ),
+    texto.toLowerCase(),
+    { timeout: 15000 },
+  )
+  await page.evaluate((alvo) => {
+    const titulo = [...document.querySelectorAll<HTMLElement>('body *')].find(
+      (d) => d.children.length === 0 && d.textContent?.trim().toLowerCase() === alvo,
     )
-    const tela = rolaveis.sort((a, b) => b.clientHeight - a.clientHeight)[0]
-    if (tela) tela.scrollTop = tela.scrollHeight
-  })
+    if (!titulo) throw new Error(`sem o título "${alvo}" na tela`)
+    let tela: HTMLElement | null = titulo.parentElement
+    while (
+      tela &&
+      !(tela.scrollHeight > tela.clientHeight + 4 && getComputedStyle(tela).overflowY !== 'visible')
+    )
+      tela = tela.parentElement
+    // Tudo cabe na tela: nada a rolar.
+    if (!tela) return
+    tela.scrollTop += titulo.getBoundingClientRect().top - tela.getBoundingClientRect().top - 72
+  }, texto.toLowerCase())
   await page.waitForTimeout(800)
 }
 
@@ -250,7 +269,14 @@ interface Tela {
  * duas lojas (o Google aceita até 8); a 9 e a 10, só para a Apple.
  */
 export const TELAS: Tela[] = [
-  { arquivo: '01-inicio', abrir: (p) => irPara(p, '/') },
+  {
+    arquivo: '01-inicio',
+    abrir: async (p) => {
+      await irPara(p, '/')
+      // "Sua semana" (D85) fica abaixo do cartão do próximo encontro: rola até ela.
+      await rolarAte(p, 'Sua semana')
+    },
+  },
   {
     arquivo: '02-programacao',
     abrir: async (p, c) => {
@@ -267,9 +293,29 @@ export const TELAS: Tela[] = [
       await irPara(p, `/evento/${c.copia}/ao-vivo`)
     },
   },
-  { arquivo: '04-escalas', abrir: (p) => irPara(p, '/escalas') },
   {
-    arquivo: '05-presenca',
+    arquivo: '04-escalas',
+    abrir: async (p) => {
+      // Escalas abre a Agenda em "Só o que é meu": o pedido de substituição e a escala confirmada ficam abaixo dos filtros.
+      await irPara(p, '/escalas')
+      await rolarAte(p, 'Pedem ajuda (1)')
+    },
+  },
+  {
+    arquivo: '05-ministerios',
+    abrir: async (p) => {
+      // O detalhe da Música (ADR 0010): próximos encontros, liderança e pessoas do ministério.
+      await irPara(p, '/ministerios')
+      await p
+        .getByRole('button', { name: /^Música/ })
+        .first()
+        .click()
+      await p.waitForURL(/\/ministerios\/[^/]+$/, { timeout: 15000 })
+      await assentar(p)
+    },
+  },
+  {
+    arquivo: '06-presenca',
     abrir: async (p, c) => {
       if (!c.copia)
         throw new Error('sem a cópia de hoje (a presença só é preparada na prévia local)')
@@ -277,25 +323,24 @@ export const TELAS: Tela[] = [
     },
   },
   {
-    arquivo: '06-novo-pedido',
+    arquivo: '07-novo-pedido',
     abrir: async (p) => {
       await irPara(p, '/oracao/novo')
-      // O que importa é o "Quem vai ver" com a explicação por extenso, logo acima da barra.
-      await rolarAteOFim(p)
+      // O que importa é o "Quem vai ver" com as três opções: rola até ele (a tela da Play é baixa).
+      await rolarAte(p, 'Quem vai ver')
     },
   },
   {
-    arquivo: '07-agenda',
+    arquivo: '08-agenda',
     abrir: async (p, c) => {
-      // A lista já é a 04; aqui, o Calendário do mês com os encontros marcados.
+      // Aqui, o Calendário do mês com os encontros marcados.
       await agendaNoSabado(p, c.sabado)
       await p.getByRole('button', { name: 'Calendário', exact: true }).click()
       await assentar(p)
     },
   },
-  { arquivo: '08-equipe', abrir: (p) => irPara(p, '/comunidade') },
-  { arquivo: '09-avisos', abrir: (p) => irPara(p, '/avisos') },
-  { arquivo: '10-convidar', abrir: (p) => irPara(p, '/convidar') },
+  { arquivo: '09-equipe', abrir: (p) => irPara(p, '/comunidade') },
+  { arquivo: '10-avisos', abrir: (p) => irPara(p, '/avisos') },
 ]
 
 /** Telas que não dependem do evento de hoje: capturadas antes de ele existir. */
