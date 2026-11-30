@@ -1,5 +1,10 @@
 # Estado das fichas nas lojas
 
+## Envio à revisão em 30/11/2026 (tarde, com o "sim" do dono)
+
+- **Apple (PH-18, caminho a1):** a 1.0.0 aprovada com o build 1 (app antigo) foi **rejeitada pelo desenvolvedor** pela API (`DELETE /v1/appStoreVersionSubmissions/{id}`, 204; estado `DEVELOPER_REJECTED`), sem nunca ir ao ar. Build **18** (`6f0a3b1c-…`, VALID, sem criptografia) ligado à 1.0.0; **20 capturas novas** (10 em 6,9" e 10 em 6,3", commit `c14d284`, todas COMPLETE); notas ao revisor reescritas para o app de hoje (cadastro aberto da ADR 0007 com "Comece por aqui", as quatro abas Início, Agenda, Comunidade e Perfil, Ministérios, "Baixar para usar sem internet", denúncia de comunidade). Conta demo, contato e telefone mantidos. Enviada à revisão às 14h55 (Brasília): `WAITING_FOR_REVIEW`, conferido pela API.
+- **Google Play:** AAB **21** enviado pela API (SHA-256 `9675cf22…efac` conferido) e publicado no **teste interno**; o teste fechado (`alpha`) tem o 21 em **rascunho**. A ficha pt-BR trocou as 8 capturas pelas novas (`capturas/final/play/01` a `08`) e foi para revisão. **Falta (dono):** a lista de 12 ou mais testadores do teste fechado e o usuário e a senha em "Acesso ao app" (PH-12); sem isso o teste fechado não vai para revisão e os 14 dias não começam.
+
 ## Correção do cadastro em 17/11/2026
 
 - iOS 1.0.0 (5) compilado localmente, assinado e enviado à Apple em 17/11/2026 às 10:49:35 (Brasília). `UPLOAD SUCCEEDED with no errors`, entrega `6917d4e1-b732-4c01-bfc6-46c6c6182595`, IPA com 17.175.641 bytes. Confirmado pela API como `VALID` e `IN_BETA_TESTING`, com notificação automática habilitada. Grupo interno Equipe Uni Jovem com acesso automático a todos os builds. Notas pt-BR salvas. O primeiro envio havia sido recusado por número duplicado (4); o reenvio foi assinado com o número 5. Contador remoto EAS em 5.
