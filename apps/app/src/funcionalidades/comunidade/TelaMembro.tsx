@@ -33,6 +33,8 @@ import { confirmar } from '@/utilidades/confirmar'
 import { formatarData } from '@/utilidades/formatos'
 import { voltarOu } from '@/ui/navegacao'
 
+import { FrequenciaNaFicha } from '../frequencia/FrequenciaNaFicha'
+import { usePermissoesDaFrequencia } from '../frequencia/permissoes'
 import { chamadasDosMinisterios, useInvalidarMinisterios } from '../ministerios/consultas'
 import { SemComunidade } from '../navegacao/SemComunidade'
 import { fotoDoMembro } from '../perfil/imagens'
@@ -121,6 +123,7 @@ function EditarMembro({
   comunidade: ComunidadeDoVinculo
 }) {
   const pode = usePode()
+  const { verFrequenciaDe } = usePermissoesDaFrequencia()
   const { conta } = useSessao()
   const consultas = useQueryClient()
   const invalidarMinisterios = useInvalidarMinisterios(comunidade.id)
@@ -293,6 +296,15 @@ function EditarMembro({
       ) : null}
 
       <MinisteriosDaPessoa membro={membro} />
+
+      {/* F23: a organização, quem lidera um ministério dela e a própria pessoa. */}
+      {verFrequenciaDe(membro, ehVoce) ? (
+        <FrequenciaNaFicha
+          comunidadeId={comunidade.id}
+          vinculoId={membro.vinculoId}
+          ehVoce={ehVoce}
+        />
+      ) : null}
 
       {tirarLiderancas.error ? (
         <AvisoDeFalha erro={tirarLiderancas.error} titulo="A liderança não foi tirada" />

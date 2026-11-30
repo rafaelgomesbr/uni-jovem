@@ -231,6 +231,19 @@ export const MATRIZ = {
   relatorio: {
     ler: [papel('organizador')],
   },
+  // D94: os aniversários (só dia e mês) de quem escolheu mostrar, para a comunidade lembrar.
+  aniversario: {
+    ver: [papel('membro')],
+  },
+  // D94: presença por pessoa nos últimos encontros e quem sumiu. A organização vê todos; o líder,
+  // quem está num ministério que ele lidera (só os encontros desse ministério); a pessoa, a sua.
+  frequencia: {
+    ver: [papel('organizador'), proprio('membro'), lider],
+  },
+  // D94: o resumo do mês para a comissão da igreja (só números, sem nomes).
+  resumo: {
+    ver: [papel('organizador')],
+  },
   exportacao: {
     sem_contatos: [papel('organizador')],
     com_contatos: [papel('admin')],

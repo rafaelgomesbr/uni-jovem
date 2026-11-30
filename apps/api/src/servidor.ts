@@ -22,6 +22,7 @@ import { registrarRotasDeInteresses } from './rotas/interesses.ts'
 import { registrarRotasDeMinisterios } from './rotas/ministerios.ts'
 import { registrarRotaDeInicio } from './rotas/inicio.ts'
 import { registrarRotaDeVisaoGeral } from './rotas/visao-geral.ts'
+import { registrarRotasDeFrequenciaAniversariosResumo } from './rotas/frequencia-aniversarios-resumo.ts'
 import { registrarRotasAoVivo } from './rotas/ao-vivo.ts'
 import { registrarPaginasPublicas } from './publico/rotas.ts'
 import { registrarRotasDeInscricoes } from './rotas/inscricoes.ts'
@@ -226,6 +227,7 @@ export function criarServidor(
       registrarRotasDeMinisterios(app, recursos.api)
       registrarRotaDeInicio(app, recursos.api)
       registrarRotaDeVisaoGeral(app, recursos.api)
+      registrarRotasDeFrequenciaAniversariosResumo(app, recursos.api)
       registrarRotasAoVivo(app, recursos.api)
       registrarRotasDeInscricoes(app, recursos.api)
       registrarRotasDeOracao(app, { api: recursos.api, config })

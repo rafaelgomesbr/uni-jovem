@@ -10,6 +10,7 @@ import type {
 import { novaChave } from '@/utilidades/identificador'
 
 import { naComunidade } from '../eventos/consultas'
+import { invalidarFrequencia } from '../frequencia/consultas'
 
 const doEvento = (comunidadeId: string, eventoId: string) =>
   `${naComunidade(comunidadeId)}/eventos/${eventoId}`
@@ -42,6 +43,8 @@ function useInvalidarPresenca(comunidadeId: string, eventoId: string) {
       consultas.invalidateQueries({ queryKey: CHAVES.checkin(comunidadeId, eventoId) }),
       consultas.invalidateQueries({ queryKey: CHAVES.presencas(comunidadeId, eventoId) }),
       consultas.invalidateQueries({ queryKey: CHAVES.inscricoes(comunidadeId, eventoId) }),
+      // A frequência das pessoas e o resumo do mês contam as presenças (F23).
+      invalidarFrequencia(consultas, comunidadeId),
     ])
 }
 

@@ -4,6 +4,7 @@
  */
 import type { Papel } from '@uj/dominio'
 
+import type { AniversarioDaConta } from './contratoDaFrequencia'
 import type { MinisterioDaPessoa } from './contratoDosMinisterios'
 
 export type Plataforma = 'ios' | 'android' | 'web'
@@ -48,6 +49,8 @@ export interface Conta {
   temSenha?: boolean
   /** Versão dos Termos e da Política aceita pela conta (ex.: "0.3"). */
   versaoDosTermosAceita?: string | null
+  /** Dia e mês, sem ano (F23). Ausente em API anterior; `null` quando a pessoa não preencheu. */
+  aniversario?: AniversarioDaConta | null
 }
 
 export interface ComunidadeDoVinculo {

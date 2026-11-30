@@ -15,8 +15,10 @@ import {
 import { parametro } from '@/utilidades/parametros'
 import { Aviso } from '@/ui/Aviso'
 import { BotaoIcone } from '@/ui/Botao'
+import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { BlocoDeEsqueleto, CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { ErroDaTela } from '@/ui/Falha'
+import { LinhaDeLista, Lista } from '@/ui/LinhaDeLista'
 import { PilulasDeFiltro } from '@/ui/PilulasDeFiltro'
 import { Segmentos } from '@/ui/Segmentos'
 import { Tela } from '@/ui/Tela'
@@ -24,6 +26,7 @@ import { Texto } from '@/ui/Texto'
 
 import { useFusoDaComunidade } from '../comunidade/consultas'
 import { usePode } from '../comunidade/permissoes'
+import { usePermissoesDaFrequencia } from '../frequencia/permissoes'
 import { SemComunidade } from '../navegacao/SemComunidade'
 import { useRelatorio, type FiltrosDoRelatorio, type TipoDeRelatorio } from './consultas'
 import { GradeDeNumeros, GraficoDeBarras, Numero } from './GraficoDeBarras'
@@ -53,6 +56,7 @@ export function rotuloDoPeriodo(inicio: string, agrupar: Agrupamento): string {
  */
 export function TelaRelatorios() {
   const pode = usePode()
+  const { verResumo, verSumidos } = usePermissoesDaFrequencia()
   const { comunidadeAtiva } = useSessao()
   const doParametro = parametro(useLocalSearchParams<{ tipo?: string }>().tipo)
   const tipo: TipoDeRelatorio = ehTipo(doParametro) ? doParametro : 'presenca'
@@ -88,6 +92,28 @@ export function TelaRelatorios() {
         />
       }
     >
+      {verResumo || verSumidos ? (
+        <CartaoDeVidro lista>
+          <Lista>
+            {verResumo ? (
+              <LinhaDeLista
+                icone="relatorio"
+                titulo="Resumo do mês"
+                descricao="Os números do mês, para mandar à comissão"
+                aoPressionar={() => router.push('/resumo-do-mes')}
+              />
+            ) : null}
+            {verSumidos ? (
+              <LinhaDeLista
+                icone="pessoas"
+                titulo="Quem está sumido"
+                descricao="Quem faltou aos últimos encontros"
+                aoPressionar={() => router.push('/quem-esta-sumido')}
+              />
+            ) : null}
+          </Lista>
+        </CartaoDeVidro>
+      ) : null}
       <PilulasDeFiltro
         rotulo="Relatório"
         pilulas={TIPOS}

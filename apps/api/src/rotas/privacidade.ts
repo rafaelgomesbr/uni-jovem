@@ -20,6 +20,7 @@ import {
 import { emTransacao } from '../banco/contexto.ts'
 import { ErroHttp, NAO_ENCONTRADO, traduzirErroDoBanco, validar } from '../http.ts'
 import { faixaEtaria, nomeDoCookieDeRefresh } from './autenticacao.ts'
+import { aniversarioDaLinha } from './comunidades.ts'
 import { exigir, idDoCaminho, naComunidade } from './contexto.ts'
 
 /**
@@ -33,7 +34,7 @@ import { exigir, idDoCaminho, naComunidade } from './contexto.ts'
 
 const LEIA_ME = [
   `Cópia dos seus dados no ${NOME_DO_APP}, gerada a seu pedido.`,
-  'conta: seus dados de cadastro e o avatar (sem senha nem segredo do autenticador).',
+  'conta: seus dados de cadastro, o avatar e o aniversário (dia e mês, se você informou; sem senha nem segredo do autenticador).',
   'conta.foto: sua foto de perfil, se houver; a imagem (WebP) está em conteudoBase64.',
   'contasConectadas: contas do Google ou da Apple ligadas à sua, com o e-mail que elas informaram.',
   'consentimentos: o que você aceitou, com a versão do texto e a data.',
@@ -78,14 +79,24 @@ export function registrarRotasDePrivacidade(
           await c.query<{ d: Record<string, unknown> }>('select uj.exportar_meus_dados() as d')
         ).rows[0]!.d
         const avatar = (
-          await c.query<{ icone: string | null; cor: string | null }>(
-            'select avatar_icone as icone, avatar_cor as cor from uj.contas where id = $1',
+          await c.query<{
+            icone: string | null
+            cor: string | null
+            aniversario_dia: number | null
+            aniversario_mes: number | null
+            mostrar_aniversario: boolean
+          }>(
+            `select avatar_icone as icone, avatar_cor as cor, aniversario_dia, aniversario_mes,
+                    mostrar_aniversario
+               from uj.contas where id = $1`,
             [contaId],
           )
         ).rows[0]
         if (tudo['conta'] && typeof tudo['conta'] === 'object') {
           const conta = tudo['conta'] as Record<string, unknown>
-          conta['avatar'] = avatar?.icone ? avatar : null
+          conta['avatar'] = avatar?.icone ? { icone: avatar.icone, cor: avatar.cor } : null
+          // D94: dia, mês e se aparece para as comunidades (o ano nunca foi guardado).
+          conta['aniversario'] = avatar ? aniversarioDaLinha(avatar) : null
           // A foto vai inteira, em base64: o arquivo exportado não depende de
           // link nem de sessão para ser aberto depois (D33).
           const foto = (

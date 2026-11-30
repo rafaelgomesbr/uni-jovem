@@ -2,6 +2,7 @@ import type { Href } from 'expo-router'
 
 import type { NomeDoIcone } from '@/ui/Icone'
 
+import { usePermissoesDaFrequencia } from '../frequencia/permissoes'
 import { usePode, usePodeEmAlgumMinisterio } from './permissoes'
 
 export interface AtalhoDoMural {
@@ -28,7 +29,7 @@ export interface AcaoRapida {
  *   o par se completa com "Pedir oração" e "Sugerir uma ideia" quando falta (o organizador
  *   não convida: só a administração cria convite). O membro tem as duas últimas.
  * - **Mais:** Ministérios (todos, ADR 0010), Tenho interesse (todos), Quem quer ajudar (liderança
- *   e líderes de ministério, D85), Biblioteca, Louvor (de toda a comunidade: o repertório e a banda
+ *   e líderes de ministério, D85), Quem está sumido (idem, F23), Biblioteca, Louvor (de toda a comunidade: o repertório e a banda
  *   são de todos, D73) e Sugestões.
  * - **Organização:** o que a matriz libera, dobrado na tela. Comunidade que não está ativa
  *   (suspensa) não convida nem muda configuração.
@@ -37,6 +38,8 @@ export function useAtalhosDoMural(ativa: boolean) {
   const pode = usePode()
   const podeEmAlgum = usePodeEmAlgumMinisterio()
   const modera = pode('sugestao', 'moderar')
+  // "Quem está sumido" (F23): a organização e quem lidera um ministério.
+  const { verSumidos } = usePermissoesDaFrequencia()
 
   const pedirOracao: AcaoRapida = {
     id: 'pedir_oracao',
@@ -108,6 +111,16 @@ export function useAtalhosDoMural(ativa: boolean) {
             rotulo: 'Quem quer ajudar',
             descricao: 'As áreas em que cada pessoa gostaria de servir.',
             icone: 'pessoas' as const,
+          },
+        ]
+      : []),
+    ...(verSumidos
+      ? [
+          {
+            href: '/quem-esta-sumido' as const,
+            rotulo: 'Quem está sumido',
+            descricao: 'Quem faltou aos últimos encontros. Vale uma mensagem.',
+            icone: 'pessoa' as const,
           },
         ]
       : []),

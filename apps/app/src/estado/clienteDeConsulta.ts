@@ -34,6 +34,15 @@ export const CHAVES = {
   repertorio: (id: string, eventoId: string) =>
     ['c', id, 'eventos', 'repertorio', eventoId] as const,
   meuRepertorio: (id: string) => ['c', id, 'eventos', 'meu-repertorio'] as const,
+  /** F23, sob o prefixo dos eventos: marcar presença ou mexer num encontro recarrega. */
+  frequencia: (id: string) => ['c', id, 'eventos', 'frequencia'] as const,
+  frequenciaDaPessoa: (id: string, vinculoId: string) =>
+    ['c', id, 'eventos', 'frequencia', vinculoId] as const,
+  /** Prefixo dos resumos do mês (todos os meses de uma comunidade). */
+  resumos: (id: string) => ['c', id, 'eventos', 'resumo'] as const,
+  resumoDoMes: (id: string, mes: string) => ['c', id, 'eventos', 'resumo', mes] as const,
+  /** O terceiro elemento é o que `invalidarAniversariantesDeTodas` procura em todas as comunidades. */
+  aniversariantes: (id: string) => ['c', id, 'aniversariantes'] as const,
   substituicoes: (id: string) => ['c', id, 'substituicoes'] as const,
   disponibilidade: (id: string, de: string, ate: string) =>
     ['c', id, 'disponibilidade', de, ate] as const,

@@ -108,6 +108,9 @@ encontro (ou o próprio ministério, ou o ligado às áreas da pessoa). Encontro
 | aviso | ler | Membro ou acima |
 | aviso | publicar | Organizador ou acima |
 | relatorio | ler | Organizador ou acima |
+| aniversario | ver | Membro ou acima |
+| frequencia | ver | Organizador ou acima; Membro ou acima, só o próprio; líder do ministério do registro |
+| resumo | ver | Organizador ou acima |
 | exportacao | sem_contatos | Organizador ou acima |
 | exportacao | com_contatos | Administrador ou acima |
 | exportacao | baixar | Organizador ou acima, só o próprio |

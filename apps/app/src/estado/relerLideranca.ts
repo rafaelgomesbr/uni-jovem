@@ -7,7 +7,7 @@ import { CHAVES } from './clienteDeConsulta'
  * liderança, um encontro passou para o ministério dela (ADR 0010, M7). O que ela lidera mora no
  * `GET /eu` (a sessão, de onde a matriz lê) e no `GET /c/:id`; relidos, os botões de quem organiza
  * aparecem ou somem na hora, sem esperar a próxima abertura do app. Só essas consultas (e as dos
- * ministérios): a comunidade inteira não precisa voltar do servidor.
+ * ministérios, da frequência e do resumo do mês): a comunidade inteira não precisa voltar do servidor.
  */
 export async function relerLideranca(
   consultas: QueryClient,
@@ -18,6 +18,9 @@ export async function relerLideranca(
     ...comunidadeIds.flatMap((id) => [
       consultas.invalidateQueries({ queryKey: CHAVES.comunidade(id), exact: true }),
       consultas.invalidateQueries({ queryKey: CHAVES.ministerios(id) }),
+      // Quem a pessoa vê em "Quem está sumido" e no resumo depende do que ela lidera (D94).
+      consultas.invalidateQueries({ queryKey: CHAVES.frequencia(id) }),
+      consultas.invalidateQueries({ queryKey: CHAVES.resumos(id) }),
     ]),
   ])
 }

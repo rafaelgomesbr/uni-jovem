@@ -90,6 +90,38 @@ export function avatarDaLinha(linha: {
     : null
 }
 
+/** Dia e mês válidos (29/02 aceito; o ano nunca entra). O banco confere de novo. */
+function dataDeAniversarioValida(o: { dia: number; mes: number }): boolean {
+  const ultimo = o.mes === 2 ? 29 : [4, 6, 9, 11].includes(o.mes) ? 30 : 31
+  return o.dia <= ultimo
+}
+
+/**
+ * Aniversário (D94): só dia e mês, nunca o ano; opcional; a própria pessoa preenche. `mostrar`
+ * liga a lista de aniversariantes das comunidades dela (o padrão do banco é desligado).
+ */
+const aniversario = z
+  .object({
+    dia: z.number().int().min(1).max(31),
+    mes: z.number().int().min(1).max(12),
+    mostrar: z.boolean(),
+  })
+  .strict()
+  .refine(dataDeAniversarioValida, { message: 'Essa data não existe.', path: ['dia'] })
+  .nullable()
+  .optional()
+
+/** `{ dia, mes, mostrar }` ou `null` (sem aniversário cadastrado). */
+export function aniversarioDaLinha(linha: {
+  aniversario_dia: number | null
+  aniversario_mes: number | null
+  mostrar_aniversario: boolean
+}): { dia: number; mes: number; mostrar: boolean } | null {
+  return linha.aniversario_dia !== null && linha.aniversario_mes !== null
+    ? { dia: linha.aniversario_dia, mes: linha.aniversario_mes, mostrar: linha.mostrar_aniversario }
+    : null
+}
+
 export function registrarRotasDeComunidade(app: FastifyInstance, d: DependenciasComunidades): void {
   const { api } = d
 
@@ -113,12 +145,16 @@ export function registrarRotasDeComunidade(app: FastifyInstance, d: Dependencias
             avatar_cor: string | null
             foto_hash: string | null
             faixa_etaria: string | null
+            aniversario_dia: number | null
+            aniversario_mes: number | null
+            mostrar_aniversario: boolean
             tem_senha: boolean
             termos_atuais: boolean
           }>(
             `select a.id, a.nome, a.email, a.whatsapp, a.plataforma_proprietario as criador,
                   a.totp_ativado_em is not null as dois_fatores, a.avatar_icone, a.avatar_cor,
                   encode(f.hash, 'hex') as foto_hash, a.faixa_etaria,
+                  a.aniversario_dia, a.aniversario_mes, a.mostrar_aniversario,
                   a.senha_hash is not null as tem_senha,
                   exists (select 1 from uj.consentimentos t
                            where t.conta_id = a.id and t.texto_id = 'TC-02' and t.versao >= 2
@@ -171,6 +207,7 @@ export function registrarRotasDeComunidade(app: FastifyInstance, d: Dependencias
             // Criar comunidade pede 18 anos (o app pergunta antes); excluir a conta só pede a
             // senha de quem tem senha (quem entra com Google ou Apple não tem).
             faixaEtaria: conta.faixa_etaria,
+            aniversario: aniversarioDaLinha(conta),
             temSenha: conta.tem_senha,
             // Termos 0.3 = TC-02 v2: quem já aceitou não vê o aviso de mudança no Início.
             versaoDosTermosAceita: conta.termos_atuais ? '0.3' : null,
@@ -204,20 +241,41 @@ export function registrarRotasDeComunidade(app: FastifyInstance, d: Dependencias
   app.patch('/api/v1/eu', { preHandler: app.exigirSessao }, async (pedido) => {
     const corpo = validar(
       z
-        .object({ nome: campoNome.optional(), whatsapp: campoWhatsapp })
-        .refine((o) => o.nome !== undefined || o.whatsapp !== undefined, 'Nada para alterar.'),
+        .object({ nome: campoNome.optional(), whatsapp: campoWhatsapp, aniversario })
+        .refine(
+          (o) => o.nome !== undefined || o.whatsapp !== undefined || o.aniversario !== undefined,
+          'Nada para alterar.',
+        ),
       pedido.body,
     )
     const s = pedido.sessao!
+    // `aniversario: null` apaga dia e mês e desliga o "mostrar"; ausente, não mexe.
+    const niver = corpo.aniversario
     await emTransacao(api, { contaId: s.contaId, comunidadeId: null }, async (c) => {
-      await c.query(
-        `update uj.contas set nome = coalesce($2, nome),
-                whatsapp = case when $3::boolean then $4 else whatsapp end
-          where id = $1`,
-        [s.contaId, corpo.nome ?? null, corpo.whatsapp !== undefined, corpo.whatsapp ?? null],
-      )
+      try {
+        await c.query(
+          `update uj.contas set nome = coalesce($2, nome),
+                  whatsapp = case when $3::boolean then $4 else whatsapp end,
+                  aniversario_dia = case when $5::boolean then $6 else aniversario_dia end,
+                  aniversario_mes = case when $5::boolean then $7 else aniversario_mes end,
+                  mostrar_aniversario = case when $5::boolean then $8 else mostrar_aniversario end
+            where id = $1`,
+          [
+            s.contaId,
+            corpo.nome ?? null,
+            corpo.whatsapp !== undefined,
+            corpo.whatsapp ?? null,
+            niver !== undefined,
+            niver?.dia ?? null,
+            niver?.mes ?? null,
+            niver?.mostrar ?? false,
+          ],
+        )
+      } catch (e) {
+        traduzirErroDoBanco(e)
+      }
     })
-    return { ok: true }
+    return { ok: true, ...(niver !== undefined ? { aniversario: niver } : {}) }
   })
 
   /**

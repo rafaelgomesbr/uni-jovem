@@ -123,6 +123,10 @@ const ESPERADO: Record<string, string> = {
   'aviso.ler': 'M',
   'aviso.publicar': 'O',
   'relatorio.ler': 'O',
+  // D94: aniversários, frequência por pessoa e resumo do mês.
+  'aniversario.ver': 'M',
+  'frequencia.ver': 'O|M:p|L',
+  'resumo.ver': 'O',
   'exportacao.sem_contatos': 'O',
   'exportacao.com_contatos': 'A',
   'exportacao.baixar': 'O:p',

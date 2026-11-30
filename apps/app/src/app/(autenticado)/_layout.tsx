@@ -5,6 +5,7 @@ import { useSessao } from '@/estado/sessao'
 import { BarraDaPilha, leiauteDaTelaNaPilha } from '@/funcionalidades/navegacao/BarraDaPilha'
 import { useOpcoesDaPilha } from '@/funcionalidades/navegacao/opcoesDaPilha'
 import { TermoDoAdminPendente } from '@/funcionalidades/comunidade/TermoDoAdminPendente'
+import { VigiaDaFrequencia } from '@/funcionalidades/frequencia/consultas'
 import { AgendadorDoAparelho } from '@/funcionalidades/notificacoes/AgendadorDoAparelho'
 import { PedidoDeNotificacoes } from '@/funcionalidades/notificacoes/PedidoDeNotificacoes'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
@@ -37,6 +38,8 @@ export default function LayoutAutenticado() {
       <AgendadorDoAparelho />
       {/* Com o app aberto, o que outra pessoa mudou na comunidade aparece sozinho. */}
       <AtualizacaoAutomatica />
+      {/* O papel ou a liderança mudou: a frequência e o resumo daquela comunidade são relidos. */}
+      <VigiaDaFrequencia />
       {/* Sem cabeçalho nativo: cada tela tem o próprio cabeçalho (2.12.16) sobre a Aurora. */}
       {/* Cada tela recebe o espaço da barra flutuante (0 nas abas e nas exceções, D56). */}
       <Stack
@@ -128,6 +131,9 @@ export default function LayoutAutenticado() {
         <Stack.Screen name="avisos/[avisoId]" options={{ title: 'Aviso' }} />
         <Stack.Screen name="relatorios/index" options={{ title: 'Relatórios' }} />
         <Stack.Screen name="relatorios/exportacoes" options={{ title: 'Exportar CSV' }} />
+        {/* F23: o resumo do mês (organização) e quem está sumido (organização e líderes). */}
+        <Stack.Screen name="resumo-do-mes" options={{ title: 'Resumo do mês' }} />
+        <Stack.Screen name="quem-esta-sumido" options={{ title: 'Quem está sumido' }} />
         {/* ADR 0010: os ministérios da igreja, a página de cada um e o formulário curto. */}
         <Stack.Screen name="ministerios/index" options={{ title: 'Ministérios' }} />
         <Stack.Screen name="ministerios/novo" options={{ title: 'Novo ministério' }} />

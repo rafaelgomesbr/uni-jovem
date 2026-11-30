@@ -10,6 +10,14 @@ Atualizado em 30/11/2026.
 - **Evidência:** 10 JPEGs sem alfa por tamanho em `docs/lojas/capturas/final/` (1206 x 2622, 1320 x 2868 e 1080 x 1920), conferidos um a um; na App Store Connect, versão 1.0.0 em `PREPARE_FOR_SUBMISSION`, os conjuntos `APP_IPHONE_67` e `APP_IPHONE_61` em pt-BR substituídos e com as 10 capturas novas em `COMPLETE` (API, 30/11/2026).
 - **Falta:** as 8 primeiras do Play (`final/play/01` a `08`) sobem com a ficha do Play, pela mão de quem cuida do console.
 
+## Aniversariantes, frequência por pessoa e resumo do mês, em 30/11/2026 (D94, D95, F23-E01)
+
+- **Pedido do dono:** "faça esses 3 itens coexistirem no projeto, revise tudo e faça funcionar sem bugs" (aniversariantes, frequência por pessoa e resumo do mês, propostos para o app valer o preço para o pastor e a comissão). Igreja-modelo do dono sem cobrança (D95).
+- **Feito:** migração `0039_frequencia_aniversarios_resumo.sql` e rotas `GET /c/:id/aniversariantes`, `GET /c/:id/frequencia`, `GET /c/:id/membros/:vinculo/frequencia` e `GET /c/:id/resumo`, com o aniversário (só dia e mês, opcional) no `GET/PATCH /api/v1/eu`; ações `aniversario.ver`, `frequencia.ver` e `resumo.ver` na matriz. No app: "Seu aniversário" no perfil (mostrar vem desligado, Tirar com Desfazer), "Aniversariantes da semana" no Início, frequência na ficha da pessoa, "Quem está sumido" (Início, Mais, Relatórios e página do ministério) e "Resumo do mês" com Compartilhar sem nomes. Política de privacidade com as seções 3.11 e 3.12 e mapa de dados atualizados.
+- **Revisão independente (privacidade e permissões; integração e uso):** nenhuma brecha de isolamento; corrigidos 3 altos (encontro de outro ministério contando como falta; lista e ficha discordando para líder de dois ministérios; líder sem caminho fixo para "Quem está sumido"), além de consentimento explícito do aniversário, bloqueios (D35) na lista de aniversariantes, só encontros publicados ou encerrados, cálculo sem laço por pessoa, convocações que fecham a conta e "sumidas hoje" só no mês atual.
+- **Evidência:** `frequencia-aniversarios-resumo.test.ts` (38) e a suíte de banco (754); `Aniversario.test.tsx` e `Frequencia.test.tsx` no app (1802 testes no total); `npm run verificar` em 30/11/2026.
+- **Não verificado:** aparelho. A 0039 não está em produção; implantar depende de um "sim" do dono. A política de privacidade nova precisa ser publicada junto (revisão jurídica, PH-11).
+
 ## Revisão final dos Ministérios, avisos do celular ao abrir o app, API em produção, iOS 18 e Android 21, em 30/11/2026 (D93, F22-E04 e E05)
 
 - **Pedido do dono:** "prossiga depois revise tudo" e "faz um ajuste também de notificações, assim que o usuário abrir o app".

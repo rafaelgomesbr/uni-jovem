@@ -3,6 +3,7 @@ import type { Href } from 'expo-router'
 import type { NomeDoIcone } from '@/ui/Icone'
 
 import { usePode } from '../comunidade/permissoes'
+import { usePermissoesDaFrequencia } from '../frequencia/permissoes'
 
 export interface ItemDoMais {
   href: Href
@@ -23,6 +24,8 @@ export interface GrupoDoMais {
  */
 export function useGruposDoMais(): GrupoDoMais[] {
   const pode = usePode()
+  // "Quem está sumido" (F23): a organização e quem lidera um ministério, com caminho fixo aqui.
+  const { verSumidos } = usePermissoesDaFrequencia()
   // "Louvor" é de toda a comunidade (D73): o repertório e a banda do encontro são de leitura para todos.
   const comunidade: ItemDoMais[] = [
     {
@@ -37,6 +40,16 @@ export function useGruposDoMais(): GrupoDoMais[] {
       descricao: 'Os grupos da igreja, quem lidera e quem participa.',
       icone: 'comunidade',
     },
+    ...(verSumidos
+      ? [
+          {
+            href: '/quem-esta-sumido' as const,
+            rotulo: 'Quem está sumido',
+            descricao: 'Quem faltou aos últimos encontros. Vale uma mensagem.',
+            icone: 'pessoa' as const,
+          },
+        ]
+      : []),
     {
       href: '/oracao',
       rotulo: 'Pedidos de oração',

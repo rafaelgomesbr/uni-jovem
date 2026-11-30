@@ -266,6 +266,8 @@ O mês mais apertado continua sendo o **mês da abertura do CNPJ**, com contador
 3. **Só então, código:** estado da assinatura por comunidade (teste, ativa, em atraso, só leitura) e a faixa (Congregação ou Igreja, sem trava no app), somente leitura na API com teste de isolamento, aviso do gateway para a API, página de assinatura na web, frase neutra no app. Uma etapa com ADR (é decisão de produto difícil de desfazer).
 4. Primeira cobrança com 60 dias de aviso às comunidades que já existem, com o preço de fundador.
 
+**Igreja-modelo (D95, 30/11/2026):** a igreja do dono fica sem cobrança, como "isenta" quando o código de assinatura existir. Ela não conta como prova de disposição de pagar.
+
 **Não fazer:** cobrar antes do piloto; abrir CNPJ antes de ter quem pague; botão, preço ou link de pagamento dentro do app; planilha de 5 anos.
 
 ## Fontes (todas acessadas em 29/11/2026)

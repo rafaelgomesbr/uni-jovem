@@ -190,7 +190,14 @@ export async function exigirNoEncontro<R extends Recurso>(
 }
 
 function acaoDeLeitura(acao: string): boolean {
-  return acao === 'ler' || acao.startsWith('ler_') || acao === 'listar' || acao === 'acompanhar'
+  // `ver` (D94: aniversários, frequência e resumo) também só lê.
+  return (
+    acao === 'ler' ||
+    acao === 'ver' ||
+    acao.startsWith('ler_') ||
+    acao === 'listar' ||
+    acao === 'acompanhar'
+  )
 }
 
 function criadorComProva(pedido: FastifyRequest): boolean {

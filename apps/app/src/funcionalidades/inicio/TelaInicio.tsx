@@ -17,8 +17,15 @@ import { EntradaEmCascata } from '@/ui/primitivasDeMovimento'
 import { ALVO } from '@/ui/medidas'
 import { Sol } from '@/ui/Sol'
 import { Texto } from '@/ui/Texto'
+import { hojeNoFuso } from '@/utilidades/datas'
 import { primeiroNome } from '@/utilidades/formatos'
 
+import {
+  AniversariantesDaSemana,
+  LembreteDoAniversario,
+  useAniversariantesDaSemana,
+  useLembreteDoAniversario,
+} from '../aniversario/AniversariantesDaSemana'
 import { useFusoDaComunidade } from '../comunidade/consultas'
 import { useOrganizaAComunidade, usePode, usePodeEmAlgumMinisterio } from '../comunidade/permissoes'
 import { ComecePorAqui } from '../entrada/ComecePorAqui'
@@ -27,6 +34,12 @@ import { useResponderComDesfazer } from '../escalas/consultas'
 import { PrimeirosPassosDoCriador } from '../navegacao/SemComunidade'
 import { TelaDoApp } from '../navegacao/TelaDoApp'
 import { usePermissaoDoSistema } from '../notificacoes/permissao'
+import {
+  AvisoDeSumidos,
+  CartaoDoResumoPronto,
+  useQuantosSumidos,
+  useResumoPronto,
+} from '../frequencia/AvisosDaLideranca'
 import { EventosPreparados } from '../offline/EventosPreparados'
 import { CartaoDaMissao, useMissaoPendente } from '../onboarding/CartaoDaMissao'
 import { AvisoDosTermos } from '../privacidade/AvisoDosTermos'
@@ -108,10 +121,14 @@ export function TelaInicio() {
 
 type ConsultaDoInicio = ReturnType<typeof useInicio>
 
+/** Cartões da liderança ao mesmo tempo no Início (F23): mais que isso vira ruído. */
+const MAXIMO_DE_CARTOES_DA_LIDERANCA = 2
+
 /**
  * O Início da comunidade (D62, D68, D85). Ordem fixa, nunca muda de lugar, só o conteúdo: saudação
  * (o título da tela), versículo em uma linha, cartão do momento, "Para responder", "Sua semana"
- * (a escala dos próximos 7 dias), o "Tenho interesse" e os avisos. O "Seu resumo" saiu (D85): era
+ * (a escala dos próximos 7 dias), os avisos da liderança (no máximo 2) e os aniversariantes (F23),
+ * cada um só quando tem conteúdo, o "Tenho interesse" e os avisos. O "Seu resumo" saiu (D85): era
  * contagem sem ação; os números da liderança seguem em Comunidade, Relatórios. Cada estado assíncrono tem a sua tela: esqueleto
  * com a forma final, erro com saída no lugar do cartão e o que o aparelho já guardou.
  */
@@ -228,6 +245,8 @@ function ConteudoDoInicio({
   const fusoDaComunidade = useFusoDaComunidade()
   const fuso = evento?.fuso ?? fusoDaComunidade
   const dia = momentoDoDia(momento)
+  // O "hoje" da comunidade pelo relógio do servidor (o mesmo do cartão).
+  const hoje = hojeNoFuso(fusoDaComunidade, new Date(momento.agora))
   const notificacoes = usePermissaoDoSistema()
   const missaoPendente = useMissaoPendente()
   const otimistas = useRespostasOtimistas()
@@ -243,6 +262,11 @@ function ConteudoDoInicio({
     evento?.id ?? null,
     organiza && (momento.lider?.convocados ?? 0) > 0,
   )
+  // F23: o que a liderança precisa saber e o bloco da comunidade (aniversários).
+  const sumidos = useQuantosSumidos(comunidadeId)
+  const resumoPronto = useResumoPronto(comunidadeId, hoje)
+  const aniversariantes = useAniversariantesDaSemana(comunidadeId, hoje)
+  const lembrete = useLembreteDoAniversario()
 
   const versaoSalva = semInternet ? quandoFoiSalva(salvaEm) : null
 
@@ -351,11 +375,19 @@ function ConteudoDoInicio({
   // Dois ou mais encontros no mesmo dia: o cartão é o próximo e o bloco lista todos (D79).
   const tituloDoBloco = tituloDoBlocoDoDia(momento)
 
-  // "Primeiros passos" é do líder e só depois do primeiro encontro criado (D62).
+  // No máximo 2 cartões da liderança de uma vez (F23), nesta ordem: sumidos, resumo do mês e os
+  // "Primeiros passos" (do líder, só depois do primeiro encontro criado, D62). Os aniversários
+  // contam à parte: são da comunidade.
+  const cartoesDaLideranca = [
+    sumidos > 0 ? <AvisoDeSumidos key="sumidos" quantas={sumidos} /> : null,
+    resumoPronto ? <CartaoDoResumoPronto key="resumo" resumo={resumoPronto} /> : null,
+  ].filter((c) => c !== null)
   const mostraMissao =
     missaoPendente &&
     organizaAComunidade &&
-    (dados.proximosEventos.length > 0 || !!momento.recemTerminado)
+    (dados.proximosEventos.length > 0 || !!momento.recemTerminado) &&
+    cartoesDaLideranca.length < MAXIMO_DE_CARTOES_DA_LIDERANCA
+  const comAniversarios = aniversariantes.length > 0 || lembrete.visivel
 
   return (
     <>
@@ -421,12 +453,31 @@ function ConteudoDoInicio({
         </EntradaEmCascata>
       ) : null}
 
-      <EntradaEmCascata ordem={5}>
+      {/* F23: o que a liderança precisa saber; sem nada, o bloco nem ocupa espaço. */}
+      {cartoesDaLideranca.length > 0 ? (
+        <EntradaEmCascata ordem={5}>
+          <View style={{ gap: ESPACO.e12 }}>
+            {cartoesDaLideranca.slice(0, MAXIMO_DE_CARTOES_DA_LIDERANCA)}
+          </View>
+        </EntradaEmCascata>
+      ) : null}
+
+      {/* F23: aniversariantes da semana (só com alguém) e o convite discreto a pôr o próprio. */}
+      {comAniversarios ? (
+        <EntradaEmCascata ordem={6}>
+          <View style={{ gap: ESPACO.e12 }}>
+            <AniversariantesDaSemana linhas={aniversariantes} />
+            <LembreteDoAniversario lembrete={lembrete} />
+          </View>
+        </EntradaEmCascata>
+      ) : null}
+
+      <EntradaEmCascata ordem={7}>
         <ConviteDoInteresse comunidadeId={comunidadeId} organiza={veQuemQuerAjudar} />
       </EntradaEmCascata>
 
       {(dados.avisos ?? []).length ? (
-        <EntradaEmCascata ordem={6}>
+        <EntradaEmCascata ordem={8}>
           <AvisosDoInicio avisos={dados.avisos ?? []} />
         </EntradaEmCascata>
       ) : null}

@@ -29,6 +29,7 @@ import type { DetalheDaComunidade } from '@/servicos/contrato'
 import type { EncontroDoMeuRepertorio } from '@/servicos/contratoDoRepertorio'
 import { ErroLocal, mensagemDoErro, SemConexao } from '@/servicos/erros'
 
+import { invalidarFrequencia } from '../frequencia/consultas'
 import { limparPdfsAbertos } from '../pdf/abrirPdf'
 
 import { ligarLimpezaAoSair } from './aoEncerrar'
@@ -285,6 +286,8 @@ export function ProvedorOffline({ children, deposito = depositoPadrao, cliente =
       let aceitas = 0
       // Comunidades em que a liderança da pessoa pode ter mudado (M7).
       const comLiderancaNova: string[] = []
+      // Comunidades com operação aceita (presença marcada offline mexe na frequência, F23).
+      const comAceitas: string[] = []
       try {
         const minhas = new Set(comunidades.map((c) => c.id))
         const registros = (await deposito.listar()).filter((r) => r.contaId === contaId)
@@ -299,6 +302,7 @@ export function ProvedorOffline({ children, deposito = depositoPadrao, cliente =
           try {
             const resumo = await sincronizarParticao(p, cliente)
             aceitas += resumo.aceitas
+            if (resumo.aceitas > 0) comAceitas.push(r.comunidadeId)
             if (resumo.liderancaMudou) comLiderancaNova.push(r.comunidadeId)
           } catch (e) {
             if (!(e instanceof AcessoRevogado)) throw e
@@ -319,6 +323,12 @@ export function ProvedorOffline({ children, deposito = depositoPadrao, cliente =
         if (aceitas > 0 && comunidadeId) {
           await consultas.invalidateQueries({ queryKey: CHAVES.comunidade(comunidadeId) })
         }
+        // As outras comunidades: a frequência e o resumo delas também voltam do servidor.
+        await Promise.all(
+          comAceitas
+            .filter((id) => id !== comunidadeId)
+            .map((id) => invalidarFrequencia(consultas, id)),
+        )
         // Quem lidera o quê mora no `GET /eu` (a sessão) e no `GET /c/:id`: relidos, os botões de
         // quem organiza aparecem ou somem na hora.
         if (comLiderancaNova.length > 0) await relerLideranca(consultas, comLiderancaNova)

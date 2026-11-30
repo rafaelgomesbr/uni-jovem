@@ -29,11 +29,13 @@ import { parametro } from '@/utilidades/parametros'
 
 import { dataCurtaDoEncontro } from '../agenda/semanas'
 import { useFusoDaComunidade, usePessoasAtivas } from '../comunidade/consultas'
+import { useOrganizaAComunidade } from '../comunidade/permissoes'
 import { SeletorDePessoa } from '../comunidade/SeletorDePessoa'
 import { primeiroNome } from '../interesses/acompanhamento'
 import { useQuemQuerAjudar, type PessoaInteressada } from '../interesses/consultas'
 import { SemComunidade } from '../navegacao/SemComunidade'
 import { NOME_DO_STATUS } from '../eventos/nomes'
+import { usePermissoesDaFrequencia } from '../frequencia/permissoes'
 import { chamadasDosMinisterios, useInvalidarMinisterios, useMinisterio } from './consultas'
 import {
   frasesDoMinisterio,
@@ -205,6 +207,10 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
   const lideresDeFora = lideresNovos.filter((e) => !participantes.has(e.vinculoId))
   const total = lideres.length + membros.length + novos.length + lideresDeFora.length
   const minhaFuncao = saindo ? null : m.minhaFuncao
+  const organiza = useOrganizaAComunidade()
+  const { verSumidos } = usePermissoesDaFrequencia()
+  // F23: quem lidera ESTE ministério (ou a organização) tem o caminho fixo para os sumidos dele.
+  const veSumidosDoMinisterio = verSumidos && !m.arquivado && (minhaFuncao === 'lider' || organiza)
 
   function devolver(ids: readonly string[]) {
     setTiradas((atual) => new Set([...atual].filter((id) => !ids.includes(id))))
@@ -592,6 +598,22 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
           </Cartao>
         )}
       </Secao>
+
+      {veSumidosDoMinisterio ? (
+        <Cartao lista>
+          <Lista>
+            <LinhaDeLista
+              icone="pessoa"
+              titulo="Quem está sumido no ministério"
+              descricao="Quem do ministério faltou aos últimos encontros"
+              dica="Abre a lista de quem está sumido, só deste ministério"
+              aoPressionar={() =>
+                router.push({ pathname: '/quem-esta-sumido', params: { ministerio: m.id } })
+              }
+            />
+          </Lista>
+        </Cartao>
+      ) : null}
 
       <Secao titulo="Pessoas do ministério" estilo="titulo">
         {membros.length === 0 && novos.length === 0 ? (

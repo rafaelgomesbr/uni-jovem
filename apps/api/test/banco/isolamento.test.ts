@@ -172,6 +172,11 @@ const CASOS: Record<string, Record<string, unknown> | undefined> = {
   'GET /api/v1/c/:comunidadeId/inicio': undefined,
   // D59: visão geral do Início (a minha e a da comunidade).
   'GET /api/v1/c/:comunidadeId/visao-geral': undefined,
+  // D94 (0039): aniversariantes, frequência (lista e de uma pessoa) e resumo do mês.
+  'GET /api/v1/c/:comunidadeId/aniversariantes': undefined,
+  'GET /api/v1/c/:comunidadeId/frequencia': undefined,
+  'GET /api/v1/c/:comunidadeId/membros/:vinculoId/frequencia': undefined,
+  'GET /api/v1/c/:comunidadeId/resumo': undefined,
   // F11
   'GET /api/v1/c/:comunidadeId/eventos/:eventoId/ao-vivo': undefined,
   'POST /api/v1/c/:comunidadeId/eventos/:eventoId/ao-vivo': { comando: 'assumir', versao: 0 },
