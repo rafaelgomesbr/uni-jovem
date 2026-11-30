@@ -148,6 +148,8 @@ const CASOS: Record<string, Record<string, unknown> | undefined> = {
   'POST /api/v1/c/:comunidadeId/interesses/limpar': {
     vinculoIds: ['00000000-0000-4000-8000-000000000000'],
   },
+  // 0038: "Quero participar" de novo (lembra a liderança das áreas já marcadas).
+  'POST /api/v1/c/:comunidadeId/interesses/lembrar': { areas: ['cozinha'] },
   // ADR 0010: ministérios (lista, criar, detalhe, renomear e arquivar, membros e líderes).
   'GET /api/v1/c/:comunidadeId/ministerios': undefined,
   'POST /api/v1/c/:comunidadeId/ministerios': { nome: 'Invasão' },
@@ -598,7 +600,7 @@ async function estadoDeB() {
             (select json_agg(row(estado, assumida_por) order by id) from uj.substituicoes where comunidade_id = $1) as sb,
             (select json_agg(row(estado, vinculo_id) order by id) from uj.atribuicoes where comunidade_id = $1) as at,
             (select count(*) from uj.disponibilidades where comunidade_id = $1) as d,
-            (select json_agg(row(areas, observacao, acompanhamento, acompanhado_por, fora_da_lista_em) order by id) from uj.interesses where comunidade_id = $1) as it,
+            (select json_agg(row(areas, observacao, acompanhamento, acompanhado_por, fora_da_lista_em, avisos_por_area) order by id) from uj.interesses where comunidade_id = $1) as it,
             (select json_agg(row(estado) order by id) from uj.inscricoes where comunidade_id = $1) as i,
             (select count(*) from uj.presencas where comunidade_id = $1) as p,
             (select json_agg(row(texto_cifrado, visibilidade, respondido_em, versao) order by id) from uj.pedidos_oracao where comunidade_id = $1) as po,

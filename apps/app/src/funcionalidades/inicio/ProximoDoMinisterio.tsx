@@ -17,6 +17,7 @@ import { Texto } from '@/ui/Texto'
 import { falarQuando, formatarQuando } from '@/utilidades/datas'
 
 import { naComunidade } from '../eventos/consultas'
+import { noMinisterio } from '../eventos/noMinisterio'
 
 /** O próximo encontro entre os ministérios que a pessoa lidera, com o nome do ministério. */
 export function proximoDosMinisterios(
@@ -91,7 +92,10 @@ export function ProximoDoMinisterio({
           icone="adicionar"
           variante="secundario"
           larguraTotal
-          aoPressionar={() => router.push('/evento/novo')}
+          // Liderando um só, o Novo encontro já vem nele; com vários, a pessoa escolhe lá.
+          aoPressionar={() =>
+            router.push(noMinisterio('/evento/novo', lidera.length === 1 ? lidera[0]!.id : null))
+          }
         />
       </CartaoDeVidro>
     )

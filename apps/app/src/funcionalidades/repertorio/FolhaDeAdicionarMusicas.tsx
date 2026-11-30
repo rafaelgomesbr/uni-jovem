@@ -1,4 +1,5 @@
 import { ESPACO } from '@uj/tokens'
+import { router } from 'expo-router'
 import { useState } from 'react'
 import { View } from 'react-native'
 
@@ -12,7 +13,8 @@ import { LinhaDeLista, Lista } from '@/ui/LinhaDeLista'
 import { Texto } from '@/ui/Texto'
 import { mostrarToast } from '@/ui/Toast'
 
-import { usePodeCadastrarMusica } from '../comunidade/permissoes'
+import { usePode, usePodeCadastrarMusica } from '../comunidade/permissoes'
+import { textoDoPdfQueNaoFoi } from '../conteudos/CampoDePdf'
 import { CamposDaMusicaNova, Erro, useFormularioDeMusica } from '../conteudos/FormularioDeConteudo'
 import { useAnexarPdf, useConteudos } from '../conteudos/consultas'
 import { VazioComSol } from '../inscricoes/VazioComSol'
@@ -78,6 +80,9 @@ export function FolhaDeAdicionarMusicas({
   const anexar = useAnexarPdf(comunidadeId)
   const form = useFormularioDeMusica()
   const podeCadastrar = usePodeCadastrarMusica()
+  // Editar música na biblioteca é da organização, nunca da liderança: a pergunta vai sem o
+  // ministério do encontro (o texto do PDF que falhou aponta o caminho de cada um).
+  const gerencia = usePode({ ministerio: null })('conteudo', 'gerenciar')
   const [cadastrando, setCadastrando] = useState(false)
   const [busca, setBusca] = useState('')
   const [marcadas, setMarcadas] = useState<readonly string[]>([])
@@ -139,16 +144,29 @@ export function FolhaDeAdicionarMusicas({
       return // `cadastrar.error` mostra o motivo na tela.
     }
     const titulo = String(corpo['titulo'] ?? '')
-    let texto = `“${titulo}” entrou na biblioteca e neste repertório.`
     if (form.pdf) {
       try {
         await anexar.mutateAsync({ musicaId: criada.musicaId, pdf: form.pdf })
       } catch {
-        // A música já está salva e no repertório: não se perde o trabalho. O PDF se anexa depois.
-        texto = `“${titulo}” entrou no repertório, mas o PDF não foi anexado. Abra a música na biblioteca e anexe de novo.`
+        // A música já está salva e no repertório: não se perde o trabalho. O PDF se anexa depois,
+        // pelo caminho que existe para quem a cadastrou (C1), e o toast já abre a música.
+        mostrarToast({
+          texto: textoDoPdfQueNaoFoi({ gerencia, titulo }),
+          tipo: 'info',
+          acao: {
+            titulo: 'Abrir a música',
+            aoPressionar: () =>
+              router.push({
+                pathname: '/conteudos/[tipo]/[itemId]',
+                params: { tipo: 'musicas', itemId: criada.musicaId },
+              }),
+          },
+        })
+        fechar()
+        return
       }
     }
-    mostrarToast({ texto })
+    mostrarToast({ texto: `“${titulo}” entrou na biblioteca e neste repertório.` })
     fechar()
   }
 

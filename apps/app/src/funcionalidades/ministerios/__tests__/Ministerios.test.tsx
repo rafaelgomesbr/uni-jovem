@@ -247,7 +247,7 @@ describe('lista de ministérios', () => {
     expect(router.push).toHaveBeenCalledWith('/ministerios/novo')
   })
 
-  test('vazio, para o membro: só a frase, sem botão de criar', async () => {
+  test('vazio, para o membro: quem cria, sem botão de criar, e a volta ao Início', async () => {
     await renderizarTela(<TelaMinisterios />, {
       papel: 'membro',
       rotas: {
@@ -255,9 +255,11 @@ describe('lista de ministérios', () => {
       },
     })
     expect(
-      await screen.findByText(/Quando a liderança criar os ministérios da igreja/),
+      await screen.findByText(/Quem cria os ministérios, como Música e Recepção, é a organização/),
     ).toBeOnTheScreen()
     expect(screen.queryByRole('button', { name: 'Criar o primeiro ministério' })).toBeNull()
+    await userEvent.setup().press(screen.getByRole('button', { name: 'Voltar ao início' }))
+    expect(router.replace).toHaveBeenCalledWith('/')
   })
 
   test('erro ao carregar: frase humana e "Tentar de novo"', async () => {

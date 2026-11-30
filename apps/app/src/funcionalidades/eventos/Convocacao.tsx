@@ -13,6 +13,7 @@ import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
 import { api } from '@/servicos/api'
+import { participacoesAtivas } from '@/servicos/contratoDasPontas'
 import { chamadasV3 } from '@/servicos/contratoV3'
 import type {
   Atribuicao,
@@ -363,7 +364,9 @@ export function FolhaDeConvocar({
     ministerioDoEncontro
       ? (sugestoes.data?.doMinisterio ??
           (pessoas.pessoas ?? [])
-            .filter((p) => p.ministerios?.some((m) => m.id === ministerioDoEncontro.id))
+            .filter((p) =>
+              participacoesAtivas(p.ministerios).some((m) => m.id === ministerioDoEncontro.id),
+            )
             .map((p) => p.vinculoId))
       : [],
   )

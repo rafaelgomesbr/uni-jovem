@@ -25,15 +25,15 @@ function diaLocal(d = new Date()): string {
  * Sem interface: mantém o aparelho em dia com a conta.
  * - Reagenda os próximos 30 versículos ao abrir o app, quando a preferência
  *   ou a permissão mudam, e ao voltar ao app com outro fuso ou em outro dia.
- * - Registra o token nativo de push na API quando há permissão (a cada
- *   abertura: o token pode mudar e o registro é idempotente).
+ * - Registra o token nativo de push na API quando há permissão, ao abrir e a
+ *   cada volta ao app (o token pode mudar e o registro é idempotente).
  * Na web, as funções do sistema não fazem nada.
  */
 export function AgendadorDoAparelho() {
   const preferencias = usePreferenciasDaConta()
   const permissao = usePermissaoDoSistema()
   const [marca, setMarca] = useState(() => ({ fuso: fusoAtual(), dia: diaLocal() }))
-  const tokenEnviado = useRef(false)
+  const enviando = useRef(false)
   const versiculo = preferencias.data?.versiculo
 
   useEffect(() => {
@@ -55,19 +55,30 @@ export function AgendadorDoAparelho() {
     })
   }, [ativo, hora, permissao, marca])
 
+  // A cada abertura e a cada volta ao app (não só na primeira): se o envio falhou
+  // sem rede, ou a API descartou o token, o aparelho volta a receber avisos sem
+  // depender de fechar e abrir o app. O registro é idempotente.
   useEffect(() => {
-    if (permissao !== 'concedida' || tokenEnviado.current) return
-    tokenEnviado.current = true
-    void (async () => {
-      const t = await tokenDoAparelho()
-      if (!t) return
-      try {
-        await api.put('/api/v1/eu/notificacoes/aparelho', t)
-      } catch {
-        // Sem rede agora: tenta de novo na próxima abertura do app.
-        tokenEnviado.current = false
-      }
-    })()
+    if (permissao !== 'concedida') return
+    const enviar = () => {
+      if (enviando.current) return
+      enviando.current = true
+      void (async () => {
+        try {
+          const t = await tokenDoAparelho()
+          if (t) await api.put('/api/v1/eu/notificacoes/aparelho', t)
+        } catch {
+          // Sem rede agora: tenta de novo na próxima volta ao app.
+        } finally {
+          enviando.current = false
+        }
+      })()
+    }
+    enviar()
+    const assinatura = AppState.addEventListener('change', (s) => {
+      if (s === 'active') enviar()
+    })
+    return () => assinatura.remove()
   }, [permissao])
 
   return null

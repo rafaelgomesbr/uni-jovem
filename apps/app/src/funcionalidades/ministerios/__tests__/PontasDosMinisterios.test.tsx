@@ -321,17 +321,17 @@ describe('M3: sair e entrar', () => {
 
 describe('B1 e B2: líder e arquivado', () => {
   test('ministério sem líder: "Nomear líder" escolhe qualquer pessoa da igreja e nomeia com Desfazer', async () => {
-    const caminho = `${BASE}/ministerios/${MUSICA}/lideres/${ANA.vinculoId}`
+    const caminho = `${BASE}/ministerios/${MUSICA}/lideres/${BRUNO.vinculoId}`
     const { servidor } = await abrir('organizador', detalhe({ lideres: [] }), {
-      [`PUT ${caminho}`]: ok({ vinculoId: ANA.vinculoId, funcao: 'lider' }),
+      [`PUT ${caminho}`]: ok({ vinculoId: BRUNO.vinculoId, funcao: 'lider' }),
     })
     const usuario = userEvent.setup()
     expect(screen.queryByText(/Toque numa pessoa abaixo/)).toBeNull()
     await usuario.press(await screen.findByRole('button', { name: 'Nomear líder' }))
-    // A Ana não está no ministério: o PUT de líder também a acrescenta.
-    await usuario.press(await screen.findByRole('radio', { name: 'Ana Souza' }))
-    await usuario.press(screen.getByRole('button', { name: 'Nomear Ana' }))
-    expect(await screen.findByText(/Ana vai ser líder do ministério Música/)).toBeOnTheScreen()
+    // O Bruno não está no ministério: o PUT de líder também o acrescenta.
+    await usuario.press(await screen.findByRole('radio', { name: 'Bruno Lima' }))
+    await usuario.press(screen.getByRole('button', { name: 'Nomear Bruno' }))
+    expect(await screen.findByText(/Bruno vai ser líder do ministério Música/)).toBeOnTheScreen()
     expect(screen.getByText('Virando líder')).toBeOnTheScreen()
     expect(pedidosPara(servidor, 'PUT', caminho)).toHaveLength(0)
     await act(async () => confirmarAgora())

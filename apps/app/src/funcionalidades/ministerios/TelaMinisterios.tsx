@@ -25,7 +25,8 @@ const TITULO = 'Ministérios'
 /**
  * Rota `/ministerios` (ADR 0010): os ministérios da igreja (Música, Recepção, Desbravadores), cada
  * um com quem lidera, quantas pessoas e o selo "Você lidera" ou "Você participa". Todo membro vê;
- * a organização cria. Vazio: quem organiza ganha "Criar o primeiro ministério"; o membro, uma frase.
+ * a organização cria. Vazio: quem organiza ganha "Criar o primeiro ministério"; o membro, quem cria
+ * e o caminho de volta ao Início.
  */
 export function TelaMinisterios() {
   const { comunidadeAtiva } = useSessao()
@@ -92,7 +93,8 @@ function ListaDosMinisterios({ comunidadeId }: { comunidadeId: string }) {
           <EstadoVazio
             icone="comunidade"
             titulo="Nenhum ministério ainda."
-            descricao="Quando a liderança criar os ministérios da igreja, como Música e Recepção, eles aparecem aqui."
+            descricao="Quem cria os ministérios, como Música e Recepção, é a organização da igreja (organizadores e administradores). Quando ela criar, eles aparecem aqui."
+            acao={{ titulo: 'Voltar ao início', aoPressionar: () => router.replace('/') }}
           />
         )
       ) : (

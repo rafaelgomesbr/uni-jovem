@@ -2,6 +2,15 @@
 
 Atualizado em 30/11/2026.
 
+## Revisão final dos Ministérios e avisos do celular ao abrir o app, em 30/11/2026 (D93, F22-E04)
+
+- **Pedido do dono:** "prossiga depois revise tudo" e "faz um ajuste também de notificações, assim que o usuário abrir o app".
+- **Revisão:** duas revisões independentes do commit `e88eb8b` (integração e fluxo; permissões e segurança). Nenhuma escalada de privilégio; 2 achados altos (PDF da música do líder sem caminho; organização tentando nomear a si mesma líder em laço de erro), 7 médios e 11 baixos, todos corrigidos (D93).
+- **Feito:** migração `0038_revisao_dos_ministerios.sql` (PDF da música do líder, aviso único na troca de ministério da repetição, liderança guardada de desativado removível, `uj.inscricoes_do_encontro` com contato mascarado para o líder, `uj.lembrar_interesse`, "ficou sem líder" em toda saída, contagem de datas da repetição sem RLS); rotas com `possoAnexarPdf`, `possoGerenciarSerie`, `guardada` e `guardados`, `POST /interesses/lembrar`, 404 antes de 403 e UUID do caminho em minúsculas; telas de ministério, membro, conteúdo, repetição, Tenho interesse, Início e check-in. Avisos do celular: a pergunta volta a cada dia em que a pessoa abre o app, quem negou vê o caminho para os Ajustes, e o celular se registra para push a cada abertura e volta ao app.
+- **Evidência:** `ministerios-revisao.test.ts` (19) e a suíte de banco inteira (716) na API; `RevisaoDasPontas` (35), `PedidoDeNotificacoes` (10) e `AgendadorDoAparelho` (3) no app; `npm run verificar` verde em 30/11/2026.
+- **Não verificado:** aparelho. As migrações 0036, 0037 e 0038 não estão em produção; implantar e gerar o iOS 18 e o Android 21 depende de um "sim" novo do dono.
+- **Para o dono saber (reversível):** a liderança guardada de pessoa desativada aparece só para a administração; o "Avisar os líderes de novo" vai aos mesmos destinatários do aviso de área nova (organização e líderes).
+
 ## Ministérios sem pontas soltas e builds iOS 17 e Android 20, em 30/11/2026 (D92, F22-E03)
 
 - **Produção (com o "sim" do dono, 29/11/2026):** backup e API com a 0034 e a 0035 aplicadas; iOS 1.0.0 (17) `VALID` no TestFlight; `tmp/uni-jovem-1.0.0-20.aab` conferido ([`lojas/estado-das-lojas.md`](lojas/estado-das-lojas.md), seção 7.16). Esses builds são do commit `c856aac`, anterior às correções abaixo.
@@ -9,7 +18,7 @@ Atualizado em 30/11/2026.
 - **Como foi feito:** duas revisões independentes (integração com o resto do app; hierarquia e permissões), depois três frentes de correção (API e banco; telas de encontros e ministérios; pessoas, repertório, Início e modo sem internet). Hierarquia confirmada (só admin concede papel, ninguém muda o próprio, a comunidade nunca fica sem admin, Criador não vem por convite); achado alto corrigido: ninguém se nomeia líder.
 - **Feito (D92):** repetição com ministério (migração `0036_ministerio_da_repeticao.sql`); migração `0037_pontas_dos_ministerios.sql` com recusa e substituição para o líder, desativar sem apagar ministérios, cópia de ministério arquivado no Geral, arquivar passando encontros ao Geral, sair do ministério, WhatsApp para o líder, trazer fecha o acompanhamento, inscrições e check-in do líder, líder cadastra música e usa modelos, avisos de saída e de troca de ministério, log de sincronização do líder; no app, Início do líder, Louvor, ficha e lista de pessoas com ministérios, "Quero participar", "Sair do ministério", "Nomear líder", filtro da Agenda (com Geral) que não trava ao trocar de comunidade, "Novo encontro" a 320, próximo encontro que mantém o ministério, ao vivo e cópia sem internet do líder.
 - **Evidência:** `ministerios.test.ts` (30) e `ministerios-pontas.test.ts` (28, com o líder fora do ministério gerado de um inventário de rotas), isolamento e matriz na API; no app, `PontasDosMinisterios`, `MinisteriosNosEncontros`, `MinisteriosDaPessoa`, `InicioDoLider`, `LiderSemInternet`, `MinisterioNoLouvor`, `AvisosDeMinisterio` e casos novos em testes existentes; `npm run verificar` verde em 30/11/2026.
-- **Não verificado:** aparelho. A 0036 e a 0037 não estão em produção; implantar e gerar o iOS 18 e o Android 21 depende de um "sim" novo do dono.
+- **Não verificado:** aparelho. A 0036 e a 0037 ainda não estão em produção (ver a seção D93, acima).
 - **Para o dono decidir (já aplicado, reversível):** o líder vê o WhatsApp de quem marcou área do ministério dele; na lista de inscritos, o líder vê o telefone mascarado e não vê o e-mail.
 
 ## Ministérios no app e correções da revisão de segurança, em 29/11/2026 (D89, D91, F22-E02)

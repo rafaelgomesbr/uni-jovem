@@ -601,11 +601,15 @@ describe('M8: inscrições, presença e check-in do encontro do ministério', ()
   })
 
   it('no banco, sem a API: a líder lê e grava só no encontro do ministério dela', async () => {
+    // 0038: a líder lê pela função sem contato; a tabela (com contato) não lhe dá a linha.
     expect(
-      await comoApi(p['lia']!, 'select id from uj.inscricoes where evento_id = $1', [doLia.id]),
+      await comoApi(p['lia']!, 'select id from uj.inscricoes_do_encontro($1)', [doLia.id]),
     ).toHaveLength(2)
     expect(
-      await comoApi(p['leo']!, 'select id from uj.inscricoes where evento_id = $1', [doLia.id]),
+      await comoApi(p['lia']!, 'select id from uj.inscricoes where evento_id = $1', [doLia.id]),
+    ).toEqual([])
+    expect(
+      await comoApi(p['leo']!, 'select id from uj.inscricoes_do_encontro($1)', [doLia.id]),
     ).toEqual([])
     await expect(
       comoApi(
@@ -767,10 +771,13 @@ describe('A3: desativar guarda a participação; reativar devolve; remover apaga
       pessoas: 1,
       lideres: [],
     })
+    // 0038: a administração vê as participações guardadas, marcadas (não valem até reativar).
     const membros = (await req('GET', '/membros', p['ada']!)).json().membros
-    expect(
-      membros.find((m: { vinculoId: string }) => m.vinculoId === v['duda']).ministerios,
-    ).toEqual([])
+    const guardadas = membros.find(
+      (m: { vinculoId: string }) => m.vinculoId === v['duda'],
+    ).ministerios
+    expect(guardadas).toHaveLength(2)
+    expect(guardadas.every((x: { guardada?: boolean }) => x.guardada === true)).toBe(true)
     // A liderança não vale no banco enquanto desativada (o vínculo nem dá contexto).
     expect(
       (await b.su.query(`select 1 from uj.lideres_ativos(array[$1]::uuid[])`, [teatro.id]))

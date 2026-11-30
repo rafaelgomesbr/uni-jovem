@@ -1,9 +1,11 @@
 import { usePathname } from 'expo-router'
 import { useEffect, useState } from 'react'
-import { Platform } from 'react-native'
+import { AppState, Platform } from 'react-native'
 
+import { NOME_DO_APP } from '@/constantes'
 import { gravarPreferenciaLocal, lerPreferenciaLocal } from '@/estado/preferenciaLocal'
 import { useSessao } from '@/estado/sessao'
+import { abrirAjustes } from '@/servicos/notificacoesDoSistema'
 import { Botao } from '@/ui/Botao'
 import { FolhaNaTela } from '@/ui/FolhaNaTela'
 import { Texto } from '@/ui/Texto'
@@ -11,60 +13,111 @@ import { mostrarToast } from '@/ui/Toast'
 
 import { pedirPermissaoEmContexto, usePermissaoDoSistema } from './permissao'
 
-const CHAVE_DO_ADIAMENTO = 'uj.pedidoDeNotificacoes.adiadoAte'
-/** "Agora não" vale por uma semana: depois a pergunta volta, uma vez. */
-export const ADIAR_POR_MS = 7 * 24 * 60 * 60 * 1000
+export const CHAVE_DO_ADIAMENTO = 'uj.pedidoDeNotificacoes.adiadoAte'
+export const CHAVE_DO_ADIAMENTO_DESLIGADOS = 'uj.pedidoDeNotificacoes.desligadosAdiadoAte'
+const UM_DIA_MS = 24 * 60 * 60 * 1000
+/**
+ * "Agora não" para quem nunca respondeu vale por um dia: a pergunta volta na
+ * próxima vez que a pessoa abrir o app num outro dia (pedido do dono, 30/11/2026).
+ */
+export const ADIAR_POR_MS = UM_DIA_MS
+/** Quem negou no sistema só muda nos Ajustes; lembrar todo dia seria insistente. */
+export const ADIAR_DESLIGADOS_POR_MS = 7 * UM_DIA_MS
 
 export const TITULO_DO_PEDIDO = 'Quer ser avisado no celular?'
 export const TEXTO_DO_PEDIDO =
   'Quando chamarem você para servir, marcarem um encontro ou publicarem um aviso, a gente avisa na hora. Sem isso, você só fica sabendo quando abrir o app.'
+export const TITULO_DESLIGADOS = 'Os avisos estão desligados'
+export const TEXTO_DESLIGADOS = `Neste celular, os avisos do ${NOME_DO_APP} estão desligados. Por isso você não fica sabendo quando chamam você para servir. Para ligar, toque em "Abrir os Ajustes" e permita as notificações.`
+
+type Adiamento = { nuncaRespondeu: boolean; desligados: boolean }
+
+async function lerAdiamentos(): Promise<Adiamento> {
+  const [a, b] = await Promise.all([
+    lerPreferenciaLocal<number>(CHAVE_DO_ADIAMENTO),
+    lerPreferenciaLocal<number>(CHAVE_DO_ADIAMENTO_DESLIGADOS),
+  ])
+  const agora = Date.now()
+  return { nuncaRespondeu: a !== null && a > agora, desligados: b !== null && b > agora }
+}
 
 /**
- * Pergunta logo depois de entrar (pedido do dono, 29/11/2026): quem nunca
- * respondeu ao pedido do sistema vê esta folha, que explica antes de o sistema
- * perguntar (TC-09). Quem já respondeu (sim ou não) não vê; "Agora não" adia
- * por 7 dias. Na web não existe push.
+ * Ao abrir o app (e ao voltar a ele), confere os avisos do celular:
+ * - quem nunca respondeu ao pedido do sistema vê esta folha, que explica antes
+ *   de o sistema perguntar (TC-09); "Agora não" adia por um dia;
+ * - quem negou vê como ligar nos Ajustes (o sistema não pergunta de novo);
+ *   "Agora não" adia por 7 dias.
+ * Quem já tem os avisos ligados não vê nada. Na web não existe push.
  */
 export function PedidoDeNotificacoes() {
   const { comunidadeAtiva } = useSessao()
   const permissao = usePermissaoDoSistema()
   const caminho = usePathname()
-  // `undefined` enquanto lê o aparelho; depois, se o "Agora não" ainda vale.
-  const [adiado, setAdiado] = useState<boolean | undefined>(undefined)
+  // `undefined` enquanto lê o aparelho; depois, quais "Agora não" ainda valem.
+  const [adiado, setAdiado] = useState<Adiamento | undefined>(undefined)
   const [pedindo, setPedindo] = useState(false)
   const [fechada, setFechada] = useState(false)
 
   useEffect(() => {
     let vivo = true
-    void lerPreferenciaLocal<number>(CHAVE_DO_ADIAMENTO).then((v) => {
-      if (vivo) setAdiado(v !== null && v > Date.now())
+    const reler = () =>
+      void lerAdiamentos().then((v) => {
+        if (!vivo) return
+        setAdiado(v)
+        // Voltou ao app depois do prazo: a folha pode aparecer de novo.
+        setFechada(false)
+      })
+    reler()
+    const assinatura = AppState.addEventListener('change', (s) => {
+      if (s === 'active') reler()
     })
     return () => {
       vivo = false
+      assinatura.remove()
     }
   }, [])
 
   const termoDoAdminPendente =
     comunidadeAtiva?.papel === 'admin' && comunidadeAtiva.precisaAceitarTermoDoAdmin === true
-  const aberta =
+  const podeMostrar =
     Platform.OS !== 'web' &&
     !fechada &&
-    permissao === 'nao_perguntada' &&
-    adiado === false &&
+    adiado !== undefined &&
     // As boas-vindas já fazem esta pergunta; o Termo do Administrador vem antes.
     !caminho.startsWith('/boas-vindas') &&
     !termoDoAdminPendente
+  const modo =
+    !podeMostrar || adiado === undefined
+      ? null
+      : permissao === 'nao_perguntada' && !adiado.nuncaRespondeu
+        ? 'perguntar'
+        : permissao === 'negada' && !adiado.desligados
+          ? 'desligados'
+          : null
 
-  if (!aberta) return null
+  if (modo === null) return null
 
   function adiar() {
     setFechada(true)
-    void gravarPreferenciaLocal(CHAVE_DO_ADIAMENTO, Date.now() + ADIAR_POR_MS)
+    if (modo === 'desligados') {
+      void gravarPreferenciaLocal(
+        CHAVE_DO_ADIAMENTO_DESLIGADOS,
+        Date.now() + ADIAR_DESLIGADOS_POR_MS,
+      )
+    } else {
+      void gravarPreferenciaLocal(CHAVE_DO_ADIAMENTO, Date.now() + ADIAR_POR_MS)
+    }
   }
 
   async function ligar() {
     setPedindo(true)
     try {
+      // Gravado antes do pedido: o diálogo do sistema tira o app do primeiro plano e,
+      // ao voltar com um "Não permitir", a folha de "desligados" não deve emendar.
+      await gravarPreferenciaLocal(
+        CHAVE_DO_ADIAMENTO_DESLIGADOS,
+        Date.now() + ADIAR_DESLIGADOS_POR_MS,
+      )
       const resultado = await pedirPermissaoEmContexto()
       mostrarToast(
         resultado === 'concedida'
@@ -78,6 +131,29 @@ export function PedidoDeNotificacoes() {
       setPedindo(false)
       setFechada(true)
     }
+  }
+
+  function irAosAjustes() {
+    // Ao voltar, a permissão é relida: com os avisos ligados, a folha não volta.
+    // Se a pessoa não ligar, lembramos de novo amanhã, e não a cada abertura.
+    setFechada(true)
+    void gravarPreferenciaLocal(CHAVE_DO_ADIAMENTO_DESLIGADOS, Date.now() + UM_DIA_MS)
+    void abrirAjustes()
+  }
+
+  if (modo === 'desligados') {
+    return (
+      <FolhaNaTela aberta titulo={TITULO_DESLIGADOS} aoFechar={adiar}>
+        <Texto variante="corpo">{TEXTO_DESLIGADOS}</Texto>
+        <Botao
+          titulo="Abrir os Ajustes"
+          tamanho="grande"
+          larguraTotal
+          aoPressionar={irAosAjustes}
+        />
+        <Botao titulo="Agora não" variante="terciario" alinhado aoPressionar={adiar} />
+      </FolhaNaTela>
+    )
   }
 
   return (

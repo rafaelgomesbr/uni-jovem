@@ -10,6 +10,7 @@ import { createContext, createElement, use, type ReactNode } from 'react'
 
 import { useSessao } from '@/estado/sessao'
 import type { ComunidadeDoVinculo } from '@/servicos/contrato'
+import { participacoesAtivas } from '@/servicos/contratoDasPontas'
 
 /**
  * O encontro aberto na tela, para a matriz saber de qual ministério ele é (ADR 0010). `null` em
@@ -42,7 +43,9 @@ export function NoEncontro({
 
 /** Os ministérios ATIVOS que a pessoa lidera na comunidade ativa (vêm de `GET /eu`). */
 export function ministeriosQueLidera(comunidade: ComunidadeDoVinculo | null): string[] {
-  return (comunidade?.ministerios ?? []).filter((m) => m.funcao === 'lider').map((m) => m.id)
+  return participacoesAtivas(comunidade?.ministerios)
+    .filter((m) => m.funcao === 'lider')
+    .map((m) => m.id)
 }
 
 function atorDa(comunidade: ComunidadeDoVinculo | null): Ator {

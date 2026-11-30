@@ -15,6 +15,7 @@ import { View } from 'react-native'
 import { useSessao } from '@/estado/sessao'
 import { mensagemDoErro } from '@/servicos/erros'
 import { Aviso } from '@/ui/Aviso'
+import { Botao } from '@/ui/Botao'
 import { BotaoDoCabecalho } from '@/ui/BotaoDoCabecalho'
 import { CaixaDeMarcar } from '@/ui/CaixaDeMarcar'
 import { Campo } from '@/ui/Campo'
@@ -32,7 +33,12 @@ import { mostrarToast } from '@/ui/Toast'
 import { parametro } from '@/utilidades/parametros'
 
 import { SemComunidade } from '../navegacao/SemComunidade'
-import { useMeusInteresses, useSalvarInteresses, type MeusInteresses } from './consultas'
+import {
+  useLembrarLideres,
+  useMeusInteresses,
+  useSalvarInteresses,
+  type MeusInteresses,
+} from './consultas'
 
 /** O ícone de cada grupo de áreas: forma ao lado do nome, nunca o único sinal. */
 export const ICONE_DO_GRUPO: Record<GrupoDeInteresse, NomeDoIcone> = {
@@ -142,6 +148,9 @@ function Formulario({
 }) {
   // Só as que ela ainda não tinha: são essas que o aviso do alto cita.
   const [novasSugeridas] = useState(() => sugeridas.filter((a) => !inicial.areas.includes(a)))
+  // Veio pelo "Quero participar" com tudo já marcado: Salvar não teria o que mudar, então a tela
+  // oferece avisar os líderes de novo (C4), em vez de deixar a pessoa sem saída.
+  const [jaMarcadas] = useState(() => sugeridas.length > 0 && novasSugeridas.length === 0)
   const [marcadas, setMarcadas] = useState<ReadonlySet<string>>(
     () => new Set([...inicial.areas, ...novasSugeridas]),
   )
@@ -220,7 +229,13 @@ function Formulario({
           </View>
         </View>
         <ContagemDeMarcadas n={areas.length} />
+        {areas.length > 0 ? (
+          <Texto variante="apoio" cor="textoSuave">
+            {textoDeQuemVe(!!conta?.whatsapp)}
+          </Texto>
+        ) : null}
       </CartaoDeVidro>
+      {jaMarcadas ? <AvisarDeNovo comunidadeId={comunidadeId} areas={sugeridas} /> : null}
       {novasSugeridas.length > 0 ? (
         <Aviso tipo="info" titulo="Já marcamos para você" anunciar>
           {`${areasEmFrase(novasSugeridas, 99)}. Confira e toque em Salvar para a liderança saber. Se não quiser, desmarque.`}
@@ -269,6 +284,62 @@ function Formulario({
         />
       </CartaoDeVidro>
     </Tela>
+  )
+}
+
+/**
+ * Antes de salvar, quem vai ver o quê (D92: o líder vê o WhatsApp de quem marcou área do
+ * ministério dele). Sem WhatsApp no perfil, só o nome.
+ */
+export function textoDeQuemVe(temWhatsapp: boolean): string {
+  return temWhatsapp
+    ? 'Os líderes dos ministérios destas áreas vão ver seu nome e seu WhatsApp para falar com você.'
+    : 'Os líderes dos ministérios destas áreas vão ver seu nome para falar com você.'
+}
+
+/**
+ * "Você já marcou estas áreas." com "Avisar os líderes de novo" (C4): o pedido volta a "Novo" e os
+ * líderes recebem o aviso, no máximo um por área a cada 24 h. A resposta diz qual dos dois.
+ */
+function AvisarDeNovo({ comunidadeId, areas }: { comunidadeId: string; areas: readonly string[] }) {
+  const lembrar = useLembrarLideres(comunidadeId)
+  const trava = useTravaDeEnvio()
+  const resultado = lembrar.data
+  return (
+    <View style={{ gap: ESPACO.e8 }}>
+      <Aviso tipo="info" titulo="Você já marcou estas áreas." anunciar>
+        {`${areasEmFrase([...areas], 99)}. Se ninguém falou com você ainda, dá para avisar os líderes de novo.`}
+      </Aviso>
+      {resultado === true ? (
+        <Aviso tipo="sucesso" titulo="Pronto! Avisamos os líderes de novo." anunciar>
+          Eles vão ver que você quer participar.
+        </Aviso>
+      ) : resultado === false ? (
+        <Aviso tipo="info" titulo="Já avisamos os líderes hoje." anunciar>
+          Eles já receberam o aviso nas últimas 24 horas. Amanhã dá para avisar de novo.
+        </Aviso>
+      ) : (
+        <>
+          {lembrar.error ? (
+            <Aviso tipo="erro" titulo="Não deu para avisar os líderes">
+              {mensagemDoErro(lembrar.error)}
+            </Aviso>
+          ) : null}
+          <Botao
+            titulo="Avisar os líderes de novo"
+            icone="sino"
+            variante="secundario"
+            larguraTotal
+            carregando={lembrar.isPending}
+            tituloCarregando="Avisando..."
+            aoPressionar={() => {
+              if (!trava.pegar()) return
+              lembrar.mutate(areas, { onSettled: trava.soltar })
+            }}
+          />
+        </>
+      )}
+    </View>
   )
 }
 

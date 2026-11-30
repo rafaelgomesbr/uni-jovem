@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 
 import { useSessao } from '@/estado/sessao'
+import { podeAnexarPdf } from '@/servicos/contratoDasPontas'
 import type { ResumoDoPdf } from '@/servicos/contratoDoPdf'
 import type { Musica, TipoDeConteudo } from '@/servicos/contratoDosModulos'
 import { mensagemDoErro, SemConexao } from '@/servicos/erros'
@@ -30,7 +31,7 @@ import { usePode, usePodeCadastrarMusica } from '../comunidade/permissoes'
 import { SemComunidade } from '../navegacao/SemComunidade'
 import { CartaoDoPdf } from '../pdf/CartaoDoPdf'
 import { LeitorDeCifra } from '../repertorio/LeitorDeCifra'
-import { CampoDePdf, MENSAGEM_DE_CONFIRMAR_O_PDF } from './CampoDePdf'
+import { CampoDePdf, MENSAGEM_DE_CONFIRMAR_O_PDF, textoDoPdfQueNaoFoi } from './CampoDePdf'
 import {
   CamposDaMusicaNova,
   conferirDireitos,
@@ -201,8 +202,9 @@ function NovaMusica({ comunidadeId, def }: { comunidadeId: string; def: Definica
       try {
         await anexar.mutateAsync({ musicaId: criado.id, pdf: form.pdf })
       } catch {
-        // A música já existe: não se perde o trabalho. A pessoa anexa de novo na edição.
-        texto = 'A música foi salva, mas o PDF não foi anexado. Abra a música e anexe de novo.'
+        // A música já existe: não se perde o trabalho. A tela da música abre a seguir, e o texto diz
+        // onde anexar de novo: "Editar" para a organização, "Anexar PDF" para o líder (C1).
+        texto = textoDoPdfQueNaoFoi({ gerencia, jaNaMusica: true })
       }
     }
     mostrarToast({ texto })
@@ -283,6 +285,8 @@ function Item({
     )
   }
   const musica = def.tipo === 'musicas' ? (item.data as unknown as Musica) : null
+  // C1: o líder anexa ou troca o PDF da música que ele cadastrou (quem gerencia faz isso no Editar).
+  const liderAnexaPdf = !gerencia && musica !== null && podeAnexarPdf(musica)
   return (
     <Tela
       pilha
@@ -308,7 +312,54 @@ function Item({
         musica={gerencia ? null : musica}
       />
       {musica && gerencia ? <QuemToca comunidadeId={comunidadeId} musica={musica} /> : null}
+      {musica && liderAnexaPdf ? <PdfDoLider comunidadeId={comunidadeId} musica={musica} /> : null}
     </Tela>
+  )
+}
+
+/**
+ * "Anexar PDF" e "Trocar o PDF" para o líder que cadastrou a música (C1): o mesmo campo da edição,
+ * com o mesmo aceite de direitos, sem "Remover" (apagar continua com a organização).
+ */
+function PdfDoLider({ comunidadeId, musica }: { comunidadeId: string; musica: Musica }) {
+  const anexar = useAnexarPdf(comunidadeId)
+  const [erro, setErro] = useState<string | null>(null)
+  const [confirmada, setConfirmada] = useState(false)
+  const [erroDaConfirmacao, setErroDaConfirmacao] = useState<string | null>(null)
+  const atual = musica.pdf ?? null
+
+  async function escolher() {
+    setErro(null)
+    const r = await escolherEConferirPdf()
+    if (!r) return
+    if ('erro' in r) {
+      setErro(r.erro)
+      return
+    }
+    anexar.mutate(
+      { musicaId: musica.id, pdf: r.pdf },
+      {
+        onSuccess: () => mostrarToast({ texto: atual ? 'PDF trocado' : 'PDF anexado' }),
+        onError: (e) => setErro(mensagemDoErro(e)),
+      },
+    )
+  }
+
+  return (
+    <CampoDePdf
+      atual={atual}
+      escolhido={null}
+      ocupado={anexar.isPending ? 'enviando' : null}
+      erro={erro}
+      confirmada={confirmada}
+      aoConfirmar={(sim) => {
+        setConfirmada(sim)
+        if (sim) setErroDaConfirmacao(null)
+      }}
+      erroDaConfirmacao={erroDaConfirmacao}
+      aoSemAceite={() => setErroDaConfirmacao(MENSAGEM_DE_CONFIRMAR_O_PDF)}
+      aoEscolher={() => void escolher()}
+    />
   )
 }
 

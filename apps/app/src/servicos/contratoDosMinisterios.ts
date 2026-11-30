@@ -6,8 +6,13 @@ import type { FuncaoNoMinisterio, Papel } from '@uj/dominio'
 
 import type { DadosDoAvatar } from '@/ui/Avatar'
 
-/** Um ministério em que a pessoa está (`GET /eu`, `GET /c/:id`, `GET /membros`). */
-export interface MinisterioDaPessoa {
+import type { GuardadosDoMinisterio, MarcaDeGuardada } from './contratoDasPontas'
+
+/**
+ * Um ministério em que a pessoa está (`GET /eu`, `GET /c/:id`, `GET /membros`). Com `guardada`
+ * (C3, pessoa desativada), NÃO é participação ativa: leia por `participacoesAtivas`.
+ */
+export interface MinisterioDaPessoa extends MarcaDeGuardada {
   id: string
   nome: string
   funcao: FuncaoNoMinisterio
@@ -59,8 +64,8 @@ export interface EncontroDoMinisterio {
   status: 'rascunho' | 'publicado' | 'adiado' | 'cancelado' | 'encerrado'
 }
 
-/** `GET /c/:id/ministerios/:ministerioId`. */
-export interface DetalheDoMinisterio {
+/** `GET /c/:id/ministerios/:ministerioId`. `guardados` (C3) só chega para a organização. */
+export interface DetalheDoMinisterio extends GuardadosDoMinisterio {
   id: string
   nome: string
   descricao: string | null

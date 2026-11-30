@@ -18,6 +18,31 @@ export const TEXTO_SEM_PDF =
 
 export const MENSAGEM_DE_CONFIRMAR_O_PDF = 'Confirme os direitos de uso para anexar o PDF.'
 
+/**
+ * A música nova foi salva e o PDF não foi junto: o caminho que existe para quem a cadastrou. Quem
+ * gerencia a biblioteca anexa no "Editar"; o líder, no "Anexar PDF" da própria música (C1).
+ */
+export function textoDoPdfQueNaoFoi({
+  gerencia,
+  jaNaMusica = false,
+  titulo,
+}: {
+  gerencia: boolean
+  /** A tela da música abre logo em seguida (Nova música); senão, a pessoa abre pela Biblioteca. */
+  jaNaMusica?: boolean
+  /** Cadastrada pelo repertório do encontro: o título entra na frase. */
+  titulo?: string
+}): string {
+  const inicio = titulo
+    ? `“${titulo}” entrou no repertório, mas o PDF não foi anexado.`
+    : 'A música foi salva, mas o PDF não foi anexado.'
+  const abrir = jaNaMusica ? '' : 'Abra a música na Biblioteca e '
+  const caminho = gerencia
+    ? `${abrir}toque em Editar e depois em Anexar PDF.`
+    : `${abrir}toque em Anexar PDF.`
+  return `${inicio} ${caminho.charAt(0).toUpperCase()}${caminho.slice(1)}`
+}
+
 interface Props {
   /** O PDF já anexado à música (nulo se não há). */
   atual: ResumoDoPdf | null
@@ -34,7 +59,8 @@ interface Props {
   /** Tocou em anexar sem o aceite: o pai marca o erro do aceite (que a tela mostra em texto). */
   aoSemAceite: () => void
   aoEscolher: () => void
-  aoRemover: () => void
+  /** Sem ele, não há "Remover o PDF" (o líder anexa e troca o PDF da música dele, C1). */
+  aoRemover?: () => void
   /** Música salva: "Abrir" mostra o PDF que está anexado. */
   aoAbrir?: () => void
   /**
@@ -162,7 +188,7 @@ export function CampoDePdf({
             aoPressionar={aoAbrir}
           />
         ) : null}
-        {temAlgo ? (
+        {temAlgo && aoRemover ? (
           <Botao
             titulo="Remover o PDF"
             variante="destrutivo"

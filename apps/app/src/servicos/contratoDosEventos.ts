@@ -11,6 +11,7 @@ import type {
   StatusDoEvento,
 } from '@uj/dominio'
 
+import type { PermissoesDaSerie } from './contratoDasPontas'
 import type { AvisoDoInicio } from './contratoDosModulos'
 import type { MinisterioDoEncontro } from './contratoDosMinisterios'
 
@@ -119,7 +120,8 @@ export interface NotaInterna {
 }
 
 /** `GET /eventos/:id`. Notas internas vêm vazias para quem não é organizador. */
-export interface DetalheDoEvento {
+/** `possoGerenciarSerie` (C2): o nome mora em `contratoDasPontas`. */
+export interface DetalheDoEvento extends PermissoesDaSerie {
   id: string
   titulo: string
   descricao: string | null

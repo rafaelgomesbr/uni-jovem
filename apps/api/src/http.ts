@@ -169,6 +169,14 @@ export function traduzirErroDoBanco(e: unknown): never {
   if (msg.includes('so organizadores')) {
     throw new ErroHttp('so_organizadores', 403, 'Só organizadores podem editar isto.')
   }
+  // S1 (0037): a segunda camada recusa quem tenta se nomear líder; a resposta é a da API.
+  if (msg.includes('ninguem se nomeia lider')) {
+    throw new ErroHttp(
+      'sem_permissao',
+      403,
+      'Ninguém pode se nomear líder. Peça a outra pessoa da organização.',
+    )
+  }
   if (msg.includes('row-level security')) throw SEM_PERMISSAO()
   if (erro.code === 'UJ060') {
     throw new ErroHttp(

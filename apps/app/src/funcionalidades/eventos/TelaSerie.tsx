@@ -66,8 +66,12 @@ export function TelaSerie() {
       </Tela>
     )
   }
-  // A API recusa (403) a repetição do Geral ou de outro ministério para quem só lidera.
-  if (!talvez || (ehErroDaApi(serie.error) && serie.error.status === 403)) {
+  // A API recusa a repetição do Geral ou de outro ministério para quem só lidera: 403, ou 404 (ela
+  // não diz que a repetição existe). Tentar de novo daria sempre o mesmo: a saída é voltar.
+  if (
+    !talvez ||
+    (ehErroDaApi(serie.error) && (serie.error.status === 403 || serie.error.status === 404))
+  ) {
     return <SoQuemCuida />
   }
   if (serie.isPending) {
@@ -97,11 +101,19 @@ export function TelaSerie() {
   )
 }
 
+export const TITULO_DE_SO_QUEM_CUIDA = 'Só quem cuida desta repetição pode ver'
+
 function SoQuemCuida() {
   return (
     <Tela pilha titulo="Repetição">
-      <Aviso tipo="info" titulo="Só a organização e os líderes do ministério gerenciam repetições">
-        Cada data da repetição aparece na agenda como um encontro.
+      <Aviso
+        tipo="info"
+        titulo={TITULO_DE_SO_QUEM_CUIDA}
+        // O "Voltar" do cabeçalho volta de onde a pessoa veio; aqui, o lugar onde as datas estão.
+        acao={{ titulo: 'Ir para a Agenda', aoPressionar: () => router.replace('/agenda') }}
+      >
+        Quem cuida é a organização ou quem lidera o ministério dela. Cada data da repetição aparece
+        na Agenda como um encontro.
       </Aviso>
     </Tela>
   )

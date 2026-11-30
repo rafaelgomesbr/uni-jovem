@@ -4,6 +4,7 @@ import { useCallback, useEffect } from 'react'
 import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
+import { participacoesAtivas } from '@/servicos/contratoDasPontas'
 import type { EscalaDoInicio } from '@/servicos/contratoDosEventos'
 import type { MomentoDoInicio, ParteDoMomento } from '@/servicos/contratoV3'
 import { Botao } from '@/ui/Botao'
@@ -223,7 +224,7 @@ function ConteudoDoInicio({
   // abaixo, o próximo encontro do ministério dele com os atalhos de quem organiza.
   const lidera = organizaAComunidade
     ? []
-    : (comunidadeAtiva?.ministerios ?? []).filter((m) => m.funcao === 'lider')
+    : participacoesAtivas(comunidadeAtiva?.ministerios).filter((m) => m.funcao === 'lider')
   const fusoDaComunidade = useFusoDaComunidade()
   const fuso = evento?.fuso ?? fusoDaComunidade
   const dia = momentoDoDia(momento)

@@ -4,7 +4,6 @@ import type pg from 'pg'
 import { z } from 'zod'
 import { aplicarComando, CONCESSAO_DE_CONDUCAO_S, type EstadoAoVivo } from '@uj/dominio'
 import { ErroHttp, NAO_ENCONTRADO, traduzirErroDoBanco, validar } from '../http.ts'
-import { mascararTelefone } from '../publico/apoio.ts'
 import { montarRetrato } from './ao-vivo.ts'
 import {
   exigir,
@@ -16,7 +15,7 @@ import {
   ESCRITAS_POR_HORA,
   podeEmTodos,
 } from './contexto.ts'
-import { registrarPresenca } from './inscricoes.ts'
+import { inscritosParaOCheckin, registrarPresenca } from './inscricoes.ts'
 
 /**
  * Sincronização offline no servidor (F13, ADR 0005).
@@ -644,16 +643,8 @@ export function registrarRotasDeSincronizacao(app: FastifyInstance, api: pg.Pool
       const aoVivo = await montarRetrato(c, comunidadeId, eventoId)
       let checkin: unknown = null
       if (organizaEste) {
-        const inscritos = (
-          await c.query<{ telefone: string | null }>(
-            `select i.id as "inscricaoId", i.vinculo_id as "vinculoId", i.nome, i.telefone,
-                    i.codigo_checkin as "codigo", i.estado,
-                    exists (select 1 from uj.presencas p where p.inscricao_id = i.id) as presente
-               from uj.inscricoes i where i.evento_id = $1 and i.estado in ('confirmada', 'espera')
-              order by i.nome`,
-            [eventoId],
-          )
-        ).rows.map((r) => ({ ...r, telefone: mascararTelefone(r.telefone) }))
+        // A mesma lista da rota de check-in, já sem contato (função de 0038).
+        const inscritos = await inscritosParaOCheckin(c, eventoId)
         const membros = (
           await c.query(
             `select p.vinculo_id as "vinculoId", p.nome,

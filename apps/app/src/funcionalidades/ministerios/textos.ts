@@ -154,6 +154,25 @@ export const frasesDoMinisterio = {
   nomeando: (pessoa: string, ministerio: string) =>
     `${pessoa} vai ser líder do ministério ${ministerio}. ${pessoa} recebe um aviso.`,
   tirandoLider: (pessoa: string) => `${pessoa} deixa de ser líder e continua no ministério.`,
+  tirandoLiderGuardado: (pessoa: string) =>
+    `${pessoa} deixa de ser líder. Se voltar, volta ao ministério como membro.`,
+}
+
+/**
+ * A pergunta de "Sair do ministério". O último líder fica sabendo que o ministério fica sem líder e
+ * que a organização será avisada (a API avisa).
+ */
+export function mensagemDeSairDoMinisterio(
+  ministerio: string,
+  { lider, ultimoLider }: { lider: boolean; ultimoLider: boolean },
+): string {
+  if (!lider) {
+    return `Você deixa de participar do ministério ${ministerio}. Para voltar, toque em Quero participar.`
+  }
+  const semLider = ultimoLider
+    ? ' Você é o único líder: o ministério fica sem líder, e a organização será avisada.'
+    : ''
+  return `Você deixa de ser líder e de organizar os encontros do ministério ${ministerio}.${semLider} Para voltar, fale com a organização.`
 }
 
 /**
@@ -173,6 +192,17 @@ export function fraseDaTrocaDeMinisterio(
   if (para) return `Os líderes de ${para} passam a cuidar ${alvo}, junto com a organização.`
   if (de) return `Os líderes de ${de} deixam de cuidar ${alvo}. ${fica} só com a organização.`
   return ''
+}
+
+/**
+ * Trocar o ministério de uma repetição (D92): a API passa TODAS as próximas datas para o ministério
+ * novo, inclusive as editadas à parte. A pergunta diz isso, para ninguém achar que alguma fica.
+ */
+export function fraseDasDatasDaTroca(escopo: 'serie' | 'a_partir_de', para: string | null): string {
+  const destino = para ? `o ministério ${para}` : `o ${NOME_DO_ENCONTRO_GERAL}`
+  const quais =
+    escopo === 'serie' ? 'Todas as próximas datas da repetição' : 'Esta data e as próximas'
+  return `${quais} passam para ${destino}, inclusive as que foram editadas à parte.`
 }
 
 /** "Há 1 encontro marcado para frente." e o plural, para a pergunta de arquivar. */

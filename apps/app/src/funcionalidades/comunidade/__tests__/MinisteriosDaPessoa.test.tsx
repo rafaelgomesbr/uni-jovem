@@ -172,7 +172,9 @@ describe('ficha da pessoa com os ministérios', () => {
     await fireEvent.press(screen.getByRole('button', { name: /Reativar Bruno Lima/ }))
     expect(confirmar).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        mensagem: expect.stringContaining('E volta aos mesmos ministérios.'),
+        mensagem: expect.stringContaining(
+          'Volta aos ministérios Música e Recepção. Em Música, volta como líder.',
+        ),
       }),
     )
   })

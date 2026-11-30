@@ -6,6 +6,7 @@ import { View } from 'react-native'
 
 import { CHAVES } from '@/estado/clienteDeConsulta'
 import { api } from '@/servicos/api'
+import { podeGerenciarSerie } from '@/servicos/contratoDasPontas'
 import type { DetalheDaSerie, DetalheDoEvento } from '@/servicos/contratoDosEventos'
 import { ehErroDaApi } from '@/servicos/erros'
 import { Aviso } from '@/ui/Aviso'
@@ -21,8 +22,13 @@ import { confirmar } from '@/utilidades/confirmar'
 import { dataDoInstante, formatarDataLocal, formatarHora } from '@/utilidades/datas'
 
 import { useFusoDaComunidade } from '../comunidade/consultas'
+import { useOrganizaAComunidade } from '../comunidade/permissoes'
 import { CampoDoMinisterio, useEscolhaDoMinisterio } from '../ministerios/CampoDoMinisterio'
-import { fraseDaTrocaDeMinisterio, nomeDoMinisterioDoEncontro } from '../ministerios/textos'
+import {
+  fraseDasDatasDaTroca,
+  fraseDaTrocaDeMinisterio,
+  nomeDoMinisterioDoEncontro,
+} from '../ministerios/textos'
 import {
   CamposDoEvento,
   focarPrimeiroErro,
@@ -105,10 +111,15 @@ export function EditarDadosDoEncontro({
   const [base, setBase] = useState(inicial)
   const [rascunho, setRascunho] = useState<RascunhoDoEvento>(() => rascunhoDoEvento(inicial))
   const [erros, setErros] = useState<ErrosDoRascunho>({})
-  const [escopo, setEscopo] = useState<Escopo | null>(inicial.serieId ? null : 'esta')
+  // C2: quem não cuida da repetição (o líder numa repetição do Geral, por exemplo) muda só esta data.
+  const organizaAComunidade = useOrganizaAComunidade()
+  const gerenciaSerie = podeGerenciarSerie(inicial, organizaAComunidade)
+  const ehSerie = inicial.serieId !== null
+  const escolheEscopo = ehSerie && gerenciaSerie
+  const [escopoEscolhido, setEscopo] = useState<Escopo | null>(null)
+  const escopo: Escopo | null = escolheEscopo ? escopoEscolhido : 'esta'
   const [conflito, setConflito] = useState<Conflito | null>(null)
   const [semMudancas, setSemMudancas] = useState(false)
-  const ehSerie = inicial.serieId !== null
   const daSerie = escopo === 'serie' || escopo === 'a_partir_de'
   const chaveDoEvento = CHAVES.evento(comunidadeId, inicial.id)
   const caminho = `${naComunidade(comunidadeId)}/eventos/${inicial.id}`
@@ -268,15 +279,19 @@ export function EditarDadosDoEncontro({
     setErros(novos)
     focarPrimeiroErro(novos, refs)
     if (!dados || !escopo) return
-    // Com gente convocada, trocar o ministério troca quem cuida do encontro: pergunta antes.
-    if (escolha.mudou && inicial.atribuicoes.length > 0) {
+    // Com gente convocada, trocar o ministério troca quem cuida do encontro: pergunta antes. Na
+    // repetição pergunta sempre: a API passa TODAS as próximas datas, inclusive as editadas à
+    // parte, e nelas pode haver gente convocada que esta tela não mostra.
+    if (escolha.mudou && (inicial.atribuicoes.length > 0 || daSerie)) {
+      const para = escolha.ministerioId ? escolha.nome : null
+      const frases = [
+        fraseDaTrocaDeMinisterio(inicial.ministerio?.nome ?? null, para, { varios: daSerie }),
+        escopo === 'serie' || escopo === 'a_partir_de' ? fraseDasDatasDaTroca(escopo, para) : '',
+        'Quem já foi convocado continua convocado.',
+      ]
       const ok = await confirmar({
-        titulo: 'Trocar o ministério do encontro?',
-        mensagem: `${fraseDaTrocaDeMinisterio(
-          inicial.ministerio?.nome ?? null,
-          escolha.ministerioId ? escolha.nome : null,
-          { varios: daSerie },
-        )} Quem já foi convocado continua convocado.`,
+        titulo: daSerie ? 'Trocar o ministério da repetição?' : 'Trocar o ministério do encontro?',
+        mensagem: frases.filter(Boolean).join(' '),
         confirmar: 'Trocar o ministério',
       })
       if (!ok) return
@@ -323,7 +338,12 @@ export function EditarDadosDoEncontro({
         </Aviso>
       ) : null}
 
-      {ehSerie ? (
+      {ehSerie && !gerenciaSerie ? (
+        <Texto variante="legenda" cor="textoSuave">
+          Este encontro faz parte de uma repetição. O que você mudar aqui vale só para esta data.
+        </Texto>
+      ) : null}
+      {escolheEscopo ? (
         <Secao titulo="O que você quer mudar?">
           <CartaoDeVidro opaco intervalo={ESPACO.e16}>
             <ListaDeOpcoes
@@ -335,8 +355,8 @@ export function EditarDadosDoEncontro({
             {daSerie ? (
               <Texto variante="legenda" cor="textoSuave">
                 Na repetição valem ministério, título, categoria, descrição, local, hora e duração.
-                Vagas, visibilidade, prazo e informações úteis são de cada data: para mudá-los,
-                escolha Só esta ocorrência.
+                O ministério muda também nas datas editadas à parte. Vagas, visibilidade, prazo e
+                informações úteis são de cada data: para mudá-los, escolha Só esta ocorrência.
               </Texto>
             ) : null}
           </CartaoDeVidro>
@@ -373,7 +393,7 @@ export function EditarDadosDoEncontro({
         simples
         naSecao={naSecao}
         visiveis={{ data: !daSerie, inscricoes: !daSerie, prazoEEspera: !daSerie }}
-        {...(inicial.serieId
+        {...(inicial.serieId && gerenciaSerie
           ? {
               aoAbrirSerie: () =>
                 router.push({

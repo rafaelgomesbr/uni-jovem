@@ -5,6 +5,7 @@
  */
 import type { LinkDaMusica, TipoDeNotificacao, VisibilidadeDeOracao } from '@uj/dominio'
 
+import type { PermissoesDaMusica } from './contratoDasPontas'
 import type { ResumoDoPdf } from './contratoDoPdf'
 
 // ------------------------------------------------------------ oração
@@ -63,7 +64,8 @@ interface Base {
   atualizadoEm: string
 }
 
-export interface Musica extends Base {
+/** `possoAnexarPdf` (C1) só vem no detalhe: o nome mora em `contratoDasPontas`. */
+export interface Musica extends Base, PermissoesDaMusica {
   titulo: string
   artista: string | null
   tom: string | null

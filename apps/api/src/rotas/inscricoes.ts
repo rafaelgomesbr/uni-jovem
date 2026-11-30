@@ -2,7 +2,6 @@ import type { FastifyInstance, FastifyRequest } from 'fastify'
 import type pg from 'pg'
 import { z } from 'zod'
 import { ErroHttp, NAO_ENCONTRADO, traduzirErroDoBanco, validar } from '../http.ts'
-import { mascararTelefone } from '../publico/apoio.ts'
 import {
   exigir,
   exigirEmAlgumMinisterio,
@@ -19,7 +18,8 @@ import {
  * ADR 0010 (M8): o líder do ministério do encontro configura a inscrição dele (`evento.editar`),
  * então também vê a lista, as presenças e faz o check-in daquele encontro; de outro ministério ou
  * do Geral, 403 (rascunho que não vê, 404). Cancelar a inscrição de outra pessoa continua da
- * organização.
+ * organização. O líder lê as inscrições só pela função `uj.inscricoes_do_encontro` (0038), sem
+ * contato: a RLS da tabela não lhe dá a linha com e-mail e telefone.
  */
 
 const ERROS: Record<string, [string, number, string]> = {
@@ -35,6 +35,27 @@ function traduzir(e: unknown): never {
   if (t) throw new ErroHttp(t[0], t[1], t[2])
   if (e instanceof ErroHttp) throw e
   traduzirErroDoBanco(e)
+}
+
+/**
+ * As inscrições do encontro `$1` para quem o conduz (a organização ou o líder do ministério
+ * dele), já sem contato: telefone mascarado e e-mail nulo (função de 0038). A tabela, com o
+ * contato inteiro, a RLS só abre à organização e à própria pessoa.
+ */
+export const INSCRICOES_SEM_CONTATO = 'uj.inscricoes_do_encontro($1)'
+
+/** A lista de check-in do encontro (rota de check-in e pacote offline): sem contato. */
+export async function inscritosParaOCheckin(c: pg.PoolClient, eventoId: string) {
+  return (
+    await c.query(
+      `select i.id as "inscricaoId", i.vinculo_id as "vinculoId", i.nome, i.telefone,
+              i.codigo_checkin as "codigo", i.estado,
+              exists (select 1 from uj.presencas p where p.inscricao_id = i.id) as presente
+         from ${INSCRICOES_SEM_CONTATO} i where i.estado in ('confirmada', 'espera')
+        order by i.nome`,
+      [eventoId],
+    )
+  ).rows
 }
 
 export const dadosDaPresenca = z
@@ -98,7 +119,7 @@ export async function registrarPresenca(
   if (p.codigo || inscricaoId) {
     const i = (
       await c.query<{ id: string; vinculo_id: string | null; estado: string }>(
-        `select id, vinculo_id, estado from uj.inscricoes
+        `select id, vinculo_id, estado from ${INSCRICOES_SEM_CONTATO}
           where evento_id = $1 and (codigo_checkin = $2 or id = $3::uuid)`,
         [eventoId, p.codigo ?? null, inscricaoId],
       )
@@ -170,6 +191,8 @@ export function registrarRotasDeInscricoes(app: FastifyInstance, api: pg.Pool): 
     const eventoId = idDoCaminho(pedido, 'eventoId')
     // O líder não precisa do contato inteiro de quem se inscreveu pelo link público para
     // conduzir o encontro: vê o telefone mascarado (como no check-in) e não vê o e-mail.
+    // A segunda camada (0038): o líder nem lê a linha com contato; a função do banco já devolve
+    // o telefone mascarado e o e-mail nulo.
     const contatoInteiro = podeEmTodos(pedido, 'inscricao', 'ler_lista')
     return tx(pedido, async (c) => {
       await exigirNoEncontro(c, pedido, 'inscricao', 'ler_lista', eventoId)
@@ -178,7 +201,7 @@ export function registrarRotasDeInscricoes(app: FastifyInstance, api: pg.Pool): 
         `select i.id, i.origem, i.nome, i.telefone, i.email, i.estado, i.codigo_checkin as "codigoCheckin",
                 i.criado_em as "criadoEm", i.promovida_em as "promovidaEm",
                 exists (select 1 from uj.presencas p where p.inscricao_id = i.id) as presente
-           from uj.inscricoes i where i.evento_id = $1
+           from ${contatoInteiro ? 'uj.inscricoes' : INSCRICOES_SEM_CONTATO} i where i.evento_id = $1
           order by case i.estado when 'confirmada' then 0 when 'espera' then 1 else 2 end, i.criado_em`,
         [eventoId],
       )
@@ -189,12 +212,7 @@ export function registrarRotasDeInscricoes(app: FastifyInstance, api: pg.Pool): 
         espera: rows.filter((r) => (r as unknown as { estado: string }).estado === 'espera').length,
         presentes: rows.filter((r) => (r as unknown as { presente: boolean }).presente).length,
       }
-      return {
-        contagem,
-        inscricoes: contatoInteiro
-          ? rows
-          : rows.map((r) => ({ ...r, telefone: mascararTelefone(r.telefone), email: null })),
-      }
+      return { contagem, inscricoes: rows }
     })
   })
 
@@ -298,16 +316,7 @@ export function registrarRotasDeInscricoes(app: FastifyInstance, api: pg.Pool): 
     return tx(pedido, async (c) => {
       await exigirNoEncontro(c, pedido, 'presenca', 'registrar', eventoId)
       await exigirEvento(c, pedido, eventoId)
-      const inscritos = (
-        await c.query<{ telefone: string | null }>(
-          `select i.id as "inscricaoId", i.vinculo_id as "vinculoId", i.nome, i.telefone,
-                  i.codigo_checkin as "codigo", i.estado,
-                  exists (select 1 from uj.presencas p where p.inscricao_id = i.id) as presente
-             from uj.inscricoes i where i.evento_id = $1 and i.estado in ('confirmada', 'espera')
-            order by i.nome`,
-          [eventoId],
-        )
-      ).rows.map((r) => ({ ...r, telefone: mascararTelefone(r.telefone) }))
+      const inscritos = await inscritosParaOCheckin(c, eventoId)
       const membros = (
         await c.query(
           `select p.vinculo_id as "vinculoId", p.nome,
@@ -330,7 +339,7 @@ export function registrarRotasDeInscricoes(app: FastifyInstance, api: pg.Pool): 
         `select p.id, p.origem, p.ocorrida_em as "ocorridaEm", p.inscricao_id as "inscricaoId",
                 p.vinculo_id as "vinculoId", coalesce(i.nome, pc.nome, p.nome_avulso) as nome
            from uj.presencas p
-           left join uj.inscricoes i on i.id = p.inscricao_id
+           left join ${INSCRICOES_SEM_CONTATO} i on i.id = p.inscricao_id
            left join uj.pessoas_da_comunidade() pc on pc.vinculo_id = p.vinculo_id
           where p.evento_id = $1 order by p.ocorrida_em`,
         [eventoId],

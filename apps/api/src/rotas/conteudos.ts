@@ -9,7 +9,7 @@ import {
 } from '@uj/dominio'
 import { ErroHttp, NAO_ENCONTRADO, traduzirErroDoBanco, validar } from '../http.ts'
 import { auditar, exigir, exigirEmAlgumMinisterio, idDoCaminho, naComunidade } from './contexto.ts'
-import { RESUMO_DO_PDF, TEM_PDF } from './musica-pdf.ts'
+import { podeAnexarPdf, RESUMO_DO_PDF, TEM_PDF } from './musica-pdf.ts'
 
 /**
  * Conteúdos da comunidade (F15): músicas (com quem toca), músicos,
@@ -354,13 +354,20 @@ export function registrarRotasDeConteudos(app: FastifyInstance, api: pg.Pool): v
       exigir(pedido, 'conteudo', 'ler')
       const id = idDoCaminho(pedido, t.parametro)
       return tx(pedido, async (c) => {
-        const { rows } = await c.query<{ id: string }>(
-          `select ${selecao(t, true)} from uj.${t.tabela} where id = $1 and comunidade_id = $2`,
+        const { rows } = await c.query<{ id: string; criado_por?: string }>(
+          `select ${selecao(t, true)}${ehMusica ? ', criado_por' : ''}
+             from uj.${t.tabela} where id = $1 and comunidade_id = $2`,
           [id, pedido.comunidade!.id],
         )
         if (!rows[0]) throw NAO_ENCONTRADO()
         if (!ehMusica) return rows[0]
-        return { ...rows[0], musicos: (await musicosDas(c, [id])).get(id) ?? [] }
+        // Quem cadastrou não vai para o app; só a resposta "posso anexar o PDF" (0038).
+        const { criado_por: criadoPor, ...musica } = rows[0]
+        return {
+          ...musica,
+          musicos: (await musicosDas(c, [id])).get(id) ?? [],
+          possoAnexarPdf: podeAnexarPdf(pedido, criadoPor ?? ''),
+        }
       })
     })
 

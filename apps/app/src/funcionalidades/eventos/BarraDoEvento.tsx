@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { View } from 'react-native'
 
 import { api } from '@/servicos/api'
+import { podeGerenciarSerie } from '@/servicos/contratoDasPontas'
 import type { DetalheDoEvento } from '@/servicos/contratoDosEventos'
 import { BarraDeAcao } from '@/ui/BarraDeAcao'
 import { Botao, EmPar } from '@/ui/Botao'
@@ -14,7 +15,7 @@ import { useTravaDeEnvio } from '@/ui/navegacao'
 import { mostrarToast } from '@/ui/Toast'
 import { confirmar } from '@/utilidades/confirmar'
 
-import { usePode } from '../comunidade/permissoes'
+import { useOrganizaAComunidade, usePode } from '../comunidade/permissoes'
 import { textoDoPreparo } from '../offline/formatos'
 import { useOffline, usePacoteDoEvento } from '../offline/ProvedorOffline'
 import { naComunidade, useInvalidarEventos } from './consultas'
@@ -82,6 +83,7 @@ export function useAcoesDoEvento({
   edicaoSuja = false,
 }: Opcoes) {
   const pode = usePode()
+  const organizaAComunidade = useOrganizaAComunidade()
   const invalidar = useInvalidarEventos(comunidadeId)
   const offline = useOffline()
   const guardado = usePacoteDoEvento(evento.id).data ?? null
@@ -334,8 +336,10 @@ export function useAcoesDoEvento({
             if (travaDoModelo.pegar()) salvarModelo.mutate()
           },
         },
+        // C2: o líder edita a data, mas a repetição pode ser do Geral ou de outro ministério.
         !!evento.serieId &&
-          podeEditar && {
+          podeEditar &&
+          podeGerenciarSerie(evento, organizaAComunidade) && {
             titulo: 'Repetição',
             icone: 'repetir',
             descricao: 'Este encontro se repete sozinho',

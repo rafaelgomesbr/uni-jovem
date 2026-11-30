@@ -113,6 +113,36 @@ export function registrarRotasDeInteresses(app: FastifyInstance, api: pg.Pool): 
     })
   })
 
+  /**
+   * "Quero participar" numa área que a pessoa já tinha marcado (0038): sem área nova, o PUT acima
+   * não avisa ninguém. Aqui, para as áreas dela entre as enviadas, o acompanhamento volta a "Novo"
+   * e a liderança recebe o mesmo aviso de área nova, no máximo uma vez a cada 24 h por área.
+   * Área que ela não marcou é ignorada. `avisados: false` quando não havia o que avisar (nada
+   * marcado, ou tudo avisado há menos de 24 h): o app mostra o mesmo "A liderança já sabe".
+   */
+  app.post(`${base}/interesses/lembrar`, naCom, async (pedido) => {
+    exigir(pedido, 'interesse', 'informar', { proprio: true })
+    const { areas } = validar(
+      z.object({
+        areas: z
+          .array(z.enum(IDS_DAS_AREAS_DE_INTERESSE))
+          .min(1, 'Escolha ao menos uma área.')
+          .max(IDS_DAS_AREAS_DE_INTERESSE.length),
+      }),
+      pedido.body,
+    )
+    return tx(pedido, async (c) => {
+      const { rows } = await c.query<{ avisados: boolean }>(
+        'select uj.lembrar_interesse($1::text[]) as avisados',
+        [[...new Set(areas)]],
+      )
+      const avisados = rows[0]?.avisados === true
+      // Só o fato e quantas áreas: nada do recado nem das áreas vai para a auditoria.
+      if (avisados) await auditar(c, pedido, 'interesse.lembrado', {}, { areas: areas.length })
+      return { avisados }
+    })
+  })
+
   app.get(`${base}/interesses`, naCom, async (pedido) => {
     exigirEmAlgumMinisterio(pedido, 'interesse', 'ler')
     const todos = podeEmTodos(pedido, 'interesse', 'ler')

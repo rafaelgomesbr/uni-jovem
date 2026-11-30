@@ -215,7 +215,7 @@ describe('1. repetição com ministério', () => {
     await usuario.press(screen.getByRole('button', { name: 'Salvar alterações' }))
     expect(confirmar).toHaveBeenCalledWith(
       expect.objectContaining({
-        titulo: 'Trocar o ministério do encontro?',
+        titulo: 'Trocar o ministério da repetição?',
         mensagem: expect.stringContaining(
           'Os líderes de Música deixam de cuidar destes encontros e os de Recepção passam a cuidar.',
         ),
@@ -239,7 +239,7 @@ describe('1. repetição com ministério', () => {
     expect((await screen.findAllByRole('button', { name: 'Editar regra' })).length).toBeGreaterThan(
       0,
     )
-    expect(screen.queryByText(/gerenciam repetições/)).toBeNull()
+    expect(screen.queryByText(/Só quem cuida desta repetição/)).toBeNull()
     await unmount()
 
     await renderizarTela(<TelaSerie />, {
@@ -247,9 +247,7 @@ describe('1. repetição com ministério', () => {
       ministerios: LIDER_DA_MUSICA,
       rotas: { [`GET ${BASE}/series/${SERIE}`]: ok(serie(RECEPCAO)) },
     })
-    expect(
-      await screen.findByText('Só a organização e os líderes do ministério gerenciam repetições'),
-    ).toBeOnTheScreen()
+    expect(await screen.findByText('Só quem cuida desta repetição pode ver')).toBeOnTheScreen()
     expect(screen.queryByRole('button', { name: 'Editar regra' })).toBeNull()
   })
 })

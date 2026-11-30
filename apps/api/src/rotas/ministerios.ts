@@ -231,6 +231,23 @@ export function registrarRotasDeMinisterios(app: FastifyInstance, api: pg.Pool):
       ).rows[0]!.n
       const eu = await meuVinculo(c)
       const lidero = pedido.comunidade!.ministeriosQueLidera.includes(ministerioId)
+      // 0038: participações guardadas de quem está desativado (não valem até a reativação), para
+      // a organização poder tirar a liderança antes. Só o que `pessoas_da_comunidade` já mostra a
+      // quem pede: as pessoas desativadas aparecem para a administração.
+      const possoNomearLider = podeEmTodos(pedido, 'ministerio', 'nomear_lider')
+      const guardados = possoNomearLider
+        ? (
+            await c.query<{ vinculoId: string; nome: string; funcao: FuncaoNoMinisterio }>(
+              `select p.vinculo_id as "vinculoId", p.nome, x.funcao
+                 from uj.ministerio_participantes x
+                 join uj.pessoas_da_comunidade() p
+                   on p.vinculo_id = x.vinculo_id and p.estado <> 'ativo'
+                where x.ministerio_id = $1
+                order by x.funcao, p.nome`,
+              [ministerioId],
+            )
+          ).rows
+        : []
       return {
         id: m.id,
         nome: m.nome,
@@ -241,12 +258,13 @@ export function registrarRotasDeMinisterios(app: FastifyInstance, api: pg.Pool):
         versao: m.versao,
         lideres: pessoas.filter((p) => p.funcao === 'lider').map(pessoa),
         membros: pessoas.filter((p) => p.funcao === 'membro').map(pessoa),
+        guardados,
         proximosEncontros: proximos,
         encontrosFuturos,
         minhaFuncao: pessoas.find((p) => p.vinculo_id === eu)?.funcao ?? null,
         // Para o app mostrar os botões (a API e o banco conferem de novo).
         possoGerenciar: podeEmTodos(pedido, 'ministerio', 'gerenciar'),
-        possoNomearLider: podeEmTodos(pedido, 'ministerio', 'nomear_lider'),
+        possoNomearLider,
         possoGerenciarMembros:
           m.arquivado_em === null &&
           (podeEmTodos(pedido, 'ministerio', 'gerenciar_membros') || lidero),

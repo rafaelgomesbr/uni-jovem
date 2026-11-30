@@ -6,6 +6,7 @@ import { useRef, useState } from 'react'
 import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
+import { guardadosDoMinisterio, type GuardadoNoMinisterio } from '@/servicos/contratoDasPontas'
 import type { DetalheDoMinisterio, PessoaDoMinisterio } from '@/servicos/contratoDosMinisterios'
 import { ehErroDaApi } from '@/servicos/erros'
 import { Aviso } from '@/ui/Aviso'
@@ -37,10 +38,14 @@ import { chamadasDosMinisterios, useInvalidarMinisterios, useMinisterio } from '
 import {
   frasesDoMinisterio,
   fraseDosEncontrosFuturos,
+  mensagemDeSairDoMinisterio,
   nomesEmFrase,
   seloDaMinhaFuncao,
   textoDasPessoas,
 } from './textos'
+
+/** Ninguém se nomeia líder (S1 na API): a frase que explica por que o próprio nome não aparece. */
+export const FRASE_DE_NAO_SE_NOMEAR = 'Outra pessoa da organização precisa nomear você.'
 
 /** Rota `/ministerios/[ministerioId]`: a página de um ministério (ADR 0010). */
 export function TelaMinisterio() {
@@ -169,11 +174,21 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
       chamadasDosMinisterios.tirarLider(comunidadeId, m.id, vinculoId),
     onSuccess: async (_r, vinculoId) => {
       await invalidar()
+      const guardado = guardados.find((p) => p.vinculoId === vinculoId)
+      if (guardado) {
+        mostrarToast({
+          texto: frasesDoMinisterio.tirandoLiderGuardado(primeiroNome(guardado.nome)),
+        })
+        return
+      }
       const nome = [...m.lideres].find((p) => p.vinculoId === vinculoId)?.nome ?? 'A pessoa'
       mostrarToast({ texto: frasesDoMinisterio.tirandoLider(primeiroNome(nome)) })
     },
   })
 
+  // C3: participações de pessoas desativadas, guardadas para quando voltarem (só a organização vê).
+  // Não entram em líderes, membros nem na contagem: não são participação ativa.
+  const guardados = m.possoNomearLider ? guardadosDoMinisterio(m) : []
   // O que a tela mostra: o servidor, com o que ainda espera a contagem do Desfazer.
   const participantes = new Set([...m.lideres, ...m.membros].map((p) => p.vinculoId))
   const tiradasOuEu = saindo && meuVinculo ? new Set([...tiradas, meuVinculo]) : tiradas
@@ -291,11 +306,10 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
   async function pedirParaSair() {
     if (!meuVinculo) return
     const lider = m.minhaFuncao === 'lider'
+    const ultimoLider = lider && !m.lideres.some((p) => p.vinculoId !== meuVinculo)
     const ok = await confirmar({
       titulo: `Sair do ministério ${m.nome}?`,
-      mensagem: lider
-        ? `Você deixa de ser líder e de organizar os encontros do ministério ${m.nome}. Para voltar, fale com a organização.`
-        : `Você deixa de participar do ministério ${m.nome}. Para voltar, toque em Quero participar.`,
+      mensagem: mensagemDeSairDoMinisterio(m.nome, { lider, ultimoLider }),
       confirmar: 'Sair do ministério',
       destrutivo: true,
     })
@@ -334,6 +348,18 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
     if (!ok) return
     setAberta(null)
     tirarLider.mutate(p.vinculoId)
+  }
+
+  /** O líder desativado (C3): a liderança guardada sai; se ele for reativado, volta como membro. */
+  async function pedirParaTirarLiderancaGuardada(p: GuardadoNoMinisterio) {
+    const ela = primeiroNome(p.nome)
+    const ok = await confirmar({
+      titulo: `Tirar a liderança de ${ela}?`,
+      mensagem: `${ela} está desativado na comunidade. Se voltar, volta ao ministério ${m.nome} como membro, sem organizar os encontros dele.`,
+      confirmar: 'Tirar a liderança',
+      destrutivo: true,
+    })
+    if (ok) tirarLider.mutate(p.vinculoId)
   }
 
   async function pedirParaArquivar() {
@@ -611,6 +637,27 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
         ) : null}
       </Secao>
 
+      {guardados.length > 0 ? (
+        <Secao
+          titulo="Desativados, guardados aqui"
+          estilo="titulo"
+          rodape="Estão desativados na comunidade. Se forem reativados, voltam a este ministério."
+        >
+          <Cartao lista>
+            <Lista>
+              {guardados.map((p) => (
+                <LinhaDoGuardado
+                  key={p.vinculoId}
+                  pessoa={p}
+                  ocupado={tirarLider.isPending && tirarLider.variables === p.vinculoId}
+                  aoTirarLideranca={() => void pedirParaTirarLiderancaGuardada(p)}
+                />
+              ))}
+            </Lista>
+          </Cartao>
+        </Secao>
+      ) : null}
+
       {paraTrazer.length > 0 ? (
         <Secao
           titulo="Quem quer ajudar"
@@ -662,6 +709,7 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
           <AcoesDaPessoa
             pessoa={selecionada}
             ministerio={m}
+            souEu={selecionada.vinculoId === meuVinculo}
             aoNomear={() => nomear(selecionada)}
             aoTirarLideranca={() => void pedirParaTirarLideranca(selecionada)}
             aoTirar={() => void pedirParaTirar(selecionada)}
@@ -691,8 +739,15 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
         titulo={`Líder do ministério ${m.nome}`}
         rotulo="Quem vai liderar"
         verbo="Nomear"
-        legenda="Quem ainda não está no ministério entra já como líder. A pessoa recebe um aviso depois da contagem. Dá para desfazer."
-        jaEstao={[...lideres.map((p) => p.vinculoId), ...lideresDeFora.map((e) => e.vinculoId)]}
+        legenda={`Quem ainda não está no ministério entra já como líder. A pessoa recebe um aviso depois da contagem. Dá para desfazer.${
+          meuVinculo ? ` Seu nome não aparece aqui: ${FRASE_DE_NAO_SE_NOMEAR.toLowerCase()}` : ''
+        }`}
+        // Ninguém se nomeia líder (a API recusa sempre): o próprio nome nem aparece.
+        jaEstao={[
+          ...lideres.map((p) => p.vinculoId),
+          ...lideresDeFora.map((e) => e.vinculoId),
+          ...(meuVinculo ? [meuVinculo] : []),
+        ]}
         aoFechar={() => setNomeandoLider(false)}
         aoEscolher={(vinculoId, nome) => {
           setNomeandoLider(false)
@@ -768,6 +823,43 @@ function LinhaDaPessoa({
   )
 }
 
+/** Uma participação guardada (C3): o nome, "Líder" ou "Membro" e "desativado", escritos. */
+function LinhaDoGuardado({
+  pessoa: p,
+  ocupado,
+  aoTirarLideranca,
+}: {
+  pessoa: GuardadoNoMinisterio
+  ocupado: boolean
+  aoTirarLideranca: () => void
+}) {
+  const descricao = `${NOME_DA_FUNCAO_NO_MINISTERIO[p.funcao]}, desativado na comunidade`
+  return (
+    <LinhaDeLista
+      avatar={{ nome: p.nome }}
+      titulo={p.nome}
+      descricao={descricao}
+      linhasDaDescricao={2}
+      rotuloAcessivel={`${p.nome}. ${descricao}`}
+      semSeta
+      {...(p.funcao === 'lider'
+        ? {
+            extra: (
+              <Botao
+                titulo="Tirar a liderança"
+                tamanho="compacto"
+                variante="secundario"
+                carregando={ocupado}
+                rotuloAcessivel={`Tirar a liderança de ${p.nome}`}
+                aoPressionar={aoTirarLideranca}
+              />
+            ),
+          }
+        : {})}
+    />
+  )
+}
+
 function LinhaDeQuemQuerAjudar({
   pessoa: p,
   areasDoMinisterio,
@@ -804,6 +896,7 @@ function LinhaDeQuemQuerAjudar({
 function AcoesDaPessoa({
   pessoa: p,
   ministerio: m,
+  souEu,
   aoNomear,
   aoTirarLideranca,
   aoTirar,
@@ -811,6 +904,8 @@ function AcoesDaPessoa({
 }: {
   pessoa: PessoaDoMinisterio
   ministerio: DetalheDoMinisterio
+  /** A folha é da própria pessoa: ela não se nomeia líder (a API recusa sempre). */
+  souEu: boolean
   aoNomear: () => void
   aoTirarLideranca: () => void
   aoTirar: () => void
@@ -832,13 +927,19 @@ function AcoesDaPessoa({
           : `${ela} participa do ministério ${m.nome}.`}
       </Texto>
       {m.possoNomearLider && !m.arquivado && !ehLider ? (
-        <Botao
-          titulo={`Nomear ${ela} líder do ministério`}
-          icone="missao"
-          larguraTotal
-          dica={`${ela} passa a organizar os encontros do ministério ${m.nome}.`}
-          aoPressionar={aoNomear}
-        />
+        souEu ? (
+          <Texto variante="apoio" cor="textoSuave">
+            {`Para você ser líder do ministério ${m.nome}: ${FRASE_DE_NAO_SE_NOMEAR.toLowerCase()}`}
+          </Texto>
+        ) : (
+          <Botao
+            titulo={`Nomear ${ela} líder do ministério`}
+            icone="missao"
+            larguraTotal
+            dica={`${ela} passa a organizar os encontros do ministério ${m.nome}.`}
+            aoPressionar={aoNomear}
+          />
+        )
       ) : null}
       {m.possoNomearLider && ehLider ? (
         <Botao

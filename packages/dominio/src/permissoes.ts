@@ -113,7 +113,9 @@ export const MATRIZ = {
   },
   modelo: {
     // D89: o líder usa os modelos da comunidade para montar o encontro do ministério dele (só lê;
-    // criar e apagar modelo continua da organização).
+    // criar e apagar modelo continua da organização). O modelo não tem ministério: aqui `lider`
+    // quer dizer "lidera ALGUM ministério". `permite` sem ministério no alvo não o deixa passar;
+    // a API usa `exigirEmAlgumMinisterio`, e a RLS de 0037 confere o mesmo.
     ler: [papel('organizador'), lider],
     gerenciar: [papel('organizador')],
   },
@@ -215,7 +217,10 @@ export const MATRIZ = {
   conteudo: {
     ler: [papel('membro')],
     // Quem lidera algum ministério cadastra música nova na biblioteca da comunidade (para montar o
-    // repertório do encontro dele); editar e apagar as que existem continua da organização.
+    // repertório do encontro dele); editar e apagar as que existem continua da organização. A
+    // música não tem ministério: aqui `lider` quer dizer "lidera ALGUM ministério". `permite` sem
+    // ministério no alvo não o deixa passar; a API usa `exigirEmAlgumMinisterio`, e a RLS de 0037
+    // confere o mesmo. O PDF da música que o líder cadastrou segue a mesma porta (0038).
     cadastrar: [papel('organizador'), lider],
     gerenciar: [papel('organizador')],
   },

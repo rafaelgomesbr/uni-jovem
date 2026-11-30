@@ -9,6 +9,8 @@ import { CHAVES } from '@/estado/clienteDeConsulta'
 import { useSessao } from '@/estado/sessao'
 import { api } from '@/servicos/api'
 import type { ComunidadeDoVinculo, Membro } from '@/servicos/contrato'
+import { participacoesAtivas, participacoesGuardadas } from '@/servicos/contratoDasPontas'
+import type { MinisterioDaPessoa } from '@/servicos/contratoDosMinisterios'
 import { ehErroDaApi } from '@/servicos/erros'
 import { Avatar } from '@/ui/Avatar'
 import { Aviso } from '@/ui/Aviso'
@@ -41,6 +43,7 @@ import {
   mensagemDaRemocao,
   ministeriosQueLidera,
   textoDaLiderancaQueFica,
+  textoDaVoltaAosMinisterios,
 } from './ministeriosDaPessoa'
 import {
   CHIP_DO_ESTADO_DO_VINCULO,
@@ -376,11 +379,12 @@ function EditarMembro({
                     void pedir(
                       { corpo: { estado: 'ativo' }, feito: `${nome} foi reativado.` },
                       `Reativar ${nome}?`,
-                      `${nome} volta a ter acesso a ${comunidade.nome} como ${NOME_DO_PAPEL[membro.papel]}.${
-                        (membro.ministerios ?? []).length > 0
-                          ? ' E volta aos mesmos ministérios.'
-                          : ''
-                      }`,
+                      [
+                        `${nome} volta a ter acesso a ${comunidade.nome} como ${NOME_DO_PAPEL[membro.papel]}.`,
+                        textoDaVoltaAosMinisterios(membro),
+                      ]
+                        .filter(Boolean)
+                        .join(' '),
                       'Reativar',
                       false,
                     )
@@ -418,35 +422,67 @@ function EditarMembro({
 
 /**
  * Os ministérios da pessoa (ADR 0010), o que ela lidera primeiro, com "Líder" escrito (cor nunca é
- * o único sinal). Tocar abre a página do ministério. Sem nenhum, a seção não aparece.
+ * o único sinal). Tocar abre a página do ministério. Os guardados de quem está desativado (C3) vão
+ * à parte, com "Guardado" escrito: não são participação ativa. Sem nenhum, a seção não aparece.
  */
 function MinisteriosDaPessoa({ membro }: { membro: Membro }) {
-  const ministerios = emOrdemDeLideranca(membro.ministerios ?? [])
-  if (ministerios.length === 0) return null
+  const ativos = emOrdemDeLideranca(participacoesAtivas(membro.ministerios))
+  const guardados = emOrdemDeLideranca(participacoesGuardadas(membro.ministerios))
   return (
-    <Secao titulo="Ministérios">
-      <CartaoDeVidro lista>
-        <Lista>
-          {ministerios.map((m) => (
-            <LinhaDeLista
-              key={m.id}
-              icone="comunidade"
-              titulo={m.nome}
-              {...(m.funcao === 'lider'
-                ? { extra: <Chip texto="Líder" tom="quente" icone="missao" /> }
-                : {})}
-              rotuloAcessivel={`${m.nome}. ${m.funcao === 'lider' ? 'Líder' : 'Membro'}`}
-              dica="Abre o ministério"
-              aoPressionar={() =>
-                router.push({
-                  pathname: '/ministerios/[ministerioId]',
-                  params: { ministerioId: m.id },
-                })
-              }
-            />
-          ))}
-        </Lista>
-      </CartaoDeVidro>
-    </Secao>
+    <>
+      {ativos.length > 0 ? (
+        <Secao titulo="Ministérios">
+          <CartaoDeVidro lista>
+            <Lista>
+              {ativos.map((m) => (
+                <LinhaDoMinisterioDaPessoa key={m.id} ministerio={m} />
+              ))}
+            </Lista>
+          </CartaoDeVidro>
+        </Secao>
+      ) : null}
+      {guardados.length > 0 ? (
+        <Secao
+          titulo="Ministérios guardados"
+          rodape="A pessoa está desativada. Se for reativada, volta a estes ministérios."
+        >
+          <CartaoDeVidro lista>
+            <Lista>
+              {guardados.map((m) => (
+                <LinhaDoMinisterioDaPessoa key={m.id} ministerio={m} guardado />
+              ))}
+            </Lista>
+          </CartaoDeVidro>
+        </Secao>
+      ) : null}
+    </>
+  )
+}
+
+function LinhaDoMinisterioDaPessoa({
+  ministerio: m,
+  guardado = false,
+}: {
+  ministerio: MinisterioDaPessoa
+  guardado?: boolean
+}) {
+  const funcao = m.funcao === 'lider' ? 'Líder' : 'Membro'
+  return (
+    <LinhaDeLista
+      icone="comunidade"
+      titulo={m.nome}
+      {...(guardado ? { descricao: `${funcao}, guardado até a reativação` } : {})}
+      {...(m.funcao === 'lider' && !guardado
+        ? { extra: <Chip texto="Líder" tom="quente" icone="missao" /> }
+        : {})}
+      rotuloAcessivel={`${m.nome}. ${funcao}${guardado ? ', guardado até a reativação' : ''}`}
+      dica="Abre o ministério"
+      aoPressionar={() =>
+        router.push({
+          pathname: '/ministerios/[ministerioId]',
+          params: { ministerioId: m.id },
+        })
+      }
+    />
   )
 }

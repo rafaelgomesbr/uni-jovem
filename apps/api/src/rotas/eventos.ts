@@ -155,6 +155,29 @@ export async function ministerioArquivadoDoEncontro(
   return rows[0] ? { nome: rows[0].nome } : null
 }
 
+/**
+ * A pessoa pode mexer na repetição deste encontro ("Esta e as próximas", "Toda a repetição")?
+ * A organização, em qualquer repetição; quem lidera um ministério, só na repetição do ministério
+ * dele. Uma data passada avulsa para o ministério do líder continua presa a uma repetição Geral (ou
+ * de outro ministério), que a RLS esconde dele: aí é falso, e o app só oferece "Só esta data".
+ */
+export async function podeGerenciarSerie(
+  c: pg.PoolClient,
+  pedido: FastifyRequest,
+  serieId: string | null,
+): Promise<boolean> {
+  if (serieId === null || pedido.comunidade!.estado !== 'ativa') return false
+  if (podeEmTodos(pedido, 'evento', 'editar')) return true
+  const meus = pedido.comunidade!.ministeriosQueLidera
+  if (meus.length === 0) return false
+  const { rows } = await c.query<{ ministerio_id: string | null }>(
+    'select ministerio_id from uj.series where id = $1 and comunidade_id = $2',
+    [serieId, pedido.comunidade!.id],
+  )
+  const ministerio = rows[0]?.ministerio_id ?? null
+  return ministerio !== null && meus.includes(ministerio)
+}
+
 async function exigirEvento(c: pg.PoolClient, comunidadeId: string, eventoId: string) {
   const { rows } = await c.query<{
     id: string
@@ -750,7 +773,8 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
             where e.id = $1 and e.comunidade_id = $2`,
           [eventoId, comunidadeId],
         )
-      ).rows[0] as { inicio: Date; ministerio_id: string | null } | undefined
+      ).rows[0] as
+        { inicio: Date; ministerio_id: string | null; serieId: string | null } | undefined
       if (!evento) throw NAO_ENCONTRADO()
       const { ministerio_id: ministerioDoEncontro, ...dadosDoEncontro } = evento
       // Quem organiza este encontro (a organização ou o líder do ministério dele, ADR 0010):
@@ -758,6 +782,7 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
       const organizaEste =
         podeEmTodos(pedido, 'evento', 'editar') ||
         pedido.comunidade!.ministeriosQueLidera.includes(ministerioDoEncontro ?? '')
+      const possoGerenciarSerie = await podeGerenciarSerie(c, pedido, evento.serieId)
       const nomes = new Map(
         (
           await c.query<{ vinculo_id: string; nome: string }>(
@@ -835,6 +860,7 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
       return {
         ...dadosDoEncontro,
         possoOrganizar: organizaEste,
+        possoGerenciarSerie,
         etapas: etapas.map((e, i) => ({
           ...e,
           inicioPrevisto: horarios[i]!.inicio,
@@ -876,12 +902,14 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
       pedido.body,
     )
     return tx(api, pedido, async (c) => {
+      // Primeiro o encontro do caminho (404 se não existe aqui ou a pessoa não o vê), depois a
+      // permissão nele e no ministério de destino (403): o 403 nunca confirma um id de fora.
+      await exigirNoEncontro(c, pedido, 'evento', 'editar', eventoId)
+      const atual = await exigirEvento(c, pedido.comunidade!.id, eventoId)
       if (m.ministerioId !== undefined) {
         await exigirMinisterioDaComunidade(c, pedido.comunidade!.id, m.ministerioId)
         exigirNoMinisterio(pedido, 'evento', 'editar', m.ministerioId)
       }
-      await exigirNoEncontro(c, pedido, 'evento', 'editar', eventoId)
-      const atual = await exigirEvento(c, pedido.comunidade!.id, eventoId)
       if (atual.versao !== m.versao) throw conflito({ versao: atual.versao })
       const enviado = (k: keyof typeof m) => (m[k] !== undefined ? 'true' : 'false')
       const { rows } = await c.query(

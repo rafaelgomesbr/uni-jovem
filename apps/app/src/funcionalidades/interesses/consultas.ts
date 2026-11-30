@@ -3,6 +3,7 @@ import type { EstadoDoAcompanhamento, Papel } from '@uj/dominio'
 
 import { CHAVES } from '@/estado/clienteDeConsulta'
 import { api } from '@/servicos/api'
+import { lembrarLideresDasAreas, liderancaFoiAvisada } from '@/servicos/contratoDasPontas'
 import type { DadosDoAvatar } from '@/ui/Avatar'
 
 import { naComunidade } from '../eventos/consultas'
@@ -71,6 +72,20 @@ export function useSalvarInteresses(comunidadeId: string) {
     onSuccess: async () => {
       await consultas.invalidateQueries({ queryKey: CHAVES.interesses(comunidadeId) })
     },
+  })
+}
+
+/**
+ * "Avisar os líderes de novo" (C4): a pessoa já tinha marcado as áreas e veio pelo "Quero
+ * participar". Devolve `true` quando o aviso saiu e `false` quando já saiu nas últimas 24 h.
+ */
+export function useLembrarLideres(comunidadeId: string) {
+  const consultas = useQueryClient()
+  return useMutation({
+    mutationFn: async (areas: readonly string[]) =>
+      liderancaFoiAvisada(await lembrarLideresDasAreas(comunidadeId, areas)),
+    // O pedido voltou a "Novo": "A liderança viu o seu interesse" deixa de valer.
+    onSuccess: () => consultas.invalidateQueries({ queryKey: CHAVES.interesses(comunidadeId) }),
   })
 }
 

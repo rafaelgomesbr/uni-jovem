@@ -39,11 +39,16 @@ declare module 'fastify' {
 
 const uuid = z.uuid()
 
+/**
+ * O id do caminho, sempre em minúsculas: o Postgres devolve UUID em minúsculas, e as rotas
+ * comparam o id do caminho com ids lidos do banco (ex.: "é o meu vínculo?"). Em maiúsculas, a
+ * comparação falhava e a regra que dependia dela passava adiante.
+ */
 export function idDoCaminho(pedido: FastifyRequest, nome: string): string {
   const valor = (pedido.params as Record<string, string | undefined>)[nome]
   const r = uuid.safeParse(valor)
   if (!r.success) throw NAO_ENCONTRADO()
-  return r.data
+  return r.data.toLowerCase()
 }
 
 const NIVEL_PARA_PAPEL: Record<number, Papel> = { 30: 'admin', 20: 'organizador', 10: 'membro' }

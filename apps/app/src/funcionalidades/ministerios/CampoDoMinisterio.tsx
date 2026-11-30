@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
+import { participacoesAtivas } from '@/servicos/contratoDasPontas'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { Esqueleto, LinhaDeEsqueleto } from '@/ui/Esqueleto'
 import { Icone } from '@/ui/Icone'
@@ -54,7 +55,9 @@ export function useEscolhaDoMinisterio({
   const lidero = ministeriosQueLidera(comunidadeAtiva)
   // A organização precisa da lista inteira; quem só lidera já tem os dele na sessão.
   const lista = useMinisterios(comunidadeId, { ativo: organiza })
-  const daSessao = (comunidadeAtiva?.ministerios ?? []).filter((m) => m.funcao === 'lider')
+  const daSessao = participacoesAtivas(comunidadeAtiva?.ministerios).filter(
+    (m) => m.funcao === 'lider',
+  )
   const ministerios = organiza ? (lista.data?.ministerios ?? []) : daSessao
   const { mostrar, opcoes, padrao } = escolhaDoMinisterio({
     organiza,

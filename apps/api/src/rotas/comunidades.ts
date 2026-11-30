@@ -20,7 +20,7 @@ import {
   whatsapp as campoWhatsapp,
   email as campoEmail,
 } from './autenticacao.ts'
-import { auditar, exigir, idDoCaminho, naComunidade } from './contexto.ts'
+import { auditar, exigir, idDoCaminho, naComunidade, podeEmTodos } from './contexto.ts'
 import { emTransacao } from '../banco/contexto.ts'
 import { versaoDoHash } from '../imagens/processar.ts'
 import { VERSAO_DO_TEXTO } from '../privacidade/consentimentos.ts'
@@ -428,18 +428,27 @@ export function registrarRotasDeComunidade(app: FastifyInstance, d: Dependencias
     return naComunidade(api, pedido, async (c) => {
       // ADR 0010: cada pessoa com os ministérios ativos dela (a convocação mostra primeiro os do
       // ministério do encontro). Desativada, a pessoa guarda as participações (reativar devolve),
-      // mas elas não valem nem aparecem (0037).
+      // e elas não valem (0037). 0038: quem gerencia pessoas vê essas participações, marcadas
+      // `guardada: true`, para tirar a liderança antes de reativar; os demais, a lista vazia.
+      const verGuardadas = podeEmTodos(pedido, 'ministerio', 'nomear_lider')
       const { rows } = await c.query(
         `select p.vinculo_id as "vinculoId", p.conta_id as "contaId", p.nome, p.papel, p.estado,
                 p.designacoes, p.email, p.whatsapp, p.eh_proprietario as "criador", p.desde,
                 p.avatar_icone, p.avatar_cor, p.foto_versao,
-                coalesce((select json_agg(json_build_object('id', m.id, 'nome', m.nome,
-                                                            'funcao', x.funcao) order by lower(m.nome))
+                coalesce((select json_agg(case when p.estado = 'ativo'
+                                            then json_build_object('id', m.id, 'nome', m.nome,
+                                                                   'funcao', x.funcao)
+                                            else json_build_object('id', m.id, 'nome', m.nome,
+                                                                   'funcao', x.funcao,
+                                                                   'guardada', true) end
+                                          order by lower(m.nome))
                             from uj.ministerio_participantes x
                             join uj.ministerios m on m.id = x.ministerio_id and m.arquivado_em is null
-                           where x.vinculo_id = p.vinculo_id and p.estado = 'ativo'), '[]')
+                           where x.vinculo_id = p.vinculo_id
+                             and (p.estado = 'ativo' or $1::boolean)), '[]')
                   as ministerios
            from uj.pessoas_da_comunidade() p order by p.nome`,
+        [verGuardadas],
       )
       return {
         membros: rows.map(({ avatar_icone, avatar_cor, foto_versao, ...membro }) => ({

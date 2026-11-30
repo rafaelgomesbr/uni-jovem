@@ -1,8 +1,16 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type pg from 'pg'
 import { z } from 'zod'
-import { ErroHttp, NAO_ENCONTRADO, traduzirErroDoBanco, validar } from '../http.ts'
-import { auditar, exigir, idDoCaminho, limiteDeEscrita, naComunidade } from './contexto.ts'
+import { ErroHttp, NAO_ENCONTRADO, SEM_PERMISSAO, traduzirErroDoBanco, validar } from '../http.ts'
+import {
+  auditar,
+  exigir,
+  exigirEmAlgumMinisterio,
+  idDoCaminho,
+  limiteDeEscrita,
+  naComunidade,
+  podeEmTodos,
+} from './contexto.ts'
 
 /**
  * PDF anexado à música (D76, migração 0029): a cifra ou a partitura que o músico já tem em
@@ -20,6 +28,10 @@ import { auditar, exigir, idDoCaminho, limiteDeEscrita, naComunidade } from './c
  * DIREITOS AUTORAIS: gravar ou trocar o PDF exige a mesma confirmação da cifra em texto
  * (`direitosConfirmados=true`, 400 `direitos_nao_confirmados` sem ela). O gatilho do banco
  * (UJ100) é a segunda camada.
+ *
+ * QUEM ENVIA, TROCA E TIRA: a organização, em qualquer música; quem lidera algum ministério, só na
+ * música que ele mesmo cadastrou (0038; a RLS confere de novo). O detalhe da música diz ao app se
+ * a pessoa pode (`possoAnexarPdf`).
  *
  * LEITURA: quem lê a música (toda a comunidade, D73). `ETag` é o SHA-256 do arquivo,
  * `Cache-Control: private, no-cache` (o aparelho revalida a cada uso, então quem perdeu o vínculo
@@ -127,6 +139,17 @@ const DIREITOS_NAO_CONFIRMADOS = () =>
     'Confirme que a sua comunidade pode usar esta letra e esta cifra antes de salvar.',
   )
 
+/**
+ * Quem anexa, troca e tira o PDF desta música: a organização (qualquer música) ou quem lidera
+ * algum ministério, na música que ele mesmo cadastrou (`criadoPor` é a conta que cadastrou). Em
+ * comunidade suspensa, ninguém (a escrita leva 409). O app usa a mesma regra (`possoAnexarPdf`).
+ */
+export function podeAnexarPdf(pedido: FastifyRequest, criadoPor: string): boolean {
+  if (pedido.comunidade?.estado !== 'ativa') return false
+  if (podeEmTodos(pedido, 'conteudo', 'gerenciar')) return true
+  return pedido.comunidade.ministeriosQueLidera.length > 0 && criadoPor === pedido.sessao?.contaId
+}
+
 interface LinhaDoPdf {
   nome: string
   hash: string
@@ -153,20 +176,31 @@ export function registrarRotasDePdfDaMusica(app: FastifyInstance, api: pg.Pool):
         }
       })
     const exigirLer = async (pedido: FastifyRequest) => exigir(pedido, 'conteudo', 'ler')
-    const exigirGerenciar = async (pedido: FastifyRequest) =>
-      exigir(pedido, 'conteudo', 'gerenciar')
+    // A organização, ou quem lidera algum ministério (que cadastra música, `conteudo.cadastrar`);
+    // o líder ainda precisa ser quem cadastrou a música (`exigirMusica`, e a RLS de 0038).
+    const exigirQuemAnexa = async (pedido: FastifyRequest) =>
+      exigirEmAlgumMinisterio(pedido, 'conteudo', 'cadastrar')
     const limite = limiteDeEscrita(ESCRITAS_DE_PDF_POR_HORA)
     // Sessão, comunidade, papel e cota ANTES de o corpo de até 10 MB ser lido: quem não pode
     // enviar não chega a ocupar a API.
-    const paraGravar = [escopo.comComunidade, exigirGerenciar, limite]
+    const paraGravar = [escopo.comComunidade, exigirQuemAnexa, limite]
 
-    /** A música existe NESTA comunidade? Senão, 404 (nunca confirma que existe em outra). */
-    async function exigirMusica(c: pg.PoolClient, comunidadeId: string, musicaId: string) {
-      const { rowCount } = await c.query(
-        'select 1 from uj.musicas where id = $1 and comunidade_id = $2',
+    /**
+     * A música existe NESTA comunidade? Senão, 404 (nunca confirma que existe em outra). Depois,
+     * quem não organiza só anexa na música que ele mesmo cadastrou (403).
+     */
+    async function exigirMusica(
+      c: pg.PoolClient,
+      pedido: FastifyRequest,
+      comunidadeId: string,
+      musicaId: string,
+    ) {
+      const { rows } = await c.query<{ criado_por: string }>(
+        'select criado_por from uj.musicas where id = $1 and comunidade_id = $2',
         [musicaId, comunidadeId],
       )
-      if (!rowCount) throw NAO_ENCONTRADO()
+      if (!rows[0]) throw NAO_ENCONTRADO()
+      if (!podeAnexarPdf(pedido, rows[0].criado_por)) throw SEM_PERMISSAO()
     }
 
     escopo.put(rota, { bodyLimit: LIMITE_DO_PDF, onRequest: paraGravar }, async (pedido) => {
@@ -174,7 +208,7 @@ export function registrarRotasDePdfDaMusica(app: FastifyInstance, api: pg.Pool):
       const comunidadeId = pedido.comunidade!.id
       const q = validar(consulta, pedido.query)
       // A existência da música vem antes de qualquer conferência do corpo.
-      await tx(pedido, (c) => exigirMusica(c, comunidadeId, musicaId))
+      await tx(pedido, (c) => exigirMusica(c, pedido, comunidadeId, musicaId))
       if (q.direitosConfirmados !== 'true') throw DIREITOS_NAO_CONFIRMADOS()
       const tipo = (pedido.headers['content-type'] ?? '').split(';')[0]!.trim().toLowerCase()
       const corpo = pedido.body
@@ -207,7 +241,7 @@ export function registrarRotasDePdfDaMusica(app: FastifyInstance, api: pg.Pool):
       const musicaId = idDoCaminho(pedido, 'musicaId')
       const comunidadeId = pedido.comunidade!.id
       return tx(pedido, async (c) => {
-        await exigirMusica(c, comunidadeId, musicaId)
+        await exigirMusica(c, pedido, comunidadeId, musicaId)
         const r = await c.query(
           'delete from uj.musica_pdfs where musica_id = $1 and comunidade_id = $2',
           [musicaId, comunidadeId],

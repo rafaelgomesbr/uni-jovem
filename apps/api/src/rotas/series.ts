@@ -354,12 +354,14 @@ export function registrarRotasDeSeries(app: FastifyInstance, api: pg.Pool): void
     }
     return tx(pedido, async (c) => {
       const comunidadeId = pedido.comunidade!.id
+      // Primeiro a série do caminho (404 se não existe aqui ou a pessoa não a vê), depois a
+      // permissão nela e no ministério de destino (403): o 403 nunca confirma um id de fora.
+      await exigirNaSerie(c, pedido, 'editar', serieId)
+      const atual = await lerSerie(c, comunidadeId, serieId)
       if (p.mudancas.ministerioId !== undefined) {
         await exigirMinisterioDaComunidade(c, comunidadeId, p.mudancas.ministerioId)
         exigirNoMinisterio(pedido, 'evento', 'editar', p.mudancas.ministerioId)
       }
-      await exigirNaSerie(c, pedido, 'editar', serieId)
-      const atual = await lerSerie(c, comunidadeId, serieId)
       if (atual.estado === 'encerrada') throw SERIE_ENCERRADA()
       if (atual.versao !== p.versao) {
         const e = new ErroHttp(
@@ -411,6 +413,9 @@ export function registrarRotasDeSeries(app: FastifyInstance, api: pg.Pool): void
              from uj.series where id = $1 returning id`,
           [serieId, dataDoCorte, atual.fim_em],
         )
+        // A marca vale só para esta divisão: limpa já, para nenhuma gravação seguinte na mesma
+        // transação herdar a exceção da guarda (defesa em profundidade, 0036).
+        await c.query("select set_config('app.serie_dividida', '', true)")
         await c.query('update uj.series set fim_em = $2 where id = $1', [
           serieId,
           somarDias(dataDoCorte, -1),
@@ -449,6 +454,12 @@ export function registrarRotasDeSeries(app: FastifyInstance, api: pg.Pool): void
         ],
       )
 
+      // Troca de ministério: as datas mudam caladas (um aviso por data seria um por semana) e o
+      // aviso único sai no fim, por `uj.avisar_troca_de_ministerio_da_serie` (0038).
+      const trocaMinisterio = m.ministerioId !== undefined && m.ministerioId !== atual.ministerio_id
+      if (trocaMinisterio) {
+        await c.query("select set_config('app.serie_em_troca_de_ministerio', 'sim', true)")
+      }
       const ids = (await futurasNaoEditadas(c, serieAlvo.id, corte)).map((a) => a.id)
       let recriadas = 0
       if (recria) {
@@ -484,6 +495,26 @@ export function registrarRotasDeSeries(app: FastifyInstance, api: pg.Pool): void
             [ids, m.fimEm, serieAlvo.fuso],
           )
         }
+      }
+      if (trocaMinisterio) {
+        // As datas futuras editadas uma a uma também mudam: a edição protege o conteúdo da data,
+        // não o ministério. Só as que ainda seguiam o ministério antigo da série: a data passada
+        // avulsa para outro ministério foi uma escolha dela. Na divisão ("esta e as próximas"),
+        // as editadas ficaram na série antiga (`serieId`). As passadas ficam como estão.
+        await c.query(
+          `update uj.eventos set ministerio_id = $3
+            where serie_id = any ($1::uuid[]) and comunidade_id = $2
+              and editado_individualmente and ocorrencia_original >= $4
+              and status in ('rascunho', 'publicado', 'adiado')
+              and ministerio_id is not distinct from $5::uuid`,
+          [[serieId, serieAlvo.id], comunidadeId, m.ministerioId, corte, atual.ministerio_id],
+        )
+        await c.query("select set_config('app.serie_em_troca_de_ministerio', '', true)")
+        await c.query('select uj.avisar_troca_de_ministerio_da_serie($1::uuid[], $2, $3)', [
+          [serieId, serieAlvo.id],
+          m.ministerioId,
+          corte,
+        ])
       }
       await auditar(
         c,
@@ -580,15 +611,26 @@ export function registrarRotasDeSeries(app: FastifyInstance, api: pg.Pool): void
         [serieId, comunidadeId],
       )
       // Conferido DEPOIS de apagar: uma publicação concorrente aparece aqui e
-      // desfaz tudo (a transação inteira volta).
-      const restantes = await c.query('select 1 from uj.eventos where serie_id = $1 limit 1', [
-        serieId,
-      ])
-      if (restantes.rows.length > 0) {
+      // desfaz tudo (a transação inteira volta). A contagem vem do banco, sem a RLS: a data
+      // passada avulsa para um ministério que a pessoa não lidera também conta (0038).
+      const restantes = (
+        await c.query<{ publicadas: number; rascunhos: number }>(
+          'select publicadas, rascunhos from uj.ocorrencias_restantes_da_serie($1)',
+          [serieId],
+        )
+      ).rows[0] ?? { publicadas: 0, rascunhos: 0 }
+      if (restantes.publicadas > 0) {
         throw new ErroHttp(
           'serie_com_publicadas',
           409,
           'Esta série já teve ocorrências publicadas. Encerre a série: quem participa recebe o aviso do cancelamento.',
+        )
+      }
+      if (restantes.rascunhos > 0) {
+        throw new ErroHttp(
+          'serie_com_datas_de_outro_ministerio',
+          409,
+          'Algumas datas desta repetição passaram para outro ministério. Peça à organização para excluir a repetição.',
         )
       }
       await c.query('delete from uj.series where id = $1 and comunidade_id = $2', [
