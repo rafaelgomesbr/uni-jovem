@@ -12,7 +12,7 @@ import { LinhaDeLista, Lista } from '@/ui/LinhaDeLista'
 import { Secao } from '@/ui/Secao'
 import { Texto } from '@/ui/Texto'
 
-import { usePode } from '../comunidade/permissoes'
+import { NoEncontro, usePode } from '../comunidade/permissoes'
 import { NOME_DO_STATUS, TOM_DO_STATUS } from '../eventos/nomes'
 import { podeIrAoVivo } from '../eventos/regras'
 import { SecaoChecklist } from '../eventos/SecaoChecklist'
@@ -23,14 +23,30 @@ import { horaNoAparelho } from './formatos'
 import { MENSAGEM_EXIGE_CONEXAO } from './mensagens'
 import { useOffline } from './ProvedorOffline'
 import type { PacoteGuardado } from './tipos'
-import { vistaDoPacote, type ModoLocal } from './vistaLocal'
+import { permissaoDoPacote, vistaDoPacote, type ModoLocal } from './vistaLocal'
 
 /**
  * O evento sem conexão, a partir da cópia preparada neste aparelho. Mostra o
  * que dá para fazer sem internet e deixa desabilitado, com explicação, o que
- * exige conexão (editar, escalar, mudar o status).
+ * exige conexão (editar, escalar, mudar o status). Tudo dentro do encontro
+ * (`NoEncontro`): o líder do ministério dele conduz o ao vivo e marca o item
+ * de outra pessoa, como quem organiza (ADR 0010).
  */
 export function DetalheLocalDoEvento({
+  comunidadeId,
+  guardado,
+}: {
+  comunidadeId: string
+  guardado: PacoteGuardado
+}) {
+  return (
+    <NoEncontro evento={permissaoDoPacote(guardado.pacote)}>
+      <ConteudoLocal comunidadeId={comunidadeId} guardado={guardado} />
+    </NoEncontro>
+  )
+}
+
+function ConteudoLocal({
   comunidadeId,
   guardado,
 }: {

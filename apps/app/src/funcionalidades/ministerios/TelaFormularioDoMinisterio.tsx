@@ -75,7 +75,10 @@ export function TelaNovoMinisterio() {
 export function TelaEditarMinisterio() {
   const { comunidadeAtiva } = useSessao()
   const pode = usePode()
-  const ministerioId = parametro(useLocalSearchParams<{ ministerioId: string }>().ministerioId)
+  const params = useLocalSearchParams<{ ministerioId: string; reativar?: string }>()
+  const ministerioId = parametro(params.ministerioId)
+  // "Mudar o nome e reativar" (o nome dele já é de outro ministério ativo): salvar também reativa.
+  const reativar = parametro(params.reativar) === '1'
   const detalhe = useMinisterio(comunidadeAtiva?.id ?? null, ministerioId)
   if (!comunidadeAtiva || !ministerioId) {
     return (
@@ -115,7 +118,13 @@ export function TelaEditarMinisterio() {
       </Tela>
     )
   }
-  return <Formulario comunidadeId={comunidadeAtiva.id} inicial={detalhe.data} />
+  return (
+    <Formulario
+      comunidadeId={comunidadeAtiva.id}
+      inicial={detalhe.data}
+      reativar={reativar && detalhe.data.arquivado}
+    />
+  )
 }
 
 /**
@@ -126,9 +135,12 @@ export function TelaEditarMinisterio() {
 function Formulario({
   comunidadeId,
   inicial,
+  reativar = false,
 }: {
   comunidadeId: string
   inicial: DetalheDoMinisterio | null
+  /** Arquivado com nome repetido: o nome novo e a reativação vão juntos. */
+  reativar?: boolean
 }) {
   const [nome, setNome] = useState(inicial?.nome ?? '')
   const [descricao, setDescricao] = useState(inicial?.descricao ?? '')
@@ -154,13 +166,18 @@ function Formulario({
       return chamadasDosMinisterios.editar(comunidadeId, inicial.id, {
         versao: inicial.versao,
         ...dados,
+        ...(reativar ? { arquivado: false } : {}),
       })
     },
     onSuccess: async (r) => {
       await invalidar()
       liberar()
       if (inicial) {
-        mostrarToast({ texto: 'Alterações salvas.' })
+        mostrarToast({
+          texto: reativar
+            ? `Ministério ${normalizarNomeDoMinisterio(nome)} reativado.`
+            : 'Alterações salvas.',
+        })
         voltarOu({ pathname: '/ministerios/[ministerioId]', params: { ministerioId: inicial.id } })
       } else {
         mostrarToast({ texto: `Ministério ${normalizarNomeDoMinisterio(nome)} criado.` })
@@ -201,7 +218,7 @@ function Formulario({
     })
   }
 
-  const verbo = inicial ? 'Salvar' : 'Criar'
+  const verbo = reativar ? 'Reativar' : inicial ? 'Salvar' : 'Criar'
   // Nome repetido é a recusa mais comum: a mensagem da API vai para junto do campo.
   const erroDaApi = salvar.error
   const repetido = ehErroDaApi(erroDaApi, 'nome_repetido')
@@ -216,12 +233,21 @@ function Formulario({
           titulo={verbo}
           carregando={salvar.isPending}
           desabilitado={inicial !== null && !mudou}
-          motivo="Mude o nome, a descrição ou as áreas para salvar."
+          motivo={
+            reativar
+              ? 'Mude o nome para reativar.'
+              : 'Mude o nome, a descrição ou as áreas para salvar.'
+          }
           aoPressionar={enviar}
         />
       }
     >
       <RolarAoTopoQuando pedido={salvar.isError ? salvar.submittedAt : 0} />
+      {reativar ? (
+        <Aviso tipo="info" titulo="Mude o nome para reativar">
+          {`Outro ministério ativo já se chama ${inicial?.nome ?? 'assim'}. Escolha um nome diferente e toque em Reativar: o ministério volta para a lista com o nome novo.`}
+        </Aviso>
+      ) : null}
       {erroDaApi && !repetido ? (
         <Aviso tipo="erro" titulo={inicial ? 'Não deu para salvar' : 'Não deu para criar'} anunciar>
           {conflito

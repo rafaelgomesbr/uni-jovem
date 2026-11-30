@@ -258,7 +258,8 @@ describe('o líder acrescenta e tira membros do próprio ministério', () => {
       await comoApi(
         p['lia']!,
         'delete from uj.ministerio_participantes where ministerio_id = $1 and vinculo_id = $2 returning id',
-        [musica, v['lia']],
+        // O próprio registro ela pode apagar (é "sair do ministério", M3, em ministerios-pontas).
+        [recepcao, v['leo']],
       ),
     ).toEqual([])
     // Promover um membro a líder: a linha nova não passa.
@@ -604,6 +605,147 @@ describe('encontros do ministério', () => {
   })
 })
 
+describe('repetições (séries) do ministério (D92)', () => {
+  const amanha = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)
+  const serie = (extra: object = {}) => ({
+    regra: { frequencia: 'semanal', intervaloSemanas: 1, diasDaSemana: [3] },
+    horaLocal: '19:30',
+    inicioEm: amanha,
+    titulo: 'Ensaio da semana',
+    categoria: 'Ensaio',
+    ...extra,
+  })
+  const ministeriosDasOcorrencias = async (serieId: string) =>
+    (
+      await b.su.query<{ ministerio_id: string | null }>(
+        'select distinct ministerio_id from uj.eventos where serie_id = $1',
+        [serieId],
+      )
+    ).rows.map((l) => l.ministerio_id)
+  let daLia: string
+
+  it('a líder cria a repetição já no ministério dela, e cada ocorrência nasce nele', async () => {
+    const r = await req('POST', '/series', p['lia']!, serie())
+    expect(r.statusCode, r.body).toBe(200)
+    expect(r.json().ocorrencias).toBeGreaterThan(0)
+    daLia = r.json().id
+    expect(await ministeriosDasOcorrencias(daLia)).toEqual([musica])
+    const detalhe = await req('GET', `/series/${daLia}`, p['lia']!)
+    expect(detalhe.statusCode).toBe(200)
+    expect(detalhe.json().ministerio_id).toBe(musica)
+  })
+
+  it('não cria no Geral nem em outro ministério; membro comum, nada', async () => {
+    expect(
+      (await req('POST', '/series', p['lia']!, serie({ ministerioId: null }))).statusCode,
+    ).toBe(403)
+    expect(
+      (await req('POST', '/series', p['lia']!, serie({ ministerioId: recepcao }))).statusCode,
+    ).toBe(403)
+    expect((await req('POST', '/series', p['beto']!, serie())).statusCode).toBe(403)
+  })
+
+  it('outro líder não vê nem mexe na repetição (404); membro comum leva 403', async () => {
+    expect((await req('GET', `/series/${daLia}`, p['leo']!)).statusCode).toBe(404)
+    expect(
+      (
+        await req('POST', `/series/${daLia}/encerrar`, p['leo']!, {
+          aPartirDe: amanha,
+          motivo: 'Teste de acesso',
+        })
+      ).statusCode,
+    ).toBe(404)
+    expect((await req('GET', `/series/${daLia}`, p['beto']!)).statusCode).toBe(403)
+    const geral = await req('POST', '/series', p['olga']!, serie({ titulo: 'Culto de quarta' }))
+    expect(geral.statusCode).toBe(200)
+    expect(await ministeriosDasOcorrencias(geral.json().id)).toEqual([null])
+    expect((await req('GET', `/series/${geral.json().id}`, p['lia']!)).statusCode).toBe(404)
+  })
+
+  it('a líder edita a série toda; não a leva para fora; a organização leva', async () => {
+    const atual = (await req('GET', `/series/${daLia}`, p['lia']!)).json()
+    const editar = await req('PATCH', `/series/${daLia}`, p['lia']!, {
+      versao: atual.versao,
+      escopo: 'serie',
+      mudancas: { titulo: 'Ensaio da banda' },
+    })
+    expect(editar.statusCode, editar.body).toBe(200)
+    const depois = (await req('GET', `/series/${daLia}`, p['lia']!)).json()
+    expect(
+      (
+        await req('PATCH', `/series/${daLia}`, p['lia']!, {
+          versao: depois.versao,
+          escopo: 'serie',
+          mudancas: { ministerioId: recepcao },
+        })
+      ).statusCode,
+    ).toBe(403)
+    const mover = await req('PATCH', `/series/${daLia}`, p['olga']!, {
+      versao: depois.versao,
+      escopo: 'serie',
+      mudancas: { ministerioId: recepcao },
+    })
+    expect(mover.statusCode, mover.body).toBe(200)
+    expect(await ministeriosDasOcorrencias(daLia)).toEqual([recepcao])
+    expect((await req('GET', `/series/${daLia}`, p['lia']!)).statusCode).toBe(404)
+    expect((await req('GET', `/series/${daLia}`, p['leo']!)).statusCode).toBe(200)
+  })
+
+  it('o líder encerra a repetição do ministério dele', async () => {
+    const r = await req('POST', `/series/${daLia}/encerrar`, p['leo']!, {
+      aPartirDe: amanha,
+      motivo: 'Fim dos ensaios',
+    })
+    expect(r.statusCode, r.body).toBe(200)
+  })
+
+  it('ministério arquivado: a ocorrência nova da repetição ainda nasce nele (tarefa noturna)', async () => {
+    const cozinha = (await req('POST', '/ministerios', p['olga']!, { nome: 'Cozinha' })).json()
+    const s = await req('POST', '/series', p['olga']!, serie({ ministerioId: cozinha.id }))
+    expect(s.statusCode, s.body).toBe(200)
+    const arquivar = await req('PATCH', `/ministerios/${cozinha.id}`, p['olga']!, {
+      versao: cozinha.versao,
+      arquivado: true,
+    })
+    expect(arquivar.statusCode, arquivar.body).toBe(200)
+    // Como a materialização faz: sem `ministerio_id`, herdado da série pelo banco.
+    const { rows } = await b.su.query<{ ministerio_id: string }>(
+      `insert into uj.eventos (comunidade_id, serie_id, ocorrencia_original, titulo, categoria,
+         inicio, duracao_min, fuso, status, criado_por)
+       values ($1, $2, '2030-01-02T22:30:00Z', 'Ensaio', 'Ensaio', '2030-01-02T22:30:00Z', 60,
+         'America/Sao_Paulo', 'rascunho', $3)
+       returning ministerio_id`,
+      [com, s.json().id, p['olga']!.id],
+    )
+    expect(rows[0]!.ministerio_id).toBe(cozinha.id)
+    // Encontro avulso novo nele continua recusado.
+    expect((await encontro(p['olga']!, { ministerioId: cozinha.id })).statusCode).toBe(409)
+    // Dividir a repetição ("esta e as próximas") não esbarra no arquivado: a parte nova fica nele.
+    const ocorrencia = (
+      await b.su.query<{ id: string }>(
+        `select id from uj.eventos where serie_id = $1 and inicio > now() order by inicio
+          offset 1 limit 1`,
+        [s.json().id],
+      )
+    ).rows[0]!
+    const atual = (await req('GET', `/series/${s.json().id}`, p['olga']!)).json()
+    const dividir = await req('PATCH', `/series/${s.json().id}`, p['olga']!, {
+      versao: atual.versao,
+      escopo: 'a_partir_de',
+      aPartirDoEvento: ocorrencia.id,
+      mudancas: { titulo: 'Ensaio novo' },
+    })
+    expect(dividir.statusCode, dividir.body).toBe(200)
+    expect(await ministeriosDasOcorrencias(dividir.json().serieId)).toEqual([cozinha.id])
+    // Reativa: os testes de arquivar, adiante, contam os arquivados.
+    const reativar = await req('PATCH', `/ministerios/${cozinha.id}`, p['olga']!, {
+      versao: arquivar.json().versao,
+      arquivado: false,
+    })
+    expect(reativar.statusCode, reativar.body).toBe(200)
+  })
+})
+
 describe('"Quem quer ajudar" para o líder', () => {
   it('Ana marca Música e Cozinha: a líder da Música é avisada; o da Recepção, não', async () => {
     const r = await req('PUT', '/interesses/meus', p['ana']!, {
@@ -666,6 +808,8 @@ describe('"Quem quer ajudar" para o líder', () => {
     expect(trazer.statusCode).toBe(200)
     const pessoa = (await req('GET', '/interesses', p['lia']!)).json().pessoas[0]
     expect(pessoa.ministerios).toEqual([{ id: musica, nome: 'Música', jaParticipa: true }])
+    // M6: trazer fecha o acompanhamento ("Já conversamos"), por quem trouxe.
+    expect(pessoa.acompanhamento).toMatchObject({ estado: 'conversamos', porMim: true })
   })
 })
 
@@ -727,7 +871,7 @@ describe('arquivar, sair da comunidade, exportar e preferência', () => {
     )
     expect(rows.map((x) => x.funcao)).toEqual(['membro'])
     expect(
-      (await req('PUT', `/ministerios/${teatro}/lideres/${v['olga']}`, p['olga']!)).statusCode,
+      (await req('PUT', `/ministerios/${teatro}/lideres/${v['beto']}`, p['olga']!)).statusCode,
     ).toBe(409)
   })
 
@@ -753,7 +897,7 @@ describe('arquivar, sair da comunidade, exportar e preferência', () => {
     ])
   })
 
-  it('sair da comunidade, ser desativado ou removido apaga as participações', async () => {
+  it('sair da comunidade ou ser removido apaga as participações; desativar guarda (0037)', async () => {
     const participacoes = async (vinculo: string) =>
       (
         await b.su.query('select 1 from uj.ministerio_participantes where vinculo_id = $1', [
@@ -766,6 +910,13 @@ describe('arquivar, sair da comunidade, exportar e preferência', () => {
     expect(await participacoes(v['ana']!)).toBe(1)
     expect(
       (await req('PATCH', `/membros/${v['ana']}`, p['ada']!, { estado: 'desativado' })).statusCode,
+    ).toBe(200)
+    // Desativada: a participação fica guardada, mas some do ministério.
+    expect(await participacoes(v['ana']!)).toBe(1)
+    const membros = (await req('GET', `/ministerios/${musica}`, p['olga']!)).json().membros
+    expect(membros.map((x: { vinculoId: string }) => x.vinculoId)).not.toContain(v['ana'])
+    expect(
+      (await req('PATCH', `/membros/${v['ana']}`, p['ada']!, { estado: 'removido' })).statusCode,
     ).toBe(200)
     expect(await participacoes(v['ana']!)).toBe(0)
     // E quem saiu não volta a ser acrescentado.

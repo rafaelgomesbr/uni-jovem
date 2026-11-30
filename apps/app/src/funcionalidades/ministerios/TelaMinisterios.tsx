@@ -98,8 +98,8 @@ function ListaDosMinisterios({ comunidadeId }: { comunidadeId: string }) {
       ) : (
         <>
           <Texto variante="corpo" cor="textoSuave">
-            Os grupos da igreja. Toque num ministério para ver quem participa e os próximos
-            encontros.
+            Os grupos da igreja. Toque num ministério para ver quem participa, os próximos encontros
+            e, se quiser, pedir para participar.
           </Texto>
           <Cartao lista>
             <Lista>
@@ -181,7 +181,11 @@ function LinhaDoMinisterio({ ministerio: m }: { ministerio: ResumoDoMinisterio }
       rotuloAcessivel={[m.nome, m.arquivado ? 'Arquivado' : selo?.texto, descricao]
         .filter(Boolean)
         .join('. ')}
-      dica="Abre o ministério"
+      dica={
+        m.minhaFuncao === null && !m.arquivado
+          ? 'Abre o ministério. Lá dá para pedir para participar.'
+          : 'Abre o ministério'
+      }
       aoPressionar={() =>
         router.push({ pathname: '/ministerios/[ministerioId]', params: { ministerioId: m.id } })
       }

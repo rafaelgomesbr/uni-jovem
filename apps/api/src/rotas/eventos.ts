@@ -125,7 +125,7 @@ async function marcarEditado(c: pg.PoolClient, comunidadeId: string, eventoId: s
 }
 
 /** Ministério citado no corpo: de outra comunidade ou inexistente dá 404, como um id no caminho. */
-async function exigirMinisterioDaComunidade(
+export async function exigirMinisterioDaComunidade(
   c: pg.PoolClient,
   comunidadeId: string,
   ministerioId: string | null,
@@ -136,6 +136,23 @@ async function exigirMinisterioDaComunidade(
     [ministerioId, comunidadeId],
   )
   if (!rowCount) throw NAO_ENCONTRADO()
+}
+
+/**
+ * A4: o ministério do encontro, quando está arquivado (`{ nome }`); senão `null`. Usado por
+ * duplicar e copiar: a cópia de encontro de ministério arquivado nasce no Geral.
+ */
+export async function ministerioArquivadoDoEncontro(
+  c: pg.PoolClient,
+  comunidadeId: string,
+  eventoId: string,
+): Promise<{ nome: string } | null> {
+  const { rows } = await c.query<{ nome: string }>(
+    `select m.nome from uj.eventos e join uj.ministerios m on m.id = e.ministerio_id
+      where e.id = $1 and e.comunidade_id = $2 and m.arquivado_em is not null`,
+    [eventoId, comunidadeId],
+  )
+  return rows[0] ? { nome: rows[0].nome } : null
 }
 
 async function exigirEvento(c: pg.PoolClient, comunidadeId: string, eventoId: string) {
@@ -249,7 +266,8 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
   // ================================================================ modelos
 
   app.get(`${base}/modelos`, naCom, async (pedido) => {
-    exigir(pedido, 'modelo', 'ler')
+    // B9 (D89): quem lidera algum ministério usa os modelos para montar o encontro dele.
+    exigirEmAlgumMinisterio(pedido, 'modelo', 'ler')
     return tx(api, pedido, async (c) => ({
       embutidos: MODELOS_EMBUTIDOS,
       daComunidade: (
@@ -615,10 +633,11 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
       pedido.body,
     )
     const ministerioId = ministerioDoEncontroNovo(pedido, e.ministerioId)
-    exigirNoMinisterio(pedido, 'evento', 'criar', ministerioId)
     return tx(api, pedido, async (c) => {
       const comunidadeId = pedido.comunidade!.id
+      // S5: ministério de outra igreja dá 404 antes de qualquer 403, como um id no caminho.
       await exigirMinisterioDaComunidade(c, comunidadeId, ministerioId)
+      exigirNoMinisterio(pedido, 'evento', 'criar', ministerioId)
       const modelo = await lerModelo(c, comunidadeId, e.modelo)
       const fuso = await fusoDaComunidade(c, comunidadeId)
       const criado = await inserirEncontro(
@@ -671,11 +690,11 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
       pedido.body,
     )
     const ministerioId = ministerioDoEncontroNovo(pedido, corpo.ministerioId)
-    exigirNoMinisterio(pedido, 'evento', 'criar', ministerioId)
-    if (corpo.publicar) exigirNoMinisterio(pedido, 'evento', 'publicar', ministerioId)
     return tx(api, pedido, async (c) => {
       const comunidadeId = pedido.comunidade!.id
       await exigirMinisterioDaComunidade(c, comunidadeId, ministerioId)
+      exigirNoMinisterio(pedido, 'evento', 'criar', ministerioId)
+      if (corpo.publicar) exigirNoMinisterio(pedido, 'evento', 'publicar', ministerioId)
       const modelo = await lerModelo(c, comunidadeId, corpo.modelo)
       const fuso = await fusoDaComunidade(c, comunidadeId)
       const duracao = duracaoDoModelo(corpo.duracaoMin, modelo)
@@ -856,14 +875,12 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
         .strict(),
       pedido.body,
     )
-    if (m.ministerioId !== undefined) {
-      exigirNoMinisterio(pedido, 'evento', 'editar', m.ministerioId)
-    }
     return tx(api, pedido, async (c) => {
-      await exigirNoEncontro(c, pedido, 'evento', 'editar', eventoId)
       if (m.ministerioId !== undefined) {
         await exigirMinisterioDaComunidade(c, pedido.comunidade!.id, m.ministerioId)
+        exigirNoMinisterio(pedido, 'evento', 'editar', m.ministerioId)
       }
+      await exigirNoEncontro(c, pedido, 'evento', 'editar', eventoId)
       const atual = await exigirEvento(c, pedido.comunidade!.id, eventoId)
       if (atual.versao !== m.versao) throw conflito({ versao: atual.versao })
       const enviado = (k: keyof typeof m) => (m[k] !== undefined ? 'true' : 'false')
@@ -1006,14 +1023,19 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
       // A cópia nasce no mesmo ministério do original: o líder só duplica os encontros dele.
       await exigirNoEncontro(c, pedido, 'evento', 'criar', eventoId)
       await exigirEvento(c, comunidadeId, eventoId)
+      // A4: ministério arquivado não recebe encontro novo; a cópia nasce no Geral e a resposta
+      // diz qual era, para o app avisar. Só a organização chega aqui com ele (o líder não lidera
+      // ministério arquivado).
+      const arquivado = await ministerioArquivadoDoEncontro(c, comunidadeId, eventoId)
       const { rows } = await c.query<{ id: string }>(
         `insert into uj.eventos (comunidade_id, titulo, descricao, categoria, inicio, duracao_min, fuso,
            local_id, capacidade, lista_de_espera, informacoes_uteis, visibilidade, ministerio_id)
          select comunidade_id, titulo, descricao, categoria, $3, duracao_min, fuso, local_id, capacidade,
-                lista_de_espera, informacoes_uteis, visibilidade, ministerio_id
+                lista_de_espera, informacoes_uteis, visibilidade,
+                case when $4::boolean then null else ministerio_id end
            from uj.eventos where id = $1 and comunidade_id = $2
          returning id`,
-        [eventoId, comunidadeId, corpo.inicio],
+        [eventoId, comunidadeId, corpo.inicio, arquivado !== null],
       )
       const novo = rows[0]!.id
       await c.query(
@@ -1043,7 +1065,7 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
         { tipo: 'evento', id: novo },
         { origem: eventoId },
       )
-      return { id: novo }
+      return arquivado ? { id: novo, ministerioArquivado: arquivado } : { id: novo }
     })
   })
 

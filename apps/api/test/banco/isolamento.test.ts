@@ -152,7 +152,14 @@ const CASOS: Record<string, Record<string, unknown> | undefined> = {
   'GET /api/v1/c/:comunidadeId/ministerios': undefined,
   'POST /api/v1/c/:comunidadeId/ministerios': { nome: 'Invasão' },
   'GET /api/v1/c/:comunidadeId/ministerios/:ministerioId': undefined,
-  'PATCH /api/v1/c/:comunidadeId/ministerios/:ministerioId': { versao: 1, nome: 'Tomado' },
+  // 0037: arquivar levando os encontros futuros para o Geral também não alcança B.
+  'PATCH /api/v1/c/:comunidadeId/ministerios/:ministerioId': {
+    versao: 1,
+    nome: 'Tomado',
+    arquivado: true,
+    futurosParaOGeral: true,
+  },
+
   'POST /api/v1/c/:comunidadeId/ministerios/:ministerioId/membros': {
     vinculoId: '00000000-0000-4000-8000-000000000000',
   },

@@ -63,6 +63,7 @@ import {
   useInvalidarEventos,
 } from './consultas'
 import { FolhaDeConvocar, pessoasDistintas, quantasPessoas } from './Convocacao'
+import { noMinisterio } from './noMinisterio'
 import { RoteiroDoEncontro } from './SecaoEtapas'
 import {
   esquecerProvisorio,
@@ -98,7 +99,10 @@ export function TelaIgualAoUltimo() {
   const { comunidadeAtiva } = useSessao()
   // Quem lidera um ministério também copia (só os encontros do ministério dele, ADR 0010).
   const podeEmAlgum = usePodeEmAlgumMinisterio()
-  const origem = parametro(useLocalSearchParams<{ origem?: string }>().origem)
+  const params = useLocalSearchParams<{ origem?: string; ministerio?: string }>()
+  const origem = parametro(params.origem)
+  // Vindo da página de um ministério, o último encontro copiado é o dele.
+  const ministerio = parametro(params.ministerio)
   if (!comunidadeAtiva) {
     return (
       <Tela pilha titulo={TITULO}>
@@ -109,21 +113,30 @@ export function TelaIgualAoUltimo() {
   if (!podeEmAlgum('evento', 'criar')) {
     return (
       <Tela pilha titulo={TITULO}>
-        <Aviso tipo="info" titulo="Só a organização marca encontros">
-          Fale com quem organiza a sua comunidade para marcar o próximo encontro.
+        <Aviso tipo="info" titulo="Só a organização e os líderes de ministério marcam encontros">
+          Fale com quem organiza a sua comunidade ou com o líder do seu ministério para marcar o
+          próximo encontro.
         </Aviso>
       </Tela>
     )
   }
-  return <Conferencia comunidadeId={comunidadeAtiva.id} origemPedida={origem} />
+  return (
+    <Conferencia
+      comunidadeId={comunidadeAtiva.id}
+      origemPedida={origem}
+      ministerioPedido={ministerio}
+    />
+  )
 }
 
 function Conferencia({
   comunidadeId,
   origemPedida,
+  ministerioPedido,
 }: {
   comunidadeId: string
   origemPedida: string | null
+  ministerioPedido: string | null
 }) {
   const invalidar = useInvalidarEventos(comunidadeId)
   const anteriores = useAnterioresParaCopiar(comunidadeId, origemPedida === null)
@@ -180,7 +193,12 @@ function Conferencia({
     ).then((n) => (n > 0 ? invalidarAoSair.current() : undefined))
   }, [comunidadeId])
 
-  const opcoes = anteriores.data?.opcoes ?? []
+  const todasAsOpcoes = anteriores.data?.opcoes ?? []
+  // Pedido de um ministério: só os encontros dele (sem nenhum, todos, para não travar a pessoa).
+  const doMinisterio = ministerioPedido
+    ? todasAsOpcoes.filter((o) => o.ministerio?.id === ministerioPedido)
+    : []
+  const opcoes = doMinisterio.length > 0 ? doMinisterio : todasAsOpcoes
   const origemEfetiva = origem ?? opcoes[0]?.eventoId ?? null
 
   function refazer(parcial: Partial<Escolhas> & { origem?: string }) {
@@ -351,7 +369,7 @@ function Conferencia({
           descricao="Depois do primeiro encontro, o app copia o roteiro e a equipe para você. Por enquanto, crie um encontro e monte o roteiro do dia do seu jeito."
           acao={{
             titulo: 'Criar um encontro',
-            aoPressionar: () => router.replace('/evento/novo'),
+            aoPressionar: () => router.replace(noMinisterio('/evento/novo', ministerioPedido)),
           }}
         />
       </Tela>
@@ -420,6 +438,12 @@ function Conferencia({
             titulo="Não deu para publicar"
             mensagem={`${mensagemDoErro(publicarMutacao.error)} O rascunho continua salvo.`}
           />
+        ) : null}
+        {rascunho.ministerioArquivado && !detalhe?.ministerio ? (
+          // A cópia não nasce num ministério arquivado: a API a pôs no Geral. Trocou, o aviso sai.
+          <Aviso tipo="alerta" titulo="A cópia ficou no Geral" anunciar>
+            {`O ministério ${rascunho.ministerioArquivado.nome} foi arquivado. A cópia ficou no Geral (toda a igreja). Se quiser, troque em "De qual ministério?", mais abaixo.`}
+          </Aviso>
         ) : null}
 
         <CartaoDoMomento

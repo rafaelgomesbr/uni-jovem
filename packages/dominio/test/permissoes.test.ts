@@ -67,7 +67,7 @@ const ESPERADO: Record<string, string> = {
   // D77: limpar de uma vez os próximos encontros (soma de excluir e cancelar_ou_adiar).
   'evento.limpar_proximos': 'O',
   'evento.ler_pacote_offline': 'M',
-  'modelo.ler': 'O',
+  'modelo.ler': 'O|L',
   'modelo.gerenciar': 'O',
   'etapa.ler': 'M',
   'etapa.gerenciar': 'O|L',
@@ -86,6 +86,7 @@ const ESPERADO: Record<string, string> = {
   'ministerio.gerenciar': 'O',
   'ministerio.nomear_lider': 'O',
   'ministerio.gerenciar_membros': 'O|L',
+  'ministerio.sair': 'M:p',
   'tarefa.ler': 'M',
   'tarefa.gerenciar': 'O|L',
   'tarefa.concluir': 'O|M:p|L',
@@ -98,13 +99,13 @@ const ESPERADO: Record<string, string> = {
   'nota_interna.gerenciar': 'O|L',
   'anexo.ler': 'M',
   'anexo.gerenciar': 'O|L',
-  'inscricao.ler_lista': 'O',
+  'inscricao.ler_lista': 'O|L',
   'inscricao.inscrever_se': 'M:p',
   'inscricao.ler_proprias': 'M:p',
   'inscricao.cancelar': 'O|M:p',
   'inscricao.gerenciar': 'O',
-  'presenca.ler': 'O',
-  'presenca.registrar': 'O',
+  'presenca.ler': 'O|L',
+  'presenca.registrar': 'O|L',
   'ao_vivo.acompanhar': 'M',
   'ao_vivo.conduzir': 'O|L',
   'sugestao.criar': 'M',
@@ -117,6 +118,7 @@ const ESPERADO: Record<string, string> = {
   'pedido_oracao.marcar_respondido': 'M:p',
   'pedido_oracao.orar': 'M',
   'conteudo.ler': 'M',
+  'conteudo.cadastrar': 'O|L',
   'conteudo.gerenciar': 'O',
   'aviso.ler': 'M',
   'aviso.publicar': 'O',
@@ -260,7 +262,15 @@ describe('matriz de permissões', () => {
     expect(permite(liderDeA, 'modelo', 'gerenciar', encontro(MIN_A))).toBe(false)
     expect(permite(liderDeA, 'conteudo', 'gerenciar', encontro(MIN_A))).toBe(false)
     expect(permite(liderDeA, 'inscricao', 'gerenciar', encontro(MIN_A))).toBe(false)
-    expect(permite(liderDeA, 'presenca', 'registrar', encontro(MIN_A))).toBe(false)
+    expect(permite(liderDeA, 'inscricao', 'cancelar', encontro(MIN_A))).toBe(false)
+    // O check-in e a lista de inscritos do encontro do ministério dele, sim; de outro, não.
+    expect(permite(liderDeA, 'presenca', 'registrar', encontro(MIN_A))).toBe(true)
+    expect(permite(liderDeA, 'presenca', 'registrar', encontro(MIN_B))).toBe(false)
+    expect(permite(liderDeA, 'inscricao', 'ler_lista', encontro(null))).toBe(false)
+    // Cadastra música nova (em algum ministério que lidera), mas não edita nem apaga as que existem.
+    expect(permiteEmAlgumMinisterio(liderDeA, 'conteudo', 'cadastrar')).toBe(true)
+    expect(permiteEmAlgumMinisterio(liderDeA, 'conteudo', 'gerenciar')).toBe(false)
+    expect(permiteEmAlgumMinisterio(liderDeA, 'modelo', 'ler')).toBe(true)
     expect(permite(liderDeA, 'ministerio', 'nomear_lider', encontro(MIN_A))).toBe(false)
     expect(permite(liderDeA, 'ministerio', 'gerenciar', encontro(MIN_A))).toBe(false)
     expect(permite(liderDeA, 'ministerio', 'gerenciar_membros', encontro(MIN_A))).toBe(true)

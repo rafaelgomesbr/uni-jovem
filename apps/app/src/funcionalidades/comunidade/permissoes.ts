@@ -113,3 +113,13 @@ export function useOrganizaAComunidade(): boolean {
     'limpar_proximos',
   )
 }
+
+/**
+ * Cadastrar música nova na biblioteca (`conteudo.cadastrar`): a organização ou quem lidera algum
+ * ministério (o líder da Música monta o repertório e precisa da música que ainda não existe).
+ * Editar e apagar música continua só da organização (`conteudo.gerenciar`).
+ */
+export function usePodeCadastrarMusica(): boolean {
+  const { comunidadeAtiva } = useSessao()
+  return permiteEmAlgumMinisterio(atorDa(comunidadeAtiva), 'conteudo', 'cadastrar')
+}

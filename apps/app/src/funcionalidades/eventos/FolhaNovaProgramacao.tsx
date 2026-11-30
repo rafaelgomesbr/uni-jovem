@@ -5,7 +5,7 @@ import { MenuDeAcoes } from '@/ui/FolhaNaTela'
 import type { DataLocal } from '@/utilidades/datas'
 
 import { dataCurtaDoEncontro } from '../agenda/semanas'
-import { usePode } from '../comunidade/permissoes'
+import { usePodeEmAlgumMinisterio } from '../comunidade/permissoes'
 import { useAnterioresParaCopiar } from './consultas'
 
 /**
@@ -26,7 +26,8 @@ export function FolhaNovaProgramacao({
   /** O dia já escolhido (Agenda). Sem ele, a pessoa escolhe o dia no calendário. */
   data?: DataLocal
 }) {
-  const pode = usePode()
+  // Modelos de roteiro: a organização e quem lidera um ministério.
+  const podeEmAlgum = usePodeEmAlgumMinisterio()
   const { comunidadeAtiva } = useSessao()
   const comData = data ? { data } : {}
   const anteriores = useAnterioresParaCopiar(comunidadeAtiva?.id ?? null, aberta)
@@ -48,7 +49,7 @@ export function FolhaNovaProgramacao({
           aoPressionar: () =>
             router.push(data ? { pathname: '/evento/novo', params: { data } } : '/evento/novo'),
         },
-        pode('modelo', 'ler') && {
+        podeEmAlgum('modelo', 'ler') && {
           titulo: 'A partir de um modelo',
           icone: 'duplicar',
           descricao: 'Escolha um formato pronto para o roteiro',

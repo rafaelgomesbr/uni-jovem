@@ -20,6 +20,7 @@ import {
   naComunidade,
   podeEmTodos,
 } from './contexto.ts'
+import { ministerioArquivadoDoEncontro } from './eventos.ts'
 
 /**
  * Montar o encontro em poucos toques (app v3, D66):
@@ -200,14 +201,17 @@ export function registrarRotasDeMontarEncontro(app: FastifyInstance, api: pg.Poo
       // é só o nome de um dia ("Sábado" copiado para um domingo vira "Domingo"): um título que a
       // pessoa escreveu fica como está (D78).
       const titulo = tituloNaData(origem.titulo, data)
+      // A4: do ministério arquivado, a cópia nasce no Geral (só a organização chega aqui com ele).
+      const arquivado = await ministerioArquivadoDoEncontro(c, comunidadeId, eventoId)
       const { rows } = await c.query<{ id: string; versao: number }>(
         `insert into uj.eventos (comunidade_id, titulo, descricao, categoria, inicio, duracao_min, fuso,
            local_id, capacidade, lista_de_espera, informacoes_uteis, visibilidade, ministerio_id)
          select comunidade_id, $4::text, descricao, categoria, $3, duracao_min, fuso, local_id, capacidade,
-                lista_de_espera, informacoes_uteis, visibilidade, ministerio_id
+                lista_de_espera, informacoes_uteis, visibilidade,
+                case when $5::boolean then null else ministerio_id end
            from uj.eventos where id = $1 and comunidade_id = $2
          returning id, versao`,
-        [eventoId, comunidadeId, inicio, titulo],
+        [eventoId, comunidadeId, inicio, titulo, arquivado !== null],
       )
       const novo = rows[0]!.id
 
@@ -335,6 +339,8 @@ export function registrarRotasDeMontarEncontro(app: FastifyInstance, api: pg.Poo
         titulo,
         inicio,
         fuso: origem.fuso,
+        // "O ministério X foi arquivado; a cópia ficou no Geral."
+        ...(arquivado ? { ministerioArquivado: arquivado } : {}),
         resumo: {
           origem: { id: origem.id, titulo: origem.titulo, inicio: origem.inicio },
           etapas: etapas.length,
@@ -512,7 +518,10 @@ export function registrarRotasDeMontarEncontro(app: FastifyInstance, api: pg.Poo
         ministerio
           ? (
               await c.query<{ vinculo_id: string }>(
-                'select vinculo_id from uj.ministerio_participantes where ministerio_id = $1',
+                // Participação de vínculo desativado fica guardada, mas não conta (0037).
+                `select p.vinculo_id from uj.ministerio_participantes p
+                   join uj.vinculos v on v.id = p.vinculo_id and v.estado = 'ativo'
+                  where p.ministerio_id = $1`,
                 [ministerio.id],
               )
             ).rows.map((r) => r.vinculo_id)

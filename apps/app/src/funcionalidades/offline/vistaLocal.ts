@@ -12,6 +12,7 @@ import type {
   RetratoAoVivo,
 } from '@/servicos/contratoDosEventos'
 
+import type { EncontroDaPermissao } from '../comunidade/permissoes'
 import type { AlvoDaPresencaOffline, ComandoProposto, OperacaoNaFila, PacoteOffline } from './tipos'
 
 /** O que as seções do evento precisam saber quando mostram a cópia local. */
@@ -25,6 +26,22 @@ export interface VistaLocal {
   evento: DetalheDoEvento
   /** Ids de tarefas e itens com alteração ainda neste aparelho. */
   pendentes: ReadonlySet<string>
+}
+
+/**
+ * De qual ministério é o encontro guardado e se a pessoa o organiza (ADR 0010), para a matriz
+ * mostrar ao líder do ministério, sem internet, o que mostra a quem organiza: conduzir o ao vivo,
+ * marcar o item de outra pessoa. Pacote de API anterior (sem esses campos) cai na regra do papel.
+ */
+export function permissaoDoPacote(p: PacoteOffline): EncontroDaPermissao | null {
+  const { ministerio, ministerioId } = p.evento
+  const possoOrganizar = p.evento.possoOrganizar ?? p.possoOrganizar
+  const id = ministerio !== undefined ? (ministerio?.id ?? null) : ministerioId
+  if (id === undefined && possoOrganizar === undefined) return null
+  return {
+    ministerio: id ? { id } : null,
+    ...(possoOrganizar !== undefined ? { possoOrganizar } : {}),
+  }
 }
 
 /** O pacote no formato do detalhe, com as alterações locais por cima. */
@@ -43,8 +60,15 @@ export function vistaDoPacote(p: PacoteOffline, fila: readonly OperacaoNaFila[])
     }
   }
   const horarios = calcularHorarios(new Date(p.evento.inicio), p.etapas)
+  // O ministério do pacote pode vir só com o id: fica fora do detalhe (a permissão vem à parte).
+  const {
+    ministerio: _ministerio,
+    ministerioId: _ministerioId,
+    possoOrganizar: _possoOrganizar,
+    ...doEvento
+  } = p.evento
   const evento: DetalheDoEvento = {
-    ...p.evento,
+    ...doEvento,
     // O pacote é mínimo: o que não vem nele fica neutro e não aparece na tela local.
     visibilidade: 'interna',
     inscricaoAte: null,

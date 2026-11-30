@@ -217,7 +217,9 @@ describe('"De qual ministério?" no Novo encontro', () => {
 
   test('membro que não lidera nada continua sem criar', async () => {
     await renderizarTela(<TelaNovoEvento />, { papel: 'membro', rotas: ROTAS_DO_NOVO })
-    expect(await screen.findByText('Só a organização cria encontros')).toBeOnTheScreen()
+    expect(
+      await screen.findByText('Só a organização e os líderes de ministério criam encontros'),
+    ).toBeOnTheScreen()
   })
 })
 

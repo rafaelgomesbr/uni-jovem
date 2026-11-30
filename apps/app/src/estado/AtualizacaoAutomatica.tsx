@@ -64,6 +64,8 @@ export function AtualizacaoAutomatica() {
         )
         if (!vivo) return
         cursor = r.cursor
+        // Relê tudo, inclusive o `GET /eu` e o `GET /c/:id`: mudança em `ministerio_participantes`
+        // (liderança nova ou tirada, M7) já chega aos botões de quem organiza nesta mesma volta.
         if (r.recomecar || r.mudancas.length > 0) await atualizarATela(consultas)
       } catch {
         // Sem rede ou sem acesso: tenta de novo na próxima volta. Quem trata a

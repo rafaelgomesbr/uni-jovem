@@ -12,6 +12,7 @@ import { LinhaDeLista, Lista } from '@/ui/LinhaDeLista'
 import { Texto } from '@/ui/Texto'
 import { mostrarToast } from '@/ui/Toast'
 
+import { usePodeCadastrarMusica } from '../comunidade/permissoes'
 import { CamposDaMusicaNova, Erro, useFormularioDeMusica } from '../conteudos/FormularioDeConteudo'
 import { useAnexarPdf, useConteudos } from '../conteudos/consultas'
 import { VazioComSol } from '../inscricoes/VazioComSol'
@@ -28,6 +29,8 @@ const LIMITE_DO_TITULO_NO_BOTAO = 40
 
 export const TEXTO_DO_BOTAO_DE_CADASTRAR = 'Cadastrar nova música'
 export const TEXTO_DE_SALVAR_E_ADICIONAR = 'Salvar na biblioteca e adicionar ao repertório'
+/** Para quem não cadastra música (nem organiza, nem lidera ministério): o caminho, sem botão morto. */
+export const TEXTO_PECA_A_ORGANIZACAO = 'Peça à organização para cadastrar a música.'
 export const TEXTO_DA_BIBLIOTECA =
   'Toda música cadastrada fica na biblioteca da comunidade, para usar de novo nos próximos encontros. Para tirá-la só deste repertório, use "Tirar do repertório" na linha da música.'
 
@@ -51,8 +54,10 @@ interface Props {
 /**
  * "Adicionar músicas" ao repertório do encontro (D80). Duas telas na MESMA folha, sem voltas:
  *
- * 1. ESCOLHER: no alto, SEMPRE, "Cadastrar nova música" (ou `Cadastrar “texto”` quando a busca não
- *    achou nada com esse título); depois a busca e a lista da biblioteca para marcar várias. O
+ * 1. ESCOLHER: no alto, "Cadastrar nova música" (ou `Cadastrar “texto”` quando a busca não achou
+ *    nada com esse título), para quem pode cadastrar (a organização e quem lidera algum ministério);
+ *    os demais leem "Peça à organização para cadastrar a música". Depois a busca e a lista da
+ *    biblioteca para marcar várias. O
  *    botão que conclui ("Adicionar 3 músicas") fica FIXO embaixo, fora da rolagem. Com a biblioteca
  *    toda usada, a folha diz "Todas as músicas já estão aqui. Quer cadastrar uma nova?" com o botão.
  * 2. CADASTRAR: o formulário curto da Biblioteca (título, artista, tom, links do Drive e do YouTube,
@@ -72,6 +77,7 @@ export function FolhaDeAdicionarMusicas({
   const cadastrar = useCadastrarMusicaNoRepertorio(comunidadeId, eventoId)
   const anexar = useAnexarPdf(comunidadeId)
   const form = useFormularioDeMusica()
+  const podeCadastrar = usePodeCadastrarMusica()
   const [cadastrando, setCadastrando] = useState(false)
   const [busca, setBusca] = useState('')
   const [marcadas, setMarcadas] = useState<readonly string[]>([])
@@ -149,28 +155,29 @@ export function FolhaDeAdicionarMusicas({
   const entraram = (adicionar.error as { entraram?: number } | null)?.entraram ?? 0
   const ocupadoCadastrando = cadastrar.isPending || anexar.isPending
 
-  const rodape = cadastrando ? (
-    <Botao
-      titulo={TEXTO_DE_SALVAR_E_ADICIONAR}
-      tamanho="grande"
-      larguraTotal
-      carregando={ocupadoCadastrando}
-      aoPressionar={() => void salvarENesteRepertorio()}
-    />
-  ) : disponiveis.length > 0 ? (
-    <Botao
-      titulo={
-        marcadas.length === 0
-          ? 'Marque as músicas'
-          : `Adicionar ${marcadas.length} ${marcadas.length === 1 ? 'música' : 'músicas'}`
-      }
-      tamanho="grande"
-      larguraTotal
-      desabilitado={marcadas.length === 0}
-      carregando={adicionar.isPending}
-      aoPressionar={confirmar}
-    />
-  ) : undefined
+  const rodape =
+    cadastrando && podeCadastrar ? (
+      <Botao
+        titulo={TEXTO_DE_SALVAR_E_ADICIONAR}
+        tamanho="grande"
+        larguraTotal
+        carregando={ocupadoCadastrando}
+        aoPressionar={() => void salvarENesteRepertorio()}
+      />
+    ) : disponiveis.length > 0 ? (
+      <Botao
+        titulo={
+          marcadas.length === 0
+            ? 'Marque as músicas'
+            : `Adicionar ${marcadas.length} ${marcadas.length === 1 ? 'música' : 'músicas'}`
+        }
+        tamanho="grande"
+        larguraTotal
+        desabilitado={marcadas.length === 0}
+        carregando={adicionar.isPending}
+        aoPressionar={confirmar}
+      />
+    ) : undefined
 
   return (
     <FolhaComRodape
@@ -179,7 +186,7 @@ export function FolhaDeAdicionarMusicas({
       aoFechar={fechar}
       {...(rodape ? { rodape } : {})}
     >
-      {cadastrando ? (
+      {cadastrando && podeCadastrar ? (
         <View style={{ gap: ESPACO.e16 }}>
           <Botao
             titulo="Voltar à lista"
@@ -201,38 +208,60 @@ export function FolhaDeAdicionarMusicas({
       ) : (
         <>
           <View style={{ gap: ESPACO.e8 }}>
-            {tudoUsado ? (
-              <Texto variante="corpo">
-                Todas as músicas já estão aqui. Quer cadastrar uma nova?
-              </Texto>
-            ) : bibliotecaVazia ? (
-              <Texto variante="corpo">
-                A biblioteca ainda não tem músicas. Cadastre a primeira: ela entra na biblioteca e
-                neste repertório.
-              </Texto>
-            ) : null}
-            <Botao
-              titulo={
-                tituloDaBusca
-                  ? rotuloDeCadastrarDaBusca(tituloDaBusca)
-                  : TEXTO_DO_BOTAO_DE_CADASTRAR
-              }
-              rotuloAcessivel={
-                tituloDaBusca ? `Cadastrar a música ${tituloDaBusca}` : TEXTO_DO_BOTAO_DE_CADASTRAR
-              }
-              icone="adicionar"
-              tamanho="grande"
-              larguraTotal
-              variante={
-                tudoUsado || bibliotecaVazia || disponiveis.length === 0 ? 'primario' : 'secundario'
-              }
-              aoPressionar={() => abrirCadastro(tituloDaBusca)}
-            />
-            {!tudoUsado && !bibliotecaVazia && !tituloDaBusca ? (
-              <Texto variante="legenda" cor="textoSuave">
-                Não achou a música? Cadastre aqui: ela entra na biblioteca e neste repertório.
-              </Texto>
-            ) : null}
+            {!podeCadastrar ? (
+              tudoUsado || bibliotecaVazia || tituloDaBusca ? (
+                <Texto variante="corpo">
+                  {tudoUsado
+                    ? `Todas as músicas da biblioteca já estão aqui. ${TEXTO_PECA_A_ORGANIZACAO}`
+                    : bibliotecaVazia
+                      ? `A biblioteca ainda não tem músicas. ${TEXTO_PECA_A_ORGANIZACAO}`
+                      : `Não achou “${tituloDaBusca}”? ${TEXTO_PECA_A_ORGANIZACAO}`}
+                </Texto>
+              ) : (
+                <Texto variante="legenda" cor="textoSuave">
+                  {`Não achou a música? ${TEXTO_PECA_A_ORGANIZACAO}`}
+                </Texto>
+              )
+            ) : (
+              <>
+                {tudoUsado ? (
+                  <Texto variante="corpo">
+                    Todas as músicas já estão aqui. Quer cadastrar uma nova?
+                  </Texto>
+                ) : bibliotecaVazia ? (
+                  <Texto variante="corpo">
+                    A biblioteca ainda não tem músicas. Cadastre a primeira: ela entra na biblioteca
+                    e neste repertório.
+                  </Texto>
+                ) : null}
+                <Botao
+                  titulo={
+                    tituloDaBusca
+                      ? rotuloDeCadastrarDaBusca(tituloDaBusca)
+                      : TEXTO_DO_BOTAO_DE_CADASTRAR
+                  }
+                  rotuloAcessivel={
+                    tituloDaBusca
+                      ? `Cadastrar a música ${tituloDaBusca}`
+                      : TEXTO_DO_BOTAO_DE_CADASTRAR
+                  }
+                  icone="adicionar"
+                  tamanho="grande"
+                  larguraTotal
+                  variante={
+                    tudoUsado || bibliotecaVazia || disponiveis.length === 0
+                      ? 'primario'
+                      : 'secundario'
+                  }
+                  aoPressionar={() => abrirCadastro(tituloDaBusca)}
+                />
+                {!tudoUsado && !bibliotecaVazia && !tituloDaBusca ? (
+                  <Texto variante="legenda" cor="textoSuave">
+                    Não achou a música? Cadastre aqui: ela entra na biblioteca e neste repertório.
+                  </Texto>
+                ) : null}
+              </>
+            )}
           </View>
 
           {musicas.isPending ? (

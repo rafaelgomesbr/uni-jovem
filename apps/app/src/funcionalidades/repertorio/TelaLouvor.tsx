@@ -6,7 +6,7 @@ import { Cartao } from '@/ui/Cartao'
 import { LinhaDeLista, Lista } from '@/ui/LinhaDeLista'
 import { EntradaEmCascata } from '@/ui/primitivasDeMovimento'
 
-import { usePode } from '../comunidade/permissoes'
+import { usePode, usePodeCadastrarMusica } from '../comunidade/permissoes'
 import { useEvento } from '../eventos/consultas'
 import { useInicio } from '../inicio/consultas'
 import { TelaDaComunidade } from '../navegacao/TelaDaComunidade'
@@ -14,21 +14,16 @@ import { BandaDoEncontro } from './BandaDoEncontro'
 
 /**
  * A banda do próximo encontro (o do cartão do Início), lida do próprio encontro: quem toca e, para
- * quem organiza, o que falta. Some enquanto não há encontro ou ele ainda carrega: a lista de
- * atalhos já basta.
+ * quem organiza ESTE encontro (a organização ou o líder do ministério dele, ADR 0010), o que falta
+ * e o "Convocar". Some enquanto não há encontro ou ele ainda carrega: a lista de atalhos já basta.
  */
-function BandaDoProximoEncontro({
-  comunidadeId,
-  organiza,
-}: {
-  comunidadeId: string
-  organiza: boolean
-}) {
+function BandaDoProximoEncontro({ comunidadeId }: { comunidadeId: string }) {
   const inicio = useInicio(comunidadeId)
   const eventoId = inicio.data?.momento?.evento?.id ?? inicio.data?.proximosEventos[0]?.id ?? null
   const evento = useEvento(comunidadeId, eventoId)
+  const pode = usePode(evento.data ?? null)
   if (!evento.data) return null
-  return <BandaDoEncontro evento={evento.data} podeConvocar={organiza} />
+  return <BandaDoEncontro evento={evento.data} podeConvocar={pode('etapa', 'gerenciar')} />
 }
 
 /**
@@ -40,8 +35,9 @@ function BandaDoProximoEncontro({
 export function TelaLouvor() {
   const pode = usePode()
   const { comunidadeAtiva } = useSessao()
-  const gerencia = pode('conteudo', 'gerenciar')
-  const organiza = pode('etapa', 'gerenciar')
+  // Quem lidera um ministério também cadastra música nova (editar e apagar seguem da organização).
+  const cadastraMusica = usePodeCadastrarMusica()
+  const cadastra = pode('conteudo', 'gerenciar') || cadastraMusica
   return (
     <TelaDaComunidade
       oQue="o louvor"
@@ -64,7 +60,7 @@ export function TelaLouvor() {
                   icone="conteudo"
                   titulo="Biblioteca de músicas"
                   descricao={
-                    gerencia
+                    cadastra
                       ? 'Cadastre músicas, cifras, tons e andamento.'
                       : 'As músicas da comunidade, com cifras, tons e andamento.'
                   }
@@ -94,7 +90,7 @@ export function TelaLouvor() {
           </EntradaEmCascata>
           {comunidadeAtiva ? (
             <EntradaEmCascata ordem={2}>
-              <BandaDoProximoEncontro comunidadeId={comunidadeAtiva.id} organiza={organiza} />
+              <BandaDoProximoEncontro comunidadeId={comunidadeAtiva.id} />
             </EntradaEmCascata>
           ) : null}
           <Aviso tipo="info" titulo="Só dentro da comunidade">

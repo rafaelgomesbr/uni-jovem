@@ -41,10 +41,12 @@ import { parametro } from '@/utilidades/parametros'
 import { useFusoDaComunidade } from '../comunidade/consultas'
 import { NoEncontro, usePode } from '../comunidade/permissoes'
 import { useEvento } from '../eventos/consultas'
+import { noMinisterio } from '../eventos/noMinisterio'
 import { VazioComSol } from '../inscricoes/VazioComSol'
 import { SemComunidade } from '../navegacao/SemComunidade'
-import { useEstaOnline, useOffline } from '../offline/ProvedorOffline'
+import { useEstaOnline, useOffline, usePacoteDoEvento } from '../offline/ProvedorOffline'
 import { useAoVivoLocal } from '../offline/useAoVivoLocal'
+import { permissaoDoPacote } from '../offline/vistaLocal'
 import {
   calcularTempo,
   CONTROLES_POR_SITUACAO,
@@ -75,8 +77,12 @@ export function TelaAoVivo() {
 export function AoVivo({ comunidadeId, eventoId }: { comunidadeId: string; eventoId: string }) {
   // O retrato do ao vivo não diz o ministério: o encontro diz, para o líder dele conduzir (ADR 0010).
   const evento = useEvento(comunidadeId, eventoId)
+  // Sem internet o encontro não chega: a cópia do aparelho diz o ministério, e o líder dele continua
+  // conduzindo "só neste aparelho" (E2), como na página do encontro offline.
+  const guardado = usePacoteDoEvento(eventoId).data ?? null
+  const permissao = evento.data ?? (guardado ? permissaoDoPacote(guardado.pacote) : null)
   return (
-    <NoEncontro evento={evento.data}>
+    <NoEncontro evento={permissao}>
       <AoVivoDoEncontro comunidadeId={comunidadeId} eventoId={eventoId} />
     </NoEncontro>
   )
@@ -232,6 +238,14 @@ const POSE_POR_SITUACAO: Readonly<Record<RetratoAoVivo['situacao'], PoseDoSol>> 
  */
 function Painel({ r, conexao, comandar, enviando, erro, eventoId }: PropsDoPainel) {
   const pode = usePode()
+  const { comunidadeAtiva } = useSessao()
+  // O mesmo encontro que a rota já carregou (vem do cache; sem internet, a cópia do aparelho): o
+  // próximo nasce no ministério dele.
+  const doPacote = usePacoteDoEvento(eventoId).data ?? null
+  const ministerio =
+    useEvento(comunidadeAtiva?.id ?? null, eventoId).data?.ministerio ??
+    (doPacote ? permissaoDoPacote(doPacote.pacote)?.ministerio : null) ??
+    null
   const fuso = useFusoDaComunidade()
   const agora = useAgora()
   const segundosDoDesfazer = useSegundosDoDesfazer()
@@ -526,7 +540,7 @@ function Painel({ r, conexao, comandar, enviando, erro, eventoId }: PropsDoPaine
           titulo="Marcar o próximo encontro"
           tamanho="grande"
           larguraTotal
-          aoPressionar={() => router.push('/evento/novo')}
+          aoPressionar={() => router.push(noMinisterio('/evento/novo', ministerio?.id))}
         />
       ) : null}
 

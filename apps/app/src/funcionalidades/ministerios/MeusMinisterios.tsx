@@ -32,7 +32,9 @@ export function MeusMinisterios() {
             <LinhaDeLista
               icone="comunidade"
               titulo="Ver os ministérios da igreja"
-              descricao="Você ainda não participa de nenhum."
+              descricao="Você ainda não participa de nenhum. Escolha um e toque em Quero participar."
+              linhasDaDescricao={3}
+              dica="Abre a lista dos ministérios"
               aoPressionar={() => router.push('/ministerios')}
             />
           ) : (

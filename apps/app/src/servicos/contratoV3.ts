@@ -49,6 +49,13 @@ export interface EventoDoMomento {
    */
   musicas?: number
   local: LocalDoMomento | null
+  /** ADR 0010: o ministério do encontro (`null` é Geral). Ausente em API anterior. */
+  ministerio?: { id: string; nome: string } | null
+  /**
+   * ADR 0010: a pessoa organiza ESTE encontro (a organização, ou o líder do ministério dele). Quando
+   * vem, decide o cartão do Início acima da liderança guardada na sessão.
+   */
+  possoOrganizar?: boolean
 }
 
 export interface ParteDoMomento {
@@ -206,6 +213,11 @@ export interface RespostaDeCopiarEncontro {
   inicio: string
   fuso: string
   resumo: ResumoDaCopia
+  /**
+   * ADR 0010: o ministério do original foi arquivado, então a cópia nasceu no Geral. Vem só nesse
+   * caso, com o nome, para a conferência avisar.
+   */
+  ministerioArquivado?: { nome: string } | null
 }
 
 // ------------------------------------------------------------ convocar em lote e sugestões

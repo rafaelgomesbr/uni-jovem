@@ -26,7 +26,7 @@ import { Texto } from '@/ui/Texto'
 import { mostrarToast } from '@/ui/Toast'
 import { voltarOu } from '@/ui/navegacao'
 
-import { usePode } from '../comunidade/permissoes'
+import { usePode, usePodeCadastrarMusica } from '../comunidade/permissoes'
 import { SemComunidade } from '../navegacao/SemComunidade'
 import { CartaoDoPdf } from '../pdf/CartaoDoPdf'
 import { LeitorDeCifra } from '../repertorio/LeitorDeCifra'
@@ -109,12 +109,19 @@ function Novo({ comunidadeId, def }: { comunidadeId: string; def: DefinicaoDoTip
   )
 }
 
-function SoAOrganizacaoCadastra({ titulo }: { titulo: string }) {
+function SoAOrganizacaoCadastra({ titulo, musica = false }: { titulo: string; musica?: boolean }) {
   return (
     <Tela pilha titulo={titulo}>
-      <Aviso tipo="alerta" titulo="Só a organização cadastra">
-        Organizadores e administradores cadastram conteúdos. Você pode consultar a lista.
-      </Aviso>
+      {musica ? (
+        <Aviso tipo="alerta" titulo="Peça à organização para cadastrar a música">
+          Quem cadastra música nova é a organização ou quem lidera um ministério. Você pode
+          consultar a biblioteca.
+        </Aviso>
+      ) : (
+        <Aviso tipo="alerta" titulo="Só a organização cadastra">
+          Organizadores e administradores cadastram conteúdos. Você pode consultar a lista.
+        </Aviso>
+      )}
     </Tela>
   )
 }
@@ -167,12 +174,14 @@ function NovoConteudo({ comunidadeId, def }: { comunidadeId: string; def: Defini
 }
 
 function NovaMusica({ comunidadeId, def }: { comunidadeId: string; def: DefinicaoDoTipo }) {
-  const pode = usePode()
+  const podeCadastrar = usePodeCadastrarMusica()
+  // Escolher quem toca é editar a música: só a organização (o líder cadastra e usa no repertório).
+  const gerencia = usePode()('conteudo', 'gerenciar')
   const form = useFormularioDeMusica()
   const criar = useCriarConteudo(comunidadeId, def.tipo)
   const anexar = useAnexarPdf(comunidadeId)
   const titulo = `Nov${def.artigo} ${def.singular}`
-  if (!pode('conteudo', 'gerenciar')) return <SoAOrganizacaoCadastra titulo={titulo} />
+  if (!podeCadastrar) return <SoAOrganizacaoCadastra titulo={titulo} musica />
 
   function salvar() {
     const corpo = form.preparar()
@@ -207,7 +216,11 @@ function NovaMusica({ comunidadeId, def }: { comunidadeId: string; def: Definica
     <Tela
       pilha
       titulo={titulo}
-      descricao="Depois de salvar, você escolhe quem toca esta música."
+      descricao={
+        gerencia
+          ? 'Depois de salvar, você escolhe quem toca esta música.'
+          : 'Ela entra na biblioteca da comunidade. Editar ou apagar depois é com a organização.'
+      }
       acao={
         <BotaoDoCabecalho
           titulo="Salvar"

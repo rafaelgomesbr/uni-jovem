@@ -1,12 +1,14 @@
 import {
   AREAS_DE_INTERESSE,
+  areaDeInteresse,
+  areasEmFrase,
   areasEmOrdem,
   GRUPOS_DE_INTERESSE,
   LIMITE_DO_RECADO_DE_INTERESSE,
   type GrupoDeInteresse,
 } from '@uj/dominio'
 import { ESPACO, RAIO } from '@uj/tokens'
-import { router } from 'expo-router'
+import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 import { View } from 'react-native'
 
@@ -27,6 +29,7 @@ import { RolarAoTopoQuando, Tela } from '@/ui/Tela'
 import { Texto } from '@/ui/Texto'
 import { useTema } from '@/ui/tema'
 import { mostrarToast } from '@/ui/Toast'
+import { parametro } from '@/utilidades/parametros'
 
 import { SemComunidade } from '../navegacao/SemComunidade'
 import { useMeusInteresses, useSalvarInteresses, type MeusInteresses } from './consultas'
@@ -48,10 +51,26 @@ export function textoDasMarcadas(n: number): string {
 }
 
 /**
+ * As áreas que chegam pela rota (`?areas=musica_cantar,musica_tocar`), vindas do "Quero participar"
+ * da página do ministério: só as do catálogo, sem repetir, na ordem dele. O resto é ignorado.
+ */
+export function areasDoParametro(valor: string | string[] | undefined): string[] {
+  const texto = parametro(valor)
+  if (!texto) return []
+  return areasEmOrdem(
+    texto
+      .split(',')
+      .map((a) => a.trim())
+      .filter((a) => areaDeInteresse(a) !== undefined),
+  )
+}
+
+/**
  * Rota `/tenho-interesse` (D85): a pessoa marca as áreas da igreja em que gostaria de servir,
  * em grupos (Crianças, Jovens, Louvor e culto, Ensino, Cuidado, Bastidores), e pode deixar um
  * recado. A liderança vê em "Quem quer ajudar". Muda quando quiser; nada marcado tira a pessoa
- * da lista.
+ * da lista. Com `?areas=`, a tela já abre com essas áreas marcadas, mas nada é salvo sozinho: a
+ * pessoa confere e toca em Salvar.
  */
 export function TelaTenhoInteresse() {
   const { comunidadeAtiva } = useSessao()
@@ -73,6 +92,7 @@ function Carregar({
   nomeDaComunidade: string
 }) {
   const meus = useMeusInteresses(comunidadeId)
+  const sugeridas = areasDoParametro(useLocalSearchParams<{ areas?: string }>().areas)
   if (meus.isPending) {
     return (
       <Tela pilha titulo="Tenho interesse">
@@ -103,6 +123,7 @@ function Carregar({
       comunidadeId={comunidadeId}
       nomeDaComunidade={nomeDaComunidade}
       inicial={meus.data}
+      sugeridas={sugeridas}
     />
   )
 }
@@ -111,12 +132,19 @@ function Formulario({
   comunidadeId,
   nomeDaComunidade,
   inicial,
+  sugeridas,
 }: {
   comunidadeId: string
   nomeDaComunidade: string
   inicial: MeusInteresses
+  /** As áreas que vieram pela rota: entram marcadas, sem salvar. */
+  sugeridas: readonly string[]
 }) {
-  const [marcadas, setMarcadas] = useState<ReadonlySet<string>>(() => new Set(inicial.areas))
+  // Só as que ela ainda não tinha: são essas que o aviso do alto cita.
+  const [novasSugeridas] = useState(() => sugeridas.filter((a) => !inicial.areas.includes(a)))
+  const [marcadas, setMarcadas] = useState<ReadonlySet<string>>(
+    () => new Set([...inicial.areas, ...novasSugeridas]),
+  )
   const [recado, setRecado] = useState(inicial.observacao ?? '')
   const salvar = useSalvarInteresses(comunidadeId)
   const { conta } = useSessao()
@@ -193,6 +221,11 @@ function Formulario({
         </View>
         <ContagemDeMarcadas n={areas.length} />
       </CartaoDeVidro>
+      {novasSugeridas.length > 0 ? (
+        <Aviso tipo="info" titulo="Já marcamos para você" anunciar>
+          {`${areasEmFrase(novasSugeridas, 99)}. Confira e toque em Salvar para a liderança saber. Se não quiser, desmarque.`}
+        </Aviso>
+      ) : null}
       <RetornoDaLideranca
         acompanhamento={inicial.acompanhamento ?? null}
         temAreas={inicial.areas.length > 0}

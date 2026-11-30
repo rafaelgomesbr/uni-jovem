@@ -12,6 +12,7 @@ import { useTema } from '@/ui/tema'
 import { abrirLink } from '@/utilidades/compartilhar'
 import { linkDoMapa } from '@/utilidades/mapas'
 
+import { noMinisterio } from '../eventos/noMinisterio'
 import { EtiquetaDoMinisterio } from '../ministerios/EtiquetaDoMinisterio'
 import type { AcaoDoMomento } from './momento'
 
@@ -130,7 +131,12 @@ export function rotuloDoRepertorio(o: { toco: boolean; musicas: number; organiza
 
 /** Para onde cada botão comum do cartão leva (o mesmo para o membro e para o líder). */
 export function useDestinosDoEncontro(
-  evento: { id: string; local?: EventoDoMomento['local'] },
+  evento: {
+    id: string
+    local?: EventoDoMomento['local']
+    /** ADR 0010: o próximo encontro nasce no mesmo ministério (quando o encontro diz qual é). */
+    ministerio?: { id: string } | null
+  },
   repertorio: { toco: boolean; musicas: number; organiza: boolean } = {
     toco: false,
     musicas: 0,
@@ -176,7 +182,7 @@ export function useDestinosDoEncontro(
         : router.push({ pathname: '/evento/[eventoId]/repertorio', params: alvo }),
     rotuloDoRepertorio: rotuloDoRepertorio(repertorio),
     /** O encontro novo do zero (sem roteiro): copiar o último é um atalho dentro dessa tela, nunca o padrão. */
-    marcarProximo: () => router.push('/evento/novo'),
+    marcarProximo: () => router.push(noMinisterio('/evento/novo', evento.ministerio?.id)),
   }
 }
 

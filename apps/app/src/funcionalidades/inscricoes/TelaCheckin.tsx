@@ -27,7 +27,7 @@ import { useAnunciar } from '@/ui/useAnunciar'
 import { momentoDoEncontro } from '@/utilidades/momentoDoEncontro'
 import { parametro } from '@/utilidades/parametros'
 
-import { usePode } from '../comunidade/permissoes'
+import { SoQuemPodeNoEncontro } from './SoQuemPodeNoEncontro'
 import { useEvento } from '../eventos/consultas'
 import { SemComunidade } from '../navegacao/SemComunidade'
 import { MENSAGEM_SEM_PREPARO } from '../offline/mensagens'
@@ -149,7 +149,6 @@ const MAXIMO_SEM_BUSCA = 40
 export function TelaCheckin() {
   const { comunidadeAtiva } = useSessao()
   const eventoId = parametro(useLocalSearchParams<{ eventoId: string }>().eventoId)
-  const pode = usePode()
   if (!comunidadeAtiva || !eventoId) {
     return (
       <Tela pilha titulo="Marcar quem chegou">
@@ -157,16 +156,32 @@ export function TelaCheckin() {
       </Tela>
     )
   }
-  if (!pode('presenca', 'registrar')) {
-    return (
-      <Tela pilha titulo="Marcar quem chegou">
-        <Aviso tipo="info" titulo="Só a organização registra presença">
-          Na entrada, mostre o seu código para quem está fazendo o check-in.
-        </Aviso>
-      </Tela>
-    )
-  }
-  return <Checkin comunidadeId={comunidadeAtiva.id} eventoId={eventoId} />
+  // O líder do ministério do encontro também marca quem chegou (ADR 0010).
+  return (
+    <SoQuemPodeNoEncontro
+      comunidadeId={comunidadeAtiva.id}
+      eventoId={eventoId}
+      recurso="presenca"
+      acao="registrar"
+      negado={
+        <Tela pilha titulo="Marcar quem chegou">
+          <Aviso tipo="info" titulo="Só quem organiza o encontro registra presença">
+            Na entrada, mostre o seu código para quem está fazendo o check-in.
+          </Aviso>
+        </Tela>
+      }
+      carregando={
+        <Tela pilha titulo="Marcar quem chegou">
+          <Esqueleto rotulo="Carregando o encontro">
+            <LinhaDeEsqueleto altura={72} />
+            <LinhaDeEsqueleto altura={72} />
+          </Esqueleto>
+        </Tela>
+      }
+    >
+      <Checkin comunidadeId={comunidadeAtiva.id} eventoId={eventoId} />
+    </SoQuemPodeNoEncontro>
+  )
 }
 
 /**

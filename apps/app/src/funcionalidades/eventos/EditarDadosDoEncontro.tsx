@@ -22,7 +22,7 @@ import { dataDoInstante, formatarDataLocal, formatarHora } from '@/utilidades/da
 
 import { useFusoDaComunidade } from '../comunidade/consultas'
 import { CampoDoMinisterio, useEscolhaDoMinisterio } from '../ministerios/CampoDoMinisterio'
-import { nomeDoMinisterioDoEncontro } from '../ministerios/textos'
+import { fraseDaTrocaDeMinisterio, nomeDoMinisterioDoEncontro } from '../ministerios/textos'
 import {
   CamposDoEvento,
   focarPrimeiroErro,
@@ -210,6 +210,12 @@ export function EditarDadosDoEncontro({
       })
       const localId = await garantirLocal(dados)
       const mudancas: Record<string, unknown> = {}
+      // O ministério da repetição (D92): só vai se a pessoa mexeu e ele é outro que o da série.
+      const daSerieAgora =
+        serie.ministerio_id !== undefined ? serie.ministerio_id : (inicial.ministerio?.id ?? null)
+      if ((escolha.mudou || escolha.tocado) && escolha.ministerioId !== daSerieAgora) {
+        mudancas.ministerioId = escolha.ministerioId
+      }
       if (dados.titulo !== serie.titulo) mudancas.titulo = dados.titulo
       if (dados.categoria !== serie.categoria) mudancas.categoria = dados.categoria
       if (dados.descricao !== (serie.descricao ?? null)) mudancas.descricao = dados.descricao
@@ -252,7 +258,7 @@ export function EditarDadosDoEncontro({
     },
   })
 
-  function enviar(versaoBase: DetalheDoEvento = base) {
+  async function enviar(versaoBase: DetalheDoEvento = base) {
     setSemMudancas(false)
     const { erros: novos, dados } = validarRascunho(rascunho, {
       fuso,
@@ -262,14 +268,30 @@ export function EditarDadosDoEncontro({
     setErros(novos)
     focarPrimeiroErro(novos, refs)
     if (!dados || !escopo) return
+    // Com gente convocada, trocar o ministério troca quem cuida do encontro: pergunta antes.
+    if (escolha.mudou && inicial.atribuicoes.length > 0) {
+      const ok = await confirmar({
+        titulo: 'Trocar o ministério do encontro?',
+        mensagem: `${fraseDaTrocaDeMinisterio(
+          inicial.ministerio?.nome ?? null,
+          escolha.ministerioId ? escolha.nome : null,
+          { varios: daSerie },
+        )} Quem já foi convocado continua convocado.`,
+        confirmar: 'Trocar o ministério',
+      })
+      if (!ok) return
+    }
     if (!trava.pegar()) return
     if (daSerie) salvarSerie.mutate({ dados, confirmarRecriacao: false })
     else salvarOcorrencia.mutate({ dados, versaoBase })
   }
 
   const erro = salvarOcorrencia.error ?? salvarSerie.error
+  // 403 ao salvar: o encontro saiu das mãos da pessoa (mudou de ministério ou ela deixou de liderar).
+  const naoEstaMaisComVoce = ehErroDaApi(erro) && erro.status === 403
   const erroVisivel =
     erro &&
+    !naoEstaMaisComVoce &&
     !ehErroDaApi(erro, 'confirmar_recriacao') &&
     !(conflito && ehErroDaApi(erro, 'conflito'))
   const salvando = salvarOcorrencia.isPending || salvarSerie.isPending
@@ -290,6 +312,16 @@ export function EditarDadosDoEncontro({
         </Aviso>
       ) : null}
       {erroVisivel ? <AvisoDeFalha erro={erro} titulo="As alterações não foram salvas" /> : null}
+      {naoEstaMaisComVoce ? (
+        <Aviso
+          tipo="erro"
+          titulo="Este encontro não está mais com você"
+          acao={{ titulo: 'Voltar para a Agenda', aoPressionar: () => router.replace('/agenda') }}
+        >
+          As alterações não foram salvas. O encontro mudou de ministério, ou você deixou de liderar
+          o ministério dele, e agora outras pessoas cuidam dele.
+        </Aviso>
+      ) : null}
 
       {ehSerie ? (
         <Secao titulo="O que você quer mudar?">
@@ -302,9 +334,9 @@ export function EditarDadosDoEncontro({
             />
             {daSerie ? (
               <Texto variante="legenda" cor="textoSuave">
-                Na repetição valem título, categoria, descrição, local, hora e duração. Vagas,
-                visibilidade, prazo e informações úteis são de cada data: para mudá-los, escolha Só
-                esta ocorrência.
+                Na repetição valem ministério, título, categoria, descrição, local, hora e duração.
+                Vagas, visibilidade, prazo e informações úteis são de cada data: para mudá-los,
+                escolha Só esta ocorrência.
               </Texto>
             ) : null}
           </CartaoDeVidro>
@@ -318,7 +350,7 @@ export function EditarDadosDoEncontro({
           aoManterMinha={() => {
             setBase(conflito.atual)
             setConflito(null)
-            enviar(conflito.atual)
+            void enviar(conflito.atual)
           }}
           aoUsarAtual={() => {
             setBase(conflito.atual)
@@ -329,8 +361,8 @@ export function EditarDadosDoEncontro({
         />
       ) : null}
 
-      {/* O ministério é de cada data: na repetição inteira ele não muda. */}
-      {!daSerie ? <CampoDoMinisterio escolha={escolha} /> : null}
+      {/* Na repetição, o ministério vale para as próximas datas, como o título e a hora (D92). */}
+      <CampoDoMinisterio escolha={escolha} />
 
       <CamposDoEvento
         comunidadeId={comunidadeId}
@@ -360,7 +392,7 @@ export function EditarDadosDoEncontro({
           carregando={salvando}
           desabilitado={!escopo || conflito !== null}
           motivo={motivo}
-          aoPressionar={() => enviar()}
+          aoPressionar={() => void enviar()}
         />
         <Botao
           titulo="Cancelar"

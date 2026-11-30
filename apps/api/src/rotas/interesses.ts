@@ -115,9 +115,12 @@ export function registrarRotasDeInteresses(app: FastifyInstance, api: pg.Pool): 
 
   app.get(`${base}/interesses`, naCom, async (pedido) => {
     exigirEmAlgumMinisterio(pedido, 'interesse', 'ler')
-    // O WhatsApp vai com a mesma regra da ficha da pessoa (`vinculo.ver_contato`).
-    const verContato = permite(atorDoPedido(pedido), 'vinculo', 'ver_contato')
     const todos = podeEmTodos(pedido, 'interesse', 'ler')
+    // O WhatsApp vai com a mesma regra da ficha da pessoa (`vinculo.ver_contato`) e, M4, também
+    // ao líder, mas só de quem está nesta lista dele (marcou área de um ministério que ele
+    // lidera): a pessoa deixou o WhatsApp para a liderança falar com ela sobre servir, e o líder
+    // é quem vai falar. Só o WhatsApp: e-mail e o resto do contato continuam da organização.
+    const verContato = permite(atorDoPedido(pedido), 'vinculo', 'ver_contato')
     const meus = new Set(pedido.comunidade!.ministeriosQueLidera)
     return tx(pedido, async (c) => {
       // Os ministérios ativos com áreas ligadas: todos para a organização, os que lidera para o líder.
@@ -173,6 +176,16 @@ export function registrarRotasDeInteresses(app: FastifyInstance, api: pg.Pool): 
       const eu = (
         await c.query<{ id: string | null }>('select uj.vinculo_da_conta_no_contexto() as id')
       ).rows[0]?.id
+      // M4: para o líder, o banco devolve o WhatsApp só de quem marcou área dos ministérios dele.
+      const whatsappDoLider = new Map(
+        verContato
+          ? []
+          : (
+              await c.query<{ vinculo_id: string; whatsapp: string | null }>(
+                'select vinculo_id, whatsapp from uj.whatsapp_para_o_lider()',
+              )
+            ).rows.map((l) => [l.vinculo_id, l.whatsapp]),
+      )
       return {
         pessoas: rows.map(
           ({
@@ -204,7 +217,8 @@ export function registrarRotasDeInteresses(app: FastifyInstance, api: pg.Pool): 
               nome: m.nome,
               jaParticipa: m.participantes.includes(pessoa.vinculoId),
             })),
-            whatsapp: verContato ? whatsapp : null,
+            whatsapp: verContato ? whatsapp : (whatsappDoLider.get(pessoa.vinculoId) ?? null),
+
             avatar: avatarDaLinha({ avatar_icone, avatar_cor }),
             temFoto: foto_versao !== null,
             fotoVersao: foto_versao,

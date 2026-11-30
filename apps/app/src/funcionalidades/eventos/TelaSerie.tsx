@@ -39,7 +39,7 @@ import {
 import { parametro } from '@/utilidades/parametros'
 import { voltarOu } from '@/ui/navegacao'
 
-import { usePode } from '../comunidade/permissoes'
+import { NoEncontro, usePode, usePodeEmAlgumMinisterio } from '../comunidade/permissoes'
 import { SemComunidade } from '../navegacao/SemComunidade'
 import { naComunidade, useInvalidarEventos, useSerie } from './consultas'
 import { EditorDeRegra } from './EditorDeRegra'
@@ -47,12 +47,17 @@ import { rascunhoDaRegra, regraDoRascunho, type RascunhoDaRegra } from './formul
 import { ChipDoStatus } from './LinhaDoEvento'
 import { descreverRegra } from './nomes'
 
-/** Rota `/serie/[serieId]` (3.4.6): a regra, as próximas datas, mudar a regra e encerrar. */
+/**
+ * Rota `/serie/[serieId]` (3.4.6): a regra, as próximas datas, mudar a regra e encerrar. A
+ * organização gerencia todas; quem lidera um ministério, as repetições dele (D92): a tela só sabe
+ * de qual ministério a repetição é depois de abri-la, e a API confere de novo.
+ */
 export function TelaSerie() {
   const { comunidadeAtiva } = useSessao()
-  const pode = usePode()
+  const podeEmAlgum = usePodeEmAlgumMinisterio()
   const serieId = parametro(useLocalSearchParams<{ serieId: string }>().serieId)
-  const serie = useSerie(comunidadeAtiva?.id ?? null, serieId, pode('evento', 'editar'))
+  const talvez = podeEmAlgum('evento', 'editar')
+  const serie = useSerie(comunidadeAtiva?.id ?? null, serieId, talvez)
 
   if (!comunidadeAtiva || !serieId) {
     return (
@@ -61,14 +66,9 @@ export function TelaSerie() {
       </Tela>
     )
   }
-  if (!pode('evento', 'editar')) {
-    return (
-      <Tela pilha titulo="Repetição">
-        <Aviso tipo="info" titulo="Só a organização gerencia repetições">
-          Cada data da repetição aparece na agenda como um encontro.
-        </Aviso>
-      </Tela>
-    )
+  // A API recusa (403) a repetição do Geral ou de outro ministério para quem só lidera.
+  if (!talvez || (ehErroDaApi(serie.error) && serie.error.status === 403)) {
+    return <SoQuemCuida />
   }
   if (serie.isPending) {
     return (
@@ -87,7 +87,30 @@ export function TelaSerie() {
       </Tela>
     )
   }
-  return <Serie serie={serie.data} comunidadeId={comunidadeAtiva.id} />
+  // As permissões dentro da repetição levam o ministério dela, como dentro de um encontro.
+  return (
+    <NoEncontro
+      evento={{ ministerio: serie.data.ministerio_id ? { id: serie.data.ministerio_id } : null }}
+    >
+      <ConferirESerie serie={serie.data} comunidadeId={comunidadeAtiva.id} />
+    </NoEncontro>
+  )
+}
+
+function SoQuemCuida() {
+  return (
+    <Tela pilha titulo="Repetição">
+      <Aviso tipo="info" titulo="Só a organização e os líderes do ministério gerenciam repetições">
+        Cada data da repetição aparece na agenda como um encontro.
+      </Aviso>
+    </Tela>
+  )
+}
+
+function ConferirESerie({ serie, comunidadeId }: { serie: DetalheDaSerie; comunidadeId: string }) {
+  const pode = usePode()
+  if (!pode('evento', 'editar')) return <SoQuemCuida />
+  return <Serie serie={serie} comunidadeId={comunidadeId} />
 }
 
 /** Nenhuma ocorrência saiu do rascunho: a série pode ser excluída (senão, só encerrada). */

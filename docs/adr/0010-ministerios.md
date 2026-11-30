@@ -13,7 +13,7 @@ Hoje o papel vive no vínculo e vale para a comunidade inteira (ADR 0006): só a
 ## Decisão
 
 - **A comunidade continua sendo a igreja.** Dentro dela existem **Ministérios** (a palavra que a igreja já usa). O catálogo do "Tenho interesse" (`packages/dominio/src/interesses.ts`) sugere os nomes; a igreja pode criar um com outro nome. Cada ministério pode estar ligado a uma ou mais áreas do "Tenho interesse".
-- **Participação:** vínculo × ministério, com função `lider` ou `membro`. Uma pessoa pode estar em vários ministérios. Sair da comunidade (ou ser removida ou desativada) apaga as participações.
+- **Participação:** vínculo × ministério, com função `lider` ou `membro`. Uma pessoa pode estar em vários ministérios. Sair da comunidade (ou ser removida) apaga as participações; desativar guarda e reativar devolve (D92).
 - **Papéis globais não mudam** (admin 30, organizador 20, membro 10). "Líder do ministério" **não é papel**: é atributo da participação, como as designações. Admin e organizador continuam podendo tudo o que podem hoje em toda a comunidade.
 - **O que o líder do ministério ganha, só nos encontros do seu ministério:** criar (já marcado com o ministério), editar, publicar, cancelar ou adiar, excluir, montar o roteiro (etapas), convocar e tirar da escala, cuidar do repertório e dos materiais do encontro. Nunca muda um encontro para um ministério que não lidera nem para "Geral".
 - **Quem monta os ministérios:** admin e organizador criam, renomeiam e arquivam ministérios e nomeiam líderes. O líder acrescenta e tira membros do próprio ministério. Ninguém se torna líder sozinho.

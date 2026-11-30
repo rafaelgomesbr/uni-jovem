@@ -11,6 +11,7 @@ import { useRef, useState } from 'react'
 import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
+import { Aviso } from '@/ui/Aviso'
 import { Avatar } from '@/ui/Avatar'
 import { Botao } from '@/ui/Botao'
 import { Cartao } from '@/ui/Cartao'
@@ -30,8 +31,13 @@ import { mostrarDesfazer } from '@/ui/ToastComDesfazer'
 import { abrirLink } from '@/utilidades/compartilhar'
 import { formatarData } from '@/utilidades/formatos'
 
-import { usePodeEmAlgumMinisterio } from '../comunidade/permissoes'
-import { chamadasDosMinisterios, useInvalidarMinisterios } from '../ministerios/consultas'
+import { useOrganizaAComunidade, usePodeEmAlgumMinisterio } from '../comunidade/permissoes'
+import {
+  chamadasDosMinisterios,
+  useInvalidarMinisterios,
+  useMinisterios,
+} from '../ministerios/consultas'
+import { nomesEmFrase } from '../ministerios/textos'
 import { SemComunidade } from '../navegacao/SemComunidade'
 import { caminhoDaFotoDoMembro } from '../perfil/imagens'
 import {
@@ -58,6 +64,27 @@ import { ICONE_DO_GRUPO } from './TelaTenhoInteresse'
 export function textoDeQuantasPessoas(n: number): string {
   return n === 1 ? '1 pessoa quer ajudar' : `${n} pessoas querem ajudar`
 }
+
+/**
+ * Sem WhatsApp no perfil, o texto não promete contato que não existe: diz o caminho que há (o
+ * próximo encontro e, para o líder do ministério, a organização, que vê o resto do contato).
+ */
+export function textoSemWhatsApp(nome: string, organiza: boolean): string {
+  return organiza
+    ? `${nome} não pôs WhatsApp no perfil. Converse no próximo encontro ou veja na ficha se há e-mail.`
+    : `${nome} não pôs WhatsApp no perfil. Converse no próximo encontro ou peça ajuda à organização.`
+}
+
+/** M5: "O ministério Música ainda não está ligado a nenhuma área de interesse." */
+export function textoDoMinisterioSemArea(semAreas: readonly { nome: string }[]): string {
+  const nomes = nomesEmFrase(semAreas.map((m) => m.nome))
+  return semAreas.length === 1
+    ? `O ministério ${nomes} ainda não está ligado a nenhuma área de interesse. Peça à organização para ligar.`
+    : `Os ministérios ${nomes} ainda não estão ligados a nenhuma área de interesse. Peça à organização para ligar.`
+}
+
+const abrirMinisterio = (ministerioId: string) =>
+  router.push({ pathname: '/ministerios/[ministerioId]', params: { ministerioId } })
 
 type Vista = 'pessoas' | 'areas'
 
@@ -106,6 +133,15 @@ interface MudancaEmEspera {
 function ListaDeQuemQuerAjudar({ comunidadeId }: { comunidadeId: string }) {
   const consulta = useQuemQuerAjudar(comunidadeId)
   const podeEmAlgum = usePodeEmAlgumMinisterio()
+  const organiza = useOrganizaAComunidade()
+  // O líder que não organiza vê só as áreas dos ministérios dele: sem área ligada, a lista é vazia
+  // por isso, e a tela diz (M5).
+  const ministerios = useMinisterios(comunidadeId, { ativo: !organiza })
+  const semAreas = organiza
+    ? []
+    : (ministerios.data?.ministerios ?? []).filter(
+        (m) => m.minhaFuncao === 'lider' && m.areas.length === 0,
+      )
   // A API só manda ao líder quem ele pode acompanhar (as áreas dos ministérios dele).
   const podeAcompanhar = podeEmAlgum('interesse', 'acompanhar_pessoas')
   const invalidar = useInvalidarQuemQuerAjudar(comunidadeId)
@@ -249,7 +285,9 @@ function ListaDeQuemQuerAjudar({ comunidadeId }: { comunidadeId: string }) {
   if (pessoas.length === 0) {
     return (
       <Tela pilha titulo="Quem quer ajudar">
-        {foraDaLista > 0 ? (
+        {!organiza && foraDaLista === 0 ? (
+          <VazioDoLider semAreas={semAreas} />
+        ) : foraDaLista > 0 ? (
           <EstadoVazio
             icone="check"
             titulo="Todo mundo já foi atendido."
@@ -275,6 +313,7 @@ function ListaDeQuemQuerAjudar({ comunidadeId }: { comunidadeId: string }) {
 
   return (
     <Tela pilha titulo="Quem quer ajudar">
+      {semAreas.length > 0 ? <AvisoDeMinisterioSemArea semAreas={semAreas} /> : null}
       <CartaoDeVidro>
         <Texto variante="tituloCartao">{textoDeQuantasPessoas(pessoas.length)}</Texto>
         {resumo ? (
@@ -326,6 +365,7 @@ function ListaDeQuemQuerAjudar({ comunidadeId }: { comunidadeId: string }) {
             pessoa={selecionada}
             comunidadeId={comunidadeId}
             podeAcompanhar={podeAcompanhar}
+            organiza={organiza}
             aoMudar={(estado) => {
               setAberta(null)
               mudar(selecionada, estado)
@@ -480,6 +520,7 @@ function FichaDaPessoa({
   pessoa,
   comunidadeId,
   podeAcompanhar,
+  organiza,
   aoMudar,
   aoChamar,
   aoTrazer,
@@ -488,6 +529,8 @@ function FichaDaPessoa({
   pessoa: PessoaInteressada
   comunidadeId: string
   podeAcompanhar: boolean
+  /** A organização vê a ficha com o contato; o líder do ministério, não (só o WhatsApp daqui). */
+  organiza: boolean
   aoMudar: (estado: EstadoDoAcompanhamento) => void
   aoChamar: () => void
   aoTrazer: (ministerio: { id: string; nome: string }) => void
@@ -566,7 +609,7 @@ function FichaDaPessoa({
         />
       ) : (
         <Texto variante="apoio" cor="textoSuave">
-          {`Sem WhatsApp no perfil. Fale com ${nome} pessoalmente ou veja a ficha.`}
+          {textoSemWhatsApp(nome, organiza)}
         </Texto>
       )}
 
@@ -636,5 +679,55 @@ function FichaDaPessoa({
         }}
       />
     </View>
+  )
+}
+
+/**
+ * O vazio do líder que não organiza (M5): sem área ligada ao ministério, ninguém vai aparecer, e a
+ * tela diz isso com o caminho (a organização liga as áreas na página do ministério). Com áreas
+ * ligadas, diz que ninguém marcou ainda, com o atalho para o ministério.
+ */
+function VazioDoLider({ semAreas }: { semAreas: readonly { id: string; nome: string }[] }) {
+  const primeiro = semAreas[0]
+  if (primeiro) {
+    return (
+      <EstadoVazio
+        icone="tenhoInteresse"
+        titulo="Ninguém vai aparecer aqui ainda."
+        descricao={textoDoMinisterioSemArea(semAreas)}
+        acao={{
+          titulo: `Abrir o ministério ${primeiro.nome}`,
+          aoPressionar: () => abrirMinisterio(primeiro.id),
+        }}
+      />
+    )
+  }
+  return (
+    <EstadoVazio
+      icone="tenhoInteresse"
+      titulo="Ninguém marcou as áreas do seu ministério ainda."
+      descricao="Quando alguém marcar uma área ligada ao ministério que você lidera, aparece aqui e você recebe um aviso."
+      acao={{ titulo: 'Ver os ministérios', aoPressionar: () => router.push('/ministerios') }}
+    />
+  )
+}
+
+/** Com gente na lista, o ministério sem área ainda aparece no alto (o líder entende o que falta). */
+function AvisoDeMinisterioSemArea({
+  semAreas,
+}: {
+  semAreas: readonly { id: string; nome: string }[]
+}) {
+  const primeiro = semAreas[0]!
+  return (
+    <Aviso
+      titulo="Falta ligar áreas"
+      acao={{
+        titulo: `Abrir o ministério ${primeiro.nome}`,
+        aoPressionar: () => abrirMinisterio(primeiro.id),
+      }}
+    >
+      {textoDoMinisterioSemArea(semAreas)}
+    </Aviso>
   )
 }

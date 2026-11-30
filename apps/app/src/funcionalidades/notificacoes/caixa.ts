@@ -46,6 +46,8 @@ export type DestinoDaNotificacao =
   | { tela: 'tenho_interesse'; comunidadeId?: string }
   /** ADR 0010: entrou num ministério ou passou a liderar um. */
   | { tela: 'ministerio'; comunidadeId?: string; ministerioId: string }
+  /** ADR 0010: saiu de um ministério ou perdeu a liderança e o alvo não existe mais: a lista. */
+  | { tela: 'ministerios' }
   | null
 
 /**
@@ -106,6 +108,8 @@ export function rotaDoDestino(destino: DestinoDaNotificacao): Href | null {
       return '/quem-quer-ajudar'
     case 'tenho_interesse':
       return '/tenho-interesse'
+    case 'ministerios':
+      return '/ministerios'
     case 'ministerio':
       return {
         pathname: '/ministerios/[ministerioId]',
@@ -127,7 +131,9 @@ export function rotaDoDestino(destino: DestinoDaNotificacao): Href | null {
  * O destino da notificação, com o padrão dos pedidos de entrada: o pedido
  * novo abre a lista da Equipe e a decisão abre "Meus pedidos", mesmo que a
  * API mande sem destino. A convocação (e o lembrete) que traz o encontro abre o
- * próprio encontro, na linha "Sua parte", em vez da lista (D66, D68).
+ * próprio encontro, na linha "Sua parte", em vez da lista (D66, D68). Os avisos
+ * de ministério (ADR 0010) abrem o ministério, o encontro que passou para ele
+ * ou, sem alvo, a lista dos ministérios.
  */
 export function destinoDaNotificacao(
   n: Pick<NotificacaoDaCaixa, 'tipo' | 'destino'> & { eventoId?: string | null },
@@ -135,7 +141,11 @@ export function destinoDaNotificacao(
   if (n.destino?.tela === 'escalas' && n.eventoId) {
     return { tela: 'evento', eventoId: n.eventoId }
   }
+  // ADR 0010: "o encontro passou para o seu ministério" abre o encontro, não o ministério.
+  if (n.tipo === 'ministerios' && n.eventoId) return { tela: 'evento', eventoId: n.eventoId }
   if (n.destino) return n.destino
+  // Tirado do ministério ou sem a liderança, quando o ministério não abre mais: a lista da igreja.
+  if (n.tipo === 'ministerios') return { tela: 'ministerios' }
   if (n.tipo === 'pedido_de_entrada') return { tela: 'pedidos_de_entrada' }
   if (n.tipo === 'pedido_decidido') return { tela: 'meus_pedidos' }
   return null

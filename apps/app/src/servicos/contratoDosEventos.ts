@@ -182,6 +182,8 @@ export interface DetalheDaSerie {
   /** Encerrada: não recebe mais alterações (a API responde 409 `serie_encerrada`). */
   estado: 'ativa' | 'encerrada'
   encerrada_em: string | null
+  /** ADR 0010 (D92): o ministério da repetição; `null` é o Geral. Ausente em API anterior. */
+  ministerio_id?: string | null
   ocorrencias: {
     id: string
     inicio: string

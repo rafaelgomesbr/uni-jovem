@@ -9,7 +9,7 @@ import {
   normalizarNomeDoMinisterio,
   type FuncaoNoMinisterio,
 } from '@uj/dominio'
-import { ErroHttp, NAO_ENCONTRADO, traduzirErroDoBanco, validar } from '../http.ts'
+import { ErroHttp, NAO_ENCONTRADO, SEM_PERMISSAO, traduzirErroDoBanco, validar } from '../http.ts'
 import { avatarDaLinha } from './comunidades.ts'
 import {
   auditar,
@@ -103,6 +103,10 @@ export function registrarRotasDeMinisterios(app: FastifyInstance, api: pg.Pool):
     return rows[0]
   }
 
+  const meuVinculo = async (c: pg.PoolClient) =>
+    (await c.query<{ id: string | null }>('select uj.vinculo_da_conta_no_contexto() as id')).rows[0]
+      ?.id ?? null
+
   async function exigirPessoaAtiva(c: pg.PoolClient, vinculoId: string) {
     const { rowCount } = await c.query(
       `select 1 from uj.pessoas_da_comunidade() where vinculo_id = $1 and estado = 'ativo'`,
@@ -132,6 +136,7 @@ export function registrarRotasDeMinisterios(app: FastifyInstance, api: pg.Pool):
         `with p as (select vinculo_id, nome from uj.pessoas_da_comunidade() where estado = 'ativo')
          select m.id, m.nome, m.descricao, m.areas, m.arquivado_em, m.versao,
                 (select count(*)::int from uj.ministerio_participantes x
+                   join p on p.vinculo_id = x.vinculo_id
                   where x.ministerio_id = m.id) as membros,
                 coalesce((select json_agg(json_build_object('vinculoId', x.vinculo_id, 'nome', p.nome)
                                           order by p.nome)
@@ -214,9 +219,17 @@ export function registrarRotasDeMinisterios(app: FastifyInstance, api: pg.Pool):
           [pedido.comunidade!.id, ministerioId],
         )
       ).rows
-      const eu = (
-        await c.query<{ id: string | null }>('select uj.vinculo_da_conta_no_contexto() as id')
-      ).rows[0]?.id
+      // M2: quantos encontros ainda vão acontecer (rascunho, publicado ou adiado), para a tela de
+      // arquivar perguntar se eles passam para o Geral. Rascunho só conta para quem o vê (RLS).
+      const encontrosFuturos = (
+        await c.query<{ n: number }>(
+          `select count(*)::int as n from uj.eventos
+            where comunidade_id = $1 and ministerio_id = $2
+              and status in ('rascunho', 'publicado', 'adiado') and inicio > now()`,
+          [pedido.comunidade!.id, ministerioId],
+        )
+      ).rows[0]!.n
+      const eu = await meuVinculo(c)
       const lidero = pedido.comunidade!.ministeriosQueLidera.includes(ministerioId)
       return {
         id: m.id,
@@ -229,6 +242,7 @@ export function registrarRotasDeMinisterios(app: FastifyInstance, api: pg.Pool):
         lideres: pessoas.filter((p) => p.funcao === 'lider').map(pessoa),
         membros: pessoas.filter((p) => p.funcao === 'membro').map(pessoa),
         proximosEncontros: proximos,
+        encontrosFuturos,
         minhaFuncao: pessoas.find((p) => p.vinculo_id === eu)?.funcao ?? null,
         // Para o app mostrar os botões (a API e o banco conferem de novo).
         possoGerenciar: podeEmTodos(pedido, 'ministerio', 'gerenciar'),
@@ -255,9 +269,14 @@ export function registrarRotasDeMinisterios(app: FastifyInstance, api: pg.Pool):
           descricao: descricao.nullish(),
           areas: areas.optional(),
           arquivado: z.boolean().optional(),
+          // M2: ao arquivar, os encontros futuros e as repetições ativas passam para o Geral.
+          futurosParaOGeral: z.boolean().optional(),
         })
         .strict()
-        .refine((o) => Object.keys(o).length > 1, 'Nada para alterar.'),
+        .refine(
+          (o) => Object.keys(o).filter((k) => k !== 'futurosParaOGeral').length > 1,
+          'Nada para alterar.',
+        ),
       pedido.body,
     )
     return tx(pedido, async (c) => {
@@ -293,14 +312,39 @@ export function registrarRotasDeMinisterios(app: FastifyInstance, api: pg.Pool):
         ],
       )
       if (!rows[0]) throw conflito()
+      // Na mesma transação do arquivamento: ou tudo passa para o Geral, ou nada muda. Sem isso,
+      // os encontros futuros ficariam num ministério que ninguém mais lidera.
+      let movidos: { encontros: number; series: number } | null = null
+      if (corpo.arquivado === true && corpo.futurosParaOGeral === true) {
+        const encontros = await c.query(
+          `update uj.eventos set ministerio_id = null
+            where comunidade_id = $1 and ministerio_id = $2
+              and status in ('rascunho', 'publicado', 'adiado') and inicio > now()`,
+          [pedido.comunidade!.id, ministerioId],
+        )
+        const series = await c.query(
+          `update uj.series set ministerio_id = null
+            where comunidade_id = $1 and ministerio_id = $2 and estado = 'ativa'`,
+          [pedido.comunidade!.id, ministerioId],
+        )
+        movidos = { encontros: encontros.rowCount ?? 0, series: series.rowCount ?? 0 }
+      }
       await auditar(
         c,
         pedido,
         'ministerio.alterado',
         { tipo: 'ministerio', id: ministerioId },
-        { campos: Object.keys(corpo).filter((k) => k !== 'versao') },
+        {
+          campos: Object.keys(corpo).filter((k) => k !== 'versao' && k !== 'futurosParaOGeral'),
+          ...(movidos ? { paraOGeral: movidos } : {}),
+        },
       )
-      return rows[0]
+      return {
+        ...rows[0],
+        ...(movidos
+          ? { encontrosParaOGeral: movidos.encontros, seriesParaOGeral: movidos.series }
+          : {}),
+      }
     })
   })
 
@@ -338,14 +382,27 @@ export function registrarRotasDeMinisterios(app: FastifyInstance, api: pg.Pool):
     })
   })
 
-  /** Tirar do ministério. Tirar um LÍDER é da organização (o líder tira só membros). */
+  /**
+   * Tirar do ministério. Tirar um LÍDER é da organização (o líder tira só membros). A própria
+   * pessoa (inclusive o líder) sai sozinha pela mesma rota, com o próprio `vinculoId` (M3).
+   *
+   * B3: o líder pode tirar do ministério dele um membro que é organizador ou admin da comunidade.
+   * Participar de um ministério não é papel: sair do ministério não tira nada do que a pessoa faz
+   * na comunidade (ela continua organizando tudo, inclusive esse ministério).
+   */
   app.delete(`${doMinisterio}/membros/:vinculoId`, naCom, async (pedido) => {
-    exigirEmAlgumMinisterio(pedido, 'ministerio', 'gerenciar_membros')
     const ministerioId = idDoCaminho(pedido, 'ministerioId')
     const vinculoId = idDoCaminho(pedido, 'vinculoId')
     return tx(pedido, async (c) => {
-      await exigirMinisterio(c, pedido, ministerioId)
-      exigirNoMinisterio(pedido, 'ministerio', 'gerenciar_membros', ministerioId)
+      const sair = vinculoId === (await meuVinculo(c))
+      if (sair) {
+        exigir(pedido, 'ministerio', 'sair', { proprio: true })
+        await exigirMinisterio(c, pedido, ministerioId)
+      } else {
+        exigirEmAlgumMinisterio(pedido, 'ministerio', 'gerenciar_membros')
+        await exigirMinisterio(c, pedido, ministerioId)
+        exigirNoMinisterio(pedido, 'ministerio', 'gerenciar_membros', ministerioId)
+      }
       const atual = (
         await c.query<{ funcao: FuncaoNoMinisterio }>(
           'select funcao from uj.ministerio_participantes where ministerio_id = $1 and vinculo_id = $2',
@@ -353,7 +410,7 @@ export function registrarRotasDeMinisterios(app: FastifyInstance, api: pg.Pool):
         )
       ).rows[0]
       if (!atual) throw NAO_ENCONTRADO()
-      if (atual.funcao === 'lider') exigir(pedido, 'ministerio', 'nomear_lider')
+      if (atual.funcao === 'lider' && !sair) exigir(pedido, 'ministerio', 'nomear_lider')
       await c.query(
         'delete from uj.ministerio_participantes where ministerio_id = $1 and vinculo_id = $2',
         [ministerioId, vinculoId],
@@ -361,7 +418,7 @@ export function registrarRotasDeMinisterios(app: FastifyInstance, api: pg.Pool):
       await auditar(
         c,
         pedido,
-        'ministerio.membro_retirado',
+        sair ? 'ministerio.saiu' : 'ministerio.membro_retirado',
         { tipo: 'ministerio', id: ministerioId },
         { vinculoId },
       )
@@ -378,6 +435,9 @@ export function registrarRotasDeMinisterios(app: FastifyInstance, api: pg.Pool):
     const vinculoId = idDoCaminho(pedido, 'vinculoId')
     return tx(pedido, async (c) => {
       await exigirMinisterio(c, pedido, ministerioId)
+      // S1: ninguém se torna líder sozinho (ADR 0010), nem quem organiza; senão a liderança
+      // sobreviveria a um rebaixamento de papel. O banco recusa o mesmo (0037).
+      if (vinculoId === (await meuVinculo(c))) throw SEM_PERMISSAO()
       await exigirPessoaAtiva(c, vinculoId)
       await c.query(
         `insert into uj.ministerio_participantes (comunidade_id, ministerio_id, vinculo_id, funcao)

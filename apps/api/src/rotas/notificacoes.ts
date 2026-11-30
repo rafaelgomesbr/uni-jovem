@@ -77,7 +77,8 @@ function destinoDe(l: LinhaDaCaixa): DestinoDaNotificacao {
       : { tela: 'quem_quer_ajudar', comunidadeId: l.comunidade_id }
   }
   // ADR 0010: "Você agora faz parte do ministério X" abre o ministério (enquanto ele existir).
-  if (l.tipo === 'ministerios') {
+  // "Um encontro passou para o seu ministério" é de encontro: cai no `switch` abaixo.
+  if (l.tipo === 'ministerios' && l.recurso_tipo !== 'evento') {
     return l.alvo
       ? { tela: 'ministerio', comunidadeId: l.comunidade_id, ministerioId: l.alvo }
       : null

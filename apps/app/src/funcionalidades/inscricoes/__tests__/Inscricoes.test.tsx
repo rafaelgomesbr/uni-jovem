@@ -141,7 +141,7 @@ describe('inscrições no visual A (D71)', () => {
 
   test('membro não vê a lista: ela tem dados de contato', async () => {
     await montar('membro')
-    expect(await screen.findByText('Só a organização vê a lista')).toBeOnTheScreen()
+    expect(await screen.findByText('Só quem organiza o encontro vê a lista')).toBeOnTheScreen()
   })
 
   describe('os três estados', () => {

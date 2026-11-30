@@ -1,4 +1,5 @@
 import { act, screen, userEvent, waitFor } from '@testing-library/react-native'
+import { router } from 'expo-router'
 
 import { BASE, pedidosPara, renderizarTela } from '@/testes/telas'
 import { confirmarAgora, desfazerAgora, reiniciarDesfazer } from '@/ui/ToastComDesfazer'
@@ -143,7 +144,9 @@ describe('Quem quer ajudar: acompanhamento (D86)', () => {
     const usuario = userEvent.setup()
     await usuario.press(await screen.findByRole('button', { name: /^Beto Reis\./ }))
     expect(
-      screen.getByText('Sem WhatsApp no perfil. Fale com Beto pessoalmente ou veja a ficha.'),
+      screen.getByText(
+        'Beto não pôs WhatsApp no perfil. Converse no próximo encontro ou veja na ficha se há e-mail.',
+      ),
     ).toBeOnTheScreen()
     expect(screen.getByRole('button', { name: 'Ver a ficha na comunidade' })).toBeOnTheScreen()
     await usuario.press(screen.getByRole('button', { name: 'Já conversamos' }))
@@ -215,5 +218,91 @@ describe('regras do acompanhamento (puras)', () => {
       'Já conversamos',
       'Voltar para Novo',
     ])
+  })
+})
+
+describe('Quem quer ajudar do líder do ministério (ADR 0010, M4, M5)', () => {
+  const LIDER = [{ id: 'm1', nome: 'Música', funcao: 'lider' as const }]
+  const ministerio = (areas: string[]) => ({
+    id: 'm1',
+    nome: 'Música',
+    descricao: null,
+    areas,
+    arquivado: false,
+    versao: 1,
+    pessoas: 1,
+    lideres: [{ vinculoId: 'eu', nome: 'Ana Souza' }],
+    minhaFuncao: 'lider',
+  })
+  const ministerios = (areas: string[]) =>
+    ok({ ministerios: [ministerio(areas)], euLidero: ['m1'], euParticipo: ['m1'] })
+
+  test('o WhatsApp vem para o líder: "Chamar no WhatsApp" aparece; sem número, o caminho verdadeiro', async () => {
+    await renderizarTela(<TelaQuemQuerAjudar />, {
+      papel: 'membro',
+      ministerios: LIDER,
+      rotas: {
+        [`GET ${BASE}/interesses`]: ok({
+          pessoas: [
+            pessoa('v1', 'Ana Lima', ['musica_tocar'], acompanhamento('novo'), {
+              whatsapp: '+55 11 91234-5678',
+            }),
+            pessoa('v2', 'Beto Reis', ['musica_cantar'], acompanhamento('novo')),
+          ],
+          foraDaLista: 0,
+        }),
+        [`GET ${BASE}/ministerios`]: ministerios(['musica_tocar', 'musica_cantar']),
+      },
+    })
+    const usuario = userEvent.setup()
+    await usuario.press(await screen.findByRole('button', { name: /^Ana Lima\./ }))
+    await usuario.press(screen.getByRole('button', { name: 'Chamar no WhatsApp' }))
+    expect(abrirLink).toHaveBeenCalledWith('https://wa.me/5511912345678')
+    await act(async () => desfazerAgora())
+
+    await usuario.press(screen.getByRole('button', { name: /^Beto Reis\./ }))
+    expect(
+      screen.getByText(
+        'Beto não pôs WhatsApp no perfil. Converse no próximo encontro ou peça ajuda à organização.',
+      ),
+    ).toBeOnTheScreen()
+    expect(screen.queryByRole('button', { name: 'Chamar no WhatsApp' })).toBeNull()
+  })
+
+  test('ministério sem área ligada: o vazio diz o porquê e leva ao ministério, sem "Marcar os meus"', async () => {
+    await renderizarTela(<TelaQuemQuerAjudar />, {
+      papel: 'membro',
+      ministerios: LIDER,
+      rotas: {
+        [`GET ${BASE}/interesses`]: ok({ pessoas: [], foraDaLista: 0 }),
+        [`GET ${BASE}/ministerios`]: ministerios([]),
+      },
+    })
+    expect(
+      await screen.findByText(
+        'O ministério Música ainda não está ligado a nenhuma área de interesse. Peça à organização para ligar.',
+      ),
+    ).toBeOnTheScreen()
+    expect(screen.queryByRole('button', { name: 'Marcar os meus' })).toBeNull()
+    await userEvent.setup().press(screen.getByRole('button', { name: 'Abrir o ministério Música' }))
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: '/ministerios/[ministerioId]',
+      params: { ministerioId: 'm1' },
+    })
+  })
+
+  test('com áreas ligadas e ninguém ainda: o vazio do líder não manda marcar as próprias áreas', async () => {
+    await renderizarTela(<TelaQuemQuerAjudar />, {
+      papel: 'membro',
+      ministerios: LIDER,
+      rotas: {
+        [`GET ${BASE}/interesses`]: ok({ pessoas: [], foraDaLista: 0 }),
+        [`GET ${BASE}/ministerios`]: ministerios(['musica_tocar']),
+      },
+    })
+    expect(
+      await screen.findByText('Ninguém marcou as áreas do seu ministério ainda.'),
+    ).toBeOnTheScreen()
+    expect(screen.queryByRole('button', { name: 'Marcar os meus' })).toBeNull()
   })
 })

@@ -71,6 +71,11 @@ export interface DetalheDoMinisterio {
   lideres: PessoaDoMinisterio[]
   membros: PessoaDoMinisterio[]
   proximosEncontros: EncontroDoMinisterio[]
+  /**
+   * Quantos encontros do ministério ainda vão acontecer (todos, não só os 10 de
+   * `proximosEncontros`): a pergunta de arquivar diz o número. Opcional: API anterior não manda.
+   */
+  encontrosFuturos?: number
   minhaFuncao: FuncaoNoMinisterio | null
   possoGerenciar: boolean
   possoNomearLider: boolean

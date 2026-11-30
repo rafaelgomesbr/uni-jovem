@@ -29,6 +29,7 @@ import { usePode } from '../comunidade/permissoes'
 import { useEvento } from '../eventos/consultas'
 import { SemComunidade } from '../navegacao/SemComunidade'
 import { useCancelarInscricao, useInscricoes } from './consultas'
+import { SoQuemPodeNoEncontro } from './SoQuemPodeNoEncontro'
 import { LinkPublico } from './LinkPublico'
 import { NOME_DO_ESTADO_DA_INSCRICAO } from './nomes'
 import { VazioComSol } from './VazioComSol'
@@ -45,7 +46,6 @@ export function filtrarInscricoes(lista: readonly Inscricao[], filtro: FiltroDeI
 export function TelaInscricoes() {
   const { comunidadeAtiva } = useSessao()
   const eventoId = parametro(useLocalSearchParams<{ eventoId: string }>().eventoId)
-  const pode = usePode()
   if (!comunidadeAtiva || !eventoId) {
     return (
       <Tela pilha titulo="Inscrições">
@@ -53,16 +53,33 @@ export function TelaInscricoes() {
       </Tela>
     )
   }
-  if (!pode('inscricao', 'ler_lista')) {
-    return (
-      <Tela pilha titulo="Inscrições">
-        <Aviso tipo="info" titulo="Só a organização vê a lista">
-          A lista de inscritos tem dados de contato e fica só com quem organiza.
-        </Aviso>
-      </Tela>
-    )
-  }
-  return <Inscricoes comunidadeId={comunidadeAtiva.id} eventoId={eventoId} />
+  // O líder do ministério do encontro também vê a lista (ADR 0010).
+  return (
+    <SoQuemPodeNoEncontro
+      comunidadeId={comunidadeAtiva.id}
+      eventoId={eventoId}
+      recurso="inscricao"
+      acao="ler_lista"
+      negado={
+        <Tela pilha titulo="Inscrições">
+          <Aviso tipo="info" titulo="Só quem organiza o encontro vê a lista">
+            A lista de inscritos tem dados de contato e fica só com a organização e os líderes do
+            ministério do encontro.
+          </Aviso>
+        </Tela>
+      }
+      carregando={
+        <Tela pilha titulo="Inscrições">
+          <Esqueleto rotulo="Carregando as inscrições">
+            <LinhaDeEsqueleto altura={88} />
+            <LinhaDeEsqueleto altura={56} />
+          </Esqueleto>
+        </Tela>
+      }
+    >
+      <Inscricoes comunidadeId={comunidadeAtiva.id} eventoId={eventoId} />
+    </SoQuemPodeNoEncontro>
+  )
 }
 
 /**

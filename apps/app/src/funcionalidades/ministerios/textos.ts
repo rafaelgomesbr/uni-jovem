@@ -100,8 +100,37 @@ export function ministerioIdDaEscolha(valor: string | null): string | null {
   return !valor || valor === GERAL ? null : valor
 }
 
-/** Filtro da Agenda (ADR 0010): todos, os ministérios em que a pessoa está, ou um ministério. */
-export type FiltroDeMinisterio = 'todos' | 'meus' | `ministerio:${string}`
+/**
+ * Filtro da Agenda (ADR 0010): todos, os ministérios em que a pessoa está, só os encontros Gerais
+ * (sem ministério) ou um ministério.
+ */
+export type FiltroDeMinisterio = 'todos' | 'meus' | 'geral' | `ministerio:${string}`
+
+/** O que a API recebe em `?ministerio=` para o filtro (`geral` ou o id); `null` não filtra lá. */
+export function ministerioDoFiltro(filtro: FiltroDeMinisterio): string | null {
+  if (filtro === 'geral') return GERAL
+  return filtro.startsWith('ministerio:') ? filtro.slice('ministerio:'.length) : null
+}
+
+/**
+ * O filtro que vale: o escolhido, ou "todos" quando ele não existe mais (o ministério foi
+ * arquivado e saiu da lista, ou a pessoa deixou de participar de todos). Nunca fica preso num
+ * filtro que a tela já não mostra.
+ */
+export function filtroValido(
+  filtro: FiltroDeMinisterio,
+  ministerios: readonly { id: string }[] | undefined,
+  meus: readonly string[],
+): FiltroDeMinisterio {
+  if (!ministerios) return filtro
+  if (filtro === 'meus') return meus.length > 0 ? filtro : 'todos'
+  if (filtro === 'geral') return ministerios.length > 0 ? filtro : 'todos'
+  if (filtro.startsWith('ministerio:')) {
+    const id = filtro.slice('ministerio:'.length)
+    return ministerios.some((m) => m.id === id) ? filtro : 'todos'
+  }
+  return filtro
+}
 
 export function filtrarPorMinisterio<E extends { ministerio?: { id: string } | null }>(
   eventos: readonly E[],
@@ -112,6 +141,7 @@ export function filtrarPorMinisterio<E extends { ministerio?: { id: string } | n
   if (filtro === 'meus') {
     return eventos.filter((e) => !!e.ministerio && meus.includes(e.ministerio.id))
   }
+  if (filtro === 'geral') return eventos.filter((e) => !e.ministerio)
   const id = filtro.slice('ministerio:'.length)
   return eventos.filter((e) => e.ministerio?.id === id)
 }
@@ -124,4 +154,28 @@ export const frasesDoMinisterio = {
   nomeando: (pessoa: string, ministerio: string) =>
     `${pessoa} vai ser líder do ministério ${ministerio}. ${pessoa} recebe um aviso.`,
   tirandoLider: (pessoa: string) => `${pessoa} deixa de ser líder e continua no ministério.`,
+}
+
+/**
+ * A pergunta antes de trocar o ministério de um encontro que já tem gente convocada (ADR 0010):
+ * quem deixa de cuidar e quem passa a cuidar, em frase inteira. `null` é o Geral.
+ */
+export function fraseDaTrocaDeMinisterio(
+  de: string | null,
+  para: string | null,
+  { varios = false }: { varios?: boolean } = {},
+): string {
+  const alvo = varios ? 'destes encontros' : 'deste encontro'
+  const fica = varios ? 'Eles ficam' : 'Ele fica'
+  if (de && para) {
+    return `Os líderes de ${de} deixam de cuidar ${alvo} e os de ${para} passam a cuidar.`
+  }
+  if (para) return `Os líderes de ${para} passam a cuidar ${alvo}, junto com a organização.`
+  if (de) return `Os líderes de ${de} deixam de cuidar ${alvo}. ${fica} só com a organização.`
+  return ''
+}
+
+/** "Há 1 encontro marcado para frente." e o plural, para a pergunta de arquivar. */
+export function fraseDosEncontrosFuturos(n: number): string {
+  return n === 1 ? 'Há 1 encontro marcado para frente.' : `Há ${n} encontros marcados para frente.`
 }

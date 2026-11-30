@@ -427,7 +427,8 @@ export function registrarRotasDeComunidade(app: FastifyInstance, d: Dependencias
     exigir(pedido, 'vinculo', 'listar')
     return naComunidade(api, pedido, async (c) => {
       // ADR 0010: cada pessoa com os ministérios ativos dela (a convocação mostra primeiro os do
-      // ministério do encontro).
+      // ministério do encontro). Desativada, a pessoa guarda as participações (reativar devolve),
+      // mas elas não valem nem aparecem (0037).
       const { rows } = await c.query(
         `select p.vinculo_id as "vinculoId", p.conta_id as "contaId", p.nome, p.papel, p.estado,
                 p.designacoes, p.email, p.whatsapp, p.eh_proprietario as "criador", p.desde,
@@ -436,7 +437,8 @@ export function registrarRotasDeComunidade(app: FastifyInstance, d: Dependencias
                                                             'funcao', x.funcao) order by lower(m.nome))
                             from uj.ministerio_participantes x
                             join uj.ministerios m on m.id = x.ministerio_id and m.arquivado_em is null
-                           where x.vinculo_id = p.vinculo_id), '[]') as ministerios
+                           where x.vinculo_id = p.vinculo_id and p.estado = 'ativo'), '[]')
+                  as ministerios
            from uj.pessoas_da_comunidade() p order by p.nome`,
       )
       return {

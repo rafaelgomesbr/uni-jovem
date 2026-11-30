@@ -19,6 +19,7 @@ import { textoDoPreparo } from '../offline/formatos'
 import { useOffline, usePacoteDoEvento } from '../offline/ProvedorOffline'
 import { naComunidade, useInvalidarEventos } from './consultas'
 import { pessoasDistintas, quantasPessoas } from './Convocacao'
+import { noMinisterio } from './noMinisterio'
 import { acoesDeStatus, dataJaPassou, faseDoEncontro, podeIrAoVivo } from './regras'
 import type { LembreteDoEncontro } from './useLembrete'
 
@@ -209,7 +210,8 @@ export function useAcoesDoEvento({
     (() => router.push({ pathname: '/evento/[eventoId]', params: { ...params, editar: '1' } }))
   const abrirAoVivo = () => router.push({ pathname: '/evento/[eventoId]/ao-vivo', params })
   const abrirCheckin = () => router.push({ pathname: '/evento/[eventoId]/checkin', params })
-  const marcarOProximo = () => router.push('/evento/novo')
+  // O próximo nasce no mesmo ministério deste (a pessoa troca lá se quiser).
+  const marcarOProximo = () => router.push(noMinisterio('/evento/novo', evento.ministerio?.id))
 
   const checkinPossivel = registraPresenca && (fase === 'checkin' || fase === 'acontecendo')
   const aoVivoPossivel = conduz && podeIrAoVivo(evento.status) && noPeriodoDoDia

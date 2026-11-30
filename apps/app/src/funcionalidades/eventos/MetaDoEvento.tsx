@@ -51,7 +51,9 @@ export function MetaDoEvento({
           {horario}
         </Texto>
       </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: ESPACO.e8 }}>
+      <View
+        style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: ESPACO.e8 }}
+      >
         {publicando ? (
           <Chip texto={publicando} tom="alerta" icone="relogio" />
         ) : (
@@ -65,7 +67,8 @@ export function MetaDoEvento({
           <Chip texto={etiquetaDoEncontro(evento)} tom="neutro" />
         ) : null}
         {evento.serieId ? <Chip texto="Repetição" tom="neutro" icone="repetir" /> : null}
-        <EtiquetaDoMinisterio ministerio={evento.ministerio} />
+        {/* Solta na página do encontro: um toque abre a página do ministério. */}
+        <EtiquetaDoMinisterio ministerio={evento.ministerio} tocavel />
       </View>
     </View>
   )

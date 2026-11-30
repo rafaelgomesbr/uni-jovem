@@ -1,10 +1,10 @@
 import { screen, userEvent, waitFor } from '@testing-library/react-native'
-import { router } from 'expo-router'
+import { router, useLocalSearchParams } from 'expo-router'
 
 import { BASE, pedidosPara, renderizarTela } from '@/testes/telas'
 
 import { TelaQuemQuerAjudar, textoDeQuantasPessoas } from '../TelaQuemQuerAjudar'
-import { TelaTenhoInteresse, textoDasMarcadas } from '../TelaTenhoInteresse'
+import { areasDoParametro, TelaTenhoInteresse, textoDasMarcadas } from '../TelaTenhoInteresse'
 
 jest.mock('expo-router', () => ({
   router: {
@@ -139,5 +139,45 @@ describe('Quem quer ajudar (D85)', () => {
   test('textoDeQuantasPessoas no singular e no plural', () => {
     expect(textoDeQuantasPessoas(1)).toBe('1 pessoa quer ajudar')
     expect(textoDeQuantasPessoas(4)).toBe('4 pessoas querem ajudar')
+  })
+})
+
+describe('Tenho interesse com áreas pré-marcadas ("Quero participar" do ministério)', () => {
+  test('o parâmetro aceita só áreas do catálogo, sem repetir, na ordem dele', () => {
+    expect(areasDoParametro('musica_tocar,nao_existe, cozinha,musica_tocar')).toEqual([
+      'musica_tocar',
+      'cozinha',
+    ])
+    expect(areasDoParametro(undefined)).toEqual([])
+    expect(areasDoParametro(['cozinha'])).toEqual(['cozinha'])
+  })
+
+  test('abre com as áreas da rota marcadas, sem salvar sozinho; a pessoa confirma', async () => {
+    jest.mocked(useLocalSearchParams).mockReturnValue({ areas: 'musica_cantar,inventada' })
+    const rotas = {
+      [`GET ${BASE}/interesses/meus`]: ok({
+        areas: ['cozinha'],
+        observacao: null,
+        atualizadoEm: '2026-11-29T12:00:00.000Z',
+      }),
+      [`PUT ${BASE}/interesses/meus`]: ok({ areas: [], observacao: null }),
+    }
+    const { servidor } = await renderizarTela(<TelaTenhoInteresse />, { papel: 'membro', rotas })
+    expect(await screen.findByRole('checkbox', { name: /^Música: cantar/ })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: /^Cozinha/ })).toBeChecked()
+    expect(screen.getByText('Já marcamos para você')).toBeOnTheScreen()
+    expect(screen.getByText('2 áreas marcadas')).toBeOnTheScreen()
+    // Nada foi salvo ainda.
+    expect(pedidosPara(servidor, 'PUT', `${BASE}/interesses/meus`)).toHaveLength(0)
+
+    await userEvent.setup().press(screen.getByRole('button', { name: /^Salvar$/ }))
+    await waitFor(() =>
+      expect(pedidosPara(servidor, 'PUT', `${BASE}/interesses/meus`)).toHaveLength(1),
+    )
+    expect(pedidosPara(servidor, 'PUT', `${BASE}/interesses/meus`)[0]?.corpo).toEqual({
+      areas: ['musica_cantar', 'cozinha'],
+      observacao: null,
+    })
+    jest.mocked(useLocalSearchParams).mockReturnValue({})
   })
 })

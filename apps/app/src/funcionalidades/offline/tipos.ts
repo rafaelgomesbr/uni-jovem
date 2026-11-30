@@ -144,7 +144,15 @@ export interface PacoteOffline {
     informacoesUteis: string | null
     versao: number
     local: Local | null
+    /** ADR 0010: o ministério do encontro (`null` é Geral). Ausente em pacote de API anterior. */
+    ministerio?: { id: string; nome?: string } | null
+    /** O mesmo, só com o id (a forma que a API pode mandar no pacote). */
+    ministerioId?: string | null
+    /** A pessoa organiza este encontro (a organização ou o líder do ministério dele). */
+    possoOrganizar?: boolean
   }
+  /** A pessoa organiza este encontro (também aceito no alto do pacote). */
+  possoOrganizar?: boolean
   etapas: {
     id: string
     ordem: number

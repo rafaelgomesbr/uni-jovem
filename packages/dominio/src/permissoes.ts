@@ -112,7 +112,9 @@ export const MATRIZ = {
     ler_pacote_offline: [papel('membro')],
   },
   modelo: {
-    ler: [papel('organizador')],
+    // D89: o líder usa os modelos da comunidade para montar o encontro do ministério dele (só lê;
+    // criar e apagar modelo continua da organização).
+    ler: [papel('organizador'), lider],
     gerenciar: [papel('organizador')],
   },
   etapa: {
@@ -147,6 +149,9 @@ export const MATRIZ = {
     gerenciar: [papel('organizador')],
     nomear_lider: [papel('organizador')],
     gerenciar_membros: [papel('organizador'), lider],
+    // Sair do ministério por conta própria (inclusive o líder): ninguém precisa pedir a outra
+    // pessoa para deixar de participar.
+    sair: [proprio('membro')],
   },
   // Tarefas, materiais, checklist, notas internas e anexos são do encontro: o líder do
   // ministério do encontro cuida deles como a organização (ADR 0010).
@@ -173,7 +178,10 @@ export const MATRIZ = {
     gerenciar: [papel('organizador'), lider],
   },
   inscricao: {
-    ler_lista: [papel('organizador')],
+    // O líder configura a inscrição do encontro do ministério dele (`evento.editar`) e por isso
+    // também vê a lista e faz o check-in dele; cancelar a inscrição de outra pessoa e o resto
+    // continuam da organização.
+    ler_lista: [papel('organizador'), lider],
     inscrever_se: [proprio('membro')],
     // As próprias inscrições na comunidade (evento, estado e código de entrada).
     ler_proprias: [proprio('membro')],
@@ -181,8 +189,8 @@ export const MATRIZ = {
     gerenciar: [papel('organizador')],
   },
   presenca: {
-    ler: [papel('organizador')],
-    registrar: [papel('organizador')],
+    ler: [papel('organizador'), lider],
+    registrar: [papel('organizador'), lider],
   },
   ao_vivo: {
     acompanhar: [papel('membro')],
@@ -206,6 +214,9 @@ export const MATRIZ = {
   },
   conteudo: {
     ler: [papel('membro')],
+    // Quem lidera algum ministério cadastra música nova na biblioteca da comunidade (para montar o
+    // repertório do encontro dele); editar e apagar as que existem continua da organização.
+    cadastrar: [papel('organizador'), lider],
     gerenciar: [papel('organizador')],
   },
   aviso: {

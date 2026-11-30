@@ -46,7 +46,12 @@ export const chamadasDosMinisterios = {
   editar: (
     comunidadeId: string,
     ministerioId: string,
-    mudancas: Partial<DadosDoMinisterio> & { versao: number; arquivado?: boolean },
+    mudancas: Partial<DadosDoMinisterio> & {
+      versao: number
+      arquivado?: boolean
+      /** Arquivar: os encontros marcados para frente passam para o Geral (`true`) ou ficam nele. */
+      futurosParaOGeral?: boolean
+    },
   ) =>
     api.patch<{ id: string; versao: number }>(doMinisterio(comunidadeId, ministerioId), mudancas),
   acrescentar: (comunidadeId: string, ministerioId: string, vinculoId: string) =>
@@ -54,6 +59,7 @@ export const chamadasDosMinisterios = {
       `${doMinisterio(comunidadeId, ministerioId)}/membros`,
       { vinculoId },
     ),
+  /** Tirar alguém do ministério. Com o próprio `vinculoId`, é a pessoa saindo sozinha. */
   tirar: (comunidadeId: string, ministerioId: string, vinculoId: string) =>
     api.delete<{ ok: true }>(`${doMinisterio(comunidadeId, ministerioId)}/membros/${vinculoId}`),
   nomearLider: (comunidadeId: string, ministerioId: string, vinculoId: string) =>

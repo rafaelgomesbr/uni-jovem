@@ -14,6 +14,7 @@ import {
   naComunidade,
   comLimiteDeEscrita,
   ESCRITAS_POR_HORA,
+  podeEmTodos,
 } from './contexto.ts'
 import { registrarPresenca } from './inscricoes.ts'
 
@@ -206,8 +207,10 @@ export function registrarRotasDeSincronizacao(app: FastifyInstance, api: pg.Pool
       }
 
       case 'presenca.registrar': {
-        exigir(pedido, 'presenca', 'registrar')
+        // O check-in sem internet do líder vale só no encontro do ministério dele (ADR 0010).
+        exigirEmAlgumMinisterio(pedido, 'presenca', 'registrar')
         const { eventoId, ocorridaEm, ...quem } = op.dados
+        await exigirNoEncontro(c, pedido, 'presenca', 'registrar', eventoId)
         const p = await registrarPresenca(c, comunidadeId, eventoId, {
           chaveIdempotencia: op.chave,
           origem: 'offline',
@@ -551,14 +554,14 @@ export function registrarRotasDeSincronizacao(app: FastifyInstance, api: pg.Pool
   app.get(`${base}/eventos/:eventoId/pacote-offline`, naCom, async (pedido) => {
     exigir(pedido, 'evento', 'ler_pacote_offline')
     const eventoId = idDoCaminho(pedido, 'eventoId')
-    const organizador = pedido.comunidade!.papel !== 'membro'
     return naComunidade(api, pedido, async (c) => {
       const comunidadeId = pedido.comunidade!.id
-      const evento = (
-        await c.query(
+      const linha = (
+        await c.query<{ ministerioId: string | null } & Record<string, unknown>>(
           `select e.id, e.titulo, e.descricao, e.categoria, e.inicio, e.duracao_min as "duracaoMin",
                   e.fuso, e.status, e.motivo_status as "motivoStatus", e.capacidade,
                   e.informacoes_uteis as "informacoesUteis", e.versao,
+                  e.ministerio_id as "ministerioId",
                   case when l.id is null then null else json_build_object('id', l.id, 'nome', l.nome,
                     'tipo', l.tipo, 'endereco', l.endereco, 'latitude', l.latitude,
                     'longitude', l.longitude, 'referencia', l.referencia) end as local
@@ -567,7 +570,14 @@ export function registrarRotasDeSincronizacao(app: FastifyInstance, api: pg.Pool
           [eventoId, comunidadeId],
         )
       ).rows[0]
-      if (!evento) throw NAO_ENCONTRADO()
+      if (!linha) throw NAO_ENCONTRADO()
+      // S7: quem organiza ESTE encontro (a organização ou o líder do ministério dele) recebe a
+      // lista de check-in e o app sabe que pode conduzir e marcar sem internet.
+      const organizaEste =
+        podeEmTodos(pedido, 'evento', 'editar') ||
+        (linha.ministerioId !== null &&
+          pedido.comunidade!.ministeriosQueLidera.includes(linha.ministerioId))
+      const evento = { ...linha, possoOrganizar: organizaEste }
       const meta = (
         await c.query<{ dias: number; marca: string; eu: string | null }>(
           `select (select validade_offline_dias from uj.comunidades where id = $1) as dias,
@@ -633,7 +643,7 @@ export function registrarRotasDeSincronizacao(app: FastifyInstance, api: pg.Pool
       )
       const aoVivo = await montarRetrato(c, comunidadeId, eventoId)
       let checkin: unknown = null
-      if (organizador) {
+      if (organizaEste) {
         const inscritos = (
           await c.query<{ telefone: string | null }>(
             `select i.id as "inscricaoId", i.vinculo_id as "vinculoId", i.nome, i.telefone,

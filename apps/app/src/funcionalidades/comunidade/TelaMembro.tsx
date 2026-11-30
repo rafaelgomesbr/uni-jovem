@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { NOME_DO_PAPEL, PAPEIS, podeConcederPapel, type Papel } from '@uj/dominio'
 import { ESPACO } from '@uj/tokens'
-import { useLocalSearchParams } from 'expo-router'
+import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 import { View } from 'react-native'
 
@@ -31,9 +31,17 @@ import { confirmar } from '@/utilidades/confirmar'
 import { formatarData } from '@/utilidades/formatos'
 import { voltarOu } from '@/ui/navegacao'
 
+import { chamadasDosMinisterios, useInvalidarMinisterios } from '../ministerios/consultas'
 import { SemComunidade } from '../navegacao/SemComunidade'
 import { fotoDoMembro } from '../perfil/imagens'
 import { useMembros } from './consultas'
+import {
+  emOrdemDeLideranca,
+  mensagemDaDesativacao,
+  mensagemDaRemocao,
+  ministeriosQueLidera,
+  textoDaLiderancaQueFica,
+} from './ministeriosDaPessoa'
 import {
   CHIP_DO_ESTADO_DO_VINCULO,
   CHIP_DO_PAPEL,
@@ -84,7 +92,7 @@ export function TelaMembro() {
       </Tela>
     )
   }
-  return <EditarMembro membro={membro} comunidade={comunidadeAtiva} />
+  return <EditarMembro membro={membro} todas={membros.data} comunidade={comunidadeAtiva} />
 }
 
 interface Alteracao {
@@ -99,10 +107,20 @@ interface Alteracao {
  * "Equipe de oração", a situação com "Remover da comunidade" em vermelho e
  * "Salvar" (o papel) no cabeçalho, na linha do "Voltar".
  */
-function EditarMembro({ membro, comunidade }: { membro: Membro; comunidade: ComunidadeDoVinculo }) {
+function EditarMembro({
+  membro,
+  todas,
+  comunidade,
+}: {
+  membro: Membro
+  /** Todas as pessoas: para saber se ela é a única líder de algum ministério. */
+  todas: readonly Membro[]
+  comunidade: ComunidadeDoVinculo
+}) {
   const pode = usePode()
   const { conta } = useSessao()
   const consultas = useQueryClient()
+  const invalidarMinisterios = useInvalidarMinisterios(comunidade.id)
   const [papel, setPapel] = useState<Papel>(membro.papel)
   const nome = membro.nome
   const ehVoce = membro.contaId === conta?.id
@@ -113,8 +131,41 @@ function EditarMembro({ membro, comunidade }: { membro: Membro; comunidade: Comu
     onSuccess: async (_r, a) => {
       mostrarToast({ texto: a.feito })
       await consultas.invalidateQueries({ queryKey: CHAVES.membros(comunidade.id) })
+      // Remover tira dos ministérios; desativar e reativar mudam quem aparece neles.
+      if (a.corpo.estado) await invalidarMinisterios()
+      // Sem esperar a pergunta: o Salvar já terminou.
+      if (a.corpo.papel === 'membro') void oferecerTirarLiderancas()
     },
   })
+
+  // Tirar as lideranças de uma vez, quando ela deixa de organizar (cada ministério é uma chamada).
+  const tirarLiderancas = useMutation({
+    mutationFn: async (ids: readonly string[]) => {
+      for (const id of ids) {
+        await chamadasDosMinisterios.tirarLider(comunidade.id, id, membro.vinculoId)
+      }
+    },
+    onSuccess: () => mostrarToast({ texto: `${nome} não lidera mais nenhum ministério.` }),
+    onSettled: () => invalidarMinisterios(),
+  })
+
+  /**
+   * Organizador que volta a ser membro continua líder dos ministérios dele (a liderança não é
+   * papel) e segue organizando os encontros deles. A pessoa que mudou o papel decide na hora.
+   */
+  async function oferecerTirarLiderancas() {
+    const lidera = ministeriosQueLidera(membro)
+    const texto = textoDaLiderancaQueFica(membro)
+    if (lidera.length === 0 || !texto) return
+    const ok = await confirmar({
+      titulo: 'Tirar também as lideranças?',
+      mensagem: `${texto} Quer tirar ${lidera.length === 1 ? 'essa liderança' : 'essas lideranças'} também? ${nome} continua no ministério como membro.`,
+      confirmar: lidera.length === 1 ? 'Tirar a liderança' : 'Tirar as lideranças',
+      cancelar: 'Manter líder',
+      destrutivo: true,
+    })
+    if (ok) tirarLiderancas.mutate(lidera.map((m) => m.id))
+  }
 
   async function pedir(
     a: Alteracao,
@@ -139,10 +190,11 @@ function EditarMembro({ membro, comunidade }: { membro: Membro; comunidade: Comu
   const whatsapp = membro.whatsapp?.replace(/\D/g, '') ?? ''
 
   function salvarPapel() {
+    const liderancaQueFica = papel === 'membro' ? textoDaLiderancaQueFica(membro) : null
     void pedir(
       { corpo: { papel }, feito: `${nome} agora é ${NOME_DO_PAPEL[papel]}.` },
       `Mudar o papel de ${nome}?`,
-      `${nome} passa de ${NOME_DO_PAPEL[membro.papel]} para ${NOME_DO_PAPEL[papel]} em ${comunidade.nome}.`,
+      `${nome} passa de ${NOME_DO_PAPEL[membro.papel]} para ${NOME_DO_PAPEL[papel]} em ${comunidade.nome}.${liderancaQueFica ? ` ${liderancaQueFica}` : ''}`,
       `Tornar ${NOME_DO_PAPEL[papel]}`,
       false,
     )
@@ -237,6 +289,12 @@ function EditarMembro({ membro, comunidade }: { membro: Membro; comunidade: Comu
         </CartaoDeVidro>
       ) : null}
 
+      <MinisteriosDaPessoa membro={membro} />
+
+      {tirarLiderancas.error ? (
+        <AvisoDeFalha erro={tirarLiderancas.error} titulo="A liderança não foi tirada" />
+      ) : null}
+
       {podeMudarPapel ? (
         <ListaDeOpcoes
           rotulo="Papel"
@@ -296,7 +354,7 @@ function EditarMembro({ membro, comunidade }: { membro: Membro; comunidade: Comu
                     void pedir(
                       { corpo: { estado: 'desativado' }, feito: `${nome} foi desativado.` },
                       `Desativar ${nome}?`,
-                      `${nome} perde o acesso a ${comunidade.nome} até ser reativado.`,
+                      mensagemDaDesativacao(membro, comunidade.nome),
                       'Desativar',
                       true,
                     )
@@ -308,7 +366,9 @@ function EditarMembro({ membro, comunidade }: { membro: Membro; comunidade: Comu
                   titulo={`Reativar ${nome}`}
                   descricao={
                     membro.estado === 'desativado'
-                      ? 'Devolve o acesso com o mesmo papel'
+                      ? (membro.ministerios ?? []).length > 0
+                        ? 'Devolve o acesso com o mesmo papel e os mesmos ministérios'
+                        : 'Devolve o acesso com o mesmo papel'
                       : 'Se a reativação for recusada, mande um convite novo'
                   }
                   semSeta
@@ -316,7 +376,11 @@ function EditarMembro({ membro, comunidade }: { membro: Membro; comunidade: Comu
                     void pedir(
                       { corpo: { estado: 'ativo' }, feito: `${nome} foi reativado.` },
                       `Reativar ${nome}?`,
-                      `${nome} volta a ter acesso a ${comunidade.nome} como ${NOME_DO_PAPEL[membro.papel]}.`,
+                      `${nome} volta a ter acesso a ${comunidade.nome} como ${NOME_DO_PAPEL[membro.papel]}.${
+                        (membro.ministerios ?? []).length > 0
+                          ? ' E volta aos mesmos ministérios.'
+                          : ''
+                      }`,
                       'Reativar',
                       false,
                     )
@@ -333,7 +397,7 @@ function EditarMembro({ membro, comunidade }: { membro: Membro; comunidade: Comu
                     void pedir(
                       { corpo: { estado: 'removido' }, feito: `${nome} foi removido.` },
                       `Remover ${nome} de ${comunidade.nome}?`,
-                      'A pessoa perde o acesso. Para voltar, vai precisar de um convite novo.',
+                      mensagemDaRemocao(membro, todas),
                       'Remover',
                       true,
                     )
@@ -349,5 +413,40 @@ function EditarMembro({ membro, comunidade }: { membro: Membro; comunidade: Comu
         </Texto>
       )}
     </Tela>
+  )
+}
+
+/**
+ * Os ministérios da pessoa (ADR 0010), o que ela lidera primeiro, com "Líder" escrito (cor nunca é
+ * o único sinal). Tocar abre a página do ministério. Sem nenhum, a seção não aparece.
+ */
+function MinisteriosDaPessoa({ membro }: { membro: Membro }) {
+  const ministerios = emOrdemDeLideranca(membro.ministerios ?? [])
+  if (ministerios.length === 0) return null
+  return (
+    <Secao titulo="Ministérios">
+      <CartaoDeVidro lista>
+        <Lista>
+          {ministerios.map((m) => (
+            <LinhaDeLista
+              key={m.id}
+              icone="comunidade"
+              titulo={m.nome}
+              {...(m.funcao === 'lider'
+                ? { extra: <Chip texto="Líder" tom="quente" icone="missao" /> }
+                : {})}
+              rotuloAcessivel={`${m.nome}. ${m.funcao === 'lider' ? 'Líder' : 'Membro'}`}
+              dica="Abre o ministério"
+              aoPressionar={() =>
+                router.push({
+                  pathname: '/ministerios/[ministerioId]',
+                  params: { ministerioId: m.id },
+                })
+              }
+            />
+          ))}
+        </Lista>
+      </CartaoDeVidro>
+    </Secao>
   )
 }

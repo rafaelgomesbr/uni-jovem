@@ -158,7 +158,11 @@ export function CartaoDoMembro({
   const etiqueta = etiquetaDoMomento(momento)
   const quando = dataEHoraDoCartao(evento.inicio, evento.fuso)
   const posicao = posicaoNoDia(momento)
+  // Rascunho nunca passa por publicado (E1): se chegar aqui (cópia antiga, liderança que mudou),
+  // o cartão diz com palavra e ícone que ainda não foi publicado.
+  const rascunho = evento.status === 'rascunho'
   const temEstado =
+    rascunho ||
     ativas.length > 0 ||
     todasRecusadas ||
     inscricao === 'aberta' ||
@@ -180,6 +184,7 @@ export function CartaoDoMembro({
         etiqueta,
         posicao ? textoDaPosicao(posicao) : null,
         evento.titulo,
+        rascunho ? 'Rascunho, ainda não publicado' : null,
         falaDoMinisterio(ministerio),
         quando,
       ]
@@ -201,6 +206,9 @@ export function CartaoDoMembro({
         <View style={{ gap: ESPACO.e8 }}>
           {temEstado ? (
             <View style={{ gap: ESPACO.e8, alignItems: 'flex-start' }}>
+              {rascunho ? (
+                <Chip tom="alerta" icone="editar" texto="Rascunho: ainda não publicado" />
+              ) : null}
               {ativas.length > 0 ? (
                 <View
                   style={{

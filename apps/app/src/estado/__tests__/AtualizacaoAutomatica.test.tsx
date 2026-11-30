@@ -91,4 +91,34 @@ describe('atualização automática', () => {
     expect(pedidosPara(servidor, 'GET', `${BASE}/sync/mudancas`).length).toBeGreaterThan(0)
     expect(screen.getByText('versão 1')).toBeOnTheScreen()
   })
+
+  test('liderança tirada ou dada (ministerio_participantes): a sessão e a comunidade são relidas (M7)', async () => {
+    let mudou = false
+    const { servidor } = await renderizarTela(<Sonda />, {
+      papel: 'membro',
+      rotas: {
+        [`GET ${BASE}/sonda`]: () => ({ status: 200, corpo: { versao: 1 } }),
+        [`GET ${BASE}/sync/ponto`]: () => ({ status: 200, corpo: { cursor: '10:0' } }),
+        [`GET ${BASE}/sync/mudancas`]: () => ({
+          status: 200,
+          corpo: mudou
+            ? {
+                recomecar: false,
+                mudancas: [{ tabela: 'ministerio_participantes' }],
+                cursor: '11:0',
+              }
+            : { recomecar: false, mudancas: [], cursor: '10:0' },
+        }),
+      },
+    })
+    expect(await screen.findByText('versão 1')).toBeOnTheScreen()
+    await passar(INTERVALO_DA_ATUALIZACAO_MS)
+    const antes = pedidosPara(servidor, 'GET', '/api/v1/eu').length
+    mudou = true
+    await passar(INTERVALO_DA_ATUALIZACAO_MS)
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(10)
+    })
+    expect(pedidosPara(servidor, 'GET', '/api/v1/eu').length).toBeGreaterThan(antes)
+  })
 })

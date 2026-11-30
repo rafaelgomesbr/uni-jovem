@@ -28,6 +28,10 @@ export interface EscolhaDoMinisterio {
   falta: boolean
   /** Mudou em relação ao que o encontro já tinha (só para editar). */
   mudou: boolean
+  /** A pessoa tocou numa opção (mesmo que seja a que já estava). */
+  tocado: boolean
+  /** O nome da opção marcada ("Música", "Geral (toda a igreja)"); `null` sem escolha. */
+  nome: string | null
 }
 
 /**
@@ -71,6 +75,8 @@ export function useEscolhaDoMinisterio({
     ministerioId: ministerioIdDaEscolha(valor),
     falta: mostrar && valor === null,
     mudou: original !== undefined && ministerioIdDaEscolha(valor) !== original,
+    tocado: escolhido !== null,
+    nome: opcoes.find((o) => o.valor === valor)?.rotulo ?? null,
   }
 }
 

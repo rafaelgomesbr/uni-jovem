@@ -41,8 +41,11 @@ interface LinhaDoEvento {
   capacidade: number | null
   inscricaoAte: Date | null
   situacaoAoVivo: SituacaoDoAoVivo
+  /** ADR 0010: nulo é o Geral. */
+  ministerioId: string | null
   localNome: string | null
   localTipo: string | null
+
   endereco: string | null
   latitude: number | null
   longitude: number | null
@@ -80,7 +83,7 @@ export interface Momento {
   suaParte: { atribuicaoId: string; funcao: string; etapaTitulo: string | null; estado: string }[]
   inscricao: {
     situacao: SituacaoDaInscricao
-    /** Total de inscritos: só a organização o vê (a RLS mostra ao membro apenas a inscrição dele); membro recebe nulo. */
+    /** Total de inscritos: só quem organiza o encontro (a organização ou o líder do ministério dele); os demais recebem nulo. */
     inscritos: number | null
     capacidade: number | null
   } | null
@@ -101,13 +104,17 @@ export async function montarMomento(
 ): Promise<Momento> {
   const comunidadeId = pedido.comunidade!.id
   const organizacao = pedido.comunidade!.papel !== 'membro'
+  const lidera = pedido.comunidade!.ministeriosQueLidera
 
-  // O que está acontecendo ou o próximo (rascunho só aparece para a organização: RLS).
-  // Quem está acontecendo vem primeiro; um encontro cujo ao vivo foi encerrado já terminou.
+  // O que está acontecendo ou o próximo. Rascunho só entra para quem organiza aquele encontro: a
+  // organização, ou o líder do ministério dele (S2: a RLS já mostra o rascunho ao líder, e o
+  // filtro aqui deixa a regra explícita). Quem está acontecendo vem primeiro; um encontro cujo
+  // ao vivo foi encerrado já terminou.
   const evento = (
     await c.query<LinhaDoEvento>(
       `select e.id, e.titulo, e.categoria, e.inicio, e.duracao_min as "duracaoMin", e.fuso, e.status,
               e.visibilidade, e.capacidade, e.inscricao_ate as "inscricaoAte",
+              e.ministerio_id as "ministerioId",
               coalesce(an.situacao, 'nao_iniciado') as "situacaoAoVivo",
               l.nome as "localNome", l.tipo as "localTipo", l.endereco, l.latitude, l.longitude,
               l.referencia
@@ -115,14 +122,20 @@ export async function montarMomento(
          left join uj.locais l on l.id = e.local_id
          left join uj.andamentos an on an.evento_id = e.id
         where e.comunidade_id = $1 and e.status in ('publicado', 'adiado', 'rascunho')
+          and (e.status <> 'rascunho' or $2::boolean or e.ministerio_id = any ($3::uuid[]))
           and coalesce(an.situacao, 'nao_iniciado') <> 'encerrado'
           and (e.inicio + make_interval(mins => e.duracao_min) > now()
                or an.situacao in ('em_andamento', 'pausado'))
         order by (e.inicio <= now()) desc, e.inicio
         limit 1`,
-      [comunidadeId],
+      [comunidadeId, organizacao, lidera],
     )
   ).rows[0]
+  // Quem organiza o encontro do cartão: a organização ou o líder do ministério dele. Recebe o
+  // cartão de liderança (`lider`) e a contagem de inscritos, e o app mostra os botões.
+  const organizaEste =
+    !!evento &&
+    (organizacao || (evento.ministerioId !== null && lidera.includes(evento.ministerioId)))
 
   const recemTerminado = (
     await c.query<{
@@ -260,7 +273,7 @@ export async function montarMomento(
         : 'fechada'
 
   let lider: Record<string, unknown> | null = null
-  if (organizacao) lider = await montarLider(c, comunidadeId, evento, inscritos, estado)
+  if (organizaEste) lider = await montarLider(c, comunidadeId, evento, inscritos, estado)
   const doDia = await montarDoDia(c, comunidadeId, evento, agora)
 
   return {
@@ -276,6 +289,7 @@ export async function montarMomento(
       status: evento.status,
       visibilidade: evento.visibilidade,
       musicas,
+      possoOrganizar: organizaEste,
       local:
         evento.localNome === null
           ? null
@@ -293,7 +307,7 @@ export async function montarMomento(
     suaParte,
     inscricao: {
       situacao: evento.status === 'rascunho' ? 'nao_se_aplica' : situacao,
-      inscritos: organizacao ? inscritos : null,
+      inscritos: organizaEste ? inscritos : null,
       capacidade: evento.capacidade,
     },
     lider,
@@ -303,8 +317,9 @@ export async function montarMomento(
 
 /**
  * Os encontros do dia do encontro do cartão (D79): "Hoje: 3 encontros". O dia é o do fuso do
- * encontro do cartão. Cancelado não entra (não vai acontecer); rascunho só chega à organização
- * (RLS). As partes da pessoa vêm do mesmo vínculo do contexto, nunca de outra pessoa.
+ * encontro do cartão. Cancelado não entra (não vai acontecer); rascunho só chega à organização e
+ * ao líder do ministério dele (RLS).
+ As partes da pessoa vêm do mesmo vínculo do contexto, nunca de outra pessoa.
  */
 async function montarDoDia(
   c: pg.PoolClient,

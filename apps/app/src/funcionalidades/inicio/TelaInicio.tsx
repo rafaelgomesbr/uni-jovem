@@ -19,7 +19,7 @@ import { Texto } from '@/ui/Texto'
 import { primeiroNome } from '@/utilidades/formatos'
 
 import { useFusoDaComunidade } from '../comunidade/consultas'
-import { usePode } from '../comunidade/permissoes'
+import { useOrganizaAComunidade, usePode, usePodeEmAlgumMinisterio } from '../comunidade/permissoes'
 import { ComecePorAqui } from '../entrada/ComecePorAqui'
 import { estadoEfetivo, useRespostasOtimistas } from '../escalas/respostasOtimistas'
 import { useResponderComDesfazer } from '../escalas/consultas'
@@ -48,6 +48,7 @@ import {
 } from './momento'
 import { ParaResponder } from './ParaResponder'
 import { AvisoDeEspera } from './PecasDoCartao'
+import { ProximoDoMinisterio } from './ProximoDoMinisterio'
 import { SuaSemana } from './SuaSemana'
 
 export { useInicio } from './consultas'
@@ -122,8 +123,12 @@ function Inicio({
   nomeDaComunidade: string
   inicio: ConsultaDoInicio
 }) {
-  const pode = usePode()
-  const organiza = pode('evento', 'publicar')
+  // Antes do cartão chegar, "organiza" é o que a pessoa pode em algum encontro: a organização ou
+  // quem lidera um ministério (ADR 0010). O cartão decide de novo com o encontro dele.
+  const podeEmAlgum = usePodeEmAlgumMinisterio()
+  const organiza = podeEmAlgum('evento', 'publicar')
+  // "N pessoas querem ajudar": para o líder, a API manda só as áreas dos ministérios dele.
+  const veQuemQuerAjudar = podeEmAlgum('interesse', 'ler')
   const semConexao = useSemConexao()
   const semInternet = semConexao || inicio.fetchStatus === 'paused'
 
@@ -168,7 +173,7 @@ function Inicio({
           mensagem="Confira a internet e tente de novo."
           aoTentarDeNovo={() => void inicio.refetch()}
         />
-        <ConviteDoInteresse comunidadeId={comunidadeId} organiza={organiza} />
+        <ConviteDoInteresse comunidadeId={comunidadeId} organiza={veQuemQuerAjudar} />
         <EventosPreparados />
       </>
     )
@@ -179,7 +184,7 @@ function Inicio({
       dados={inicio.data}
       salvaEm={inicio.dataUpdatedAt}
       semInternet={semInternet}
-      organiza={organiza}
+      veQuemQuerAjudar={veQuemQuerAjudar}
     />
   )
 }
@@ -189,20 +194,36 @@ function ConteudoDoInicio({
   dados,
   salvaEm,
   semInternet,
-  organiza,
+  veQuemQuerAjudar,
 }: {
   comunidadeId: string
   dados: RespostaDoInicioComMomento
   salvaEm: number
   semInternet: boolean
-  organiza: boolean
+  veQuemQuerAjudar: boolean
 }) {
   const momento = dados.momento as MomentoDoInicio
   const evento = momento.evento
-  // O cartão não traz o ministério; a lista dos próximos traz (ADR 0010).
+  // O ministério vem no cartão (API nova) ou na lista dos próximos (ADR 0010).
   const ministerio = evento
-    ? (dados.proximosEventos.find((e) => e.id === evento.id)?.ministerio ?? null)
+    ? evento.ministerio !== undefined
+      ? evento.ministerio
+      : (dados.proximosEventos.find((e) => e.id === evento.id)?.ministerio ?? null)
     : null
+  const { comunidadeAtiva } = useSessao()
+  const organizaAComunidade = useOrganizaAComunidade()
+  // O cartão de quem organiza é de quem organiza ESTE encontro: a organização, ou o líder do
+  // ministério dele (E1). A palavra da API (`possoOrganizar`) vale mais que a sessão guardada.
+  const pode = usePode(evento ? { ministerio } : null)
+  const organiza =
+    evento && evento.possoOrganizar !== undefined
+      ? evento.possoOrganizar
+      : pode('evento', 'publicar')
+  // Quem lidera um ministério sem ser da organização e não organiza o encontro do cartão vê, logo
+  // abaixo, o próximo encontro do ministério dele com os atalhos de quem organiza.
+  const lidera = organizaAComunidade
+    ? []
+    : (comunidadeAtiva?.ministerios ?? []).filter((m) => m.funcao === 'lider')
   const fusoDaComunidade = useFusoDaComunidade()
   const fuso = evento?.fuso ?? fusoDaComunidade
   const dia = momentoDoDia(momento)
@@ -331,7 +352,9 @@ function ConteudoDoInicio({
 
   // "Primeiros passos" é do líder e só depois do primeiro encontro criado (D62).
   const mostraMissao =
-    missaoPendente && organiza && (dados.proximosEventos.length > 0 || !!momento.recemTerminado)
+    missaoPendente &&
+    organizaAComunidade &&
+    (dados.proximosEventos.length > 0 || !!momento.recemTerminado)
 
   return (
     <>
@@ -356,6 +379,18 @@ function ConteudoDoInicio({
           </View>
         </View>
       </EntradaEmCascata>
+
+      {lidera.length > 0 && !organiza ? (
+        <EntradaEmCascata ordem={3}>
+          <ProximoDoMinisterio
+            comunidadeId={comunidadeId}
+            lidera={lidera}
+            semEste={evento?.id ?? null}
+            fuso={fusoDaComunidade}
+            agora={new Date(momento.agora)}
+          />
+        </EntradaEmCascata>
+      ) : null}
 
       {tituloDoBloco && evento ? (
         <EntradaEmCascata ordem={3}>
@@ -386,7 +421,7 @@ function ConteudoDoInicio({
       ) : null}
 
       <EntradaEmCascata ordem={5}>
-        <ConviteDoInteresse comunidadeId={comunidadeId} organiza={organiza} />
+        <ConviteDoInteresse comunidadeId={comunidadeId} organiza={veQuemQuerAjudar} />
       </EntradaEmCascata>
 
       {(dados.avisos ?? []).length ? (

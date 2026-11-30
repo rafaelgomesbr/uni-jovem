@@ -7,6 +7,7 @@ import { Chip } from '@/ui/Chip'
 import { LinhaDeLista } from '@/ui/LinhaDeLista'
 
 import { fotoDoMembro } from '../perfil/imagens'
+import { resumoDosMinisterios } from './ministeriosDaPessoa'
 import { CHIP_DO_ESTADO_DO_VINCULO, CHIP_DO_PAPEL, NOME_DO_ESTADO_DO_VINCULO } from './nomes'
 
 interface Props {
@@ -20,16 +21,19 @@ interface Props {
 /**
  * Pessoa da equipe (quadro 08a): avatar de 40, o nome ("Ana Lima (você)") e,
  * à direita, o chip do papel, o chip "Oração" quando houver e o chevron se
- * a linha abre a pessoa. E-mail e WhatsApp ficam só no detalhe. Devolve a
+ * a linha abre a pessoa. Embaixo do nome, os ministérios dela em curto ("Música (líder) e
+ * Recepção", ADR 0010). E-mail e WhatsApp ficam só no detalhe. Devolve a
  * própria `LinhaDeLista` (com a chave), para a `Lista` recuar o separador.
  */
 export function linhaDoMembro({ comunidadeId, membro, ehVoce, aoPressionar }: Props) {
   const oracao = membro.designacoes.includes('equipe_oracao')
   const nome = ehVoce ? `${membro.nome} (você)` : membro.nome
   const papel = NOME_DO_PAPEL[membro.papel]
+  const ministerios = resumoDosMinisterios(membro.ministerios)
   const falado = [
     nome,
     papel,
+    ministerios ? `Ministérios: ${ministerios}` : null,
     membro.estado !== 'ativo' ? NOME_DO_ESTADO_DO_VINCULO[membro.estado] : null,
     oracao ? 'Equipe de oração' : null,
     membro.criador ? 'Criador da plataforma' : null,
@@ -45,6 +49,7 @@ export function linhaDoMembro({ comunidadeId, membro, ehVoce, aoPressionar }: Pr
         dados: { ...(membro.avatar ?? {}), foto: fotoDoMembro(comunidadeId, membro) },
       }}
       titulo={nome}
+      {...(ministerios ? { descricao: ministerios } : {})}
       extra={
         <View
           style={{

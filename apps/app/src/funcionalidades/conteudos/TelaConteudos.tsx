@@ -16,7 +16,7 @@ import { EntradaEmCascata } from '@/ui/primitivasDeMovimento'
 import { Segmentos } from '@/ui/Segmentos'
 import { Tela } from '@/ui/Tela'
 
-import { usePode } from '../comunidade/permissoes'
+import { usePode, usePodeCadastrarMusica } from '../comunidade/permissoes'
 import { VazioComSol } from '../inscricoes/VazioComSol'
 import { SemComunidade } from '../navegacao/SemComunidade'
 import { useConteudos } from './consultas'
@@ -41,6 +41,9 @@ export function TelaConteudos() {
   const { comunidadeAtiva } = useSessao()
   const pode = usePode()
   const gerencia = pode('conteudo', 'gerenciar')
+  // Música nova também é de quem lidera um ministério; músicos, palestrantes e dinâmicas, não.
+  const cadastraMusica = usePodeCadastrarMusica()
+  const adiciona = gerencia || (tipo === 'musicas' && cadastraMusica)
   const def = TIPOS_DE_CONTEUDO[tipo]
   const novo = () => router.push({ pathname: '/conteudos/[tipo]/novo', params: { tipo } })
   return (
@@ -52,7 +55,7 @@ export function TelaConteudos() {
           ? 'Músicas e cifras, músicos, palestrantes e dinâmicas da comunidade.'
           : 'Músicas, músicos, palestrantes e dinâmicas da comunidade.'
       }
-      {...(comunidadeAtiva && gerencia
+      {...(comunidadeAtiva && adiciona
         ? {
             acoes: (
               <BotaoIcone
@@ -81,7 +84,7 @@ export function TelaConteudos() {
             key={tipo}
             comunidadeId={comunidadeAtiva.id}
             def={def}
-            gerencia={gerencia}
+            gerencia={adiciona}
             aoAdicionar={novo}
           />
         </>

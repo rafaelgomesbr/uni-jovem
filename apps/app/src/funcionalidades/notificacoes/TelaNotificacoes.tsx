@@ -46,7 +46,8 @@ const DESCRICAO_DO_TIPO: Readonly<Record<TipoDeNotificacao, string>> = {
   avisos: 'Aviso novo da organização.',
   interesses:
     'Quando a liderança for falar com você sobre o seu interesse e, para quem organiza, quando alguém quiser ajudar.',
-  ministerios: 'Quando você entrar num ministério ou passar a liderar um.',
+  ministerios:
+    'Quando você entrar ou sair de um ministério, ganhar ou perder a liderança e, para quem lidera, quando um encontro passar para o seu ministério.',
 }
 
 /**

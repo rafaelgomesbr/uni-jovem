@@ -43,6 +43,21 @@ export interface ResumoDaSincronizacao extends ResumoDoEnvio {
   /** Repertórios para tocar sem internet cuja versão mudou e foram baixados de novo. */
   repertoriosAtualizados: number
   validoAte: string
+  /**
+   * O log trouxe mudança em quem participa dos ministérios (ou recomeçou): a liderança da própria
+   * pessoa pode ter mudado, e quem chama relê a sessão e a comunidade (M7).
+   */
+  liderancaMudou: boolean
+}
+
+/** As tabelas do log que mudam o que a pessoa lidera (ADR 0010). */
+const TABELAS_DA_LIDERANCA: ReadonlySet<string> = new Set([
+  'ministerio_participantes',
+  'ministerios',
+])
+
+export function mudouALideranca(mudancas: readonly { tabela: string }[]): boolean {
+  return mudancas.some((m) => TABELAS_DA_LIDERANCA.has(m.tabela))
 }
 
 type Cliente = Pick<ClienteDaApi, 'get' | 'post'> & Partial<Pick<ClienteDaApi, 'pedir'>>
@@ -83,6 +98,7 @@ export async function sincronizarParticao(
   let cursor = meta.cursor
   let mudancas = 0
   let recomecou = false
+  let liderancaMudou = false
   if (pacotes.length && cursor) {
     for (let pagina = 0; pagina < MAXIMO_DE_PAGINAS; pagina++) {
       const r = await semRevogacao(() =>
@@ -98,6 +114,7 @@ export async function sincronizarParticao(
       }
       // Do log só se usa a contagem: o conteúdo nunca é guardado no aparelho.
       mudancas += r.mudancas.length
+      if (mudouALideranca(r.mudancas)) liderancaMudou = true
       if (!r.temMais) break
     }
   }
@@ -143,5 +160,13 @@ export async function sincronizarParticao(
     ultimaSincronizacao: momento.toISOString(),
     cursor: restantes.length ? cursor : null,
   })
-  return { ...envio, mudancas, recomecou, pacotesAtualizados, repertoriosAtualizados, validoAte }
+  return {
+    ...envio,
+    mudancas,
+    recomecou,
+    pacotesAtualizados,
+    repertoriosAtualizados,
+    validoAte,
+    liderancaMudou: liderancaMudou || recomecou,
+  }
 }

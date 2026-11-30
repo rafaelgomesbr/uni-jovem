@@ -53,7 +53,7 @@ encontro (ou o próprio ministério, ou o ligado às áreas da pessoa). Encontro
 | evento | excluir | Organizador ou acima; líder do ministério do registro |
 | evento | limpar_proximos | Organizador ou acima |
 | evento | ler_pacote_offline | Membro ou acima |
-| modelo | ler | Organizador ou acima |
+| modelo | ler | Organizador ou acima; líder do ministério do registro |
 | modelo | gerenciar | Organizador ou acima |
 | etapa | ler | Membro ou acima |
 | etapa | gerenciar | Organizador ou acima; líder do ministério do registro |
@@ -71,6 +71,7 @@ encontro (ou o próprio ministério, ou o ligado às áreas da pessoa). Encontro
 | ministerio | gerenciar | Organizador ou acima |
 | ministerio | nomear_lider | Organizador ou acima |
 | ministerio | gerenciar_membros | Organizador ou acima; líder do ministério do registro |
+| ministerio | sair | Membro ou acima, só o próprio |
 | tarefa | ler | Membro ou acima |
 | tarefa | gerenciar | Organizador ou acima; líder do ministério do registro |
 | tarefa | concluir | Organizador ou acima; Membro ou acima, só o próprio; líder do ministério do registro |
@@ -83,13 +84,13 @@ encontro (ou o próprio ministério, ou o ligado às áreas da pessoa). Encontro
 | nota_interna | gerenciar | Organizador ou acima; líder do ministério do registro |
 | anexo | ler | Membro ou acima |
 | anexo | gerenciar | Organizador ou acima; líder do ministério do registro |
-| inscricao | ler_lista | Organizador ou acima |
+| inscricao | ler_lista | Organizador ou acima; líder do ministério do registro |
 | inscricao | inscrever_se | Membro ou acima, só o próprio |
 | inscricao | ler_proprias | Membro ou acima, só o próprio |
 | inscricao | cancelar | Organizador ou acima; Membro ou acima, só o próprio |
 | inscricao | gerenciar | Organizador ou acima |
-| presenca | ler | Organizador ou acima |
-| presenca | registrar | Organizador ou acima |
+| presenca | ler | Organizador ou acima; líder do ministério do registro |
+| presenca | registrar | Organizador ou acima; líder do ministério do registro |
 | ao_vivo | acompanhar | Membro ou acima |
 | ao_vivo | conduzir | Organizador ou acima; líder do ministério do registro |
 | sugestao | criar | Membro ou acima |
@@ -102,6 +103,7 @@ encontro (ou o próprio ministério, ou o ligado às áreas da pessoa). Encontro
 | pedido_oracao | marcar_respondido | Membro ou acima, só o próprio |
 | pedido_oracao | orar | Membro ou acima |
 | conteudo | ler | Membro ou acima |
+| conteudo | cadastrar | Organizador ou acima; líder do ministério do registro |
 | conteudo | gerenciar | Organizador ou acima |
 | aviso | ler | Membro ou acima |
 | aviso | publicar | Organizador ou acima |

@@ -197,8 +197,10 @@ export function registrarRotasDeRepertorio(app: FastifyInstance, api: pg.Pool): 
    * que vai como corpo bruto, é enviado depois, pela rota de sempre.
    */
   app.post(`${ev}/repertorio/nova-musica`, naCom, async (pedido) => {
-    exigir(pedido, 'conteudo', 'gerenciar')
-    exigir(pedido, 'etapa', 'gerenciar')
+    // A1: quem lidera o ministério do encontro também cadastra a música (só cadastra: editar e
+    // apagar as da biblioteca continua da organização).
+    exigirEmAlgumMinisterio(pedido, 'conteudo', 'cadastrar')
+    exigirEmAlgumMinisterio(pedido, 'etapa', 'gerenciar')
     const eventoId = idDoCaminho(pedido, 'eventoId')
     const musicas = TIPO_MUSICAS()
     const corpo = validar(
@@ -207,7 +209,9 @@ export function registrarRotasDeRepertorio(app: FastifyInstance, api: pg.Pool): 
     ) as Record<string, unknown>
     const { etapaId, ...dadosDaMusica } = corpo
     return tx(pedido, async (c) => {
+      await exigirNoEncontro(c, pedido, 'etapa', 'gerenciar', eventoId)
       await exigirEvento(c, pedido.comunidade!.id, eventoId)
+
       const musica = await inserirConteudo(c, pedido, musicas, dadosDaMusica)
       const item = await colocarNoRepertorio(c, pedido, eventoId, {
         musicaId: musica.id,

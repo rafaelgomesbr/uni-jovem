@@ -36,7 +36,13 @@ import { useRespostasOtimistas } from '../escalas/respostasOtimistas'
 import { useEventosNoPeriodo } from '../eventos/consultas'
 import { FolhaNovaProgramacao } from '../eventos/FolhaNovaProgramacao'
 import { useMinisterios } from '../ministerios/consultas'
-import { filtrarPorMinisterio, type FiltroDeMinisterio } from '../ministerios/textos'
+import {
+  filtrarPorMinisterio,
+  filtroValido,
+  GERAL,
+  ministerioDoFiltro,
+  type FiltroDeMinisterio,
+} from '../ministerios/textos'
 import { SemComunidade } from '../navegacao/SemComunidade'
 import { TelaDoApp } from '../navegacao/TelaDoApp'
 import { useEstaOnline } from '../offline/ProvedorOffline'
@@ -61,7 +67,8 @@ export function TelaAgenda() {
       </TelaDoApp>
     )
   }
-  return <AgendaDaComunidade comunidadeId={comunidadeAtiva.id} />
+  // Trocar de comunidade recomeça a Agenda: o filtro de um ministério da outra igreja não vem junto.
+  return <AgendaDaComunidade key={comunidadeAtiva.id} comunidadeId={comunidadeAtiva.id} />
 }
 
 /**
@@ -79,12 +86,17 @@ function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
   const fuso = useFusoDaComunidade()
   const online = useEstaOnline()
   const podeCriar = podeEmAlgum('evento', 'criar')
+  const pode = usePode()
   const ministerios = useMinisterios(comunidadeId)
-  const [filtroDoMinisterio, setFiltroDoMinisterio] = useState<FiltroDeMinisterio>('todos')
-  // Um ministério só: a API filtra (`?ministerio=`). "Meus ministérios" filtra aqui.
-  const doMinisterio = filtroDoMinisterio.startsWith('ministerio:')
-    ? filtroDoMinisterio.slice('ministerio:'.length)
-    : null
+  const [filtroEscolhido, setFiltroDoMinisterio] = useState<FiltroDeMinisterio>('todos')
+  // O ministério filtrado foi arquivado (saiu da lista): a Agenda volta a mostrar todos.
+  const filtroDoMinisterio = filtroValido(
+    filtroEscolhido,
+    ministerios.data?.ministerios,
+    ministerios.data?.euParticipo ?? [],
+  )
+  // Um ministério só, ou só o Geral: a API filtra (`?ministerio=`). "Meus ministérios" filtra aqui.
+  const doMinisterio = ministerioDoFiltro(filtroDoMinisterio)
   const params = useLocalSearchParams<{ filtro?: string; vista?: string; dia?: string }>()
 
   // A aba fica montada: um link novo troca o que já está aberto (o padrão "ultima pedida").
@@ -143,6 +155,13 @@ function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
     doMinisterio,
   )
   const listaDeMinisterios = ministerios.data?.ministerios ?? []
+  // Quem pode criar no ministério filtrado (a organização, ou o líder dele; o Geral é da organização).
+  const podeCriarNoFiltro =
+    doMinisterio !== null &&
+    pode('evento', 'criar', {
+      proprio: false,
+      ministerioId: doMinisterio === GERAL ? null : doMinisterio,
+    })
   const euParticipo = ministerios.data?.euParticipo ?? []
   const porMinisterio = (eventos: readonly ResumoDoEvento[]) =>
     filtrarPorMinisterio(eventos, filtroDoMinisterio, euParticipo)
@@ -286,6 +305,11 @@ function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
                 ...(euParticipo.length > 0
                   ? [{ valor: 'meus' as const, rotulo: 'Meus ministérios' }]
                   : []),
+                {
+                  valor: 'geral' as const,
+                  rotulo: 'Geral',
+                  rotuloAcessivel: 'Geral, só os encontros de toda a igreja',
+                },
                 ...listaDeMinisterios.map((m) => ({
                   valor: `ministerio:${m.id}` as const,
                   rotulo: m.nome,
@@ -345,10 +369,19 @@ function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
               ministerio={
                 filtroDoMinisterio === 'todos'
                   ? null
-                  : filtroDoMinisterio === 'meus'
-                    ? 'meus'
-                    : (listaDeMinisterios.find((m) => m.id === doMinisterio)?.nome ?? '')
+                  : filtroDoMinisterio === 'meus' || filtroDoMinisterio === 'geral'
+                    ? filtroDoMinisterio
+                    : (listaDeMinisterios.find((m) => m.id === doMinisterio)?.nome ?? null)
               }
+              {...(doMinisterio && podeCriarNoFiltro
+                ? {
+                    aoCriarNoMinisterio: () =>
+                      router.push({
+                        pathname: '/evento/novo',
+                        params: { ministerio: doMinisterio },
+                      }),
+                  }
+                : {})}
               aoVerTodosOsMinisterios={() => setFiltroDoMinisterio('todos')}
               dia={dia}
               podeCriar={podeCriar}
@@ -466,6 +499,7 @@ function DiaDaAgenda({
 function Vazio({
   filtro,
   ministerio,
+  aoCriarNoMinisterio,
   aoVerTodosOsMinisterios,
   dia,
   podeCriar,
@@ -474,8 +508,13 @@ function Vazio({
   aoVerTodos,
 }: {
   filtro: FiltroDaAgenda
-  /** O filtro de ministério ligado: `meus` ou o nome de um; `null` com "Todos os ministérios". */
+  /**
+   * O filtro de ministério ligado: `meus`, `geral` ou o nome de um; `null` com "Todos os
+   * ministérios" (ou enquanto o nome ainda não chegou).
+   */
   ministerio: string | null
+  /** "Novo encontro do ministério", para quem pode criar no ministério filtrado. */
+  aoCriarNoMinisterio?: () => void
   aoVerTodosOsMinisterios: () => void
   dia: DataLocal | null
   podeCriar: boolean
@@ -497,10 +536,27 @@ function Vazio({
           titulo={
             ministerio === 'meus'
               ? 'Nenhum encontro dos seus ministérios.'
-              : `Nenhum encontro do ministério ${ministerio}.`
+              : ministerio === 'geral'
+                ? 'Nenhum encontro Geral marcado.'
+                : `Nenhum encontro do ministério ${ministerio}.`
           }
           descricao="Os outros encontros da igreja continuam na agenda."
-          acao={{ titulo: 'Ver todos os encontros', aoPressionar: aoVerTodosOsMinisterios }}
+          {...(aoCriarNoMinisterio
+            ? {
+                acao: {
+                  titulo:
+                    ministerio === 'geral' ? 'Novo encontro Geral' : 'Novo encontro do ministério',
+                  icone: 'adicionar' as const,
+                  aoPressionar: aoCriarNoMinisterio,
+                },
+                acaoSecundaria: {
+                  titulo: 'Ver todos os encontros',
+                  aoPressionar: aoVerTodosOsMinisterios,
+                },
+              }
+            : {
+                acao: { titulo: 'Ver todos os encontros', aoPressionar: aoVerTodosOsMinisterios },
+              })}
         />
       </View>
     )

@@ -8,7 +8,7 @@ import {
   nomeDoTom,
 } from '@uj/dominio'
 import { ErroHttp, NAO_ENCONTRADO, traduzirErroDoBanco, validar } from '../http.ts'
-import { auditar, exigir, idDoCaminho, naComunidade } from './contexto.ts'
+import { auditar, exigir, exigirEmAlgumMinisterio, idDoCaminho, naComunidade } from './contexto.ts'
 import { RESUMO_DO_PDF, TEM_PDF } from './musica-pdf.ts'
 
 /**
@@ -340,7 +340,11 @@ export function registrarRotasDeConteudos(app: FastifyInstance, api: pg.Pool): v
     })
 
     app.post(base, naCom, async (pedido) => {
-      exigir(pedido, 'conteudo', 'gerenciar')
+      // A1: música nova também por quem lidera algum ministério (para o repertório do encontro
+      // dele); os outros tipos e editar ou apagar continuam da organização.
+      if (ehMusica) exigirEmAlgumMinisterio(pedido, 'conteudo', 'cadastrar')
+      else exigir(pedido, 'conteudo', 'gerenciar')
+
       const dados = validar(t.criar, pedido.body) as Record<string, unknown>
       // Cifra nova: o aviso de direitos autorais precisa ter sido confirmado (e fica registrado).
       return tx(pedido, (c) => inserirConteudo(c, pedido, t, dados))

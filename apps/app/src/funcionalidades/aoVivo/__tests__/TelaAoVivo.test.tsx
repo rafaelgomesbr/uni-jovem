@@ -358,5 +358,53 @@ describe('ao vivo no visual A (D71)', () => {
         expect((await particao!.operacoes()).map((o) => o.tipo)).toEqual(['ao_vivo.proposta'])
       })
     })
+
+    /**
+     * ADR 0010 (E2): sem internet o encontro não chega, e o ministério vem da cópia do aparelho
+     * (`evento.ministerioId` e `possoOrganizar` no pacote). O líder do ministério do encontro, que
+     * é membro da igreja, continua com os controles; o de outro ministério só acompanha.
+     */
+    async function abrirComoLiderSemRede(liderDe: string) {
+      limparAparelho()
+      const deposito = criarDeposito()
+      const p = await deposito.criar({
+        contaId: 'conta-eu',
+        comunidadeId: COMUNIDADE,
+        vinculoId: MEU_VINCULO,
+        validadeDias: 7,
+      })
+      const base = pacoteDeTeste()
+      await guardarPacote(p, {
+        ...base,
+        evento: { ...base.evento, status: 'publicado', ministerioId: 'm1' },
+      })
+      onlineManager.setOnline(false)
+      await renderizarTela(
+        <ProvedorOffline deposito={deposito}>
+          <AoVivo comunidadeId={COMUNIDADE} eventoId={EVENTO_ID} />
+        </ProvedorOffline>,
+        {
+          papel: 'membro',
+          ministerios: [{ id: liderDe, nome: 'Música', funcao: 'lider' }],
+          rotas: rotas(),
+        },
+      )
+    }
+
+    test('o líder do ministério do encontro continua conduzindo sem internet', async () => {
+      await abrirComoLiderSemRede('m1')
+      expect(
+        await screen.findByText('Você pode continuar. As mudanças vão quando a internet voltar.'),
+      ).toBeOnTheScreen()
+      expect(await screen.findByRole('button', { name: 'Iniciar o encontro' })).toBeOnTheScreen()
+    })
+
+    test('o líder de outro ministério só acompanha o andamento guardado', async () => {
+      await abrirComoLiderSemRede('m2')
+      expect(
+        await screen.findByText(/Este é o andamento da última sincronização/),
+      ).toBeOnTheScreen()
+      expect(screen.queryByRole('button', { name: 'Iniciar o encontro' })).toBeNull()
+    })
   })
 })

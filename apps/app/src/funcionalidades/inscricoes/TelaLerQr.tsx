@@ -12,6 +12,7 @@ import { Aviso } from '@/ui/Aviso'
 import { Botao, BotaoIcone } from '@/ui/Botao'
 import { voltar } from '@/ui/CabecalhoDeTela'
 import { EstadoVazio } from '@/ui/EstadoVazio'
+import { Esqueleto, LinhaDeEsqueleto } from '@/ui/Esqueleto'
 import { Tela } from '@/ui/Tela'
 import { TextoAnunciado } from '@/ui/TextoAnunciado'
 import { mostrarToast, registrarRodape } from '@/ui/Toast'
@@ -20,12 +21,12 @@ import { Vidro } from '@/ui/Vidro'
 import { parametro } from '@/utilidades/parametros'
 import { voltarOu } from '@/ui/navegacao'
 
-import { usePode } from '../comunidade/permissoes'
 import { SemComunidade } from '../navegacao/SemComunidade'
 import { useOffline, usePacoteDoEvento } from '../offline/ProvedorOffline'
 import { listaDeCheckinLocal } from '../offline/vistaLocal'
 import { useDesfazerPresenca, useListaDeCheckin, useMarcarPresenca } from './consultas'
 import { codigoDeEntradaValido, formatarCodigo } from './nomes'
+import { SoQuemPodeNoEncontro } from './SoQuemPodeNoEncontro'
 import { useMarcarPresencaNoAparelho } from './TelaCheckin'
 
 /** O mesmo código lido de novo dentro deste intervalo é ignorado (a câmera lê várias vezes). */
@@ -38,7 +39,6 @@ const LADO_DO_VISOR = 240
 export function TelaLerQr() {
   const { comunidadeAtiva } = useSessao()
   const eventoId = parametro(useLocalSearchParams<{ eventoId: string }>().eventoId)
-  const pode = usePode()
   if (!comunidadeAtiva || !eventoId) {
     return (
       <Tela pilha modal titulo="Ler QR">
@@ -46,20 +46,33 @@ export function TelaLerQr() {
       </Tela>
     )
   }
-  if (!pode('presenca', 'registrar')) {
-    return (
-      <Tela pilha modal titulo="Ler QR">
-        <Aviso tipo="info" titulo="Só a organização registra presença">
-          Mostre o seu código para quem está fazendo o check-in.
-        </Aviso>
-      </Tela>
-    )
-  }
-  // A câmera é sempre escura (3.5.3): o tema da tela não segue o sistema aqui.
+  // O líder do ministério do encontro também lê os códigos (ADR 0010).
   return (
-    <ProvedorDeTemaForcado nome="escuro">
-      <LerQr comunidadeId={comunidadeAtiva.id} eventoId={eventoId} />
-    </ProvedorDeTemaForcado>
+    <SoQuemPodeNoEncontro
+      comunidadeId={comunidadeAtiva.id}
+      eventoId={eventoId}
+      recurso="presenca"
+      acao="registrar"
+      negado={
+        <Tela pilha modal titulo="Ler QR">
+          <Aviso tipo="info" titulo="Só quem organiza o encontro registra presença">
+            Mostre o seu código para quem está fazendo o check-in.
+          </Aviso>
+        </Tela>
+      }
+      carregando={
+        <Tela pilha modal titulo="Ler QR">
+          <Esqueleto rotulo="Carregando o encontro">
+            <LinhaDeEsqueleto altura={88} />
+          </Esqueleto>
+        </Tela>
+      }
+    >
+      {/* A câmera é sempre escura (3.5.3): o tema da tela não segue o sistema aqui. */}
+      <ProvedorDeTemaForcado nome="escuro">
+        <LerQr comunidadeId={comunidadeAtiva.id} eventoId={eventoId} />
+      </ProvedorDeTemaForcado>
+    </SoQuemPodeNoEncontro>
   )
 }
 

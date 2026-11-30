@@ -55,7 +55,7 @@ Ver o resumo em [`../STATUS.md`](../STATUS.md). Os itens: Desfazer ao sair da co
 - Calendário: o nome do mês aparece duas vezes; os dias do mês vizinho têm o mesmo estilo; "hoje" na mesma cor dos pontos.
 - Rotas da API sem uso no app (convite e cadastro em duas etapas, duplicar, atribuições, auditoria, notificações da comunidade, membros da Plataforma): apagar ou registrar como reservadas.
 - Código morto: `TelaEntrarComConvite`, `chamadasV3.pacoteDoRepertorio` e `naoLidasDoSino`.
-- Ministérios, modo sem internet do líder: as mudanças de notas internas e do repertório em rascunho do encontro do ministério são registradas com nível 20 no log de sincronização, e o líder com papel de membro não as recebe no aparelho (lê na hora pela API). Acrescentar linhas `conta_alvo` para os líderes, como a 0034 fez para os eventos (D91).
+- ~~Ministérios, modo sem internet do líder~~ (resolvido em 30/11/2026, D92): notas internas, repertório em rascunho, inscrições, presenças, séries e modelos do encontro do ministério chegam ao líder pelo log de sincronização (`uj.registrar_mudanca_para_lideres`, migração 0037), e a cópia do aparelho traz o ministério e `possoOrganizar`.
 - ~~Testes de banco no Windows~~ (resolvido em 29/11/2026): o `npm run verificar` parava com "No test files found" porque a porta sorteada para o Postgres embutido caía numa faixa reservada pelo Windows ("could not bind ... Permission denied"); `apps/api/test/apoio/postgres-global.ts` agora tenta até 3 portas e mostra o log da falha.
 - `CLAUDE.md` (seção 8) diz "RLS forçada"; o projeto usa RLS habilitada sem `FORCE` (ADR 0002). Corrigir o texto (pedido ao dono: o arquivo é das regras).
 

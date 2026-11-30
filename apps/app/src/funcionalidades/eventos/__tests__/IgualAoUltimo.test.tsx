@@ -657,7 +657,9 @@ describe('Igual ao último encontro (a conferência)', () => {
 
   test('o membro não marca encontros', async () => {
     const { servidor } = await montar('membro')
-    expect(await screen.findByText('Só a organização marca encontros')).toBeOnTheScreen()
+    expect(
+      await screen.findByText('Só a organização e os líderes de ministério marcam encontros'),
+    ).toBeOnTheScreen()
     expect(pedidosPara(servidor, 'POST', `${BASE}/eventos/${ORIGEM}/copiar`)).toHaveLength(0)
   })
 })

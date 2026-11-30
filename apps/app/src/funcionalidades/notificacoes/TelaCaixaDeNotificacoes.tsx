@@ -1,8 +1,10 @@
 import { ESPACO, RITMO } from '@uj/tokens'
+import { useQueryClient } from '@tanstack/react-query'
 import { router } from 'expo-router'
 import { useMemo } from 'react'
 import { FlatList, View } from 'react-native'
 
+import { relerLideranca } from '@/estado/relerLideranca'
 import { useSessao } from '@/estado/sessao'
 import { Aviso } from '@/ui/Aviso'
 import { Botao, BotaoIcone } from '@/ui/Botao'
@@ -48,8 +50,12 @@ function frase(texto: string): string {
 function useAbrirNotificacao() {
   const { comunidadeAtiva, comunidades, trocarComunidade } = useSessao()
   const marcar = useMarcarComoLida()
+  const consultas = useQueryClient()
   return async (n: NotificacaoDaCaixa) => {
     if (!n.lida) marcar.mutate(n.id)
+    // Aviso de ministério (entrou, saiu, liderança nova ou tirada): a sessão pode estar atrás, e os
+    // botões de quem organiza dependem dela (M7). Sem esperar: a tela abre já.
+    if (n.tipo === 'ministerios') void relerLideranca(consultas, [n.comunidade.id])
     const destino = destinoDaNotificacao(n)
     const rota = rotaDoDestino(destino)
     if (!rota) {

@@ -11,8 +11,15 @@ import {
   type RegraDeRecorrencia,
 } from '@uj/dominio'
 import { ErroHttp, NAO_ENCONTRADO, SERIE_ENCERRADA, traduzirErroDoBanco, validar } from '../http.ts'
-import { auditar, exigir, idDoCaminho, naComunidade } from './contexto.ts'
-import { chaveDeModelo } from './eventos.ts'
+import {
+  auditar,
+  exigirEmAlgumMinisterio,
+  exigirNoMinisterio,
+  idDoCaminho,
+  naComunidade,
+  podeEmTodos,
+} from './contexto.ts'
+import { chaveDeModelo, exigirMinisterioDaComunidade, ministerioDoEncontroNovo } from './eventos.ts'
 
 /**
  * Séries recorrentes (F8). Escopos de edição, sempre explícitos:
@@ -70,13 +77,15 @@ interface Serie {
   versao: number
   estado: 'ativa' | 'encerrada'
   encerrada_em: Date | null
+  /** ADR 0010 (D92): nulo é o Geral; cada ocorrência nova nasce com ele. */
+  ministerio_id: string | null
 }
 
 const COLUNAS_DA_SERIE = `id, comunidade_id, regra, hora_local, fuso, duracao_min,
   to_char(inicio_em, 'YYYY-MM-DD') as inicio_em, to_char(fim_em, 'YYYY-MM-DD') as fim_em,
   to_char(materializado_ate, 'YYYY-MM-DD') as materializado_ate, titulo, descricao, categoria,
   local_id, visibilidade, capacidade, informacoes_uteis, status_das_ocorrencias, etapas, checklist, versao,
-  estado, encerrada_em`
+  estado, encerrada_em, ministerio_id`
 
 function somarDias(data: string, dias: number): string {
   const [a, m, d] = data.split('-').map(Number) as [number, number, number]
@@ -116,8 +125,9 @@ export async function materializar(c: pg.PoolClient, serie: Serie, ate: string):
     const inicio = instanteNoFuso(data, serie.hora_local, serie.fuso)
     const { rows } = await c.query<{ id: string }>(
       `insert into uj.eventos (comunidade_id, serie_id, ocorrencia_original, titulo, descricao, categoria,
-         inicio, duracao_min, fuso, status, visibilidade, local_id, capacidade, informacoes_uteis)
-       values ($1, $2, $3, $4, $5, $6, $3, $7, $8, $9, $10, $11, $12, $13)
+         inicio, duracao_min, fuso, status, visibilidade, local_id, capacidade, informacoes_uteis,
+         ministerio_id)
+       values ($1, $2, $3, $4, $5, $6, $3, $7, $8, $9, $10, $11, $12, $13, $14)
        on conflict (serie_id, ocorrencia_original) where serie_id is not null do nothing
        returning id`,
       [
@@ -134,6 +144,7 @@ export async function materializar(c: pg.PoolClient, serie: Serie, ate: string):
         serie.local_id,
         serie.capacidade,
         serie.informacoes_uteis,
+        serie.ministerio_id,
       ],
     )
     const id = rows[0]?.id
@@ -193,8 +204,23 @@ export function registrarRotasDeSeries(app: FastifyInstance, api: pg.Pool): void
       }
     })
 
+  /**
+   * ADR 0010 (D92): a organização mexe em qualquer série; quem lidera um ministério, só nas
+   * séries dele. A RLS já esconde as outras (404); o Geral e as de outro ministério dão 403.
+   */
+  const exigirNaSerie = async (
+    c: pg.PoolClient,
+    pedido: FastifyRequest,
+    acao: 'editar' | 'cancelar_ou_adiar' | 'excluir',
+    serieId: string,
+  ) => {
+    if (podeEmTodos(pedido, 'evento', acao)) return
+    const serie = await lerSerie(c, pedido.comunidade!.id, serieId)
+    exigirNoMinisterio(pedido, 'evento', acao, serie.ministerio_id)
+  }
+
   app.post(base, naCom, async (pedido) => {
-    exigir(pedido, 'evento', 'criar')
+    exigirEmAlgumMinisterio(pedido, 'evento', 'criar')
     const s = validar(
       z.object({
         regra: regraDeRecorrencia,
@@ -211,11 +237,17 @@ export function registrarRotasDeSeries(app: FastifyInstance, api: pg.Pool): void
         informacoesUteis: z.string().trim().max(5000).nullish(),
         modelo: chaveDeModelo.optional(),
         publicar: z.boolean().default(false),
+        ministerioId: z.uuid().nullish(),
       }),
       pedido.body,
     )
+    const ministerioId = ministerioDoEncontroNovo(pedido, s.ministerioId)
     return tx(pedido, async (c) => {
       const comunidadeId = pedido.comunidade!.id
+      // S5: ministério de outra igreja dá 404 antes de qualquer 403, como um id no caminho.
+      await exigirMinisterioDaComunidade(c, comunidadeId, ministerioId)
+      exigirNoMinisterio(pedido, 'evento', 'criar', ministerioId)
+      if (s.publicar) exigirNoMinisterio(pedido, 'evento', 'publicar', ministerioId)
       let etapas: Serie['etapas'] = []
       let checklist: Serie['checklist'] = []
       if (s.modelo) {
@@ -243,8 +275,9 @@ export function registrarRotasDeSeries(app: FastifyInstance, api: pg.Pool): void
       const { rows } = await c.query<{ id: string }>(
         `insert into uj.series (comunidade_id, regra, hora_local, fuso, duracao_min, inicio_em, fim_em,
            titulo, descricao, categoria, local_id, visibilidade, capacidade, informacoes_uteis,
-           status_das_ocorrencias, etapas, checklist)
-         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,coalesce($12,'interna'),$13,$14,$15,$16,$17) returning id`,
+           status_das_ocorrencias, etapas, checklist, ministerio_id)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,coalesce($12,'interna'),$13,$14,$15,$16,$17,$18)
+         returning id`,
         [
           comunidadeId,
           JSON.stringify(s.regra),
@@ -263,6 +296,7 @@ export function registrarRotasDeSeries(app: FastifyInstance, api: pg.Pool): void
           s.publicar ? 'publicado' : 'rascunho',
           JSON.stringify(etapas),
           JSON.stringify(checklist),
+          ministerioId,
         ],
       )
       const serie = await lerSerie(c, comunidadeId, rows[0]!.id)
@@ -273,9 +307,10 @@ export function registrarRotasDeSeries(app: FastifyInstance, api: pg.Pool): void
   })
 
   app.get(`${base}/:serieId`, naCom, async (pedido) => {
-    exigir(pedido, 'evento', 'editar')
+    exigirEmAlgumMinisterio(pedido, 'evento', 'editar')
     const serieId = idDoCaminho(pedido, 'serieId')
     return tx(pedido, async (c) => {
+      await exigirNaSerie(c, pedido, 'editar', serieId)
       const serie = await lerSerie(c, pedido.comunidade!.id, serieId)
       const ocorrencias = (
         await c.query(
@@ -290,7 +325,7 @@ export function registrarRotasDeSeries(app: FastifyInstance, api: pg.Pool): void
   })
 
   app.patch(`${base}/:serieId`, naCom, async (pedido) => {
-    exigir(pedido, 'evento', 'editar')
+    exigirEmAlgumMinisterio(pedido, 'evento', 'editar')
     const serieId = idDoCaminho(pedido, 'serieId')
     const p = validar(
       z.object({
@@ -308,6 +343,7 @@ export function registrarRotasDeSeries(app: FastifyInstance, api: pg.Pool): void
             horaLocal: hora.optional(),
             regra: regraDeRecorrencia.optional(),
             fimEm: dataLocal.nullish(),
+            ministerioId: z.uuid().nullable().optional(),
           })
           .refine((m) => Object.keys(m).length > 0, 'Nada para alterar.'),
       }),
@@ -318,6 +354,11 @@ export function registrarRotasDeSeries(app: FastifyInstance, api: pg.Pool): void
     }
     return tx(pedido, async (c) => {
       const comunidadeId = pedido.comunidade!.id
+      if (p.mudancas.ministerioId !== undefined) {
+        await exigirMinisterioDaComunidade(c, comunidadeId, p.mudancas.ministerioId)
+        exigirNoMinisterio(pedido, 'evento', 'editar', p.mudancas.ministerioId)
+      }
+      await exigirNaSerie(c, pedido, 'editar', serieId)
       const atual = await lerSerie(c, comunidadeId, serieId)
       if (atual.estado === 'encerrada') throw SERIE_ENCERRADA()
       if (atual.versao !== p.versao) {
@@ -357,14 +398,16 @@ export function registrarRotasDeSeries(app: FastifyInstance, api: pg.Pool): void
       if (p.escopo === 'a_partir_de') {
         // Divide: a série atual termina na véspera; uma nova começa na data da ocorrência.
         const dataDoCorte = dataNoFuso(corte, atual.fuso)
-        // Primeiro a nova (com o fim ORIGINAL), depois encurta a antiga.
+        // Primeiro a nova (com o fim ORIGINAL), depois encurta a antiga. A marca deixa a parte
+        // nova ficar no ministério da série mesmo arquivado (guarda de 0036).
+        await c.query("select set_config('app.serie_dividida', $1, true)", [serieId])
         const { rows } = await c.query<{ id: string }>(
           `insert into uj.series (comunidade_id, regra, hora_local, fuso, duracao_min, inicio_em, fim_em,
              titulo, descricao, categoria, local_id, visibilidade, capacidade, informacoes_uteis,
-             status_das_ocorrencias, etapas, checklist, materializado_ate)
+             status_das_ocorrencias, etapas, checklist, materializado_ate, ministerio_id)
            select comunidade_id, regra, hora_local, fuso, duracao_min, $2, $3::date, titulo, descricao,
                   categoria, local_id, visibilidade, capacidade, informacoes_uteis, status_das_ocorrencias,
-                  etapas, checklist, materializado_ate
+                  etapas, checklist, materializado_ate, ministerio_id
              from uj.series where id = $1 returning id`,
           [serieId, dataDoCorte, atual.fim_em],
         )
@@ -385,7 +428,8 @@ export function registrarRotasDeSeries(app: FastifyInstance, api: pg.Pool): void
             local_id = case when $6::boolean then $7::uuid else local_id end,
             duracao_min = coalesce($8, duracao_min), hora_local = coalesce($9, hora_local),
             regra = coalesce($10::jsonb, regra),
-            fim_em = case when $11::boolean then $12::date else fim_em end
+            fim_em = case when $11::boolean then $12::date else fim_em end,
+            ministerio_id = case when $13::boolean then $14::uuid else ministerio_id end
           where id = $1`,
         [
           serieAlvo.id,
@@ -400,6 +444,8 @@ export function registrarRotasDeSeries(app: FastifyInstance, api: pg.Pool): void
           m.regra ? JSON.stringify(m.regra) : null,
           m.fimEm !== undefined,
           m.fimEm ?? null,
+          m.ministerioId !== undefined,
+          m.ministerioId ?? null,
         ],
       )
 
@@ -415,7 +461,8 @@ export function registrarRotasDeSeries(app: FastifyInstance, api: pg.Pool): void
           `update uj.eventos set titulo = coalesce($2, titulo), categoria = coalesce($3, categoria),
               descricao = case when $4::boolean then $5 else descricao end,
               local_id = case when $6::boolean then $7::uuid else local_id end,
-              duracao_min = coalesce($8, duracao_min)
+              duracao_min = coalesce($8, duracao_min),
+              ministerio_id = case when $9::boolean then $10::uuid else ministerio_id end
             where id = any($1::uuid[])`,
           [
             ids,
@@ -426,6 +473,8 @@ export function registrarRotasDeSeries(app: FastifyInstance, api: pg.Pool): void
             m.localId !== undefined,
             m.localId ?? null,
             m.duracaoMin ?? null,
+            m.ministerioId !== undefined,
+            m.ministerioId ?? null,
           ],
         )
         // Fim antecipado: ocorrências depois do novo fim deixam de existir.
@@ -459,13 +508,14 @@ export function registrarRotasDeSeries(app: FastifyInstance, api: pg.Pool): void
    * como está: o histórico não é reescrito.
    */
   app.post(`${base}/:serieId/encerrar`, naCom, async (pedido) => {
-    exigir(pedido, 'evento', 'cancelar_ou_adiar')
+    exigirEmAlgumMinisterio(pedido, 'evento', 'cancelar_ou_adiar')
     const serieId = idDoCaminho(pedido, 'serieId')
     const p = validar(
       z.object({ aPartirDe: dataLocal, motivo: z.string().trim().min(3).max(500) }),
       pedido.body,
     )
     return tx(pedido, async (c) => {
+      await exigirNaSerie(c, pedido, 'cancelar_ou_adiar', serieId)
       const serie = await lerSerie(c, pedido.comunidade!.id, serieId, { travar: true })
       if (serie.estado === 'encerrada') throw SERIE_ENCERRADA()
       const inteira = p.aPartirDe <= serie.inicio_em
@@ -518,10 +568,11 @@ export function registrarRotasDeSeries(app: FastifyInstance, api: pg.Pool): void
    * encerrar, que cancela com motivo.
    */
   app.delete(`${base}/:serieId`, naCom, async (pedido) => {
-    exigir(pedido, 'evento', 'excluir')
+    exigirEmAlgumMinisterio(pedido, 'evento', 'excluir')
     const serieId = idDoCaminho(pedido, 'serieId')
     return tx(pedido, async (c) => {
       const comunidadeId = pedido.comunidade!.id
+      await exigirNaSerie(c, pedido, 'excluir', serieId)
       await lerSerie(c, comunidadeId, serieId, { travar: true })
       const apagados = await c.query(
         `delete from uj.eventos

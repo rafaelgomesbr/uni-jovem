@@ -3,11 +3,23 @@ import type pg from 'pg'
 import { z } from 'zod'
 import { ErroHttp, NAO_ENCONTRADO, traduzirErroDoBanco, validar } from '../http.ts'
 import { mascararTelefone } from '../publico/apoio.ts'
-import { exigir, idDoCaminho, naComunidade } from './contexto.ts'
+import {
+  exigir,
+  exigirEmAlgumMinisterio,
+  exigirNoEncontro,
+  idDoCaminho,
+  naComunidade,
+  podeEmTodos,
+} from './contexto.ts'
 
 /**
  * Inscrições e presença (F12), lado interno. Estados distintos: inscrição
  * confirmada, lista de espera, cancelada, e presença efetiva (outra tabela).
+ *
+ * ADR 0010 (M8): o líder do ministério do encontro configura a inscrição dele (`evento.editar`),
+ * então também vê a lista, as presenças e faz o check-in daquele encontro; de outro ministério ou
+ * do Geral, 403 (rascunho que não vê, 404). Cancelar a inscrição de outra pessoa continua da
+ * organização.
  */
 
 const ERROS: Record<string, [string, number, string]> = {
@@ -154,11 +166,15 @@ export function registrarRotasDeInscricoes(app: FastifyInstance, api: pg.Pool): 
   }
 
   app.get(`${ev}/inscricoes`, naCom, async (pedido) => {
-    exigir(pedido, 'inscricao', 'ler_lista')
+    exigirEmAlgumMinisterio(pedido, 'inscricao', 'ler_lista')
     const eventoId = idDoCaminho(pedido, 'eventoId')
+    // O líder não precisa do contato inteiro de quem se inscreveu pelo link público para
+    // conduzir o encontro: vê o telefone mascarado (como no check-in) e não vê o e-mail.
+    const contatoInteiro = podeEmTodos(pedido, 'inscricao', 'ler_lista')
     return tx(pedido, async (c) => {
+      await exigirNoEncontro(c, pedido, 'inscricao', 'ler_lista', eventoId)
       await exigirEvento(c, pedido, eventoId)
-      const { rows } = await c.query<{ telefone: string | null }>(
+      const { rows } = await c.query<{ telefone: string | null; email: string | null }>(
         `select i.id, i.origem, i.nome, i.telefone, i.email, i.estado, i.codigo_checkin as "codigoCheckin",
                 i.criado_em as "criadoEm", i.promovida_em as "promovidaEm",
                 exists (select 1 from uj.presencas p where p.inscricao_id = i.id) as presente
@@ -173,7 +189,12 @@ export function registrarRotasDeInscricoes(app: FastifyInstance, api: pg.Pool): 
         espera: rows.filter((r) => (r as unknown as { estado: string }).estado === 'espera').length,
         presentes: rows.filter((r) => (r as unknown as { presente: boolean }).presente).length,
       }
-      return { contagem, inscricoes: rows }
+      return {
+        contagem,
+        inscricoes: contatoInteiro
+          ? rows
+          : rows.map((r) => ({ ...r, telefone: mascararTelefone(r.telefone), email: null })),
+      }
     })
   })
 
@@ -272,9 +293,10 @@ export function registrarRotasDeInscricoes(app: FastifyInstance, api: pg.Pool): 
 
   /** Lista de check-in (também é o pacote offline do evento, F13). */
   app.get(`${ev}/checkin`, naCom, async (pedido) => {
-    exigir(pedido, 'presenca', 'registrar')
+    exigirEmAlgumMinisterio(pedido, 'presenca', 'registrar')
     const eventoId = idDoCaminho(pedido, 'eventoId')
     return tx(pedido, async (c) => {
+      await exigirNoEncontro(c, pedido, 'presenca', 'registrar', eventoId)
       await exigirEvento(c, pedido, eventoId)
       const inscritos = (
         await c.query<{ telefone: string | null }>(
@@ -299,9 +321,10 @@ export function registrarRotasDeInscricoes(app: FastifyInstance, api: pg.Pool): 
   })
 
   app.get(`${ev}/presencas`, naCom, async (pedido) => {
-    exigir(pedido, 'presenca', 'ler')
+    exigirEmAlgumMinisterio(pedido, 'presenca', 'ler')
     const eventoId = idDoCaminho(pedido, 'eventoId')
     return tx(pedido, async (c) => {
+      await exigirNoEncontro(c, pedido, 'presenca', 'ler', eventoId)
       await exigirEvento(c, pedido, eventoId)
       const { rows } = await c.query(
         `select p.id, p.origem, p.ocorrida_em as "ocorridaEm", p.inscricao_id as "inscricaoId",
@@ -321,17 +344,21 @@ export function registrarRotasDeInscricoes(app: FastifyInstance, api: pg.Pool): 
    * ou a mesma pessoa no mesmo evento nunca vira duas presenças.
    */
   app.post(`${ev}/presencas`, naCom, async (pedido) => {
-    exigir(pedido, 'presenca', 'registrar')
+    exigirEmAlgumMinisterio(pedido, 'presenca', 'registrar')
     const eventoId = idDoCaminho(pedido, 'eventoId')
     const p = validar(dadosDaPresenca, pedido.body)
-    return tx(pedido, (c) => registrarPresenca(c, pedido.comunidade!.id, eventoId, p))
+    return tx(pedido, async (c) => {
+      await exigirNoEncontro(c, pedido, 'presenca', 'registrar', eventoId)
+      return registrarPresenca(c, pedido.comunidade!.id, eventoId, p)
+    })
   })
 
   app.delete(`${ev}/presencas/:presencaId`, naCom, async (pedido) => {
-    exigir(pedido, 'presenca', 'registrar')
+    exigirEmAlgumMinisterio(pedido, 'presenca', 'registrar')
     const eventoId = idDoCaminho(pedido, 'eventoId')
     const presencaId = idDoCaminho(pedido, 'presencaId')
     return tx(pedido, async (c) => {
+      await exigirNoEncontro(c, pedido, 'presenca', 'registrar', eventoId)
       const r = await c.query(
         'delete from uj.presencas where id = $1 and evento_id = $2 and comunidade_id = $3',
         [presencaId, eventoId, pedido.comunidade!.id],

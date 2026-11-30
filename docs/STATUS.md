@@ -1,6 +1,16 @@
 # Status do projeto
 
-Atualizado em 29/11/2026.
+Atualizado em 30/11/2026.
+
+## Ministérios sem pontas soltas e builds iOS 17 e Android 20, em 30/11/2026 (D92, F22-E03)
+
+- **Produção (com o "sim" do dono, 29/11/2026):** backup e API com a 0034 e a 0035 aplicadas; iOS 1.0.0 (17) `VALID` no TestFlight; `tmp/uni-jovem-1.0.0-20.aab` conferido ([`lojas/estado-das-lojas.md`](lojas/estado-das-lojas.md), seção 7.16). Esses builds são do commit `c856aac`, anterior às correções abaixo.
+- **Pedido do dono:** "a funcionalidade de ministérios está conversando com os outros recursos do app? as hierarquias estão funcionando? permissões? tudo tem que ter início, meio e fim, nenhuma ponta pode levar a lugar nenhum".
+- **Como foi feito:** duas revisões independentes (integração com o resto do app; hierarquia e permissões), depois três frentes de correção (API e banco; telas de encontros e ministérios; pessoas, repertório, Início e modo sem internet). Hierarquia confirmada (só admin concede papel, ninguém muda o próprio, a comunidade nunca fica sem admin, Criador não vem por convite); achado alto corrigido: ninguém se nomeia líder.
+- **Feito (D92):** repetição com ministério (migração `0036_ministerio_da_repeticao.sql`); migração `0037_pontas_dos_ministerios.sql` com recusa e substituição para o líder, desativar sem apagar ministérios, cópia de ministério arquivado no Geral, arquivar passando encontros ao Geral, sair do ministério, WhatsApp para o líder, trazer fecha o acompanhamento, inscrições e check-in do líder, líder cadastra música e usa modelos, avisos de saída e de troca de ministério, log de sincronização do líder; no app, Início do líder, Louvor, ficha e lista de pessoas com ministérios, "Quero participar", "Sair do ministério", "Nomear líder", filtro da Agenda (com Geral) que não trava ao trocar de comunidade, "Novo encontro" a 320, próximo encontro que mantém o ministério, ao vivo e cópia sem internet do líder.
+- **Evidência:** `ministerios.test.ts` (30) e `ministerios-pontas.test.ts` (28, com o líder fora do ministério gerado de um inventário de rotas), isolamento e matriz na API; no app, `PontasDosMinisterios`, `MinisteriosNosEncontros`, `MinisteriosDaPessoa`, `InicioDoLider`, `LiderSemInternet`, `MinisterioNoLouvor`, `AvisosDeMinisterio` e casos novos em testes existentes; `npm run verificar` verde em 30/11/2026.
+- **Não verificado:** aparelho. A 0036 e a 0037 não estão em produção; implantar e gerar o iOS 18 e o Android 21 depende de um "sim" novo do dono.
+- **Para o dono decidir (já aplicado, reversível):** o líder vê o WhatsApp de quem marcou área do ministério dele; na lista de inscritos, o líder vê o telefone mascarado e não vê o e-mail.
 
 ## Ministérios no app e correções da revisão de segurança, em 29/11/2026 (D89, D91, F22-E02)
 
@@ -9,7 +19,7 @@ Atualizado em 29/11/2026.
 - **Testes de banco no Windows:** a falha intermitente "No test files found" era porta reservada pelo Windows; a subida do Postgres de teste agora tenta outra porta.
 - **Evidência:** `Ministerios.test.tsx` (23) e `EncontrosDoMinisterio.test.tsx` (13) no app, `ministerios.test.ts` com 24 casos na API, isolamento atualizado; `npm run verificar` verde em 29/11/2026 (app 1.616 testes); capturas na prévia web como admin e como líder-membro, 390 e 320, claro e escuro.
 - **Fica para depois:** repetição (série) nasce no Geral (a tela avisa); cópia sem internet e tela Louvor ainda olham só o papel; o Início do líder-membro continua com o cartão de membro; a 320 de largura o "Novo encontro" da Agenda encosta na borda; o modo sem internet do líder não recebe mudanças de notas internas e do repertório em rascunho.
-- **Não verificado:** aparelho. A 0034 e a 0035 não estão em produção; implantar e gerar builds depende do "sim" do dono.
+- **Não verificado:** aparelho. A 0034 e a 0035 foram para produção em 29/11/2026 (seção acima).
 
 ## Builds iOS 16 e Android 19, preço com piso de R$ 100 e Ministérios no banco e na API, em 29/11/2026 (D89, D90, E43)
 
