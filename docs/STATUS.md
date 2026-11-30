@@ -10,7 +10,7 @@ Atualizado em 30/11/2026.
 - **Evidência:** 10 JPEGs sem alfa por tamanho em `docs/lojas/capturas/final/` (1206 x 2622, 1320 x 2868 e 1080 x 1920), conferidos um a um; na App Store Connect, versão 1.0.0 em `PREPARE_FOR_SUBMISSION`, os conjuntos `APP_IPHONE_67` e `APP_IPHONE_61` em pt-BR substituídos e com as 10 capturas novas em `COMPLETE` (API, 30/11/2026).
 - **Falta:** as 8 primeiras do Play (`final/play/01` a `08`) sobem com a ficha do Play, pela mão de quem cuida do console.
 
-## Cobrança desligada, convites de ministério, apresentação e o topo do app, em 30/11/2026 (D96, D97, F23-E02)
+## Cobrança desligada, convites de ministério, apresentação e o topo do app, API em produção, iOS 19 e Android 22, em 30/11/2026 (D96, D97, F23-E02 e E03)
 
 - **Pedidos do dono:** "faz um protótipo desse modelo mas não sobe, preciso testar o piloto"; "convidar membros de um ministério via link tipo do WhatsApp, ou convidar para ser coordenador"; a apresentação em HTML com demonstração interativa e tema escuro; e "arrastar a tela para baixo e ficar esse corte feio no topo".
 - **Cobrança por igreja (D96, ADR 0011, migração `0040_assinatura_por_igreja.sql`):** situação por comunidade, cobranças, avisos do gateway, ciclo na tarefa diária, "só para consulta" garantido pela RLS com a lista única de exceções em `packages/dominio/src/consulta.ts` (leitura nunca é recusada; sair, exportar, excluir, denunciar, bloquear e os próprios pedidos de oração continuam valendo), fundador com preço travado por 24 meses, isenção que se desfaz de verdade, gateway simulado só fora da produção, painel do Criador com 2FA quando ligada. **O interruptor nasce desligado**: desligado, nada muda para nenhuma igreja. Ligar segue [`runbooks/cobranca.md`](runbooks/cobranca.md) e depende do "sim" do dono depois do piloto, CNPJ, contador, gateway e revisão dos termos. No app, nenhum preço nem palavra de pagamento fora do painel do Criador (teste que varre os textos).
@@ -19,7 +19,8 @@ Atualizado em 30/11/2026.
 - **Apresentação:** [`apresentacao/uni-jovem-para-a-igreja.html`](apresentacao/uni-jovem-para-a-igreja.html), no tema escuro, com 21 telas reais e a demonstração interativa (convocar, o aviso chegar, Aceitar ou Não posso ir, Ao vivo); publicada como página privada para o dono compartilhar.
 - **Revisões independentes:** duas da cobrança e duas dos convites, sem brecha de isolamento; tudo o que acharam foi corrigido (entre os altos: denunciar e bloquear presos em só consulta, desfazer a isenção que dava prazo novo, link de líder para várias pessoas, app antigo entrando errado).
 - **Evidência:** `assinatura.test.ts` (51), `convites-de-ministerio.test.ts` (48), `consulta.test.ts` e a suíte de banco; no app `SoParaConsulta`, `Assinaturas`, `SemCobrancaNoApp`, `ConvitesDoMinisterio`, `ConviteDoMinisterio`, `ConvidarCoordenador`, `PedidoDoMinisterio` e `AgendadorDoAparelho`; `npm run verificar` em 30/11/2026.
-- **Não verificado:** aparelho. Pendente para o dono: compartilhar a apresentação pelo menu da página.
+- **Produção (com o "sim" do dono, 30/11/2026):** backup e API com a 0039, a 0040 (cobrança desligada, conferido no banco) e a 0041; iOS 1.0.0 (19) `VALID` no TestFlight; `tmp/uni-jovem-1.0.0-22.aab` conferido ([`lojas/estado-das-lojas.md`](lojas/estado-das-lojas.md), seção 7.18).
+- **Não verificado:** aparelho (iPhone com o build 19; Android depois de o dono enviar o AAB 22). Pendente para o dono: compartilhar a apresentação pelo menu da página e enviar o AAB 22 ao Play.
 
 ## Aniversariantes, frequência por pessoa e resumo do mês, em 30/11/2026 (D94, D95, F23-E01)
 
@@ -27,7 +28,7 @@ Atualizado em 30/11/2026.
 - **Feito:** migração `0039_frequencia_aniversarios_resumo.sql` e rotas `GET /c/:id/aniversariantes`, `GET /c/:id/frequencia`, `GET /c/:id/membros/:vinculo/frequencia` e `GET /c/:id/resumo`, com o aniversário (só dia e mês, opcional) no `GET/PATCH /api/v1/eu`; ações `aniversario.ver`, `frequencia.ver` e `resumo.ver` na matriz. No app: "Seu aniversário" no perfil (mostrar vem desligado, Tirar com Desfazer), "Aniversariantes da semana" no Início, frequência na ficha da pessoa, "Quem está sumido" (Início, Mais, Relatórios e página do ministério) e "Resumo do mês" com Compartilhar sem nomes. Política de privacidade com as seções 3.11 e 3.12 e mapa de dados atualizados.
 - **Revisão independente (privacidade e permissões; integração e uso):** nenhuma brecha de isolamento; corrigidos 3 altos (encontro de outro ministério contando como falta; lista e ficha discordando para líder de dois ministérios; líder sem caminho fixo para "Quem está sumido"), além de consentimento explícito do aniversário, bloqueios (D35) na lista de aniversariantes, só encontros publicados ou encerrados, cálculo sem laço por pessoa, convocações que fecham a conta e "sumidas hoje" só no mês atual.
 - **Evidência:** `frequencia-aniversarios-resumo.test.ts` (38) e a suíte de banco (754); `Aniversario.test.tsx` e `Frequencia.test.tsx` no app (1802 testes no total); `npm run verificar` em 30/11/2026.
-- **Não verificado:** aparelho. A 0039 não está em produção; implantar depende de um "sim" do dono. A política de privacidade nova precisa ser publicada junto (revisão jurídica, PH-11).
+- **Não verificado:** aparelho. A 0039 foi para a produção em 30/11/2026 (seção acima). A política de privacidade nova precisa ser publicada junto (revisão jurídica, PH-11).
 
 ## Revisão final dos Ministérios, avisos do celular ao abrir o app, API em produção, iOS 18 e Android 21, em 30/11/2026 (D93, F22-E04 e E05)
 
