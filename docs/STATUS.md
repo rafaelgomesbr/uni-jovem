@@ -9,6 +9,8 @@ Atualizado em 01/12/2026.
 - **Revisões independentes:** segurança (1 alto: o link de um líder trazia de volta quem o admin removeu; 1 médio: o link de qualquer convite ia ao Google pelo Play; 4 baixos) e uso por uma pessoa de 70 anos (17 itens); tudo corrigido com teste.
 - **E-mail:** `contact@solerte.com.br` passou a encaminhar para o Gmail do dono (Email Routing ligado no Cloudflare com o "sim" do dono; MX e SPF conferidos no DNS público). Falta o e-mail de teste do dono (PH-19).
 - **Evidência:** `convites-de-convocacao.test.ts` (26), `paginas-publicas.test.ts` (25), `provedores-e-avatar.test.ts` (32), `sugestoes-avisos-conteudos.test.ts` (7), domínio e tokens (285), app 2013 testes; `npm run verificar` em 01/12/2026.
+- **Produção e builds (com o "sim" do dono, 01/12/2026):** backup, API com a 0042, Caddy recarregado (`/convite` com a página nova), web `/app` publicada, iOS 1.0.0 (21) `VALID` no TestFlight e `tmp/uni-jovem-1.0.0-24.aab` conferido ([`lojas/estado-das-lojas.md`](lojas/estado-das-lojas.md), seção 7.20).
+- **Não verificado:** aparelho (iPhone com o build 21; Android depois de o dono enviar o AAB 24); instalar pelo link de convite num aparelho sem o app.
 - **Próxima fase (F25):** idiomas inglês e espanhol, com i18next e expo-localization, preferência de idioma na conta e textos revisados.
 
 ## Sem redundância no app, em 30/11/2026, iOS 20 e Android 23 em 01/12/2026 (D98, F23-E04 e E05)
