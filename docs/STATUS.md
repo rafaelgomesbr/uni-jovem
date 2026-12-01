@@ -1,13 +1,14 @@
 # Status do projeto
 
-Atualizado em 30/11/2026.
+Atualizado em 01/12/2026.
 
-## Sem redundância no app, em 30/11/2026 (D98, F23-E04)
+## Sem redundância no app, em 30/11/2026, iOS 20 e Android 23 em 01/12/2026 (D98, F23-E04 e E05)
 
 - **Pedido do dono:** "por que essa redundância de botões?" (o lembrete do aniversário com três botões) e "verifique outras possíveis redundâncias no app, não queremos isso".
 - **Feito:** auditoria das telas e 21 correções (D98): folhas de decisão sem o "Fechar" repetido, pergunta dos avisos sem repetir depois das boas-vindas, lembrete do aniversário com dois botões, encontro e Agenda com cada ação uma vez só, primeiros passos sem "Pausar", denúncia, exclusão de conta e de comunidade, Perfil e Privacidade sem o mesmo destino em dois lugares. A denúncia por risco a criança ou adolescente passou a mostrar "ligue 190" e o Disque 100 (TC-19).
 - **Evidência:** suítes afetadas no app (aniversário 26; eventos e agenda 267 mais 82 de telas que montam o detalhe; folhas e avisos 153; perfil e telas diversas 103; denúncia); `npm run verificar` em 30/11/2026.
-- **Não verificado:** aparelho. Entra no próximo build (depois do iOS 19 e do AAB 22, que não têm estas mudanças).
+- **Builds (com o "sim" do dono, 01/12/2026):** iOS 1.0.0 (20) `VALID` no TestFlight e `tmp/uni-jovem-1.0.0-23.aab` conferido ([`lojas/estado-das-lojas.md`](lojas/estado-das-lojas.md), seção 7.19).
+- **Não verificado:** aparelho (iPhone com o build 20; Android depois de o dono enviar o AAB 23).
 - **Lojas:** as notas ao revisor em `lojas/estado-das-lojas.md` já dizem que as pessoas bloqueadas ficam em "Privacidade e dados"; valem no próximo envio.
 
 ## Capturas novas das lojas, com "Sua semana" e os Ministérios, em 30/11/2026 (F22-E06)
