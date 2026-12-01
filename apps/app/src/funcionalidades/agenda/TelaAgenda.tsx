@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react'
 import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
+import { useIdioma } from '@/i18n'
 import type { MinhaEscala, ResumoDoEvento } from '@/servicos/contratoDosEventos'
 import { Aviso } from '@/ui/Aviso'
 import { Botao } from '@/ui/Botao'
@@ -63,9 +64,10 @@ const DIAS_DO_PASSADO = 180
 
 export function TelaAgenda() {
   const { comunidadeAtiva } = useSessao()
+  const { t } = useIdioma()
   if (!comunidadeAtiva) {
     return (
-      <TelaDoApp titulo="Agenda">
+      <TelaDoApp titulo={t('Agenda')}>
         <SemComunidade oQue="a agenda" />
       </TelaDoApp>
     )
@@ -85,6 +87,7 @@ export function TelaAgenda() {
  * `?vista=calendario`, `?vista=disponibilidade` e `?dia=AAAA-MM-DD`.
  */
 function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
+  const { t, idioma } = useIdioma()
   const podeEmAlgum = usePodeEmAlgumMinisterio()
   const fuso = useFusoDaComunidade()
   const online = useEstaOnline()
@@ -210,6 +213,7 @@ function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
           : avisoDeHorario(
               e,
               doMesmoDia.filter((o) => o.status !== 'cancelado'),
+              idioma,
             )
       }
       partes={partesPorEncontro.get(e.id) ?? []}
@@ -246,7 +250,7 @@ function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
 
   const acao = podeCriar ? (
     <Botao
-      titulo="Novo encontro"
+      titulo={t('Novo encontro')}
       icone="adicionar"
       variante="primario"
       tamanho="medio"
@@ -255,22 +259,26 @@ function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
   ) : undefined
 
   return (
-    <TelaDoApp titulo="Agenda" {...(acao ? { acaoComTexto: acao } : {})}>
+    <TelaDoApp titulo={t('Agenda')} {...(acao ? { acaoComTexto: acao } : {})}>
       {!online ? (
         <Aviso
           tipo="alerta"
-          titulo={`Sem internet. Você vê a última versão${salvaEm ? `, salva às ${salvaEm}` : ''}.`}
+          titulo={
+            salvaEm
+              ? t('Sem internet. Você vê a última versão, salva às {{hora}}.', { hora: salvaEm })
+              : t('Sem internet. Você vê a última versão.')
+          }
         />
       ) : null}
       <EntradaEmCascata ordem={1}>
         <View style={{ gap: ESPACO.e12 }}>
           <Segmentos
-            rotulo="Filtrar encontros"
+            rotulo={t('Filtrar encontros')}
             valor={filtro}
             aoMudar={setFiltro}
             segmentos={[
-              { valor: 'todos', rotulo: 'Todos' },
-              { valor: 'meu', rotulo: 'Só o que é meu' },
+              { valor: 'todos', rotulo: t('Todos') },
+              { valor: 'meu', rotulo: t('Só o que é meu') },
             ]}
           />
           <View
@@ -283,7 +291,7 @@ function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
             }}
           >
             <Botao
-              titulo="Calendário"
+              titulo={t('Calendário')}
               icone="agenda"
               variante="secundario"
               tamanho="medio"
@@ -291,8 +299,8 @@ function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
             />
             {rascunhos > 0 ? (
               <PilulasDeFiltro
-                rotulo="Filtrar rascunhos"
-                pilulas={[{ valor: 'rascunhos', rotulo: 'Rascunhos', contagem: rascunhos }]}
+                rotulo={t('Filtrar rascunhos')}
+                pilulas={[{ valor: 'rascunhos', rotulo: t('Rascunhos'), contagem: rascunhos }]}
                 selecionadas={soRascunhos ? ['rascunhos'] : []}
                 aoMudar={(v) => setSoRascunhos(v.includes('rascunhos'))}
                 opcional
@@ -305,20 +313,20 @@ function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
             // e deixavam buraco à direita (pedido do dono, 01/12/2026). A lista inteira abre numa
             // folha: nenhum ministério fica escondido.
             <CampoDeEscolha<FiltroDeMinisterio>
-              rotulo="Ministério"
-              tituloDaFolha="Mostrar encontros de"
-              rotuloDaLista="Ministério"
+              rotulo={t('Ministério')}
+              tituloDaFolha={t('Mostrar encontros de')}
+              rotuloDaLista={t('Ministério')}
               valor={filtroDoMinisterio}
               aoMudar={setFiltroDoMinisterio}
               opcoes={[
-                { valor: 'todos', rotulo: 'Todos os ministérios' },
+                { valor: 'todos', rotulo: t('Todos os ministérios') },
                 ...(euParticipo.length > 0
-                  ? [{ valor: 'meus' as const, rotulo: 'Meus ministérios' }]
+                  ? [{ valor: 'meus' as const, rotulo: t('Meus ministérios') }]
                   : []),
                 {
                   valor: 'geral' as const,
-                  rotulo: 'Geral',
-                  descricao: 'Só os encontros de toda a igreja',
+                  rotulo: t('Geral'),
+                  descricao: t('Só os encontros de toda a igreja'),
                 },
                 ...listaDeMinisterios.map((m) => ({
                   valor: `ministerio:${m.id}` as const,
@@ -335,22 +343,29 @@ function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
           style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e8, flexWrap: 'wrap' }}
         >
           <Texto variante="rotulo" style={{ flex: 1 }}>
-            {`Só o dia ${formatarDataPorExtenso(dia, false)}`}
+            {t('Só o dia {{data}}', { data: formatarDataPorExtenso(dia, false, idioma) })}
           </Texto>
           {/* Sem "Novo encontro neste dia": o "Novo encontro" do topo já abre a folha com este dia.
               E, com o vazio na tela, o "Ver todos os encontros" dele faz o mesmo que "Ver todos"
               (pedido do dono, 30/11/2026, sem redundância). */}
           {vazioNaTela ? null : (
-            <Botao titulo="Ver todos" variante="secundario" aoPressionar={() => setDia(null)} />
+            <Botao
+              titulo={t('Ver todos')}
+              variante="secundario"
+              aoPressionar={() => setDia(null)}
+            />
           )}
         </View>
       ) : null}
 
       {base.isPending ? (
         base.fetchStatus === 'paused' ? (
-          <Aviso tipo="alerta" titulo="Sem internet. A agenda volta quando a conexão voltar." />
+          <Aviso
+            tipo="alerta"
+            titulo={t('Sem internet. A agenda volta quando a conexão voltar.')}
+          />
         ) : (
-          <Esqueleto rotulo="Carregando a agenda">
+          <Esqueleto rotulo={t('Carregando a agenda')}>
             <LinhaDeEsqueleto altura={88} />
             <LinhaDeEsqueleto altura={88} />
             <LinhaDeEsqueleto altura={88} />
@@ -359,7 +374,7 @@ function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
       ) : base.error ? (
         <ErroDaTela
           erro={base.error}
-          titulo="Não deu para carregar a agenda"
+          titulo={t('Não deu para carregar a agenda')}
           aoTentarDeNovo={() => void base.refetch()}
         />
       ) : (
@@ -412,7 +427,7 @@ function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
       {!dia ? (
         <View style={{ gap: ESPACO.e12 }}>
           <Botao
-            titulo={verPassados ? 'Esconder encontros passados' : 'Ver encontros passados'}
+            titulo={verPassados ? t('Esconder encontros passados') : t('Ver encontros passados')}
             variante="secundario"
             icone="relogio"
             expandido={verPassados}
@@ -420,21 +435,21 @@ function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
           />
           {verPassados ? (
             passados.isPending ? (
-              <Esqueleto rotulo="Carregando os encontros passados">
+              <Esqueleto rotulo={t('Carregando os encontros passados')}>
                 <LinhaDeEsqueleto altura={88} />
               </Esqueleto>
             ) : passados.error ? (
               <ErroDaTela
                 erro={passados.error}
-                titulo="Não deu para carregar os encontros passados"
+                titulo={t('Não deu para carregar os encontros passados')}
                 aoTentarDeNovo={() => void passados.refetch()}
               />
             ) : passadosVisiveis.length === 0 ? (
               <Texto variante="corpo" cor="textoSuave">
-                Nenhum encontro nos últimos meses.
+                {t('Nenhum encontro nos últimos meses.')}
               </Texto>
             ) : (
-              <Secao titulo="Encontros passados">
+              <Secao titulo={t('Encontros passados')}>
                 <View style={{ gap: ESPACO.e16 }}>
                   {agruparEncontrosPorDia(passadosVisiveis, true).map((g) => (
                     <DiaDaAgenda key={g.dia} grupo={g} hoje={hoje} linha={linha} />
@@ -485,11 +500,12 @@ function DiaDaAgenda({
   hoje: DataLocal
   linha: (e: ResumoDoEvento, doMesmoDia: readonly ResumoDoEvento[]) => ReactNode
 }) {
+  const { idioma } = useIdioma()
   return (
     <View testID={`dia-${grupo.dia}`} style={{ gap: ESPACO.e8 }}>
       {/* Título de seção (D83): o dia é o assunto do bloco, um degrau acima da linha de cada encontro. */}
       <Texto variante="secao" accessibilityRole="header">
-        {cabecalhoDoDia(grupo.dia, hoje, grupo.itens.length)}
+        {cabecalhoDoDia(grupo.dia, hoje, grupo.itens.length, idioma)}
       </Texto>
       <View style={{ gap: ESPACO.e12 }}>{grupo.itens.map((e) => linha(e, grupo.itens))}</View>
     </View>
@@ -524,6 +540,7 @@ function Vazio({
   aoAjudar: () => void
   aoVerTodos: () => void
 }) {
+  const { t } = useIdioma()
   const sol = (
     <View style={{ alignItems: 'center' }}>
       <Sol pose="escondido" lado={96} />
@@ -537,27 +554,32 @@ function Vazio({
           icone="agenda"
           titulo={
             ministerio === 'meus'
-              ? 'Nenhum encontro dos seus ministérios.'
+              ? t('Nenhum encontro dos seus ministérios.')
               : ministerio === 'geral'
-                ? 'Nenhum encontro Geral marcado.'
-                : `Nenhum encontro do ministério ${ministerio}.`
+                ? t('Nenhum encontro Geral marcado.')
+                : t('Nenhum encontro do ministério {{ministerio}}.', { ministerio })
           }
-          descricao="Os outros encontros da igreja continuam na agenda."
+          descricao={t('Os outros encontros da igreja continuam na agenda.')}
           {...(aoCriarNoMinisterio
             ? {
                 acao: {
                   titulo:
-                    ministerio === 'geral' ? 'Novo encontro Geral' : 'Novo encontro do ministério',
+                    ministerio === 'geral'
+                      ? t('Novo encontro Geral')
+                      : t('Novo encontro do ministério'),
                   icone: 'adicionar' as const,
                   aoPressionar: aoCriarNoMinisterio,
                 },
                 acaoSecundaria: {
-                  titulo: 'Ver todos os encontros',
+                  titulo: t('Ver todos os encontros'),
                   aoPressionar: aoVerTodosOsMinisterios,
                 },
               }
             : {
-                acao: { titulo: 'Ver todos os encontros', aoPressionar: aoVerTodosOsMinisterios },
+                acao: {
+                  titulo: t('Ver todos os encontros'),
+                  aoPressionar: aoVerTodosOsMinisterios,
+                },
               })}
         />
       </View>
@@ -569,9 +591,9 @@ function Vazio({
         {sol}
         <EstadoVazio
           icone="agenda"
-          titulo="Nenhum encontro neste dia."
-          descricao="Escolha outro dia no calendário ou veja a lista inteira."
-          acao={{ titulo: 'Ver todos os encontros', aoPressionar: aoVerTodos }}
+          titulo={t('Nenhum encontro neste dia.')}
+          descricao={t('Escolha outro dia no calendário ou veja a lista inteira.')}
+          acao={{ titulo: t('Ver todos os encontros'), aoPressionar: aoVerTodos }}
         />
       </View>
     )
@@ -582,9 +604,9 @@ function Vazio({
         {sol}
         <EstadoVazio
           icone="agenda"
-          titulo="Você não tem nenhuma parte nos próximos encontros."
-          descricao="Se quiser ajudar, diga em quais dias você pode."
-          acao={{ titulo: 'Dias em que posso ajudar', aoPressionar: aoAjudar }}
+          titulo={t('Você não tem nenhuma parte nos próximos encontros.')}
+          descricao={t('Se quiser ajudar, diga em quais dias você pode.')}
+          acao={{ titulo: t('Dias em que posso ajudar'), aoPressionar: aoAjudar }}
         />
       </View>
     )
@@ -594,13 +616,15 @@ function Vazio({
       {sol}
       <EstadoVazio
         icone="agenda"
-        titulo="Nenhum encontro marcado."
+        titulo={t('Nenhum encontro marcado.')}
         // Sem botão aqui: o "Novo encontro" do topo é o mesmo caminho, e o texto aponta para ele
         // (pedido do dono, 30/11/2026, sem redundância).
         descricao={
           podeCriar
-            ? 'Toque em "Novo encontro", no alto da tela, para marcar o próximo. A comunidade vê e responde.'
-            : 'Quando a liderança marcar o próximo, ele aparece aqui.'
+            ? t(
+                'Toque em "Novo encontro", no alto da tela, para marcar o próximo. A comunidade vê e responde.',
+              )
+            : t('Quando a liderança marcar o próximo, ele aparece aqui.')
         }
       />
     </View>
@@ -618,49 +642,50 @@ function MenuDaLinha({
   evento: ResumoDoEvento | null
   aoFechar: () => void
 }) {
+  const { t, idioma } = useIdioma()
   // Cada encontro com a sua regra: o líder do ministério copia e cancela só os do ministério dele.
   const pode = usePode(evento ? { ministerio: evento.ministerio ?? null } : null)
   const organiza = evento !== null && pode('evento', 'criar')
   const podeCancelar = evento !== null && pode('evento', 'cancelar_ou_adiar')
   async function compartilhar(e: ResumoDoEvento) {
-    const dia = dataCurtaDoEncontro(e.inicio, e.fuso)
+    const dia = dataCurtaDoEncontro(e.inicio, e.fuso, idioma)
     // O link abre o encontro no app (ou na web, para quem não tem); a linha de baixo leva às lojas.
     const r = await compartilharTexto(
       [
         `${e.titulo}, ${dia}, ${formatarHora(e.inicio, e.fuso)}${e.localNome ? `, ${e.localNome}` : ''}.`,
         linkDoEncontroNoApp(e.id),
-        `Ainda não tem o app? ${linkParaBaixarOApp()}`,
+        t('Ainda não tem o app? {{link}}', { link: linkParaBaixarOApp() }),
       ].join('\n'),
     )
     // Os mesmos avisos do encontro aberto: sem eles, quem copiou (na web) ou viu falhar não sabia.
-    if (r === 'copiado') mostrarToast({ texto: 'Texto copiado.', tipo: 'info' })
+    if (r === 'copiado') mostrarToast({ texto: t('Texto copiado.'), tipo: 'info' })
     else if (r === 'falhou')
-      mostrarToast({ texto: 'Não foi possível compartilhar agora.', tipo: 'erro' })
+      mostrarToast({ texto: t('Não foi possível compartilhar agora.'), tipo: 'erro' })
   }
   const e = evento
   return (
     <MenuDeAcoes
       aberto={e !== null}
-      titulo={e?.titulo ?? 'Encontro'}
+      titulo={e?.titulo ?? t('Encontro')}
       aoFechar={aoFechar}
       acoes={
         e
           ? [
               {
-                titulo: 'Ver o encontro',
+                titulo: t('Ver o encontro'),
                 icone: 'eventos',
-                descricao: horarioELocal(e),
+                descricao: horarioELocal(e, true, idioma),
                 navega: true,
                 aoPressionar: () =>
                   router.push({ pathname: '/evento/[eventoId]', params: { eventoId: e.id } }),
               },
               {
-                titulo: 'Compartilhar',
+                titulo: t('Compartilhar'),
                 icone: 'compartilhar',
                 aoPressionar: () => compartilhar(e),
               },
               organiza && {
-                titulo: 'Copiar este encontro',
+                titulo: t('Copiar este encontro'),
                 icone: 'duplicar',
                 navega: true,
                 aoPressionar: () =>
@@ -668,7 +693,7 @@ function MenuDaLinha({
               },
               podeCancelar &&
                 (e.status === 'publicado' || e.status === 'adiado') && {
-                  titulo: 'Cancelar ou adiar',
+                  titulo: t('Cancelar ou adiar'),
                   icone: 'cancelar',
                   destrutiva: true,
                   navega: true,

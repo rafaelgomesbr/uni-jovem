@@ -1,9 +1,11 @@
+import type { Idioma } from '@uj/dominio'
 import { ESPACO } from '@uj/tokens'
 import { router } from 'expo-router'
 import { useEffect, useState } from 'react'
 import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
+import { paraTraduzir, useIdioma, type Traduzir } from '@/i18n'
 import { Botao, BotaoIcone } from '@/ui/Botao'
 import { CampoDeBusca } from '@/ui/Campo'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
@@ -38,18 +40,10 @@ import { exigeProvaDeSegundoFator, ProvaDeSegundoFator } from './ProvaDeSegundoF
 const ESPERA_DA_BUSCA_MS = 400
 
 const FILTROS = [
-  { valor: 'nova' as const, rotulo: 'Novas' },
-  { valor: 'verificada' as const, rotulo: 'Verificadas' },
-  { valor: 'todas' as const, rotulo: 'Todas' },
+  { valor: 'nova' as const, rotulo: paraTraduzir('Novas') },
+  { valor: 'verificada' as const, rotulo: paraTraduzir('Verificadas') },
+  { valor: 'todas' as const, rotulo: paraTraduzir('Todas') },
 ]
-
-function pessoas(n: number): string {
-  return `${n} ${n === 1 ? 'pessoa' : 'pessoas'}`
-}
-
-function denuncias(n: number): string {
-  return `${n} ${n === 1 ? 'denúncia' : 'denúncias'}`
-}
 
 /** O texto que a pessoa digitou, só depois de uma pausa (sincroniza com um temporizador). */
 function useValorComPausa(valor: string, ms: number): string {
@@ -70,6 +64,7 @@ function useValorComPausa(valor: string, ms: number): string {
  */
 export function TelaPlataforma() {
   const { conta } = useSessao()
+  const { t, idioma } = useIdioma()
   const [filtro, setFiltro] = useState<FiltroDaPlataforma>('nova')
   const [busca, setBusca] = useState('')
   const termo = useValorComPausa(busca.trim(), ESPERA_DA_BUSCA_MS)
@@ -77,12 +72,12 @@ export function TelaPlataforma() {
 
   if (!conta?.criador) {
     return (
-      <Tela pilha titulo="Plataforma">
+      <Tela pilha titulo={t('Plataforma')}>
         <EstadoVazio
           icone="seguranca"
-          titulo="Área do Criador"
-          descricao="Só quem criou a plataforma acessa esta área."
-          acao={{ titulo: 'Voltar para o início', aoPressionar: () => router.replace('/') }}
+          titulo={t('Área do Criador')}
+          descricao={t('Só quem criou a plataforma acessa esta área.')}
+          acao={{ titulo: t('Voltar para o início'), aoPressionar: () => router.replace('/') }}
         />
       </Tela>
     )
@@ -92,58 +87,58 @@ export function TelaPlataforma() {
   return (
     <Tela
       pilha
-      titulo="Plataforma"
-      descricao="Ações aqui ficam registradas na auditoria"
+      titulo={t('Plataforma')}
+      descricao={t('Ações aqui ficam registradas na auditoria')}
       acoes={
         <BotaoIcone
           icone="adicionar"
-          rotulo="Criar comunidade"
+          rotulo={t('Criar comunidade')}
           circular
           aoPressionar={() => router.push('/plataforma/nova')}
         />
       }
     >
       <PilulasDeFiltro
-        rotulo="Mostrar comunidades"
-        pilulas={FILTROS}
+        rotulo={t('Mostrar comunidades')}
+        pilulas={FILTROS.map((f) => ({ ...f, rotulo: t(f.rotulo) }))}
         selecionadas={[filtro]}
         aoMudar={([v]) => {
           if (v) setFiltro(v)
         }}
         sangrar
       />
-      <CampoDeBusca rotulo="Buscar por nome ou cidade" valor={busca} aoMudar={setBusca} />
+      <CampoDeBusca rotulo={t('Buscar por nome ou cidade')} valor={busca} aoMudar={setBusca} />
 
       {exigeProvaDeSegundoFator(lista.error) ? (
         <ProvaDeSegundoFator
-          motivo="Para ver as comunidades da plataforma"
+          motivo={t('Para ver as comunidades da plataforma')}
           aoConfirmar={() => void lista.refetch()}
         />
       ) : lista.isPending ? (
-        <Esqueleto rotulo="Carregando as comunidades">
+        <Esqueleto rotulo={t('Carregando as comunidades')}>
           <CartaoDeEsqueleto />
           <CartaoDeEsqueleto />
         </Esqueleto>
       ) : lista.error && comunidades.length === 0 ? (
         <ErroDaTela
           erro={lista.error}
-          titulo="As comunidades não abriram"
+          titulo={t('As comunidades não abriram')}
           aoTentarDeNovo={() => void lista.refetch()}
         />
       ) : comunidades.length === 0 ? (
         <Vazio filtro={filtro} buscando={termo.length > 0} aoLimpar={() => setBusca('')} />
       ) : (
-        <Secao titulo="Comunidades">
+        <Secao titulo={t('Comunidades')}>
           <CartaoDeVidro lista>
-            <Lista>{comunidades.map(linhaDaComunidade)}</Lista>
+            <Lista>{comunidades.map((c) => linhaDaComunidade(c, t, idioma))}</Lista>
           </CartaoDeVidro>
           {lista.isFetchNextPageError ? (
-            <AvisoDeFalha erro={lista.error} titulo="As próximas não carregaram" />
+            <AvisoDeFalha erro={lista.error} titulo={t('As próximas não carregaram')} />
           ) : null}
           {lista.hasNextPage ? (
             <View style={{ marginTop: ESPACO.e12 }}>
               <Botao
-                titulo="Mostrar mais"
+                titulo={t('Mostrar mais')}
                 variante="secundario"
                 larguraTotal
                 carregando={lista.isFetchingNextPage}
@@ -155,23 +150,23 @@ export function TelaPlataforma() {
       )}
 
       {/* ADR 0011: a situação da assinatura de cada igreja (painel interno, sem valores). */}
-      <Secao titulo={TITULO_DO_PAINEL_DE_ASSINATURAS}>
+      <Secao titulo={t(TITULO_DO_PAINEL_DE_ASSINATURAS)}>
         <CartaoDeVidro lista>
           <LinhaDeLista
             icone="documento"
-            titulo={ENTRADA_DO_PAINEL_DE_ASSINATURAS}
-            descricao="Situação, isenção, piloto, plano e ciclo de cada igreja"
+            titulo={t(ENTRADA_DO_PAINEL_DE_ASSINATURAS)}
+            descricao={t('Situação, isenção, piloto, plano e ciclo de cada igreja')}
             aoPressionar={() => router.push(ROTA_DO_PAINEL_DE_ASSINATURAS)}
           />
         </CartaoDeVidro>
       </Secao>
 
-      <Secao titulo="Propriedade">
+      <Secao titulo={t('Propriedade')}>
         <CartaoDeVidro lista>
           <LinhaDeLista
             icone="chave"
-            titulo="Transferir a propriedade"
-            descricao="Passar o papel de Criador para outra conta, com espera de 72 horas"
+            titulo={t('Transferir a propriedade')}
+            descricao={t('Passar o papel de Criador para outra conta, com espera de 72 horas')}
             aoPressionar={() => router.push('/plataforma/transferencia')}
           />
         </CartaoDeVidro>
@@ -189,12 +184,13 @@ function Vazio({
   buscando: boolean
   aoLimpar: () => void
 }) {
+  const { t } = useIdioma()
   if (buscando) {
     return (
       <VazioComSol
-        titulo="Nenhuma comunidade com esse nome"
-        descricao="Confira a grafia ou busque pela cidade."
-        acao={{ titulo: 'Limpar a busca', variante: 'secundario', aoPressionar: aoLimpar }}
+        titulo={t('Nenhuma comunidade com esse nome')}
+        descricao={t('Confira a grafia ou busque pela cidade.')}
+        acao={{ titulo: t('Limpar a busca'), variante: 'secundario', aoPressionar: aoLimpar }}
       />
     )
   }
@@ -202,10 +198,10 @@ function Vazio({
     return (
       <VazioComSol
         pose="pleno"
-        titulo="Nenhuma comunidade esperando verificação"
-        descricao="Quando alguém criar uma comunidade, ela aparece aqui até você verificar."
+        titulo={t('Nenhuma comunidade esperando verificação')}
+        descricao={t('Quando alguém criar uma comunidade, ela aparece aqui até você verificar.')}
         acao={{
-          titulo: 'Criar comunidade',
+          titulo: t('Criar comunidade'),
           variante: 'secundario',
           aoPressionar: () => router.push('/plataforma/nova'),
         }}
@@ -215,10 +211,12 @@ function Vazio({
   return (
     <VazioComSol
       titulo={
-        filtro === 'verificada' ? 'Nenhuma comunidade verificada' : 'Nenhuma comunidade ainda'
+        filtro === 'verificada' ? t('Nenhuma comunidade verificada') : t('Nenhuma comunidade ainda')
       }
-      descricao="Crie uma comunidade e entre como administrador, ou mande o convite para quem vai cuidar dela."
-      acao={{ titulo: 'Criar comunidade', aoPressionar: () => router.push('/plataforma/nova') }}
+      descricao={t(
+        'Crie uma comunidade e entre como administrador, ou mande o convite para quem vai cuidar dela.',
+      )}
+      acao={{ titulo: t('Criar comunidade'), aoPressionar: () => router.push('/plataforma/nova') }}
     />
   )
 }
@@ -227,22 +225,36 @@ function Vazio({
  * Comunidade: avatar na cor dela, nome, "cidade · pessoas · criada em" e
  * quem criou; à direita, os chips (Verificada, denúncias, situação).
  */
-function linhaDaComunidade(c: ComunidadeNaPlataforma) {
-  const estado = NOME_CURTO_DO_ESTADO_DA_COMUNIDADE[c.estado]
+function linhaDaComunidade(c: ComunidadeNaPlataforma, t: Traduzir, idioma: Idioma) {
+  const estado = t(NOME_CURTO_DO_ESTADO_DA_COMUNIDADE[c.estado])
   const ativa = c.estado === 'ativa'
   const verificada = c.verificacao === 'verificada'
   const abertas = c.denunciasAbertas ?? 0
+  const denuncias = t('{{n}} denúncia', { n: abertas, plural: '{{n}} denúncias' })
   const primeira = [
     c.cidade,
-    pessoas(c.membrosAtivos),
-    c.criadoEm ? `criada em ${formatarData(c.criadoEm)}` : null,
+    t('{{n}} pessoa', { n: c.membrosAtivos, plural: '{{n}} pessoas' }),
+    c.criadoEm ? t('criada em {{data}}', { data: formatarData(c.criadoEm, idioma) }) : null,
   ]
     .filter(Boolean)
     .join(' · ')
   const quem = c.criador
-    ? `Por ${c.criador.nome}${c.criador.email ? ` (${c.criador.email})` : ''}`
+    ? c.criador.email
+      ? t('Por {{nome}} ({{email}})', { nome: c.criador.nome, email: c.criador.email })
+      : t('Por {{nome}}', { nome: c.criador.nome })
     : null
   const descricao = quem ? `${primeira}\n${quem}` : primeira
+  const falado = [
+    `${c.nome}. ${descricao.replace('\n', '. ')}.`,
+    verificada ? t('Verificada.') : c.verificacao === 'nova' ? t('Nova.') : null,
+    abertas
+      ? t('{{n}} denúncia aberta.', { n: abertas, plural: '{{n}} denúncias abertas.' })
+      : null,
+    ativa ? null : `${estado}.`,
+    t('Abrir'),
+  ]
+    .filter(Boolean)
+    .join(' ')
   return (
     <LinhaDeLista
       key={c.id}
@@ -252,14 +264,14 @@ function linhaDaComunidade(c: ComunidadeNaPlataforma) {
       linhasDaDescricao={3}
       extra={
         <View style={{ alignItems: 'flex-end', gap: ESPACO.e4 }}>
-          {verificada ? <Chip texto="Verificada" tom="sucesso" icone="confirmado" /> : null}
-          {c.verificacao === 'nova' ? <Chip texto="Nova" tom="neutro" /> : null}
-          {abertas > 0 ? <Chip texto={denuncias(abertas)} tom="alerta" icone="denuncia" /> : null}
-          {c.adminsAtivos === 0 ? <Chip texto="Sem admin" tom="alerta" /> : null}
+          {verificada ? <Chip texto={t('Verificada')} tom="sucesso" icone="confirmado" /> : null}
+          {c.verificacao === 'nova' ? <Chip texto={t('Nova')} tom="neutro" /> : null}
+          {abertas > 0 ? <Chip texto={denuncias} tom="alerta" icone="denuncia" /> : null}
+          {c.adminsAtivos === 0 ? <Chip texto={t('Sem admin')} tom="alerta" /> : null}
           {ativa ? null : <Chip texto={estado} tom={CHIP_DO_ESTADO_DA_COMUNIDADE[c.estado].tom} />}
         </View>
       }
-      rotuloAcessivel={`${c.nome}. ${descricao.replace('\n', '. ')}.${verificada ? ' Verificada.' : c.verificacao === 'nova' ? ' Nova.' : ''}${abertas ? ` ${denuncias(abertas)} abertas.` : ''}${ativa ? '' : ` ${estado}.`} Abrir`}
+      rotuloAcessivel={falado}
       aoPressionar={() =>
         router.push({ pathname: '/plataforma/[comunidadeId]', params: { comunidadeId: c.id } })
       }

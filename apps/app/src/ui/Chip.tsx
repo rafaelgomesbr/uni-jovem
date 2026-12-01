@@ -12,6 +12,8 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated'
 
+import { paraTraduzir, traduzirAgora, useIdioma, type Traduzir } from '@/i18n'
+
 import { usePreferenciasDeAcessibilidade } from './acessibilidade'
 import { Icone, type NomeDoIcone } from './Icone'
 import { PontoAoVivo } from './PontoAoVivo'
@@ -43,12 +45,12 @@ interface DefinicaoDaSituacao {
 
 /** A tabela das situações: a única fonte do tom, da palavra e do ícone de cada uma. */
 export const SITUACOES_DO_CHIP: Readonly<Record<SituacaoDoChip, DefinicaoDaSituacao>> = {
-  aceitou: { tom: 'sucesso', texto: 'Confirmado', icone: 'check' },
-  aguardando: { tom: 'alerta', texto: 'Aguardando', icone: 'relogio' },
-  naoPode: { tom: 'erro', texto: 'Não pode', icone: 'fechar' },
-  aoVivo: { tom: 'quente', texto: 'Ao vivo', ponto: true },
-  novo: { tom: 'info', texto: 'Novo' },
-  rascunho: { tom: 'neutro', texto: 'Rascunho' },
+  aceitou: { tom: 'sucesso', texto: paraTraduzir('Confirmado'), icone: 'check' },
+  aguardando: { tom: 'alerta', texto: paraTraduzir('Aguardando'), icone: 'relogio' },
+  naoPode: { tom: 'erro', texto: paraTraduzir('Não pode'), icone: 'fechar' },
+  aoVivo: { tom: 'quente', texto: paraTraduzir('Ao vivo'), ponto: true },
+  novo: { tom: 'info', texto: paraTraduzir('Novo') },
+  rascunho: { tom: 'neutro', texto: paraTraduzir('Rascunho') },
 }
 
 /**
@@ -56,11 +58,11 @@ export const SITUACOES_DO_CHIP: Readonly<Record<SituacaoDoChip, DefinicaoDaSitua
  * toca: o rótulo próprio esconde os filhos, e sem isto "Aguardando", "Arquivado" ou "3 a enviar"
  * só existiriam para quem enxerga). Devolve `null` se `no` não for um `Chip`.
  */
-export function palavraDoChip(no: ReactNode): string | null {
+export function palavraDoChip(no: ReactNode, t: Traduzir = traduzirAgora): string | null {
   if (!isValidElement(no) || no.type !== Chip) return null
   const { texto, situacao } = no.props as { texto?: unknown; situacao?: SituacaoDoChip }
   if (typeof texto === 'string' && texto) return texto
-  return situacao ? SITUACOES_DO_CHIP[situacao].texto : null
+  return situacao ? t(SITUACOES_DO_CHIP[situacao].texto) : null
 }
 
 const TONS: Readonly<
@@ -98,8 +100,9 @@ export interface PropsDoChip {
  * filtro). Dentro do cartão translúcido, o fundo é composto sobre o opaco.
  */
 export function Chip({ texto, tom, situacao, icone, ponto, aparecer }: PropsDoChip) {
+  const { t } = useIdioma()
   const base = situacao ? SITUACOES_DO_CHIP[situacao] : null
-  const palavra = texto ?? base?.texto ?? ''
+  const palavra = texto ?? (base ? t(base.texto) : '')
   const corpo = (
     <CorpoDoChip
       texto={palavra}

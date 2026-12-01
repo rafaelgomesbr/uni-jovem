@@ -4,8 +4,10 @@
  * máquina de estados da API (`aplicarComando` de `@uj/dominio`), então a
  * tela nunca oferece um comando que o servidor recusaria por regra.
  */
-import { aplicarComando, type ComandoAoVivo, type SituacaoAoVivo } from '@uj/dominio'
+import { aplicarComando, type ComandoAoVivo, type Idioma, type SituacaoAoVivo } from '@uj/dominio'
 
+import { idiomaAtivo } from '@/i18n/idiomaAtivo'
+import { paraTraduzir, traduzirPara } from '@/i18n/traduzir'
 import type { EtapaAoVivo, RetratoAoVivo } from '@/servicos/contratoDosEventos'
 
 export interface TempoDaEtapa {
@@ -75,7 +77,7 @@ export function calcularTempo(r: RetratoAoVivo, agoraMs: number): TempoDaEtapa {
 }
 
 /** "45 min", "1 h 20 min", "2 dias" (acima de um dia, só os dias: o detalhe não ajuda). */
-export function duracaoLegivel(min: number): string {
+export function duracaoLegivel(min: number, idioma: Idioma = idiomaAtivo()): string {
   const m = Math.abs(Math.round(min))
   if (m < 60) return `${m} min`
   if (m < 24 * 60) {
@@ -84,22 +86,37 @@ export function duracaoLegivel(min: number): string {
     return resto ? `${h} h ${resto} min` : `${h} h`
   }
   const dias = Math.round(m / (24 * 60))
-  return dias === 1 ? '1 dia' : `${dias} dias`
+  return traduzirPara(idioma, '{{n}} dia', { n: dias, plural: '{{n}} dias' })
 }
 
-export function descreverAtraso(min: number | null): string {
-  if (min === null) return 'Sem andamento ainda'
-  if (min === 0) return 'No horário'
-  if (min > 0) return `${duracaoLegivel(min)} de atraso`
-  return `${duracaoLegivel(min)} adiantado`
+export function descreverAtraso(min: number | null, idioma: Idioma = idiomaAtivo()): string {
+  if (min === null) return traduzirPara(idioma, 'Sem andamento ainda')
+  if (min === 0) return traduzirPara(idioma, 'No horário')
+  const tempo = duracaoLegivel(min, idioma)
+  if (min > 0) return traduzirPara(idioma, '{{tempo}} de atraso', { tempo })
+  return traduzirPara(idioma, '{{tempo}} adiantado', { tempo })
 }
 
 export const NOME_DA_SITUACAO: Readonly<Record<SituacaoAoVivo, string>> = {
-  nao_iniciado: 'Não iniciado',
-  em_andamento: 'Em andamento',
-  pausado: 'Pausado',
-  encerrado: 'Encerrado',
+  nao_iniciado: paraTraduzir('Não iniciado'),
+  em_andamento: paraTraduzir('Em andamento'),
+  pausado: paraTraduzir('Pausado'),
+  encerrado: paraTraduzir('Encerrado'),
 }
+
+/**
+ * Os motivos de recusa de `aplicarComando` (`@uj/dominio`, sem tradução lá): marcados aqui para o
+ * extrator, e traduzidos em `motivoDaRecusa`.
+ */
+export const MOTIVOS_DE_RECUSA = [
+  paraTraduzir('O evento já foi iniciado.'),
+  paraTraduzir('Cadastre ao menos uma etapa antes de iniciar.'),
+  paraTraduzir('O evento não está em andamento.'),
+  paraTraduzir('Já está na primeira etapa.'),
+  paraTraduzir('Etapa não encontrada neste evento.'),
+  paraTraduzir('Só dá para pausar um evento em andamento.'),
+  paraTraduzir('O evento não está pausado.'),
+] as const
 
 export type ControleDoAoVivo = 'iniciar' | 'voltar' | 'avancar' | 'pausar' | 'retomar' | 'encerrar'
 
@@ -116,12 +133,16 @@ export const CONTROLES_POR_SITUACAO: Readonly<Record<SituacaoAoVivo, readonly Co
  * Pode executar o comando agora? Devolve o motivo da recusa (o mesmo texto
  * da API) para mostrar junto do botão desabilitado.
  */
-export function motivoDaRecusa(r: RetratoAoVivo, controle: ControleDoAoVivo): string | null {
+export function motivoDaRecusa(
+  r: RetratoAoVivo,
+  controle: ControleDoAoVivo,
+  idioma: Idioma = idiomaAtivo(),
+): string | null {
   const resultado = aplicarComando(
     r,
     { tipo: controle } as ComandoAoVivo,
     r.etapas.map((e) => e.id),
     new Date(),
   )
-  return resultado.ok ? null : resultado.motivo
+  return resultado.ok ? null : traduzirPara(idioma, resultado.motivo)
 }

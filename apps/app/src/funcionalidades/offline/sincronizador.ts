@@ -1,5 +1,6 @@
 import type { ClienteDaApi } from '@/servicos/api'
 import type { DetalheDaComunidade } from '@/servicos/contrato'
+import { traduzirAgora } from '@/i18n'
 import { ErroDaApi } from '@/servicos/erros'
 
 import { enviarFila, type ResumoDoEnvio } from './fila'
@@ -20,7 +21,7 @@ const GUARDAR_APOS_O_FIM_MS = DIA_MS
 /** A conta perdeu o acesso à comunidade (404 do servidor): a partição precisa sumir. */
 export class AcessoRevogado extends Error {
   constructor() {
-    super('O acesso a esta comunidade terminou.')
+    super(traduzirAgora('O acesso a esta comunidade terminou.'))
     this.name = 'AcessoRevogado'
   }
 }

@@ -2,6 +2,7 @@ import { router } from 'expo-router'
 import { useState } from 'react'
 
 import { useSessao } from '@/estado/sessao'
+import { useIdioma } from '@/i18n'
 import type { FiltroDeOracao, FiltroDeRespondidos } from '@/servicos/contratoDosModulos'
 import { Botao } from '@/ui/Botao'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
@@ -25,16 +26,17 @@ function novoPedido() {
  */
 export function TelaOracao() {
   const { comunidadeAtiva } = useSessao()
+  const { t } = useIdioma()
   return (
     <Tela
       pilha
-      titulo="Pedidos de oração"
-      descricao="Cada pedido mostra quem vê."
+      titulo={t('Pedidos de oração')}
+      descricao={t('Cada pedido mostra quem vê.')}
       {...(comunidadeAtiva
         ? {
             acoes: (
               <Botao
-                titulo="Pedir oração"
+                titulo={t('Pedir oração')}
                 icone="oracao"
                 variante="secundario"
                 aoPressionar={novoPedido}
@@ -46,7 +48,7 @@ export function TelaOracao() {
       {comunidadeAtiva ? (
         <ListaDeOracao comunidadeId={comunidadeAtiva.id} />
       ) : (
-        <SemComunidade oQue="os pedidos de oração" />
+        <SemComunidade oQue={t('os pedidos de oração')} />
       )}
     </Tela>
   )
@@ -68,30 +70,31 @@ function Filtros({
   respondidos: FiltroDeRespondidos
   aoMudarRespondidos: (r: FiltroDeRespondidos) => void
 }) {
+  const { t } = useIdioma()
   const situacao = respondidos === 'incluir' ? [] : [respondidos]
   return (
     <LinhaDePilulas>
       <PilulasDeFiltro
-        rotulo="De quem"
+        rotulo={t('De quem')}
         selecionadas={[filtro]}
         aoMudar={(v) => {
           if (v[0]) aoMudarFiltro(v[0])
         }}
         pilulas={[
-          { valor: 'todos', rotulo: 'Todos' },
-          { valor: 'meus', rotulo: 'Meus' },
-          { valor: 'outros', rotulo: 'De outras pessoas' },
+          { valor: 'todos', rotulo: t('Todos') },
+          { valor: 'meus', rotulo: t('Meus') },
+          { valor: 'outros', rotulo: t('De outras pessoas') },
         ]}
       />
       <PilulasDeFiltro
-        rotulo="Situação"
+        rotulo={t('Situação')}
         opcional
         selecionadas={situacao}
         // Desmarcar a ativa volta para todos.
         aoMudar={(v) => aoMudarRespondidos(v[0] ?? 'incluir')}
         pilulas={[
-          { valor: 'ocultar' as const, rotulo: 'Em oração' },
-          { valor: 'somente' as const, rotulo: 'Respondidos' },
+          { valor: 'ocultar' as const, rotulo: t('Em oração') },
+          { valor: 'somente' as const, rotulo: t('Respondidos') },
         ]}
       />
     </LinhaDePilulas>
@@ -99,6 +102,7 @@ function Filtros({
 }
 
 function ListaDeOracao({ comunidadeId }: { comunidadeId: string }) {
+  const { t } = useIdioma()
   const [filtro, setFiltro] = useState<FiltroDeOracao>('todos')
   const [respondidos, setRespondidos] = useState<FiltroDeRespondidos>('incluir')
   const pedidos = usePedidosDeOracao(comunidadeId, filtro, respondidos)
@@ -112,25 +116,29 @@ function ListaDeOracao({ comunidadeId }: { comunidadeId: string }) {
         aoMudarRespondidos={setRespondidos}
       />
       {pedidos.isPending ? (
-        <Esqueleto rotulo="Carregando os pedidos">
+        <Esqueleto rotulo={t('Carregando os pedidos')}>
           <CartaoDeEsqueleto />
           <CartaoDeEsqueleto />
         </Esqueleto>
       ) : pedidos.error ? (
         <ErroDaTela
           erro={pedidos.error}
-          oQue="os pedidos"
+          oQue={t('os pedidos')}
           aoTentarDeNovo={() => void pedidos.refetch()}
         />
       ) : pedidos.data.length === 0 ? (
         <VazioComSol
-          titulo={respondidos === 'somente' ? 'Nenhum pedido respondido.' : 'Nenhum pedido ainda.'}
+          titulo={
+            respondidos === 'somente' ? t('Nenhum pedido respondido.') : t('Nenhum pedido ainda.')
+          }
           descricao={
             respondidos === 'somente'
-              ? 'Quando um pedido for marcado como respondido, ele aparece aqui.'
-              : 'Quem pedir oração aparece aqui. Você pode ser o primeiro: o pedido começa visível só para você.'
+              ? t('Quando um pedido for marcado como respondido, ele aparece aqui.')
+              : t(
+                  'Quem pedir oração aparece aqui. Você pode ser o primeiro: o pedido começa visível só para você.',
+                )
           }
-          acao={{ titulo: 'Pedir oração', icone: 'oracao', aoPressionar: novoPedido }}
+          acao={{ titulo: t('Pedir oração'), icone: 'oracao', aoPressionar: novoPedido }}
           pose="escondido"
         />
       ) : (

@@ -1,5 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 
+import { useIdioma } from '@/i18n'
 import { mensagemDoErro } from '@/servicos/erros'
 import { confirmar } from '@/utilidades/confirmar'
 import { Aviso } from '@/ui/Aviso'
@@ -17,6 +18,7 @@ import { useOffline, usePacoteDoEvento } from './ProvedorOffline'
  * telefone mascarado) para o banco cifrado deste aparelho.
  */
 export function CartaoOfflineDoEvento({ eventoId, titulo }: { eventoId: string; titulo: string }) {
+  const { t } = useIdioma()
   const offline = useOffline()
   const pacote = usePacoteDoEvento(eventoId)
   const preparar = useMutation({
@@ -31,9 +33,9 @@ export function CartaoOfflineDoEvento({ eventoId, titulo }: { eventoId: string; 
 
   if (!offline.disponivel) {
     return (
-      <CartaoDeVidro sobrancelha="Usar sem internet">
+      <CartaoDeVidro sobrancelha={t('Usar sem internet')}>
         <Texto variante="corpo" cor="textoSuave">
-          {offline.motivoIndisponivel ?? MENSAGEM_DA_WEB}
+          {t(offline.motivoIndisponivel ?? MENSAGEM_DA_WEB)}
         </Texto>
       </CartaoDeVidro>
     )
@@ -44,9 +46,11 @@ export function CartaoOfflineDoEvento({ eventoId, titulo }: { eventoId: string; 
 
   async function pedirRemocao() {
     const ok = await confirmar({
-      titulo: 'Remover do aparelho?',
-      mensagem: `A cópia de "${titulo}" sai do aparelho. Sem internet, ela deixa de abrir.`,
-      confirmar: 'Remover',
+      titulo: t('Remover do aparelho?'),
+      mensagem: t('A cópia de "{{encontro}}" sai do aparelho. Sem internet, ela deixa de abrir.', {
+        encontro: titulo,
+      }),
+      confirmar: t('Remover'),
       destrutivo: true,
     })
     if (ok) remover.mutate()
@@ -55,21 +59,21 @@ export function CartaoOfflineDoEvento({ eventoId, titulo }: { eventoId: string; 
   const erro = preparar.error ?? remover.error
   return (
     <CartaoDeVidro
-      sobrancelha="Usar sem internet"
+      sobrancelha={t('Usar sem internet')}
       acoes={
         <ParDeBotoes>
           <Botao
-            titulo={guardado ? 'Atualizar agora' : 'Baixar para usar sem internet'}
+            titulo={guardado ? t('Atualizar agora') : t('Baixar para usar sem internet')}
             icone={guardado ? 'sincronizar' : 'baixar'}
             variante="secundario"
             carregando={preparar.isPending}
             desabilitado={!offline.online}
-            motivo="Baixar exige conexão com a internet."
+            motivo={t('Baixar exige conexão com a internet.')}
             aoPressionar={() => preparar.mutate()}
           />
           {guardado ? (
             <Botao
-              titulo="Remover do aparelho"
+              titulo={t('Remover do aparelho')}
               icone="excluir"
               variante="destrutivo"
               carregando={remover.isPending}
@@ -81,19 +85,20 @@ export function CartaoOfflineDoEvento({ eventoId, titulo }: { eventoId: string; 
     >
       {guardado && validoAte ? (
         <>
-          <Texto variante="tituloItem">{textoDoPreparo(guardado.baixadoEm, validoAte)}</Texto>
+          <Texto variante="tituloItem">{textoDoPreparo(guardado.baixadoEm, validoAte, t)}</Texto>
           <Texto variante="legenda" cor="textoSuave">
-            Guardado cifrado neste aparelho. Pedidos de oração nunca ficam guardados.
+            {t('Guardado cifrado neste aparelho. Pedidos de oração nunca ficam guardados.')}
           </Texto>
         </>
       ) : (
         <Texto variante="corpo" cor="textoSuave">
-          Baixe o roteiro, quem serve, as tarefas e os checklists para consultar e marcar o que foi
-          feito mesmo sem conexão. Fica cifrado neste aparelho.
+          {t(
+            'Baixe o roteiro, quem serve, as tarefas e os checklists para consultar e marcar o que foi feito mesmo sem conexão. Fica cifrado neste aparelho.',
+          )}
         </Texto>
       )}
       {erro ? (
-        <Aviso tipo="erro" titulo="Não deu certo" anunciar>
+        <Aviso tipo="erro" titulo={t('Não deu certo')} anunciar>
           {mensagemDoErro(erro)}
         </Aviso>
       ) : null}

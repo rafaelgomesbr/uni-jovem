@@ -1,6 +1,7 @@
 import { router } from 'expo-router'
 import { useState } from 'react'
 
+import { useIdioma } from '@/i18n'
 import { Botao } from '@/ui/Botao'
 import { Campo } from '@/ui/Campo'
 import { Folha } from '@/ui/Folha'
@@ -15,13 +16,14 @@ import { guardarConviteEmEspera } from './conviteEmEspera'
  * convite o usar.
  */
 export function TelaColarConvite() {
+  const { t } = useIdioma()
   const [texto, setTexto] = useState('')
   const [erro, setErro] = useState<string | null>(null)
 
   function abrir() {
     const token = lerTokenDoConvite(texto)
     if (!token) {
-      setErro('Cole o link inteiro que você recebeu, do começo ao fim.')
+      setErro(t('Cole o link inteiro que você recebeu, do começo ao fim.'))
       return
     }
     setErro(null)
@@ -30,12 +32,12 @@ export function TelaColarConvite() {
   }
 
   return (
-    <Folha titulo="Abrir um convite">
+    <Folha titulo={t('Abrir um convite')}>
       <Texto variante="corpo" cor="textoSuave">
-        A conta é criada pelo convite que a liderança da sua comunidade manda.
+        {t('A conta é criada pelo convite que a liderança da sua comunidade manda.')}
       </Texto>
       <Campo
-        rotulo="Cole o link"
+        rotulo={t('Cole o link')}
         value={texto}
         onChangeText={setTexto}
         erro={erro}
@@ -46,7 +48,7 @@ export function TelaColarConvite() {
         returnKeyType="go"
         onSubmitEditing={abrir}
       />
-      <Botao titulo="Abrir convite" tamanho="grande" larguraTotal aoPressionar={abrir} />
+      <Botao titulo={t('Abrir convite')} tamanho="grande" larguraTotal aoPressionar={abrir} />
     </Folha>
   )
 }

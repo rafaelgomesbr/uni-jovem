@@ -1,9 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { NOME_DO_PAPEL } from '@uj/dominio'
+import { NOME_DO_PAPEL, type Idioma } from '@uj/dominio'
 import { router } from 'expo-router'
 import { useState } from 'react'
 
 import { CHAVES } from '@/estado/clienteDeConsulta'
+import { traduzirAgora, useIdioma, type Traduzir } from '@/i18n'
 import { api } from '@/servicos/api'
 import type { ComunidadeDoVinculo, ConviteDaComunidade } from '@/servicos/contrato'
 import { Botao } from '@/ui/Botao'
@@ -38,22 +39,27 @@ function convidarDeNovo(convite: ConviteDaComunidade) {
 }
 
 /** "vence amanhã", "vence em 3 dias" (quadro 08b). */
-function quandoVence(expiraEm: string, agora = Date.now()): string {
+function quandoVence(expiraEm: string, agora: number, t: Traduzir): string {
   const dias = Math.ceil((Date.parse(expiraEm) - agora) / DIA_MS)
-  if (dias <= 0) return 'vence hoje'
-  if (dias === 1) return 'vence amanhã'
-  return `vence em ${dias} dias`
+  if (dias <= 0) return t('vence hoje')
+  if (dias === 1) return t('vence amanhã')
+  return t('vence em {{n}} dias', { n: dias })
 }
 
 /** "Para gabi@email.com · vence em 3 dias", "Link aberto · venceu em 12/11/2026". */
-export function descreverConvite(c: ConviteDaComunidade, agora = Date.now()): string {
-  const para = c.emailDestino ? `Para ${c.emailDestino}` : 'Link aberto'
+export function descreverConvite(
+  c: ConviteDaComunidade,
+  agora = Date.now(),
+  t: Traduzir = traduzirAgora,
+  idioma?: Idioma,
+): string {
+  const para = c.emailDestino ? t('Para {{email}}', { email: c.emailDestino }) : t('Link aberto')
   const quando =
     c.situacao === 'valido'
-      ? quandoVence(c.expiraEm, agora)
+      ? quandoVence(c.expiraEm, agora, t)
       : c.situacao === 'expirado'
-        ? `venceu em ${formatarData(c.expiraEm)}`
-        : `criado em ${formatarData(c.criadoEm)}`
+        ? t('venceu em {{data}}', { data: formatarData(c.expiraEm, idioma) })
+        : t('criado em {{data}}', { data: formatarData(c.criadoEm, idioma) })
   return `${para} · ${quando}`
 }
 
@@ -71,6 +77,7 @@ export function SecaoConvites({
   /** Comunidade suspensa: só consulta. */
   podeAlterar: boolean
 }) {
+  const { t, idioma } = useIdioma()
   const convites = useConvites(comunidade.id, true)
   const consultas = useQueryClient()
   const [verTodos, setVerTodos] = useState(false)
@@ -81,16 +88,19 @@ export function SecaoConvites({
     mutationFn: (convite: ConviteDaComunidade) =>
       api.post(`/api/v1/c/${comunidade.id}/convites/${convite.id}/revogar`),
     onSuccess: async () => {
-      mostrarToast({ texto: 'Convite cancelado. O link deixou de funcionar.' })
+      mostrarToast({ texto: t('Convite cancelado. O link deixou de funcionar.') })
       await consultas.invalidateQueries({ queryKey: CHAVES.convites(comunidade.id) })
     },
   })
 
   async function pedirCancelamento(convite: ConviteDaComunidade) {
     const ok = await confirmar({
-      titulo: 'Cancelar este convite?',
-      mensagem: `O link deixa de funcionar e ninguém mais entra em ${comunidade.nome} por ele. Dá para criar outro depois.`,
-      confirmar: 'Cancelar convite',
+      titulo: t('Cancelar este convite?'),
+      mensagem: t(
+        'O link deixa de funcionar e ninguém mais entra em {{nome}} por ele. Dá para criar outro depois.',
+        { nome: comunidade.nome },
+      ),
+      confirmar: t('Cancelar convite'),
       destrutivo: true,
     })
     if (ok) revogar.mutate(convite)
@@ -98,7 +108,7 @@ export function SecaoConvites({
 
   if (convites.isPending) {
     return (
-      <Esqueleto rotulo="Carregando os convites">
+      <Esqueleto rotulo={t('Carregando os convites')}>
         <CartaoDeEsqueleto />
       </Esqueleto>
     )
@@ -107,7 +117,7 @@ export function SecaoConvites({
     return (
       <ErroDaTela
         erro={convites.error}
-        titulo="Os convites não carregaram"
+        titulo={t('Os convites não carregaram')}
         aoTentarDeNovo={() => void convites.refetch()}
       />
     )
@@ -116,16 +126,16 @@ export function SecaoConvites({
     return (
       <EstadoVazio
         icone="convidar"
-        titulo="Ainda não há convites"
+        titulo={t('Ainda não há convites')}
         descricao={
           podeAlterar
-            ? 'Convide a primeira pessoa. Cada convite gera um link que vale para uma pessoa.'
-            : 'Com a comunidade sem alterações, não dá para convidar agora.'
+            ? t('Convide a primeira pessoa. Cada convite gera um link que vale para uma pessoa.')
+            : t('Com a comunidade sem alterações, não dá para convidar agora.')
         }
         {...(podeAlterar
           ? {
               acao: {
-                titulo: 'Convidar a primeira pessoa',
+                titulo: t('Convidar a primeira pessoa'),
                 icone: 'link' as const,
                 variante: 'secundario' as const,
                 aoPressionar: () => router.push('/convidar'),
@@ -143,7 +153,7 @@ export function SecaoConvites({
   return (
     <>
       {revogar.error ? (
-        <AvisoDeFalha erro={revogar.error} titulo="O convite não foi cancelado" />
+        <AvisoDeFalha erro={revogar.error} titulo={t('O convite não foi cancelado')} />
       ) : null}
       <CartaoDeVidro
         lista
@@ -151,7 +161,9 @@ export function SecaoConvites({
           ? {
               acoes: (
                 <Botao
-                  titulo={`Ver os ${encerrados.length - ENCERRADOS_VISIVEIS} mais antigos`}
+                  titulo={t('Ver os {{n}} mais antigos', {
+                    n: encerrados.length - ENCERRADOS_VISIVEIS,
+                  })}
                   variante="secundario"
                   aoPressionar={() => setVerTodos(true)}
                 />
@@ -161,9 +173,9 @@ export function SecaoConvites({
       >
         <Lista>
           {[...validos, ...encerradosVisiveis].map((c) => {
-            const papel = NOME_DO_PAPEL[c.papel]
-            const situacao = NOME_DA_SITUACAO_DO_CONVITE[c.situacao]
-            const descricao = descreverConvite(c, agora)
+            const papel = t(NOME_DO_PAPEL[c.papel])
+            const situacao = t(NOME_DA_SITUACAO_DO_CONVITE[c.situacao])
+            const descricao = descreverConvite(c, agora, t, idioma)
             const temAcoes = podeAlterar && c.situacao !== 'usado'
             return (
               <LinhaDeLista
@@ -172,7 +184,19 @@ export function SecaoConvites({
                 titulo={papel}
                 descricao={descricao}
                 extra={<Chip texto={situacao} tom={CHIP_DA_SITUACAO_DO_CONVITE[c.situacao].tom} />}
-                rotuloAcessivel={`Convite de ${papel}. ${situacao}. ${descricao}${temAcoes ? '. Abrir opções' : ''}`}
+                rotuloAcessivel={
+                  temAcoes
+                    ? t('Convite de {{papel}}. {{situacao}}. {{descricao}}. Abrir opções', {
+                        papel,
+                        situacao,
+                        descricao,
+                      })
+                    : t('Convite de {{papel}}. {{situacao}}. {{descricao}}', {
+                        papel,
+                        situacao,
+                        descricao,
+                      })
+                }
                 {...(temAcoes ? { semSeta: true, aoPressionar: () => setEscolhido(c) } : {})}
               />
             )
@@ -180,27 +204,32 @@ export function SecaoConvites({
         </Lista>
       </CartaoDeVidro>
       <Texto variante="legenda" cor="textoSuave">
-        Por segurança, o link só aparece quando o convite é criado. Perdeu o link? Cancele e convide
-        de novo.
+        {t(
+          'Por segurança, o link só aparece quando o convite é criado. Perdeu o link? Cancele e convide de novo.',
+        )}
       </Texto>
       <MenuDeAcoes
         aberto={escolhido !== null}
-        titulo={escolhido ? `Convite de ${NOME_DO_PAPEL[escolhido.papel]}` : 'Convite'}
+        titulo={
+          escolhido
+            ? t('Convite de {{papel}}', { papel: t(NOME_DO_PAPEL[escolhido.papel]) })
+            : t('Convite')
+        }
         aoFechar={() => setEscolhido(null)}
         acoes={
           escolhido
             ? [
                 {
-                  titulo: 'Convidar de novo',
+                  titulo: t('Convidar de novo'),
                   icone: 'repetir',
-                  descricao: 'Um link novo, com o mesmo papel e e-mail',
+                  descricao: t('Um link novo, com o mesmo papel e e-mail'),
                   navega: true,
                   aoPressionar: () => convidarDeNovo(escolhido),
                 },
                 escolhido.situacao === 'valido' && {
-                  titulo: 'Cancelar convite',
+                  titulo: t('Cancelar convite'),
                   icone: 'cancelar',
-                  descricao: 'O link deixa de funcionar',
+                  descricao: t('O link deixa de funcionar'),
                   destrutiva: true,
                   aoPressionar: () => void pedirCancelamento(escolhido),
                 },

@@ -1,7 +1,9 @@
+import type { Idioma } from '@uj/dominio'
 import { ESPACO, RAIO } from '@uj/tokens'
 import { useState } from 'react'
 import { Pressable, useWindowDimensions, View } from 'react-native'
 
+import { useIdioma } from '@/i18n'
 import { BotaoIcone } from '@/ui/Botao'
 import { Esqueleto, BlocoDeEsqueleto } from '@/ui/Esqueleto'
 import { AvisoDeFalha } from '@/ui/Falha'
@@ -29,7 +31,11 @@ import { useInformarDisponibilidade } from './consultas'
 import { CALENDARIO } from './medidas'
 import { diaEMesCurto } from './semanas'
 
-const INICIAIS_DOS_DIAS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'] as const
+const INICIAIS_DOS_DIAS: Readonly<Record<Idioma, readonly string[]>> = {
+  'pt-BR': ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'],
+  en: ['S', 'M', 'T', 'W', 'T', 'F', 'S'],
+  es: ['D', 'L', 'M', 'M', 'J', 'V', 'S'],
+}
 /** A partir desta escala de fonte, sete colunas não cabem: o mês vira lista de dias. */
 const ESCALA_DA_LISTA = 1.35
 
@@ -61,6 +67,7 @@ export function CalendarioEmFolha({
   aoEscolherDia,
 }: Props) {
   const { fontScale } = useWindowDimensions()
+  const { t, idioma } = useIdioma()
   const eu = useMeuVinculo()
   const [referencia, setReferencia] = useState<DataLocal>(hoje)
   // O que o pedido de fora quer (o vazio de "Só o que é meu"): vale ao abrir.
@@ -90,7 +97,7 @@ export function CalendarioEmFolha({
   // marcáveis): no fim do mês, o sábado desta semana pode ser do mês seguinte.
   const marcados = gradeDoMes(referencia)
     .filter((d) => posso(d))
-    .map((d) => diaEMesCurto(d))
+    .map((d) => diaEMesCurto(d, idioma))
 
   function tocar(dia: DataLocal) {
     if (!modoDeAjuda) {
@@ -114,15 +121,15 @@ export function CalendarioEmFolha({
   const mes = referencia.slice(0, 7)
 
   return (
-    <FolhaNaTela aberta={aberta} titulo={nomeDoMesEAno(referencia)} aoFechar={aoFechar}>
+    <FolhaNaTela aberta={aberta} titulo={nomeDoMesEAno(referencia, idioma)} aoFechar={aoFechar}>
       <Interruptor
-        rotulo="Dias em que posso ajudar"
+        rotulo={t('Dias em que posso ajudar')}
         descricao={
           soConsulta
-            ? MOTIVO_SO_PARA_CONSULTA
+            ? t(MOTIVO_SO_PARA_CONSULTA)
             : modoDeAjuda
-              ? 'Ligado: toque nos dias em que você pode'
-              : 'Toque nos dias para marcar'
+              ? t('Ligado: toque nos dias em que você pode')
+              : t('Toque nos dias para marcar')
         }
         ligado={modoDeAjuda}
         desabilitado={soConsulta}
@@ -130,27 +137,27 @@ export function CalendarioEmFolha({
       />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e8 }}>
         <TextoAnunciado soMudancas variante="rotulo" cor="textoSuave" style={{ flex: 1 }}>
-          {nomeDoMesEAno(referencia)}
+          {nomeDoMesEAno(referencia, idioma)}
         </TextoAnunciado>
         <BotaoIcone
           icone="voltar"
-          rotulo="Mês anterior"
+          rotulo={t('Mês anterior')}
           aoPressionar={() => setReferencia((r) => somarMeses(r, -1))}
         />
         <BotaoIcone
           icone="avancar"
-          rotulo="Próximo mês"
+          rotulo={t('Próximo mês')}
           aoPressionar={() => setReferencia((r) => somarMeses(r, 1))}
         />
       </View>
       {eventos.isPending || disponibilidade.isPending ? (
-        <Esqueleto rotulo="Carregando o calendário">
+        <Esqueleto rotulo={t('Carregando o calendário')}>
           <BlocoDeEsqueleto altura={280} raio={RAIO.cartao} />
         </Esqueleto>
       ) : eventos.error || disponibilidade.error ? (
         <AvisoDeFalha
           erro={eventos.error ?? disponibilidade.error}
-          titulo="Não deu para carregar o calendário"
+          titulo={t('Não deu para carregar o calendário')}
           aoTentarDeNovo={() => {
             void eventos.refetch()
             void disponibilidade.refetch()
@@ -168,11 +175,17 @@ export function CalendarioEmFolha({
               <LinhaDeLista
                 key={dia}
                 icone="agenda"
-                titulo={`${formatarDataPorExtenso(dia, false)}${dia === hoje ? ' (hoje)' : ''}`}
+                titulo={
+                  dia === hoje
+                    ? t('{{data}} (hoje)', { data: formatarDataPorExtenso(dia, false, idioma) })
+                    : formatarDataPorExtenso(dia, false, idioma)
+                }
                 descricao={
                   modoDeAjuda && posso(dia)
-                    ? `Posso ajudar. ${contarEventos(porDia.get(dia)?.length ?? 0)}`
-                    : contarEventos(porDia.get(dia)?.length ?? 0)
+                    ? t('Posso ajudar. {{encontros}}', {
+                        encontros: contarEventos(porDia.get(dia)?.length ?? 0, idioma),
+                      })
+                    : contarEventos(porDia.get(dia)?.length ?? 0, idioma)
                 }
                 semSeta
                 {...(modoDeAjuda ? { marcada: posso(dia) } : {})}
@@ -187,7 +200,7 @@ export function CalendarioEmFolha({
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
           >
-            {INICIAIS_DOS_DIAS.map((d, i) => (
+            {INICIAIS_DOS_DIAS[idioma].map((d, i) => (
               <Texto
                 key={i}
                 variante="sobrancelha"
@@ -222,12 +235,12 @@ export function CalendarioEmFolha({
       {modoDeAjuda ? (
         <Texto variante="meta" cor="textoSuave">
           {marcados.length > 0
-            ? `Posso ajudar: ${marcados.join(', ')}.`
-            : 'Nenhum dia marcado. A organização vê isso ao montar o encontro.'}
+            ? t('Posso ajudar: {{dias}}.', { dias: marcados.join(', ') })
+            : t('Nenhum dia marcado. A organização vê isso ao montar o encontro.')}
         </Texto>
       ) : (
         <Texto variante="meta" cor="textoSuave">
-          Os dias com um ponto têm encontro.
+          {t('Os dias com um ponto têm encontro.')}
         </Texto>
       )}
     </FolhaNaTela>
@@ -254,13 +267,14 @@ function CelulaDoCalendario({
   aoTocar: (dia: DataLocal) => void
 }) {
   const { cores } = useTema()
+  const { t, idioma } = useIdioma()
   const ehHoje = dia === hoje
   const bloqueada = modoDeAjuda && passado
   const rotulo = [
-    formatarDataPorExtenso(dia),
-    ehHoje ? 'hoje' : null,
-    contarEventos(encontros),
-    posso ? 'posso ajudar' : null,
+    formatarDataPorExtenso(dia, true, idioma),
+    ehHoje ? t('hoje') : null,
+    contarEventos(encontros, idioma),
+    posso ? t('posso ajudar') : null,
   ]
     .filter(Boolean)
     .join(', ')

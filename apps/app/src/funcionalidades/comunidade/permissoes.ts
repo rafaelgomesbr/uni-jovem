@@ -10,6 +10,9 @@ import { useQuery } from '@tanstack/react-query'
 import { createContext, createElement, use, type ReactNode } from 'react'
 
 import { CHAVES } from '@/estado/clienteDeConsulta'
+import { useIdioma } from '@/i18n'
+import { traduzirAgora } from '@/i18n/idiomaAtivo'
+import { paraTraduzir, type Traduzir } from '@/i18n/traduzir'
 import { useSessao } from '@/estado/sessao'
 import { api } from '@/servicos/api'
 import type { ComunidadeDoVinculo, DetalheDaComunidade } from '@/servicos/contrato'
@@ -100,7 +103,7 @@ export function useSoParaConsulta(): boolean {
  * A faixa no alto da tela explica o resto; o botão sozinho já diz por que não responde (inclusive
  * nas telas sem cabeçalho, onde a faixa não aparece).
  */
-export const MOTIVO_SO_PARA_CONSULTA = 'Só para consulta'
+export const MOTIVO_SO_PARA_CONSULTA = paraTraduzir('Só para consulta')
 
 export interface TravaDeGravacao {
   /** O botão de gravar fica desabilitado. */
@@ -118,15 +121,17 @@ export function travaDeGravacao(
   soConsulta: boolean,
   semInternet = false,
   motivoSemInternet?: string,
+  t: Traduzir = traduzirAgora,
 ): TravaDeGravacao {
-  if (soConsulta) return { travado: true, motivo: MOTIVO_SO_PARA_CONSULTA }
+  if (soConsulta) return { travado: true, motivo: t(MOTIVO_SO_PARA_CONSULTA) }
   if (semInternet) return { travado: true, motivo: motivoSemInternet }
   return { travado: false, motivo: undefined }
 }
 
 /** `travaDeGravacao` com a consulta da comunidade ativa. */
 export function useTravaDeGravacao(semInternet = false, motivoSemInternet?: string) {
-  return travaDeGravacao(useSoParaConsulta(), semInternet, motivoSemInternet)
+  const { t } = useIdioma()
+  return travaDeGravacao(useSoParaConsulta(), semInternet, motivoSemInternet, t)
 }
 
 /** Na consulta, a gravação some: a matriz diz sim só ao que continua valendo. */

@@ -1,9 +1,9 @@
 import {
   areaDeInteresse,
-  areasEmFrase,
   NOME_DO_PAPEL,
   quemQuerAjudarPorArea,
   type EstadoDoAcompanhamento,
+  type Idioma,
 } from '@uj/dominio'
 import { ESPACO } from '@uj/tokens'
 import { router } from 'expo-router'
@@ -11,6 +11,9 @@ import { useRef, useState } from 'react'
 import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
+import { useIdioma } from '@/i18n'
+import { idiomaAtivo } from '@/i18n/idiomaAtivo'
+import { tradutorPara } from '@/i18n/traduzir'
 import { Aviso } from '@/ui/Aviso'
 import { Avatar } from '@/ui/Avatar'
 import { Botao } from '@/ui/Botao'
@@ -58,29 +61,52 @@ import {
   useQuemQuerAjudar,
   type PessoaInteressada,
 } from './consultas'
+import { areasEmFraseNoIdioma } from './ConviteDoInteresse'
 import { ICONE_DO_GRUPO } from './TelaTenhoInteresse'
 
 /** "1 pessoa quer ajudar", "4 pessoas querem ajudar". */
-export function textoDeQuantasPessoas(n: number): string {
-  return n === 1 ? '1 pessoa quer ajudar' : `${n} pessoas querem ajudar`
+export function textoDeQuantasPessoas(n: number, idioma: Idioma = idiomaAtivo()): string {
+  const t = tradutorPara(idioma)
+  return t('{{n}} pessoa quer ajudar', { n, plural: '{{n}} pessoas querem ajudar' })
 }
 
 /**
  * Sem WhatsApp no perfil, o texto não promete contato que não existe: diz o caminho que há (o
  * próximo encontro e, para o líder do ministério, a organização, que vê o resto do contato).
  */
-export function textoSemWhatsApp(nome: string, organiza: boolean): string {
+export function textoSemWhatsApp(
+  nome: string,
+  organiza: boolean,
+  idioma: Idioma = idiomaAtivo(),
+): string {
+  const t = tradutorPara(idioma)
   return organiza
-    ? `${nome} não pôs WhatsApp no perfil. Converse no próximo encontro ou veja na ficha se há e-mail.`
-    : `${nome} não pôs WhatsApp no perfil. Converse no próximo encontro ou peça ajuda à organização.`
+    ? t(
+        '{{nome}} não pôs WhatsApp no perfil. Converse no próximo encontro ou veja na ficha se há e-mail.',
+        { nome },
+      )
+    : t(
+        '{{nome}} não pôs WhatsApp no perfil. Converse no próximo encontro ou peça ajuda à organização.',
+        { nome },
+      )
 }
 
 /** M5: "O ministério Música ainda não está ligado a nenhuma área de interesse." */
-export function textoDoMinisterioSemArea(semAreas: readonly { nome: string }[]): string {
+export function textoDoMinisterioSemArea(
+  semAreas: readonly { nome: string }[],
+  idioma: Idioma = idiomaAtivo(),
+): string {
+  const t = tradutorPara(idioma)
   const nomes = nomesEmFrase(semAreas.map((m) => m.nome))
   return semAreas.length === 1
-    ? `O ministério ${nomes} ainda não está ligado a nenhuma área de interesse. Peça à organização para ligar.`
-    : `Os ministérios ${nomes} ainda não estão ligados a nenhuma área de interesse. Peça à organização para ligar.`
+    ? t(
+        'O ministério {{nomes}} ainda não está ligado a nenhuma área de interesse. Peça à organização para ligar.',
+        { nomes },
+      )
+    : t(
+        'Os ministérios {{nomes}} ainda não estão ligados a nenhuma área de interesse. Peça à organização para ligar.',
+        { nomes },
+      )
 }
 
 const abrirMinisterio = (ministerioId: string) =>
@@ -98,23 +124,24 @@ type Vista = 'pessoas' | 'areas'
  */
 export function TelaQuemQuerAjudar() {
   const { comunidadeAtiva } = useSessao()
+  const { t } = useIdioma()
   const podeEmAlgum = usePodeEmAlgumMinisterio()
   if (!comunidadeAtiva) {
     return (
-      <Tela pilha titulo="Quem quer ajudar">
-        <SemComunidade oQue="quem quer ajudar" />
+      <Tela pilha titulo={t('Quem quer ajudar')}>
+        <SemComunidade oQue={t('quem quer ajudar')} />
       </Tela>
     )
   }
   if (!podeEmAlgum('interesse', 'ler')) {
     return (
-      <Tela pilha titulo="Quem quer ajudar">
+      <Tela pilha titulo={t('Quem quer ajudar')}>
         <EstadoVazio
           icone="cadeado"
-          titulo="Só a liderança vê esta lista."
-          descricao="Você pode marcar as suas áreas em Tenho interesse."
+          titulo={t('Só a liderança vê esta lista.')}
+          descricao={t('Você pode marcar as suas áreas em Tenho interesse.')}
           acao={{
-            titulo: 'Abrir Tenho interesse',
+            titulo: t('Abrir Tenho interesse'),
             aoPressionar: () => router.replace('/tenho-interesse'),
           }}
         />
@@ -131,6 +158,7 @@ interface MudancaEmEspera {
 }
 
 function ListaDeQuemQuerAjudar({ comunidadeId }: { comunidadeId: string }) {
+  const { t, idioma } = useIdioma()
   const consulta = useQuemQuerAjudar(comunidadeId)
   const podeEmAlgum = usePodeEmAlgumMinisterio()
   const organiza = useOrganizaAComunidade()
@@ -156,8 +184,8 @@ function ListaDeQuemQuerAjudar({ comunidadeId }: { comunidadeId: string }) {
 
   if (consulta.isPending) {
     return (
-      <Tela pilha titulo="Quem quer ajudar">
-        <Esqueleto rotulo="Carregando quem quer ajudar">
+      <Tela pilha titulo={t('Quem quer ajudar')}>
+        <Esqueleto rotulo={t('Carregando quem quer ajudar')}>
           <View style={{ gap: ESPACO.e16 }}>
             <LinhaDeEsqueleto altura={88} />
             <LinhaDeEsqueleto altura={88} />
@@ -168,11 +196,11 @@ function ListaDeQuemQuerAjudar({ comunidadeId }: { comunidadeId: string }) {
   }
   if (!consulta.data) {
     return (
-      <Tela pilha titulo="Quem quer ajudar">
+      <Tela pilha titulo={t('Quem quer ajudar')}>
         <AvisoDeFalha
           erro={consulta.error}
-          titulo="Não deu para carregar a lista."
-          mensagem="Confira a internet e tente de novo."
+          titulo={t('Não deu para carregar a lista.')}
+          mensagem={t('Confira a internet e tente de novo.')}
           aoTentarDeNovo={() => void consulta.refetch()}
         />
       </Tela>
@@ -217,8 +245,11 @@ function ListaDeQuemQuerAjudar({ comunidadeId }: { comunidadeId: string }) {
     const daVez = ++vez.current
     setMudancas((atual) => ({ ...atual, [p.vinculoId]: { estado, vez: daVez } }))
     mostrarDesfazer({
-      texto: textoDaMudanca(p.nome, estado),
-      textoDaFalha: `Não deu para guardar o que você marcou sobre ${primeiroNome(p.nome)}. Toque em Tentar de novo.`,
+      texto: textoDaMudanca(p.nome, estado, idioma),
+      textoDaFalha: t(
+        'Não deu para guardar o que você marcou sobre {{pessoa}}. Toque em Tentar de novo.',
+        { pessoa: primeiroNome(p.nome) },
+      ),
       aoDesfazer: () => esquecerMudanca(p.vinculoId, daVez),
       aoFalhar: () => esquecerMudanca(p.vinculoId, daVez),
       aoConfirmar: async () => {
@@ -239,8 +270,17 @@ function ListaDeQuemQuerAjudar({ comunidadeId }: { comunidadeId: string }) {
     setTrazidas((atual) => new Set([...atual, chave]))
     const ela = primeiroNome(p.nome)
     mostrarDesfazer({
-      texto: `Trazendo ${ela} para o ministério ${ministerio.nome}. ${ela} recebe um aviso.`,
-      textoDaFalha: `Não deu para trazer ${ela} para o ministério. Toque em Tentar de novo.`,
+      texto: t(
+        'Trazendo {{pessoa}} para o ministério {{ministerio}}. {{pessoa}} recebe um aviso.',
+        {
+          pessoa: ela,
+          ministerio: ministerio.nome,
+        },
+      ),
+      textoDaFalha: t(
+        'Não deu para trazer {{pessoa}} para o ministério. Toque em Tentar de novo.',
+        { pessoa: ela },
+      ),
       aoDesfazer: () => esquecerTrazida(chave),
       aoFalhar: () => esquecerTrazida(chave),
       aoConfirmar: async () => {
@@ -263,8 +303,8 @@ function ListaDeQuemQuerAjudar({ comunidadeId }: { comunidadeId: string }) {
     setAberta(null)
     setTiradas((atual) => new Set([...atual, ...ids]))
     mostrarDesfazer({
-      texto: textoDaLimpeza(ids.length),
-      textoDaFalha: 'Não deu para limpar a lista. Toque em Tentar de novo.',
+      texto: textoDaLimpeza(ids.length, idioma),
+      textoDaFalha: t('Não deu para limpar a lista. Toque em Tentar de novo.'),
       aoDesfazer: () => devolver(ids),
       aoFalhar: () => devolver(ids),
       aoConfirmar: async () => {
@@ -284,22 +324,24 @@ function ListaDeQuemQuerAjudar({ comunidadeId }: { comunidadeId: string }) {
 
   if (pessoas.length === 0) {
     return (
-      <Tela pilha titulo="Quem quer ajudar">
+      <Tela pilha titulo={t('Quem quer ajudar')}>
         {!organiza && foraDaLista === 0 ? (
           <VazioDoLider semAreas={semAreas} />
         ) : foraDaLista > 0 ? (
           <EstadoVazio
             icone="check"
-            titulo="Todo mundo já foi atendido."
-            descricao="Quem marcar uma área nova volta para a lista como Novo."
+            titulo={t('Todo mundo já foi atendido.')}
+            descricao={t('Quem marcar uma área nova volta para a lista como Novo.')}
           />
         ) : (
           <EstadoVazio
             icone="tenhoInteresse"
-            titulo="Ninguém marcou interesse ainda."
-            descricao="Quando alguém disser em que área quer servir, aparece aqui. Que tal começar marcando as suas?"
+            titulo={t('Ninguém marcou interesse ainda.')}
+            descricao={t(
+              'Quando alguém disser em que área quer servir, aparece aqui. Que tal começar marcando as suas?',
+            )}
             acao={{
-              titulo: 'Marcar os meus',
+              titulo: t('Marcar os meus'),
               aoPressionar: () => router.push('/tenho-interesse'),
             }}
           />
@@ -309,30 +351,30 @@ function ListaDeQuemQuerAjudar({ comunidadeId }: { comunidadeId: string }) {
   }
 
   const selecionada = pessoas.find((p) => p.vinculoId === aberta) ?? null
-  const resumo = resumoDaContagem(pessoas)
+  const resumo = resumoDaContagem(pessoas, idioma)
 
   return (
-    <Tela pilha titulo="Quem quer ajudar">
+    <Tela pilha titulo={t('Quem quer ajudar')}>
       {semAreas.length > 0 ? <AvisoDeMinisterioSemArea semAreas={semAreas} /> : null}
       <CartaoDeVidro>
-        <Texto variante="tituloCartao">{textoDeQuantasPessoas(pessoas.length)}</Texto>
+        <Texto variante="tituloCartao">{textoDeQuantasPessoas(pessoas.length, idioma)}</Texto>
         {resumo ? (
           <Texto variante="corpo" peso="medio">
             {resumo}
           </Texto>
         ) : null}
         <Texto variante="corpo" cor="textoSuave">
-          Toque na pessoa para ver quem é, chamar no WhatsApp e marcar que vai falar com ela.
+          {t('Toque na pessoa para ver quem é, chamar no WhatsApp e marcar que vai falar com ela.')}
         </Texto>
       </CartaoDeVidro>
 
       <Segmentos
-        rotulo="Como ver a lista"
+        rotulo={t('Como ver a lista')}
         valor={vista}
         aoMudar={setVista}
         segmentos={[
-          { valor: 'pessoas', rotulo: 'Novos primeiro', icone: 'pessoas' },
-          { valor: 'areas', rotulo: 'Por área', icone: 'tenhoInteresse' },
+          { valor: 'pessoas', rotulo: t('Novos primeiro'), icone: 'pessoas' },
+          { valor: 'areas', rotulo: t('Por área'), icone: 'tenhoInteresse' },
         ]}
       />
 
@@ -349,15 +391,20 @@ function ListaDeQuemQuerAjudar({ comunidadeId }: { comunidadeId: string }) {
 
       {foraDaLista > 0 ? (
         <Texto variante="apoio" cor="textoSuave">
-          {foraDaLista === 1
-            ? '1 pessoa já atendida saiu da lista. Se ela marcar uma área nova, volta como Novo.'
-            : `${foraDaLista} pessoas já atendidas saíram da lista. Se alguém marcar uma área nova, volta como Novo.`}
+          {t(
+            '{{n}} pessoa já atendida saiu da lista. Se ela marcar uma área nova, volta como Novo.',
+            {
+              n: foraDaLista,
+              plural:
+                '{{n}} pessoas já atendidas saíram da lista. Se alguém marcar uma área nova, volta como Novo.',
+            },
+          )}
         </Texto>
       ) : null}
 
       <FolhaNaTela
         aberta={selecionada !== null}
-        titulo={selecionada?.nome ?? 'Pessoa'}
+        titulo={selecionada?.nome ?? t('Pessoa')}
         aoFechar={() => setAberta(null)}
       >
         {selecionada ? (
@@ -391,12 +438,13 @@ function PorPessoa({
   aoAbrir: (vinculoId: string) => void
   aoLimpar: () => void
 }) {
+  const { t, idioma } = useIdioma()
   return (
     <>
       {separarPorEstado(pessoas).map(({ estado, pessoas: daSecao }) => (
         <View key={estado} style={{ gap: ESPACO.e8 }}>
           <Texto variante="secao" accessibilityRole="header">
-            {tituloDaSecao(estado, daSecao.length)}
+            {tituloDaSecao(estado, daSecao.length, idioma)}
           </Texto>
           <Cartao lista>
             <Lista>
@@ -408,14 +456,16 @@ function PorPessoa({
           {estado === 'conversamos' && podeAcompanhar ? (
             <View style={{ gap: ESPACO.e4 }}>
               <Botao
-                titulo="Limpar a lista"
+                titulo={t('Limpar a lista')}
                 icone="limpar"
                 variante="secundario"
-                dica="Tira da lista quem já foi atendido. Dá para desfazer."
+                dica={t('Tira da lista quem já foi atendido. Dá para desfazer.')}
                 aoPressionar={aoLimpar}
               />
               <Texto variante="apoio" cor="textoSuave">
-                Tira daqui quem já conversou com vocês. A pessoa continua com as áreas marcadas.
+                {t(
+                  'Tira daqui quem já conversou com vocês. A pessoa continua com as áreas marcadas.',
+                )}
               </Texto>
             </View>
           ) : null}
@@ -433,6 +483,7 @@ function PorArea({
   aoAbrir: (vinculoId: string) => void
 }) {
   const { cores } = useTema()
+  const { t } = useIdioma()
   const porArea = quemQuerAjudarPorArea(pessoas)
   const comRecado = pessoas.filter((p) => p.observacao)
   return (
@@ -442,10 +493,10 @@ function PorArea({
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e8 }}>
             <Icone nome={ICONE_DO_GRUPO[area.grupo]} cor={cores.destaque} tamanho={22} />
             <Texto variante="secao" accessibilityRole="header" style={{ flex: 1 }}>
-              {area.nome}
+              {t(area.nome)}
             </Texto>
             <Texto variante="apoio" cor="textoSuave">
-              {daArea.length === 1 ? '1 pessoa' : `${daArea.length} pessoas`}
+              {t('{{n}} pessoa', { n: daArea.length, plural: '{{n}} pessoas' })}
             </Texto>
           </View>
           <Cartao lista>
@@ -461,7 +512,7 @@ function PorArea({
       {comRecado.length > 0 ? (
         <View style={{ gap: ESPACO.e8 }}>
           <Texto variante="secao" accessibilityRole="header">
-            Recados
+            {t('Recados')}
           </Texto>
           <Cartao lista>
             <Lista>
@@ -472,7 +523,7 @@ function PorArea({
                   avatar={{ nome: p.nome, dados: p.avatar }}
                   descricao={p.observacao ?? ''}
                   linhasDaDescricao={4}
-                  dica="Abre quem é a pessoa"
+                  dica={t('Abre quem é a pessoa')}
                   aoPressionar={() => aoAbrir(p.vinculoId)}
                 />
               ))}
@@ -494,12 +545,14 @@ function LinhaDaPessoa({
   aoAbrir: (vinculoId: string) => void
   soEstado?: boolean
 }) {
+  const { t, idioma } = useIdioma()
   const selo = SELO_DO_ACOMPANHAMENTO[pessoa.acompanhamento.estado]
-  const acompanhamento = textoDoAcompanhamento(pessoa)
+  const textoDoSelo = t(selo.texto)
+  const acompanhamento = textoDoAcompanhamento(pessoa, idioma)
   const descricao = soEstado
     ? acompanhamento
-    : `${areasEmFrase(pessoa.areas)}. ${
-        pessoa.acompanhamento.estado === 'novo' ? 'Ninguém falou ainda' : acompanhamento
+    : `${areasEmFraseNoIdioma(pessoa.areas, 3, idioma)}. ${
+        pessoa.acompanhamento.estado === 'novo' ? t('Ninguém falou ainda') : acompanhamento
       }`
   return (
     <LinhaDeLista
@@ -507,9 +560,9 @@ function LinhaDaPessoa({
       avatar={{ nome: pessoa.nome, dados: pessoa.avatar }}
       descricao={descricao}
       linhasDaDescricao={3}
-      extra={<Chip texto={selo.texto} tom={selo.tom} icone={selo.icone} />}
-      rotuloAcessivel={`${pessoa.nome}. ${selo.texto}. ${descricao}`}
-      dica="Abre quem é a pessoa e o que fazer"
+      extra={<Chip texto={textoDoSelo} tom={selo.tom} icone={selo.icone} />}
+      rotuloAcessivel={`${pessoa.nome}. ${textoDoSelo}. ${descricao}`}
+      dica={t('Abre quem é a pessoa e o que fazer')}
       aoPressionar={() => aoAbrir(pessoa.vinculoId)}
     />
   )
@@ -536,6 +589,7 @@ function FichaDaPessoa({
   aoTrazer: (ministerio: { id: string; nome: string }) => void
   aoFechar: () => void
 }) {
+  const { t, idioma } = useIdioma()
   const selo = SELO_DO_ACOMPANHAMENTO[pessoa.acompanhamento.estado]
   const novas = new Set(pessoa.areasNovas)
   const foto =
@@ -558,12 +612,12 @@ function FichaDaPessoa({
         />
         <View style={{ flex: 1, minWidth: 0, gap: ESPACO.e4 }}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: ESPACO.e8 }}>
-            {pessoa.papel ? <Chip texto={NOME_DO_PAPEL[pessoa.papel]} tom="neutro" /> : null}
-            <Chip texto={selo.texto} tom={selo.tom} icone={selo.icone} />
+            {pessoa.papel ? <Chip texto={t(NOME_DO_PAPEL[pessoa.papel])} tom="neutro" /> : null}
+            <Chip texto={t(selo.texto)} tom={selo.tom} icone={selo.icone} />
           </View>
           {pessoa.desde ? (
             <Texto variante="apoio" cor="textoSuave">
-              {`Na comunidade desde ${formatarData(pessoa.desde)}`}
+              {t('Na comunidade desde {{data}}', { data: formatarData(pessoa.desde, idioma) })}
             </Texto>
           ) : null}
         </View>
@@ -571,25 +625,31 @@ function FichaDaPessoa({
 
       <Texto variante="corpo" peso="medio">
         {pessoa.acompanhamento.em && pessoa.acompanhamento.estado !== 'novo'
-          ? `${textoDoAcompanhamento(pessoa)} (desde ${formatarData(pessoa.acompanhamento.em)}).`
-          : `${textoDoAcompanhamento(pessoa)}.`}
+          ? t('{{acompanhamento}} (desde {{data}}).', {
+              acompanhamento: textoDoAcompanhamento(pessoa, idioma),
+              data: formatarData(pessoa.acompanhamento.em, idioma),
+            })
+          : `${textoDoAcompanhamento(pessoa, idioma)}.`}
       </Texto>
 
       <View style={{ gap: ESPACO.e4 }}>
         <Texto variante="tituloItem" accessibilityRole="header">
-          {`${nome} quer ajudar em`}
+          {t('{{pessoa}} quer ajudar em', { pessoa: nome })}
         </Texto>
-        {pessoa.areas.map((id) => (
-          <Texto key={id} variante="corpo">
-            {`• ${areaDeInteresse(id)?.nome ?? id}${novas.has(id) ? ' (marcou agora)' : ''}`}
-          </Texto>
-        ))}
+        {pessoa.areas.map((id) => {
+          const area = t(areaDeInteresse(id)?.nome ?? id)
+          return (
+            <Texto key={id} variante="corpo">
+              {novas.has(id) ? t('• {{area}} (marcou agora)', { area }) : `• ${area}`}
+            </Texto>
+          )
+        })}
       </View>
 
       {pessoa.observacao ? (
         <View style={{ gap: ESPACO.e4 }}>
           <Texto variante="tituloItem" accessibilityRole="header">
-            Recado
+            {t('Recado')}
           </Texto>
           <Texto variante="corpo">{pessoa.observacao}</Texto>
         </View>
@@ -597,26 +657,26 @@ function FichaDaPessoa({
 
       {pessoa.whatsapp ? (
         <Botao
-          titulo="Chamar no WhatsApp"
+          titulo={t('Chamar no WhatsApp')}
           icone="externo"
           larguraTotal
           dica={
             podeAcompanhar && pessoa.acompanhamento.estado === 'novo'
-              ? `Abre o WhatsApp e marca que você vai falar com ${nome}.`
-              : 'Abre o WhatsApp.'
+              ? t('Abre o WhatsApp e marca que você vai falar com {{pessoa}}.', { pessoa: nome })
+              : t('Abre o WhatsApp.')
           }
           aoPressionar={aoChamar}
         />
       ) : (
         <Texto variante="apoio" cor="textoSuave">
-          {textoSemWhatsApp(nome, organiza)}
+          {textoSemWhatsApp(nome, organiza, idioma)}
         </Texto>
       )}
 
       {pessoa.ministerios.length > 0 ? (
         <View style={{ gap: ESPACO.e8 }}>
           <Texto variante="tituloItem" accessibilityRole="header">
-            Ministérios dessas áreas
+            {t('Ministérios dessas áreas')}
           </Texto>
           {pessoa.ministerios.map((m) =>
             m.jaParticipa ? (
@@ -630,16 +690,22 @@ function FichaDaPessoa({
                 }}
               >
                 <Texto variante="corpo">{m.nome}</Texto>
-                <Chip texto={`${nome} já participa`} tom="sucesso" icone="check" />
+                <Chip
+                  texto={t('{{pessoa}} já participa', { pessoa: nome })}
+                  tom="sucesso"
+                  icone="check"
+                />
               </View>
             ) : (
               <Botao
                 key={m.id}
-                titulo={`Trazer para o ministério ${m.nome}`}
+                titulo={t('Trazer para o ministério {{ministerio}}', { ministerio: m.nome })}
                 icone="adicionar"
                 variante="secundario"
                 larguraTotal
-                dica={`${nome} entra no ministério e recebe um aviso. Dá para desfazer.`}
+                dica={t('{{pessoa}} entra no ministério e recebe um aviso. Dá para desfazer.', {
+                  pessoa: nome,
+                })}
                 aoPressionar={() => aoTrazer(m)}
               />
             ),
@@ -649,7 +715,7 @@ function FichaDaPessoa({
 
       {podeAcompanhar ? (
         <View style={{ gap: ESPACO.e8 }}>
-          {proximosPassos(pessoa.acompanhamento.estado).map((p, i) => (
+          {proximosPassos(pessoa.acompanhamento.estado, idioma).map((p, i) => (
             <Botao
               key={p.estado}
               titulo={p.titulo}
@@ -669,7 +735,7 @@ function FichaDaPessoa({
       ) : null}
 
       <Botao
-        titulo="Ver a ficha na comunidade"
+        titulo={t('Ver a ficha na comunidade')}
         icone="pessoa"
         variante="terciario"
         larguraTotal
@@ -688,15 +754,16 @@ function FichaDaPessoa({
  * ligadas, diz que ninguém marcou ainda, com o atalho para o ministério.
  */
 function VazioDoLider({ semAreas }: { semAreas: readonly { id: string; nome: string }[] }) {
+  const { t, idioma } = useIdioma()
   const primeiro = semAreas[0]
   if (primeiro) {
     return (
       <EstadoVazio
         icone="tenhoInteresse"
-        titulo="Ninguém vai aparecer aqui ainda."
-        descricao={textoDoMinisterioSemArea(semAreas)}
+        titulo={t('Ninguém vai aparecer aqui ainda.')}
+        descricao={textoDoMinisterioSemArea(semAreas, idioma)}
         acao={{
-          titulo: `Abrir o ministério ${primeiro.nome}`,
+          titulo: t('Abrir o ministério {{ministerio}}', { ministerio: primeiro.nome }),
           aoPressionar: () => abrirMinisterio(primeiro.id),
         }}
       />
@@ -705,9 +772,11 @@ function VazioDoLider({ semAreas }: { semAreas: readonly { id: string; nome: str
   return (
     <EstadoVazio
       icone="tenhoInteresse"
-      titulo="Ninguém marcou as áreas do seu ministério ainda."
-      descricao="Quando alguém marcar uma área ligada ao ministério que você lidera, aparece aqui e você recebe um aviso."
-      acao={{ titulo: 'Ver os ministérios', aoPressionar: () => router.push('/ministerios') }}
+      titulo={t('Ninguém marcou as áreas do seu ministério ainda.')}
+      descricao={t(
+        'Quando alguém marcar uma área ligada ao ministério que você lidera, aparece aqui e você recebe um aviso.',
+      )}
+      acao={{ titulo: t('Ver os ministérios'), aoPressionar: () => router.push('/ministerios') }}
     />
   )
 }
@@ -718,16 +787,17 @@ function AvisoDeMinisterioSemArea({
 }: {
   semAreas: readonly { id: string; nome: string }[]
 }) {
+  const { t, idioma } = useIdioma()
   const primeiro = semAreas[0]!
   return (
     <Aviso
-      titulo="Falta ligar áreas"
+      titulo={t('Falta ligar áreas')}
       acao={{
-        titulo: `Abrir o ministério ${primeiro.nome}`,
+        titulo: t('Abrir o ministério {{ministerio}}', { ministerio: primeiro.nome }),
         aoPressionar: () => abrirMinisterio(primeiro.id),
       }}
     >
-      {textoDoMinisterioSemArea(semAreas)}
+      {textoDoMinisterioSemArea(semAreas, idioma)}
     </Aviso>
   )
 }

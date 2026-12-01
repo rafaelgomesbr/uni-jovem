@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 
 import { CHAVES } from '@/estado/clienteDeConsulta'
+import { paraTraduzir, traduzirAgora, useIdioma, type Traduzir } from '@/i18n'
 import { api } from '@/servicos/api'
 import type {
   Disponibilidade,
@@ -94,17 +95,17 @@ export type Resposta = 'confirmar' | 'recusar'
 
 /** O toast depois de responder (D54): a pessoa sabe que a resposta chegou. */
 export const TEXTO_DEPOIS_DE_RESPONDER: Readonly<Record<Resposta, string>> = {
-  confirmar: 'Você aceitou. A organização já vê sua resposta.',
-  recusar: 'Pronto. A organização foi avisada.',
+  confirmar: paraTraduzir('Você aceitou. A organização já vê sua resposta.'),
+  recusar: paraTraduzir('Pronto. A organização foi avisada.'),
 }
 
 /** "Não posso ir" sempre pergunta antes: a organização recebe um aviso. */
 export function confirmarQueNaoPodeIr(): Promise<boolean> {
   return confirmar({
-    titulo: 'Avisar que você não pode ir?',
-    mensagem: 'A organização recebe o aviso para chamar outra pessoa.',
-    confirmar: 'Avisar que não posso',
-    cancelar: 'Voltar',
+    titulo: traduzirAgora('Avisar que você não pode ir?'),
+    mensagem: traduzirAgora('A organização recebe o aviso para chamar outra pessoa.'),
+    confirmar: traduzirAgora('Avisar que não posso'),
+    cancelar: traduzirAgora('Voltar'),
     destrutivo: true,
   })
 }
@@ -112,11 +113,12 @@ export function confirmarQueNaoPodeIr(): Promise<boolean> {
 /** Aceitar ("confirmar" na API) ou avisar que não pode ir ("recusar") a própria convocação. */
 export function useResponderEscala(comunidadeId: string) {
   const invalidar = useInvalidarEscalas(comunidadeId)
+  const { t } = useIdioma()
   return useMutation({
     mutationFn: ({ atribuicaoId, resposta }: { atribuicaoId: string; resposta: Resposta }) =>
       api.post(`${naComunidade(comunidadeId)}/atribuicoes/${atribuicaoId}/${resposta}`),
     onSuccess: async (_dados, { resposta }) => {
-      mostrarToast({ texto: TEXTO_DEPOIS_DE_RESPONDER[resposta] })
+      mostrarToast({ texto: t(TEXTO_DEPOIS_DE_RESPONDER[resposta]) })
       await invalidar()
     },
   })
@@ -135,14 +137,23 @@ export interface ParteParaResponder {
   etapaTitulo: string | null
 }
 
-/** "no Louvor", "em Recepção": o lugar da pessoa, com a preposição que fala melhor. */
-function emOnde(p: Pick<ParteParaResponder, 'funcao' | 'etapaTitulo'>): string {
-  const onde = p.etapaTitulo ?? p.funcao
-  const nome = onde.charAt(0).toLocaleUpperCase('pt-BR') + onde.slice(1)
-  return nome === 'Louvor' ? 'no Louvor' : `em ${nome}`
+/**
+ * "Você está no Louvor, sábado 28." ou "Você está em Recepção, ...": o lugar da pessoa, com a
+ * preposição que fala melhor (frase inteira por idioma: a preposição muda com ele).
+ */
+function textoDeQuemAceitou(
+  p: Pick<ParteParaResponder, 'funcao' | 'etapaTitulo'>,
+  dia: string,
+  t: Traduzir,
+): string {
+  const lugar = p.etapaTitulo ?? p.funcao
+  const onde = lugar.charAt(0).toLocaleUpperCase('pt-BR') + lugar.slice(1)
+  return onde === 'Louvor'
+    ? t('Você está no {{onde}}, {{dia}}.', { onde, dia })
+    : t('Você está em {{onde}}, {{dia}}.', { onde, dia })
 }
 
-export const TEXTO_DE_FALHA_AO_RESPONDER = 'Não deu para registrar sua resposta.'
+export const TEXTO_DE_FALHA_AO_RESPONDER = paraTraduzir('Não deu para registrar sua resposta.')
 
 /**
  * Aceitar e "Não posso ir" sem diálogo (D69, padrão 5.2): o ato aparece feito na hora, o toast
@@ -152,6 +163,7 @@ export const TEXTO_DE_FALHA_AO_RESPONDER = 'Não deu para registrar sua resposta
  */
 export function useResponderComDesfazer(comunidadeId: string) {
   const invalidar = useInvalidarEscalas(comunidadeId)
+  const { t, idioma } = useIdioma()
   // ADR 0011: só para consulta, a resposta nem começa (os botões já travam com o motivo). Nada de
   // mostrar "aceitou" para depois voltar atrás com o 409.
   const soConsulta = useSoParaConsulta()
@@ -174,9 +186,9 @@ export function useResponderComDesfazer(comunidadeId: string) {
     mostrarDesfazer({
       texto:
         resposta === 'confirmar'
-          ? `Você está ${emOnde(parte)}, ${diaDoToast(parte.eventoInicio, parte.fuso)}.`
-          : 'Você avisou que não pode ir.',
-      textoDaFalha: `${TEXTO_DE_FALHA_AO_RESPONDER} Toque em Tentar de novo.`,
+          ? textoDeQuemAceitou(parte, diaDoToast(parte.eventoInicio, parte.fuso, idioma), t)
+          : t('Você avisou que não pode ir.'),
+      textoDaFalha: t('Não deu para registrar sua resposta. Toque em Tentar de novo.'),
       aoDesfazer: () => limparResposta(parte.atribuicaoId),
       aoFalhar: () => limparResposta(parte.atribuicaoId),
       aoConfirmar: () => enviar(parte, resposta),
@@ -195,6 +207,7 @@ export function useResponderComDesfazer(comunidadeId: string) {
  */
 export function useAssumirComDesfazer(comunidadeId: string) {
   const invalidar = useInvalidarEscalas(comunidadeId)
+  const { t, idioma } = useIdioma()
   const [assumidos, setAssumidos] = useState<ReadonlySet<string>>(new Set())
   const soConsulta = useSoParaConsulta()
 
@@ -214,11 +227,11 @@ export function useAssumirComDesfazer(comunidadeId: string) {
   }) {
     if (soConsulta) return
     setAssumidos((atual) => new Set(atual).add(pedido.id))
-    const dia = diaEMesCurto(dataDoInstante(pedido.inicio, pedido.fuso))
+    const dia = diaEMesCurto(dataDoInstante(pedido.inicio, pedido.fuso), idioma)
     mostrarDesfazer({
-      texto: `Você assumiu ${pedido.etapa ?? pedido.funcao}, ${dia}.`,
+      texto: t('Você assumiu {{parte}}, {{dia}}.', { parte: pedido.etapa ?? pedido.funcao, dia }),
       aoDesfazer: () => tirar(pedido.id),
-      textoDaFalha: 'Não deu para assumir. Ninguém foi avisado. Toque em Tentar de novo.',
+      textoDaFalha: t('Não deu para assumir. Ninguém foi avisado. Toque em Tentar de novo.'),
       aoFalhar: () => tirar(pedido.id),
       // Sai ao fim da contagem, ao sair da tela ou do app (D74), e repete se a rede falhar.
       aoConfirmar: async () => {

@@ -3,6 +3,10 @@
  * o cabeçalho do dia e o aviso discreto de encontros ao mesmo tempo ou muito próximos. A mesma
  * conta serve ao bloco "Hoje: 3 encontros" do Início.
  */
+import type { Idioma } from '@uj/dominio'
+
+import { idiomaAtivo } from '@/i18n/idiomaAtivo'
+import { traduzirPara } from '@/i18n/traduzir'
 import { dataDoInstante, formatarHora, somarDias, type DataLocal } from '@/utilidades/datas'
 
 import { dataCurtaDoDia } from './semanas'
@@ -45,10 +49,23 @@ export function agruparEncontrosPorDia<T extends ComHorario & { id?: string }>(
  * O cabeçalho do dia: "Dom., 29 de nov." e, depois, o que ajuda a se achar: "Hoje", "Amanhã" e,
  * havendo mais de um, "3 encontros". Com um só encontro e um dia distante, só a data.
  */
-export function cabecalhoDoDia(dia: DataLocal, hoje: DataLocal, quantos: number): string {
-  const proximidade = dia === hoje ? 'Hoje' : dia === somarDias(hoje, 1) ? 'Amanhã' : null
-  const quantidade = quantos > 1 ? `${quantos} encontros` : null
-  return [dataCurtaDoDia(dia), proximidade, quantidade].filter(Boolean).join(' · ')
+export function cabecalhoDoDia(
+  dia: DataLocal,
+  hoje: DataLocal,
+  quantos: number,
+  idioma: Idioma = idiomaAtivo(),
+): string {
+  const proximidade =
+    dia === hoje
+      ? traduzirPara(idioma, 'Hoje')
+      : dia === somarDias(hoje, 1)
+        ? traduzirPara(idioma, 'Amanhã')
+        : null
+  const quantidade =
+    quantos > 1
+      ? traduzirPara(idioma, '{{n}} encontro', { n: quantos, plural: '{{n}} encontros' })
+      : null
+  return [dataCurtaDoDia(dia, idioma), proximidade, quantidade].filter(Boolean).join(' · ')
 }
 
 export interface EncontroNoTempo {
@@ -74,6 +91,7 @@ function nomeComHora(e: EncontroNoTempo): string {
 export function avisoDeHorario(
   encontro: EncontroNoTempo,
   doMesmoDia: readonly EncontroNoTempo[],
+  idioma: Idioma = idiomaAtivo(),
 ): string | null {
   const inicio = Date.parse(encontro.inicio)
   const fim = inicio + encontro.duracaoMin * MINUTO
@@ -84,7 +102,10 @@ export function avisoDeHorario(
     return inicio < oFim && oInicio < fim
   })
   if (junto.length > 0) {
-    return `Ao mesmo tempo que ${junto.map(nomeComHora).join(' e ')}`
+    const encontros = junto
+      .map(nomeComHora)
+      .reduce((a, b) => traduzirPara(idioma, '{{a}} e {{b}}', { a, b }))
+    return traduzirPara(idioma, 'Ao mesmo tempo que {{encontros}}', { encontros })
   }
   const logoAntes = outros
     .filter((o) => {
@@ -93,5 +114,7 @@ export function avisoDeHorario(
     })
     .sort((a, b) => Date.parse(b.inicio) - Date.parse(a.inicio))
   const anterior = logoAntes[0]
-  return anterior ? `Logo depois de ${nomeComHora(anterior)}` : null
+  return anterior
+    ? traduzirPara(idioma, 'Logo depois de {{encontro}}', { encontro: nomeComHora(anterior) })
+    : null
 }

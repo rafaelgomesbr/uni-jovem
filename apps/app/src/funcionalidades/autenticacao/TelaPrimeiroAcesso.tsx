@@ -4,6 +4,7 @@ import { router } from 'expo-router'
 import { useState } from 'react'
 
 import { NOME_DO_APP } from '@/constantes'
+import { useIdioma } from '@/i18n'
 import { api } from '@/servicos/api'
 import type {
   CodigosDeRecuperacao as RespostaDeCodigos,
@@ -33,6 +34,7 @@ const TOTAL_DE_PASSOS = 3
  * 3. Senha e código. No fim, os códigos de recuperação.
  */
 export function TelaPrimeiroAcesso() {
+  const { t } = useIdioma()
   const token = useTokenDoFragmento()
   const [passo, setPasso] = useState<1 | 2 | 3>(1)
   const [senha, setSenha] = useState('')
@@ -64,10 +66,12 @@ export function TelaPrimeiroAcesso() {
       <Tela pilha semVoltar aurora={1}>
         <EstadoVazio
           icone="link"
-          titulo="Link incompleto"
-          descricao="Abra de novo o link gerado no servidor. Ele vale por 30 minutos e só pode ser usado uma vez."
+          titulo={t('Link incompleto')}
+          descricao={t(
+            'Abra de novo o link gerado no servidor. Ele vale por 30 minutos e só pode ser usado uma vez.',
+          )}
           telaInteira
-          acao={{ titulo: 'Ir para entrar', aoPressionar: () => router.replace('/entrar') }}
+          acao={{ titulo: t('Ir para entrar'), aoPressionar: () => router.replace('/entrar') }}
         />
       </Tela>
     )
@@ -75,10 +79,10 @@ export function TelaPrimeiroAcesso() {
 
   if (concluir.data) {
     return (
-      <Tela pilha semVoltar aurora={1} titulo="Tudo pronto">
+      <Tela pilha semVoltar aurora={1} titulo={t('Tudo pronto')}>
         <CodigosDeRecuperacao
           codigos={concluir.data.codigosDeRecuperacao}
-          rotuloDeConcluir="Ir para entrar"
+          rotuloDeConcluir={t('Ir para entrar')}
           aoConcluir={() => router.replace('/entrar')}
         />
       </Tela>
@@ -86,22 +90,22 @@ export function TelaPrimeiroAcesso() {
   }
 
   function enviar() {
-    const problema = problemaDaSenha(senha, confirmacao)
+    const problema = problemaDaSenha(senha, confirmacao, {}, t)
     setErroDaSenha(problema)
     const codigoOk = /^\d{6}$/.test(codigo.trim())
-    setErroDoCodigo(codigoOk ? null : 'Digite os 6 números que aparecem no app autenticador.')
+    setErroDoCodigo(codigoOk ? null : t('Digite os 6 números que aparecem no app autenticador.'))
     if (!problema && codigoOk) concluir.mutate()
   }
 
   const senhaFraca = ehErroDaApi(concluir.error, 'senha_fraca') ? concluir.error.mensagem : null
   const atual = iniciar.data ? passo : 1
-  const titulos = { 1: 'Primeiro acesso', 2: 'Autenticador', 3: 'Senha e código' } as const
+  const titulos = { 1: t('Primeiro acesso'), 2: t('Autenticador'), 3: t('Senha e código') } as const
 
   const barra =
     atual === 1 ? (
       <BarraDeAcao>
         <Botao
-          titulo="Começar"
+          titulo={t('Começar')}
           tamanho="grande"
           aoPressionar={() => iniciar.mutate()}
           carregando={iniciar.isPending}
@@ -109,18 +113,18 @@ export function TelaPrimeiroAcesso() {
       </BarraDeAcao>
     ) : atual === 2 ? (
       <BarraDeAcao>
-        <Botao titulo="Continuar" tamanho="grande" aoPressionar={() => setPasso(3)} />
+        <Botao titulo={t('Continuar')} tamanho="grande" aoPressionar={() => setPasso(3)} />
       </BarraDeAcao>
     ) : (
       <BarraDeAcao>
         <Botao
-          titulo="Ver o QR de novo"
+          titulo={t('Ver o QR de novo')}
           variante="secundario"
           tamanho="grande"
           aoPressionar={() => setPasso(2)}
         />
         <Botao
-          titulo="Concluir"
+          titulo={t('Concluir')}
           tamanho="grande"
           aoPressionar={enviar}
           carregando={concluir.isPending}
@@ -137,15 +141,21 @@ export function TelaPrimeiroAcesso() {
       titulo={titulos[atual]}
       {...(atual === 1
         ? {
-            descricao: `Você vai criar a conta de quem administra a plataforma ${NOME_DO_APP}. Ela exige o código extra ao entrar (verificação em duas etapas).`,
+            descricao: t(
+              'Você vai criar a conta de quem administra a plataforma {{app}}. Ela exige o código extra ao entrar (verificação em duas etapas).',
+              { app: NOME_DO_APP },
+            ),
           }
         : {})}
       barraDeAcao={barra}
     >
       {atual === 1 ? (
         <>
-          <Aviso tipo="info" titulo="Tenha um app autenticador à mão">
-            {`No próximo passo você cadastra o ${NOME_DO_APP} num app como o Google Authenticator ou o app Senhas do iPhone. Ele gera o código de 6 números que protege a conta.`}
+          <Aviso tipo="info" titulo={t('Tenha um app autenticador à mão')}>
+            {t(
+              'No próximo passo você cadastra o {{app}} num app como o Google Authenticator ou o app Senhas do iPhone. Ele gera o código de 6 números que protege a conta.',
+              { app: NOME_DO_APP },
+            )}
           </Aviso>
           {iniciar.error ? <AvisoDeFalha erro={iniciar.error} /> : null}
         </>
@@ -155,7 +165,7 @@ export function TelaPrimeiroAcesso() {
         <CartaoDeVidro intervalo={ESPACO.e16}>
           <RegrasDaSenha senha={senha} />
           <Campo
-            rotulo="Senha"
+            rotulo={t('Senha')}
             senha
             value={senha}
             onChangeText={setSenha}
@@ -166,7 +176,7 @@ export function TelaPrimeiroAcesso() {
             textContentType="newPassword"
           />
           <Campo
-            rotulo="Repita a senha"
+            rotulo={t('Repita a senha')}
             senha
             value={confirmacao}
             onChangeText={setConfirmacao}
@@ -176,7 +186,7 @@ export function TelaPrimeiroAcesso() {
             textContentType="newPassword"
           />
           <Campo
-            rotulo="Código do app autenticador"
+            rotulo={t('Código do app autenticador')}
             value={codigo}
             onChangeText={setCodigo}
             erro={erroDoCodigo}

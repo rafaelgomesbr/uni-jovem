@@ -2,6 +2,7 @@ import { ESPACO, type PoseDoSol } from '@uj/tokens'
 import type { ReactNode } from 'react'
 import { View } from 'react-native'
 
+import { paraTraduzir, useIdioma, type Traduzir } from '@/i18n'
 import type { EventoDoMomento, MomentoDoInicio, ParteDoMomento } from '@/servicos/contratoV3'
 import { Botao, ParDeBotoes } from '@/ui/Botao'
 import { CartaoDoMomento } from '@/ui/CartaoDoMomento'
@@ -31,7 +32,9 @@ import {
   useDestinosDoEncontro,
 } from './PecasDoCartao'
 
-export const MOTIVO_SEM_INTERNET_PARA_RESPONDER = 'Precisa de internet para responder.'
+export const MOTIVO_SEM_INTERNET_PARA_RESPONDER = paraTraduzir(
+  'Precisa de internet para responder.',
+)
 
 interface Props {
   momento: MomentoDoInicio
@@ -54,11 +57,12 @@ interface Props {
 }
 
 /** "Louvor · Vocal", ou "Louvor · Vocal, Recepção e mais 1" quando são várias. */
-function descricaoDasPartes(partes: readonly ParteDoMomento[]): string {
+function descricaoDasPartes(partes: readonly ParteDoMomento[], t: Traduzir): string {
   const [a, b, ...mais] = partes.map(descreverParte)
   if (!a) return ''
   if (!b) return a
-  return `${a}, ${b}${mais.length ? ` e mais ${mais.length}` : ''}`
+  if (!mais.length) return `${a}, ${b}`
+  return t('{{partes}} e mais {{n}}', { partes: `${a}, ${b}`, n: mais.length })
 }
 
 /**
@@ -82,12 +86,13 @@ export function CartaoDoMembro({
   rodape,
   ministerio = null,
 }: Props) {
+  const { t, idioma } = useIdioma()
   const toco = estaNoLouvor(partes)
   const musicas = evento.musicas ?? 0
   const destinos = useDestinosDoEncontro(evento, { toco, musicas, organiza: false })
   const esperaDoDesfazer = useDesfazerPendente()
   const dia = momentoDoDia(momento)
-  const trava = useTravaDeGravacao(semInternet, MOTIVO_SEM_INTERNET_PARA_RESPONDER)
+  const trava = useTravaDeGravacao(semInternet, t(MOTIVO_SEM_INTERNET_PARA_RESPONDER))
 
   const pendente = partes.find((p) => p.estado === 'pendente') ?? null
   const ativas = partes.filter((p) => p.estado !== 'recusada')
@@ -113,11 +118,14 @@ export function CartaoDoMembro({
       return (
         <Botao
           key={acao}
-          titulo="Aceitar"
+          titulo={t('Aceitar')}
           variante={variante}
           desabilitado={trava.travado}
           {...(trava.motivo ? { dica: trava.motivo } : {})}
-          rotuloAcessivel={`Aceitar a convocação em ${evento.titulo}, ${descreverParte(pendente)}`}
+          rotuloAcessivel={t('Aceitar a convocação em {{encontro}}, {{parte}}', {
+            encontro: evento.titulo,
+            parte: descreverParte(pendente),
+          })}
           aoPressionar={() => aoAceitar(pendente)}
         />
       )
@@ -126,16 +134,19 @@ export function CartaoDoMembro({
       return (
         <Botao
           key={acao}
-          titulo="Não posso ir"
+          titulo={t('Não posso ir')}
           variante={variante}
           desabilitado={trava.travado}
           {...(trava.motivo ? { dica: trava.motivo } : {})}
-          rotuloAcessivel={`Não posso ir: avisar a liderança sobre ${evento.titulo}, ${descreverParte(pendente)}`}
+          rotuloAcessivel={t('Não posso ir: avisar a liderança sobre {{encontro}}, {{parte}}', {
+            encontro: evento.titulo,
+            parte: descreverParte(pendente),
+          })}
           aoPressionar={() => aoRecusar(pendente)}
         />
       )
     }
-    return botaoComum(acao, principal, evento, destinos)
+    return botaoComum(acao, principal, evento, destinos, t)
   }
 
   // "Aceitar" e "Não posso ir" são as duas respostas de uma pergunta só: ficam lado a lado. Qualquer
@@ -160,8 +171,8 @@ export function CartaoDoMembro({
 
   // A resposta recusada ainda pode ser desfeita enquanto o toast espera.
   const podeDesfazer = esperaDoDesfazer !== null && partes.some((p) => emEspera.has(p.atribuicaoId))
-  const etiqueta = etiquetaDoMomento(momento)
-  const quando = dataEHoraDoCartao(evento.inicio, evento.fuso)
+  const etiqueta = etiquetaDoMomento(momento, idioma)
+  const quando = dataEHoraDoCartao(evento.inicio, evento.fuso, idioma)
   const posicao = posicaoNoDia(momento)
   // Rascunho nunca passa por publicado (E1): se chegar aqui (cópia antiga, liderança que mudou),
   // o cartão diz com palavra e ícone que ainda não foi publicado.
@@ -187,15 +198,15 @@ export function CartaoDoMembro({
       {...(semChamada ? { semChamada: true } : {})}
       rotuloAcessivel={[
         etiqueta,
-        posicao ? textoDaPosicao(posicao) : null,
+        posicao ? textoDaPosicao(posicao, idioma) : null,
         evento.titulo,
-        rascunho ? 'Rascunho, ainda não publicado' : null,
+        rascunho ? t('Rascunho, ainda não publicado') : null,
         falaDoMinisterio(ministerio),
         quando,
       ]
         .filter(Boolean)
         .join('. ')}
-      dica="Abre o encontro."
+      dica={t('Abre o encontro.')}
       acoes={
         <View style={{ gap: ESPACO.e8 }}>
           <ParDeBotoes empilhar={!respondendo} larguraMinima={150}>
@@ -210,7 +221,7 @@ export function CartaoDoMembro({
           {temEstado ? (
             <View style={{ gap: ESPACO.e8, alignItems: 'flex-start' }}>
               {rascunho ? (
-                <Chip tom="alerta" icone="editar" texto="Rascunho: ainda não publicado" />
+                <Chip tom="alerta" icone="editar" texto={t('Rascunho: ainda não publicado')} />
               ) : null}
               {ativas.length > 0 ? (
                 <View
@@ -223,12 +234,12 @@ export function CartaoDoMembro({
                   }}
                 >
                   <Texto variante="corpo" peso="medio">
-                    {`Sua parte: ${descricaoDasPartes(ativas)}`}
+                    {t('Sua parte: {{partes}}', { partes: descricaoDasPartes(ativas, t) })}
                   </Texto>
                   {pendente ? (
-                    <Chip situacao="aguardando" texto="Aguardando sua resposta" />
+                    <Chip situacao="aguardando" texto={t('Aguardando sua resposta')} />
                   ) : ativas.some((p) => p.estado === 'substituicao_pedida') ? (
-                    <Chip tom="alerta" icone="relogio" texto="Troca pedida" />
+                    <Chip tom="alerta" icone="relogio" texto={t('Troca pedida')} />
                   ) : (
                     <Chip
                       situacao="aceitou"
@@ -243,11 +254,11 @@ export function CartaoDoMembro({
               {todasRecusadas ? (
                 <View style={{ gap: ESPACO.e4, alignItems: 'flex-start' }}>
                   <Texto variante="corpo" peso="medio">
-                    Você avisou que não pode. A liderança será avisada.
+                    {t('Você avisou que não pode. A liderança será avisada.')}
                   </Texto>
                   {podeDesfazer ? (
                     <Botao
-                      titulo="Desfazer"
+                      titulo={t('Desfazer')}
                       variante="terciario"
                       alinhado
                       tamanho="compacto"
@@ -259,14 +270,14 @@ export function CartaoDoMembro({
 
               {ativas.length === 0 && !todasRecusadas && inscricao === 'aberta' ? (
                 <Texto variante="corpo" peso="medio">
-                  Inscrições abertas
+                  {t('Inscrições abertas')}
                 </Texto>
               ) : null}
               {inscricao === 'inscrito' ? (
-                <Chip tom="sucesso" icone="check" texto="Inscrito" />
+                <Chip tom="sucesso" icone="check" texto={t('Inscrito')} />
               ) : null}
               {inscricao === 'espera' ? (
-                <Chip tom="alerta" icone="relogio" texto="Na lista de espera" />
+                <Chip tom="alerta" icone="relogio" texto={t('Na lista de espera')} />
               ) : null}
             </View>
           ) : null}

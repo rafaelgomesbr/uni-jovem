@@ -4,6 +4,7 @@ import { router } from 'expo-router'
 import { useEffect, useRef, useState } from 'react'
 import { View } from 'react-native'
 
+import { traduzirAgora, useIdioma, type Traduzir } from '@/i18n'
 import { api } from '@/servicos/api'
 import { podeGerenciarSerie } from '@/servicos/contratoDasPontas'
 import type { DetalheDoEvento } from '@/servicos/contratoDosEventos'
@@ -19,7 +20,7 @@ import { useOrganizaAComunidade, usePode } from '../comunidade/permissoes'
 import { textoDoPreparo } from '../offline/formatos'
 import { useOffline, usePacoteDoEvento } from '../offline/ProvedorOffline'
 import { naComunidade, useInvalidarEventos } from './consultas'
-import { pessoasDistintas, quantasPessoas } from './Convocacao'
+import { pessoasDistintas } from './Convocacao'
 import { noMinisterio } from './noMinisterio'
 import { acoesDeStatus, dataJaPassou, faseDoEncontro, podeIrAoVivo } from './regras'
 import type { LembreteDoEncontro } from './useLembrete'
@@ -53,11 +54,16 @@ interface Opcoes {
 }
 
 /** "Publicado. 9 pessoas foram avisadas." (ou a frase honesta de quando não há ninguém a avisar). */
-export function textoDePublicado(avisadas: number): string {
+export function textoDePublicado(avisadas: number, t: Traduzir = traduzirAgora): string {
   if (avisadas === 0) {
-    return 'Publicado. O encontro já aparece para a comunidade. Ninguém foi convocado ainda, então ninguém recebeu aviso.'
+    return t(
+      'Publicado. O encontro já aparece para a comunidade. Ninguém foi convocado ainda, então ninguém recebeu aviso.',
+    )
   }
-  return `Publicado. ${quantasPessoas(avisadas)} ${avisadas === 1 ? 'foi avisada' : 'foram avisadas'}.`
+  return t('Publicado. {{n}} pessoa foi avisada.', {
+    n: avisadas,
+    plural: 'Publicado. {{n}} pessoas foram avisadas.',
+  })
 }
 
 /**
@@ -76,6 +82,7 @@ export function useAcoesDoEvento({
   aoCompartilhar,
   edicaoSuja = false,
 }: Opcoes) {
+  const { t } = useIdioma()
   const pode = usePode()
   const organizaAComunidade = useOrganizaAComunidade()
   const invalidar = useInvalidarEventos(comunidadeId)
@@ -100,20 +107,20 @@ export function useAcoesDoEvento({
     },
     // Só o aviso fixo do detalhe diz o que houve: um toast com a mesma frase era repetição
     // (pedido do dono, 30/11/2026, sem redundância).
-    onSuccess: () => setMensagemFinal(textoDePublicado(avisaria)),
+    onSuccess: () => setMensagemFinal(textoDePublicado(avisaria, t)),
   })
   const publicando = publicarMutacao.isPending
   const encerrarMutacao = useMutation({
     mutationFn: () => api.post(`${base}/status`, { status: 'encerrado' }),
     onSuccess: async () => {
-      mostrarToast({ texto: 'Encontro encerrado.' })
+      mostrarToast({ texto: t('Encontro encerrado.') })
       await invalidar(evento.id)
     },
   })
   const excluir = useMutation({
     mutationFn: () => api.delete(base),
     onSuccess: async () => {
-      mostrarToast({ texto: 'Rascunho excluído.' })
+      mostrarToast({ texto: t('Rascunho excluído.') })
       await invalidar()
       aoSair()
     },
@@ -124,7 +131,7 @@ export function useAcoesDoEvento({
         aPartirDoEvento: evento.id,
         nome: evento.titulo.slice(0, 80),
       }),
-    onSuccess: () => mostrarToast({ texto: `Modelo salvo. Ele aparece ao criar um encontro.` }),
+    onSuccess: () => mostrarToast({ texto: t('Modelo salvo. Ele aparece ao criar um encontro.') }),
     // Dois toques não criam dois modelos iguais (M2); depois da resposta, pode salvar de novo.
     onSettled: travaDoModelo.soltar,
   })
@@ -132,12 +139,12 @@ export function useAcoesDoEvento({
     mutationFn: () => offline.prepararEvento(evento.id),
     // Baixar exige rede de verdade: sem ela, o pedido falha e a tela explica.
     networkMode: 'always',
-    onSuccess: () => mostrarToast({ texto: 'Pronto para usar sem internet.' }),
+    onSuccess: () => mostrarToast({ texto: t('Pronto para usar sem internet.') }),
   })
   const remover = useMutation({
     mutationFn: () => offline.removerPacote(evento.id),
     networkMode: 'always',
-    onSuccess: () => mostrarToast({ texto: 'A cópia saiu deste aparelho.' }),
+    onSuccess: () => mostrarToast({ texto: t('A cópia saiu deste aparelho.') }),
   })
 
   const podeEditar = pode('evento', 'editar')
@@ -156,10 +163,11 @@ export function useAcoesDoEvento({
     // Erro de ano: publicar uma data que já passou avisa gente à toa. Esta é a única pergunta que resta.
     if (dataJaPassou(evento.inicio)) {
       const ok = await confirmar({
-        titulo: 'Esta data já passou',
-        mensagem:
+        titulo: t('Esta data já passou'),
+        mensagem: t(
           'O início marcado é anterior a agora: confira o dia e o ano. Publicado, o encontro aparece para todos da comunidade.',
-        confirmar: 'Publicar mesmo assim',
+        ),
+        confirmar: t('Publicar mesmo assim'),
       })
       if (!ok) return
     }
@@ -168,19 +176,20 @@ export function useAcoesDoEvento({
 
   async function encerrar() {
     const ok = await confirmar({
-      titulo: 'Encerrar este encontro?',
-      mensagem:
+      titulo: t('Encerrar este encontro?'),
+      mensagem: t(
         'Use quando o encontro já aconteceu. Depois de encerrado, ele não volta a ser publicado.',
-      confirmar: 'Encerrar encontro',
+      ),
+      confirmar: t('Encerrar encontro'),
     })
     if (ok) encerrarMutacao.mutate()
   }
 
   async function pedirExclusao() {
     const ok = await confirmar({
-      titulo: 'Excluir este rascunho?',
-      mensagem: 'O rascunho e tudo o que foi preparado nele são apagados. Não dá para desfazer.',
-      confirmar: 'Excluir rascunho',
+      titulo: t('Excluir este rascunho?'),
+      mensagem: t('O rascunho e tudo o que foi preparado nele são apagados. Não dá para desfazer.'),
+      confirmar: t('Excluir rascunho'),
       destrutivo: true,
     })
     if (ok) excluir.mutate()
@@ -188,9 +197,11 @@ export function useAcoesDoEvento({
 
   async function pedirRemocaoDaCopia() {
     const ok = await confirmar({
-      titulo: 'Remover do aparelho?',
-      mensagem: `A cópia de "${evento.titulo}" sai do aparelho. Sem internet, ela deixa de abrir.`,
-      confirmar: 'Remover',
+      titulo: t('Remover do aparelho?'),
+      mensagem: t('A cópia de "{{titulo}}" sai do aparelho. Sem internet, ela deixa de abrir.', {
+        titulo: evento.titulo,
+      }),
+      confirmar: t('Remover'),
       destrutivo: true,
     })
     if (ok) remover.mutate()
@@ -214,30 +225,37 @@ export function useAcoesDoEvento({
     if (podePublicar) {
       primaria = {
         titulo: publicando
-          ? 'Publicando...'
+          ? t('Publicando...')
           : evento.status === 'adiado'
-            ? 'Publicar de novo'
+            ? t('Publicar de novo')
             : avisaria > 0
-              ? `Publicar e avisar ${quantasPessoas(avisaria)}`
-              : 'Publicar',
+              ? t('Publicar e avisar {{n}} pessoa', {
+                  n: avisaria,
+                  plural: 'Publicar e avisar {{n}} pessoas',
+                })
+              : t('Publicar'),
         aoPressionar: () => void publicar(),
         carregando: publicando,
         // Com a edição aberta e por salvar, publicar mandaria a versão antiga e avisaria todos.
         desabilitado: publicando || edicaoSuja,
-        ...(edicaoSuja ? { motivo: 'Salve ou descarte as alterações primeiro.' } : {}),
+        ...(edicaoSuja ? { motivo: t('Salve ou descarte as alterações primeiro.') } : {}),
       }
     } else if (evento.status === 'publicado') {
       if (fase === 'terminou') {
         primaria = podeDuplicar
-          ? { titulo: 'Marcar o próximo encontro', aoPressionar: marcarOProximo, carregando: false }
+          ? {
+              titulo: t('Marcar o próximo encontro'),
+              aoPressionar: marcarOProximo,
+              carregando: false,
+            }
           : null
       } else if (fase === 'acontecendo') {
         if (aoVivoPossivel) {
-          primaria = { titulo: 'Conduzir ao vivo', aoPressionar: abrirAoVivo, carregando: false }
+          primaria = { titulo: t('Conduzir ao vivo'), aoPressionar: abrirAoVivo, carregando: false }
         }
         if (checkinPossivel) {
           const check = {
-            titulo: 'Marcar quem chegou',
+            titulo: t('Marcar quem chegou'),
             icone: 'qr' as const,
             aoPressionar: abrirCheckin,
             carregando: false,
@@ -248,14 +266,14 @@ export function useAcoesDoEvento({
       } else if (fase === 'checkin') {
         if (checkinPossivel) {
           primaria = {
-            titulo: 'Marcar quem chegou',
+            titulo: t('Marcar quem chegou'),
             icone: 'qr',
             aoPressionar: abrirCheckin,
             carregando: false,
           }
         }
         if (aoVivoPossivel) {
-          const vivo = { titulo: 'Abrir ao vivo', aoPressionar: abrirAoVivo, carregando: false }
+          const vivo = { titulo: t('Abrir ao vivo'), aoPressionar: abrirAoVivo, carregando: false }
           if (primaria) secundaria = vivo
           else primaria = vivo
         }
@@ -267,13 +285,13 @@ export function useAcoesDoEvento({
             lembrete.estado.fase === 'esperando'
               ? lembrete.rotuloEnviando
               : lembrete.estado.fase === 'enviado'
-                ? 'Lembrete enviado'
-                : `Lembrar ${lembrete.pendentes === 1 ? 'o 1' : `os ${lembrete.pendentes}`}`,
+                ? t('Lembrete enviado')
+                : t('Lembrar o {{n}}', { n: lembrete.pendentes, plural: 'Lembrar os {{n}}' }),
           icone: lembrete.estado.fase === 'enviado' ? 'check' : 'sino',
           aoPressionar: lembrete.pedir,
           carregando: false,
           desabilitado: lembrete.estado.fase !== 'ocioso' || !offline.online,
-          ...(!offline.online ? { motivo: 'Precisa de internet para avisar as pessoas.' } : {}),
+          ...(!offline.online ? { motivo: t('Precisa de internet para avisar as pessoas.') } : {}),
         }
       }
     }
@@ -283,24 +301,24 @@ export function useAcoesDoEvento({
 
   const validoAte = guardado ? (offline.validoAte ?? guardado.validoAte) : null
   const doEncontro: (AcaoDoMenu | false)[] = organiza
-    ? noGrupo('Encontro', [
+    ? noGrupo(t('Encontro'), [
         // Sem "Editar" aqui: o cabeçalho "Dados do encontro" já está no alto do mesmo Resumo.
         podeDuplicar && {
-          titulo: 'Copiar este encontro',
+          titulo: t('Copiar este encontro'),
           icone: 'duplicar',
-          descricao: 'O roteiro e a equipe, numa data nova',
+          descricao: t('O roteiro e a equipe, numa data nova'),
           navega: true,
           aoPressionar: () =>
             router.push({ pathname: '/evento/igual-ao-ultimo', params: { origem: evento.id } }),
         },
         // Publicado, o "Compartilhar" do topo da tela já faz isso (pedido do dono, 30/11/2026).
         evento.status !== 'publicado' && {
-          titulo: 'Compartilhar',
+          titulo: t('Compartilhar'),
           icone: 'compartilhar',
           aoPressionar: aoCompartilhar,
         },
         podeModelo && {
-          titulo: 'Salvar como modelo',
+          titulo: t('Salvar como modelo'),
           icone: 'modelo',
           aoPressionar: () => {
             if (travaDoModelo.pegar()) salvarModelo.mutate()
@@ -310,9 +328,9 @@ export function useAcoesDoEvento({
         !!evento.serieId &&
           podeEditar &&
           podeGerenciarSerie(evento, organizaAComunidade) && {
-            titulo: 'Repetição',
+            titulo: t('Repetição'),
             icone: 'repetir',
-            descricao: 'Este encontro se repete sozinho',
+            descricao: t('Este encontro se repete sozinho'),
             navega: true,
             aoPressionar: () =>
               router.push({ pathname: '/serie/[serieId]', params: { serieId: evento.serieId! } }),
@@ -320,7 +338,7 @@ export function useAcoesDoEvento({
         conduz &&
           podeIrAoVivo(evento.status) &&
           !aoVivoPossivel && {
-            titulo: 'Conduzir ao vivo',
+            titulo: t('Conduzir ao vivo'),
             icone: 'aoVivo',
             navega: true,
             aoPressionar: abrirAoVivo,
@@ -328,14 +346,14 @@ export function useAcoesDoEvento({
         // A organização já tem a linha "Inscrições" no Resumo: um caminho só (D74).
         pode('inscricao', 'ler_lista') &&
           !organiza && {
-            titulo: 'Inscrições',
+            titulo: t('Inscrições'),
             icone: 'inscricoes',
             navega: true,
             aoPressionar: () => router.push({ pathname: '/evento/[eventoId]/inscricoes', params }),
           },
         registraPresenca &&
           !checkinPossivel && {
-            titulo: 'Marcar quem chegou',
+            titulo: t('Marcar quem chegou'),
             icone: 'qr',
             navega: true,
             aoPressionar: abrirCheckin,
@@ -345,46 +363,48 @@ export function useAcoesDoEvento({
   // Baixar e remover a cópia é de quem organiza ou conduz (D57): para os demais, só ruído.
   const doAparelho: (AcaoDoMenu | false)[] =
     offline.disponivel && (organiza || conduz)
-      ? noGrupo('Neste aparelho', [
+      ? noGrupo(t('Neste aparelho'), [
           {
-            titulo: guardado ? 'Atualizar a cópia do aparelho' : 'Baixar para usar sem internet',
+            titulo: guardado
+              ? t('Atualizar a cópia do aparelho')
+              : t('Baixar para usar sem internet'),
             icone: guardado ? 'sincronizar' : 'baixar',
             descricao:
               guardado && validoAte
-                ? textoDoPreparo(guardado.baixadoEm, validoAte)
-                : 'Roteiro, quem serve e tarefas, cifrados neste aparelho',
-            motivo: offline.online ? null : 'Baixar exige conexão com a internet.',
+                ? textoDoPreparo(guardado.baixadoEm, validoAte, t)
+                : t('Roteiro, quem serve e tarefas, cifrados neste aparelho'),
+            motivo: offline.online ? null : t('Baixar exige conexão com a internet.'),
             aoPressionar: () => {
               if (!preparar.isPending) preparar.mutate()
             },
           },
           !!guardado && {
-            titulo: 'Remover do aparelho',
+            titulo: t('Remover do aparelho'),
             icone: 'excluir',
             aoPressionar: () => void pedirRemocaoDaCopia(),
           },
         ])
       : []
   const cuidado: (AcaoDoMenu | false)[] = organiza
-    ? noGrupo('Cuidado', [
+    ? noGrupo(t('Cuidado'), [
         podeCancelarOuAdiar &&
           (acoes.adiar || acoes.cancelar) && {
-            titulo: 'Cancelar ou adiar',
+            titulo: t('Cancelar ou adiar'),
             icone: 'cancelar',
-            descricao: 'Avisa quem foi convocado e quem se inscreveu',
+            descricao: t('Avisa quem foi convocado e quem se inscreveu'),
             destrutiva: true,
             navega: true,
             aoPressionar: irParaStatus,
           },
         podeCancelarOuAdiar &&
           acoes.encerrar && {
-            titulo: 'Encerrar',
+            titulo: t('Encerrar'),
             icone: 'encerrar',
-            descricao: 'O encontro já aconteceu',
+            descricao: t('O encontro já aconteceu'),
             aoPressionar: () => void encerrar(),
           },
         podeExcluir && {
-          titulo: 'Excluir rascunho',
+          titulo: t('Excluir rascunho'),
           icone: 'excluir',
           destrutiva: true,
           aoPressionar: () => void pedirExclusao(),
@@ -397,7 +417,7 @@ export function useAcoesDoEvento({
   const menu = (
     <MenuDeAcoes
       aberto={menuAberto}
-      titulo="Mais"
+      titulo={t('Mais')}
       acoes={itens}
       aoFechar={() => setMenuAberto(false)}
     />
@@ -420,7 +440,7 @@ export function useAcoesDoEvento({
     itens: itens.filter((i): i is AcaoDoMenu => !!i),
     publicando,
     /** "Publicando...": o que o cabeçalho diz enquanto a publicação viaja. */
-    textoPublicando: publicando ? 'Publicando...' : null,
+    textoPublicando: publicando ? t('Publicando...') : null,
     /** "Publicado. 9 pessoas foram avisadas.": fica na tela depois de publicar. */
     mensagemFinal,
     /** Publicar não passou: a tela diz isso com o título próprio, e o botão volta para tentar de novo. */

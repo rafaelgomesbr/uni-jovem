@@ -193,7 +193,7 @@ export function TelaEntrar() {
       if (pedido.tipo === 'google') setBalancoDoGoogle((n) => n + 1)
       if (pedido.tipo === 'senha') {
         setDisparoDosCampos((n) => n + 1)
-        if (erroDaEntrada(erro).tipo === 'credencial') setFalhasDeSenha((n) => n + 1)
+        if (erroDaEntrada(erro, t).tipo === 'credencial') setFalhasDeSenha((n) => n + 1)
       }
     },
   })
@@ -234,10 +234,10 @@ export function TelaEntrar() {
   const provedorComErro =
     erroDoPedido === 'google' || erroDoPedido === 'apple' ? erroDoPedido : null
   const erroDoProvedor = provedorComErro
-    ? textoDoErroDoProvedor(entrar.error, provedorComErro)
+    ? textoDoErroDoProvedor(entrar.error, provedorComErro, t)
     : falhaDoProvedor
   const erroGeral =
-    entrar.error && entrar.variables?.tipo === 'senha' ? erroDaEntrada(entrar.error) : null
+    entrar.error && entrar.variables?.tipo === 'senha' ? erroDaEntrada(entrar.error, t) : null
   const tentarDeNovo =
     entrar.error instanceof SemConexao && entrar.variables
       ? () => entrar.mutate(entrar.variables)
@@ -246,9 +246,9 @@ export function TelaEntrar() {
   function enviar() {
     if (emAndamento) return
     const novos: ErrosDoPainel = {}
-    if (!email.trim()) novos.email = TEXTO_DO_E_MAIL_VAZIO
-    else if (!emailParecido(email)) novos.email = TEXTO_DO_E_MAIL_INCOMPLETO
-    if (!senha) novos.senha = TEXTO_DA_SENHA_VAZIA
+    if (!email.trim()) novos.email = t(TEXTO_DO_E_MAIL_VAZIO)
+    else if (!emailParecido(email)) novos.email = t(TEXTO_DO_E_MAIL_INCOMPLETO)
+    if (!senha) novos.senha = t(TEXTO_DA_SENHA_VAZIA)
     setErros(novos)
     if (novos.email || novos.senha) {
       setDisparoDosCampos((n) => n + 1)
@@ -276,7 +276,7 @@ export function TelaEntrar() {
   // Erro por campo ao sair do campo, sem gritar a cada tecla e sem balanço.
   function aoSairDoEmail() {
     if (email.trim() && !emailParecido(email)) {
-      setErros((e) => ({ ...e, email: TEXTO_DO_E_MAIL_INCOMPLETO }))
+      setErros((e) => ({ ...e, email: t(TEXTO_DO_E_MAIL_INCOMPLETO) }))
     }
   }
 
@@ -356,7 +356,7 @@ export function TelaEntrar() {
           etapaDoSol={modo === 'completa' ? 'abertura' : 'estatica'}
           pulso={pulso}
           erroDoProvedor={erroDoProvedor}
-          dica={cancelamentos >= 2 ? DICA_DE_CANCELAMENTO : null}
+          dica={cancelamentos >= 2 ? t(DICA_DE_CANCELAMENTO) : null}
           aoTentarDeNovo={provedorComErro ? tentarDeNovo : undefined}
           convite={convite}
           aoRemoverConvite={removerConvite}
@@ -369,7 +369,7 @@ export function TelaEntrar() {
           sucesso={sucesso}
           balancoDaApple={balancoDaApple}
           balancoDoGoogle={balancoDoGoogle}
-          nomeDaBiometria={biometria.nome}
+          nomeDaBiometria={t(biometria.nome)}
           aoPedirApple={() => entrar.mutate({ tipo: 'apple' })}
           aoObterTokenDoGoogle={(idToken) => entrar.mutate({ tipo: 'google', idToken })}
           aoFalharGoogle={(mensagem) => {
@@ -429,6 +429,7 @@ export function TelaEntrar() {
               refDoEmail={campoDoEmail}
               refDaSenha={campoDaSenha}
               semConexao={semConexao}
+              mostrarIdioma={semProvedor}
             />
           }
         />

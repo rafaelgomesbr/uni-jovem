@@ -1,5 +1,6 @@
 import { useState } from 'react'
 
+import { useIdioma } from '@/i18n'
 import type { ConviteAbertoDoMinisterio } from '@/servicos/contratoDosConvites'
 import { ehErroDaApi } from '@/servicos/erros'
 import { Botao } from '@/ui/Botao'
@@ -31,6 +32,7 @@ export function SecaoConvitesDoMinisterio({
   comunidadeId: string
   ministerio: { id: string; nome: string }
 }) {
+  const { t, idioma } = useIdioma()
   const convites = useConvitesDoMinisterio(comunidadeId, ministerio.id, true)
   const invalidar = useInvalidarConvites(comunidadeId, ministerio.id)
   // Cancelados que ainda esperam a contagem do Desfazer: somem da lista na hora.
@@ -42,16 +44,19 @@ export function SecaoConvitesDoMinisterio({
 
   async function pedirCancelamento(c: ConviteAbertoDoMinisterio) {
     const ok = await confirmar({
-      titulo: 'Cancelar este convite?',
-      mensagem: `O link deixa de funcionar e ninguém mais entra no ministério ${ministerio.nome} por ele. Quem já entrou continua no ministério.`,
-      confirmar: 'Cancelar convite',
+      titulo: t('Cancelar este convite?'),
+      mensagem: t(
+        'O link deixa de funcionar e ninguém mais entra no ministério {{nome}} por ele. Quem já entrou continua no ministério.',
+        { nome: ministerio.nome },
+      ),
+      confirmar: t('Cancelar convite'),
       destrutivo: true,
     })
     if (!ok) return
     setCancelando((atual) => new Set([...atual, c.id]))
     mostrarDesfazer({
-      texto: 'Cancelando o convite.',
-      textoDaFalha: 'Não deu para cancelar o convite. Toque em Tentar de novo.',
+      texto: t('Cancelando o convite.'),
+      textoDaFalha: t('Não deu para cancelar o convite. Toque em Tentar de novo.'),
       aoDesfazer: () => devolver(c.id),
       aoFalhar: () => devolver(c.id),
       aoConfirmar: async () => {
@@ -68,7 +73,7 @@ export function SecaoConvitesDoMinisterio({
     return (
       <AvisoDeFalha
         erro={convites.error}
-        titulo="Os convites do ministério não carregaram"
+        titulo={t('Os convites do ministério não carregaram')}
         aoTentarDeNovo={() => void convites.refetch()}
       />
     )
@@ -78,15 +83,17 @@ export function SecaoConvitesDoMinisterio({
 
   return (
     <Secao
-      titulo="Convites abertos"
+      titulo={t('Convites abertos')}
       estilo="titulo"
-      rodape="Por segurança, o link só aparece quando o convite é criado. Perdeu o link? Cancele e crie outro."
+      rodape={t(
+        'Por segurança, o link só aparece quando o convite é criado. Perdeu o link? Cancele e crie outro.',
+      )}
     >
       <Cartao lista>
         <Lista>
           {abertos.map((c) => {
-            const titulo = TITULO_DA_FUNCAO_DO_CONVITE[c.funcao]
-            const descricao = descreverConviteAberto(c)
+            const titulo = t(TITULO_DA_FUNCAO_DO_CONVITE[c.funcao])
+            const descricao = descreverConviteAberto(c, t, idioma)
             return (
               <LinhaDeLista
                 key={c.id}
@@ -100,10 +107,14 @@ export function SecaoConvitesDoMinisterio({
                 semSeta
                 extra={
                   <Botao
-                    titulo="Cancelar convite"
+                    titulo={t('Cancelar convite')}
                     tamanho="compacto"
                     variante="secundario"
-                    rotuloAcessivel={`Cancelar o ${titulo.toLowerCase()}`}
+                    rotuloAcessivel={
+                      c.funcao === 'lider'
+                        ? t('Cancelar o convite de líder')
+                        : t('Cancelar o convite de membro')
+                    }
                     aoPressionar={() => void pedirCancelamento(c)}
                   />
                 }

@@ -1,6 +1,7 @@
 import { ESPACO } from '@uj/tokens'
 import { View } from 'react-native'
 
+import { paraTraduzir, useIdioma } from '@/i18n'
 import type { ResumoDoPdf } from '@/servicos/contratoDoPdf'
 import { Botao } from '@/ui/Botao'
 import { Texto } from '@/ui/Texto'
@@ -15,8 +16,9 @@ export interface PdfDoPalco {
   resumo: ResumoDoPdf
 }
 
-export const TEXTO_DO_PDF_NO_PALCO =
-  'O PDF abre em tela cheia, sem barra, e a tela continua acesa. Ele não muda de tom nem de tamanho de letra.'
+export const TEXTO_DO_PDF_NO_PALCO = paraTraduzir(
+  'O PDF abre em tela cheia, sem barra, e a tela continua acesa. Ele não muda de tom nem de tamanho de letra.',
+)
 
 /**
  * O PDF dentro do Modo palco (D76): o botão grande "Abrir PDF" (o alvo é de 56, para a mão no
@@ -24,6 +26,7 @@ export const TEXTO_DO_PDF_NO_PALCO =
  * tela acesa; o PDF aberto pelo visualizador do sistema (Quick Look no iPhone) abre por cima dele.
  */
 export function PdfNoPalco({ pdf, titulo }: { pdf: PdfDoPalco; titulo: string }) {
+  const { t, idioma } = useIdioma()
   const { estado, abrir } = useAbrirPdf({
     comunidadeId: pdf.comunidadeId,
     musicaId: pdf.musicaId,
@@ -32,17 +35,17 @@ export function PdfNoPalco({ pdf, titulo }: { pdf: PdfDoPalco; titulo: string })
   return (
     <View style={{ gap: ESPACO.e8 }}>
       <Botao
-        titulo="Abrir PDF"
+        titulo={t('Abrir PDF')}
         icone="externo"
         tamanho="alto"
         larguraTotal
-        rotuloAcessivel={`Abrir o PDF de ${titulo}`}
+        rotuloAcessivel={t('Abrir o PDF de {{musica}}', { musica: titulo })}
         carregando={estado.fase === 'abrindo'}
-        tituloCarregando="Abrindo o PDF..."
+        tituloCarregando={t('Abrindo o PDF...')}
         aoPressionar={() => void abrir()}
       />
       <Texto variante="legenda" cor="textoSuave">
-        {`${pdf.resumo.nome} · ${formatarTamanho(pdf.resumo.tamanho)}. ${TEXTO_DO_PDF_NO_PALCO}`}
+        {`${pdf.resumo.nome} · ${formatarTamanho(pdf.resumo.tamanho, idioma)}. ${t(TEXTO_DO_PDF_NO_PALCO)}`}
       </Texto>
       <AvisoDoPdf estado={estado} aoTentarDeNovo={() => void abrir()} />
     </View>

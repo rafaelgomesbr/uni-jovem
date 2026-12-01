@@ -4,6 +4,7 @@ import { router } from 'expo-router'
 import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
+import { useIdioma } from '@/i18n'
 import { PilulaDaComunidade as Pilula } from '@/ui/PilulaDaComunidade'
 import { soNaWeb } from '@/ui/web'
 
@@ -15,28 +16,34 @@ import { SinoDeNotificacoes } from '../notificacoes/SinoDeNotificacoes'
 /** O que a pílula mostra e faz, a partir da sessão. */
 function usePilula() {
   const { comunidadeAtiva, comunidades } = useSessao()
+  const { t } = useIdioma()
   const vazia = comunidades.length === 0
   const podeTrocar = comunidades.length > 1 || (!comunidadeAtiva && comunidades.length > 0)
   const nome = comunidadeAtiva
     ? comunidadeAtiva.nome
     : vazia
-      ? 'Sem comunidade'
-      : 'Escolher comunidade'
+      ? t('Sem comunidade')
+      : t('Escolher comunidade')
   const detalhe = comunidadeAtiva
     ? [
-        NOME_DO_PAPEL[comunidadeAtiva.papel],
+        t(NOME_DO_PAPEL[comunidadeAtiva.papel]),
         comunidadeAtiva.estado !== 'ativa'
-          ? NOME_DO_ESTADO_DA_COMUNIDADE[comunidadeAtiva.estado]
+          ? t(NOME_DO_ESTADO_DA_COMUNIDADE[comunidadeAtiva.estado])
           : null,
       ]
         .filter(Boolean)
         .join(', ')
     : ''
   const rotulo = comunidadeAtiva
-    ? `Comunidade ${comunidadeAtiva.nome}, ${detalhe}.${podeTrocar ? ' Trocar de comunidade' : ''}`
+    ? podeTrocar
+      ? t('Comunidade {{nome}}, {{detalhe}}. Trocar de comunidade', {
+          nome: comunidadeAtiva.nome,
+          detalhe,
+        })
+      : t('Comunidade {{nome}}, {{detalhe}}.', { nome: comunidadeAtiva.nome, detalhe })
     : vazia
-      ? 'Sem comunidade. Entrar numa comunidade'
-      : 'Escolher comunidade'
+      ? t('Sem comunidade. Entrar numa comunidade')
+      : t('Escolher comunidade')
   const aoPressionar = podeTrocar
     ? () => router.push('/trocar-comunidade')
     : vazia

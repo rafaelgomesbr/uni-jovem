@@ -12,6 +12,7 @@ import Animated, {
 } from 'react-native-reanimated'
 
 import { registrarAoEncerrarSessao } from '@/estado/aoEncerrarSessao'
+import { traduzirAgora, useIdioma, type Traduzir } from '@/i18n'
 import { marcarDescarga } from '@/servicos/descarga'
 import { ehErroDaApi, SemConexao } from '@/servicos/erros'
 
@@ -139,11 +140,17 @@ async function enviar(p: Pendente): Promise<void> {
  * Quando o servidor RECUSOU (4xx: o pedido de troca já foi assumido, o encontro mudou), repetir
  * daria o mesmo: a faixa diz o motivo em palavras, com "Entendi", e não oferece repetir.
  */
-/** "Não deu para lembrar agora. Ninguém foi lembrado. Toque em Tentar de novo." perde a última frase. */
+/**
+ * "Não deu para lembrar agora. Ninguém foi lembrado. Toque em Tentar de novo." perde a última frase.
+ * O texto chega já traduzido: a instrução sai nos três idiomas ("tap Try again", "toca Intentar
+ * de nuevo").
+ */
 export function semInstrucaoDeRepetir(texto: string): string {
   return texto
     .replace(/\s*(Nada se perdeu: )?[Tt]oque em Tentar de novo\.?/u, '')
-    .replace(/\s*Tente de novo\.?$/u, '')
+    .replace(/\s*(Nothing was lost: )?[Tt]ap Try again\.?/u, '')
+    .replace(/\s*(No se perdió nada: )?[Tt]oca Intentar de nuevo\.?/u, '')
+    .replace(/\s*(Tente de novo|(Please )?try again|Inténtalo de nuevo|Intenta de nuevo)\.?$/iu, '')
     .trim()
 }
 
@@ -153,10 +160,10 @@ function mostrarFalha(original: Pendente, erro?: unknown) {
   const falha: Pendente = {
     id: proximoId++,
     texto: recusado
-      ? `${semInstrucaoDeRepetir(original.textoDaFalha ?? 'Não deu para enviar agora.')} ${erro.mensagem}`
+      ? `${semInstrucaoDeRepetir(original.textoDaFalha ?? traduzirAgora('Não deu para enviar agora.'))} ${erro.mensagem}`
       : (original.textoDaFalha ??
-        'Não deu para enviar agora. Nada se perdeu: toque em Tentar de novo.'),
-    rotuloDoBotao: recusado ? 'Entendi' : 'Tentar de novo',
+        traduzirAgora('Não deu para enviar agora. Nada se perdeu: toque em Tentar de novo.')),
+    rotuloDoBotao: recusado ? traduzirAgora('Entendi') : traduzirAgora('Tentar de novo'),
     total: 0,
     restante: 0,
     base: 0,
@@ -261,9 +268,12 @@ export function useSegundosDoDesfazer(base: number = DESFAZER.segundos): number 
   )
 }
 
-/** "Você tem 5 segundos para desfazer." (ou 10, com leitor de tela). */
-export function frasePraDesfazer(segundos: number): string {
-  return `Você tem ${segundos} segundos para desfazer.`
+/** "Você tem 5 segundos para desfazer." (ou 10, com leitor de tela). Na tela, passe o `t`. */
+export function frasePraDesfazer(segundos: number, t: Traduzir = traduzirAgora): string {
+  return t('Você tem {{n}} segundo para desfazer.', {
+    n: segundos,
+    plural: 'Você tem {{n}} segundos para desfazer.',
+  })
 }
 
 /** Quantos segundos faltam na contagem em curso (ou `null` sem contagem): botões dizem "em 7 s". */
@@ -299,7 +309,7 @@ export function mostrarDesfazer(pedido: PedidoDeDesfazer): void {
   abrir({
     id: proximoId++,
     texto: pedido.texto,
-    rotuloDoBotao: pedido.rotuloDoBotao ?? 'Desfazer',
+    rotuloDoBotao: pedido.rotuloDoBotao ?? traduzirAgora('Desfazer'),
     total,
     restante: total,
     base,
@@ -394,6 +404,7 @@ export function useDesfazerPendente(): Pendente | null {
  */
 export function CaixaDoDesfazer({ pendente: p }: { pendente: Pendente }) {
   const { cores, elevacao } = useTema()
+  const { t } = useIdioma()
   const { reduzirMovimento } = usePreferenciasDeAcessibilidade()
   const entrada = useRevelar(true)
   const barra = useSharedValue(1)
@@ -417,10 +428,10 @@ export function CaixaDoDesfazer({ pendente: p }: { pendente: Pendente }) {
   useEffect(() => {
     anunciar(
       p.fixo
-        ? `${p.texto} Toque em ${p.rotuloDoBotao}.`
-        : `${p.texto} ${DESFAZER.anuncio(p.total)}`,
+        ? t('{{texto}} Toque em {{botao}}.', { texto: p.texto, botao: p.rotuloDoBotao })
+        : t('{{texto}} Desfazer disponível por {{n}} segundos', { texto: p.texto, n: p.total }),
     )
-  }, [p.texto, p.total, p.fixo, p.rotuloDoBotao])
+  }, [p.texto, p.total, p.fixo, p.rotuloDoBotao, t])
   useEffect(() => {
     if (reduzirMovimento || p.fixo) return
     barra.set(

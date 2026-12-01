@@ -1,8 +1,11 @@
+import type { Idioma } from '@uj/dominio'
+
+import { idiomaAtivo, traduzirAgora, type Traduzir } from '@/i18n'
 import type { Aniversariante } from '@/servicos/contratoDaFrequencia'
 import {
   diaDaSemana,
-  NOMES_DOS_DIAS,
-  NOMES_DOS_MESES,
+  nomesDosDias,
+  nomesDosMeses,
   somarDias,
   type DataLocal,
 } from '@/utilidades/datas'
@@ -14,9 +17,13 @@ export function diasNoMes(mes: number): number {
   return DIAS_NO_MES[mes - 1] ?? 31
 }
 
-/** "6 de dezembro" */
-export function textoDoAniversario({ dia, mes }: { dia: number; mes: number }): string {
-  return `${dia} de ${NOMES_DOS_MESES[mes - 1] ?? ''}`
+/** "6 de dezembro" · "December 6" · "6 de diciembre" */
+export function textoDoAniversario(
+  { dia, mes }: { dia: number; mes: number },
+  idioma: Idioma = idiomaAtivo(),
+): string {
+  const nome = nomesDosMeses(idioma)[mes - 1] ?? ''
+  return idioma === 'en' ? `${nome} ${dia}` : `${dia} de ${nome}`
 }
 
 const DIA_MS = 86_400_000
@@ -30,8 +37,8 @@ export function diasAte(de: DataLocal, ate: DataLocal): number {
   return Math.round((Date.parse(ate) - Date.parse(de)) / DIA_MS)
 }
 
-function diaDaSemanaComData(data: DataLocal, dia: number, mes: number): string {
-  const nome = (NOMES_DOS_DIAS[diaDaSemana(data)] ?? '').replace('-feira', '')
+function diaDaSemanaComData(data: DataLocal, dia: number, mes: number, idioma: Idioma): string {
+  const nome = (nomesDosDias(idioma)[diaDaSemana(data)] ?? '').replace('-feira', '')
   return `${nome.charAt(0).toUpperCase()}${nome.slice(1)}, ${dia}/${mes}`
 }
 
@@ -56,17 +63,19 @@ export function emQuantosDias(
 export function quandoFazAniversario(
   a: Pick<Aniversariante, 'dia' | 'mes' | 'emDias' | 'ehHoje' | 'data'>,
   hoje: DataLocal,
+  t: Traduzir = traduzirAgora,
+  idioma: Idioma = idiomaAtivo(),
 ): string {
   if (dataValida(a.data)) {
     const dias = diasAte(hoje, a.data)
-    if (dias === 0) return 'Hoje'
-    if (dias === 1) return 'Amanhã'
+    if (dias === 0) return t('Hoje')
+    if (dias === 1) return t('Amanhã')
     const [, mes, dia] = a.data.split('-').map(Number) as [number, number, number]
-    return diaDaSemanaComData(a.data, dia, mes)
+    return diaDaSemanaComData(a.data, dia, mes, idioma)
   }
-  if (a.ehHoje || a.emDias <= 0) return 'Hoje'
-  if (a.emDias === 1) return 'Amanhã'
-  return diaDaSemanaComData(somarDias(hoje, a.emDias), a.dia, a.mes)
+  if (a.ehHoje || a.emDias <= 0) return t('Hoje')
+  if (a.emDias === 1) return t('Amanhã')
+  return diaDaSemanaComData(somarDias(hoje, a.emDias), a.dia, a.mes, idioma)
 }
 
 /** "Quer que a comunidade lembre do seu aniversário?" aparece no máximo uma vez por semana. */

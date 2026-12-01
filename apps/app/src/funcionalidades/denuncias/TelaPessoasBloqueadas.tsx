@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { router } from 'expo-router'
 
 import { useSessao } from '@/estado/sessao'
+import { useIdioma } from '@/i18n'
 import type { ComunidadeDoVinculo } from '@/servicos/contrato'
 import { AvisoDeFalha } from '@/ui/Falha'
 import { formatarData } from '@/utilidades/formatos'
@@ -24,22 +25,28 @@ import { bloquearPessoa, useBloqueios, useDesbloquear, type PessoaBloqueada } fr
  */
 export function TelaPessoasBloqueadas() {
   const { comunidadeAtiva } = useSessao()
+  const { t } = useIdioma()
   return (
-    <Tela pilha titulo="Pessoas bloqueadas" descricao="Só você vê esta lista. Ninguém é avisado.">
+    <Tela
+      pilha
+      titulo={t('Pessoas bloqueadas')}
+      descricao={t('Só você vê esta lista. Ninguém é avisado.')}
+    >
       {comunidadeAtiva ? (
         <ListaDeBloqueios comunidade={comunidadeAtiva} />
       ) : (
-        <SemComunidade oQue="as pessoas bloqueadas" />
+        <SemComunidade oQue={t('as pessoas bloqueadas')} />
       )}
     </Tela>
   )
 }
 
 function ListaDeBloqueios({ comunidade }: { comunidade: ComunidadeDoVinculo }) {
+  const { t } = useIdioma()
   const lista = useBloqueios(comunidade.id)
   if (lista.isPending) {
     return (
-      <Esqueleto rotulo="Carregando as pessoas bloqueadas">
+      <Esqueleto rotulo={t('Carregando as pessoas bloqueadas')}>
         <CartaoDeEsqueleto titulo />
       </Esqueleto>
     )
@@ -50,9 +57,12 @@ function ListaDeBloqueios({ comunidade }: { comunidade: ComunidadeDoVinculo }) {
   if (lista.data.length === 0) {
     return (
       <VazioComSol
-        titulo="Ninguém bloqueado"
-        descricao={`Para bloquear alguém em ${comunidade.nome}, abra um pedido de oração, uma sugestão ou um aviso dessa pessoa e toque em "Bloquear esta pessoa".`}
-        acao={{ titulo: 'Ver pedidos de oração', aoPressionar: () => router.push('/oracao') }}
+        titulo={t('Ninguém bloqueado')}
+        descricao={t(
+          'Para bloquear alguém em {{comunidade}}, abra um pedido de oração, uma sugestão ou um aviso dessa pessoa e toque em "Bloquear esta pessoa".',
+          { comunidade: comunidade.nome },
+        )}
+        acao={{ titulo: t('Ver pedidos de oração'), aoPressionar: () => router.push('/oracao') }}
       />
     )
   }
@@ -60,7 +70,10 @@ function ListaDeBloqueios({ comunidade }: { comunidade: ComunidadeDoVinculo }) {
     <>
       <Cartao>
         <Texto variante="corpo" cor="textoSuave">
-          {`Em ${comunidade.nome}, você não vê os pedidos de oração nem as sugestões com nome destas pessoas. Avisos e encontros continuam aparecendo, e o papel de ninguém muda.`}
+          {t(
+            'Em {{comunidade}}, você não vê os pedidos de oração nem as sugestões com nome destas pessoas. Avisos e encontros continuam aparecendo, e o papel de ninguém muda.',
+            { comunidade: comunidade.nome },
+          )}
         </Texto>
       </Cartao>
       <CartaoDeVidro lista>
@@ -82,16 +95,20 @@ function LinhaDaPessoa({
   comunidadeId: string
   pessoa: PessoaBloqueada
 }) {
+  const { t, idioma } = useIdioma()
   const consultas = useQueryClient()
   const desbloquear = useDesbloquear(comunidadeId)
 
   async function refazer(vinculoId: string) {
     try {
       await bloquearPessoa(consultas, comunidadeId, { vinculoId })
-      mostrarToast({ texto: `Bloqueio de ${pessoa.nome} refeito.`, tipo: 'info' })
+      mostrarToast({
+        texto: t('Bloqueio de {{nome}} refeito.', { nome: pessoa.nome }),
+        tipo: 'info',
+      })
     } catch {
       mostrarToast({
-        texto: 'Não deu para bloquear de novo. Abra algo que a pessoa escreveu e tente por lá.',
+        texto: t('Não deu para bloquear de novo. Abra algo que a pessoa escreveu e tente por lá.'),
         tipo: 'erro',
       })
     }
@@ -103,11 +120,11 @@ function LinhaDaPessoa({
     desbloquear.mutate(pessoa.id, {
       onSuccess: () =>
         mostrarToast({
-          texto: `Bloqueio de ${pessoa.nome} desfeito.`,
+          texto: t('Bloqueio de {{nome}} desfeito.', { nome: pessoa.nome }),
           // Bloquear de novo pelo vínculo: a linha já saiu da lista.
           ...(vinculoId
             ? {
-                acao: { titulo: 'Desfazer', aoPressionar: () => void refazer(vinculoId) },
+                acao: { titulo: t('Desfazer'), aoPressionar: () => void refazer(vinculoId) },
               }
             : {}),
         }),
@@ -119,20 +136,20 @@ function LinhaDaPessoa({
       <LinhaDeLista
         avatar={{ nome: pessoa.nome, dados: pessoa.avatar }}
         titulo={pessoa.nome}
-        descricao={`Bloqueio em ${formatarData(pessoa.bloqueadoEm)}`}
+        descricao={t('Bloqueio em {{data}}', { data: formatarData(pessoa.bloqueadoEm, idioma) })}
         extra={
           <Botao
-            titulo="Desbloquear"
+            titulo={t('Desbloquear')}
             variante="secundario"
             tamanho="medio"
             carregando={desbloquear.isPending}
-            rotuloAcessivel={`Desbloquear ${pessoa.nome}`}
+            rotuloAcessivel={t('Desbloquear {{nome}}', { nome: pessoa.nome })}
             aoPressionar={pedir}
           />
         }
       />
       {desbloquear.error ? (
-        <AvisoDeFalha erro={desbloquear.error} titulo="Não deu para desbloquear" />
+        <AvisoDeFalha erro={desbloquear.error} titulo={t('Não deu para desbloquear')} />
       ) : null}
     </>
   )

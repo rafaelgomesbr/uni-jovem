@@ -1,7 +1,9 @@
 import type pg from 'pg'
-import { NOME_DO_APP } from '@uj/dominio'
+import { IDIOMA_PADRAO, type Idioma } from '@uj/dominio'
 import type { Config } from '../config.ts'
 import type { Correio } from '../correio/correio.ts'
+import { dataDoEmail, textoDoEmail as t } from '../correio/textos.ts'
+import { idiomaDe } from '../idiomas/traducao.ts'
 import { escolherGateway } from './escolher.ts'
 import type { GatewayDePagamento, NomeDoGateway } from './gateway.ts'
 import { emReais, valorDaCobranca, type Ciclo, type Plano } from './precos.ts'
@@ -47,58 +49,85 @@ interface CobrancaParaAvisar {
   tolerancia_ate: Date | null
 }
 
-const NOME_DO_PLANO: Record<Plano, string> = { igreja: 'Igreja', congregacao: 'Congregação' }
-const NOME_DO_CICLO: Record<Ciclo, string> = { mensal: 'mensal', anual: 'anual' }
+const NOME_DO_PLANO = { igreja: 'Igreja', congregacao: 'Congregação' } as const
+const NOME_DO_CICLO = { mensal: 'mensal', anual: 'anual' } as const
 
-function data(d: Date): string {
-  return new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo' }).format(d)
-}
-
-/** Texto puro, sem travessão, com valor e link (fora do app pode falar de preço). */
+/**
+ * Texto puro, sem travessão, com valor e link (fora do app pode falar de preço). No idioma do
+ * admin que recebe (D102); o valor fica em reais, como a cobrança.
+ */
 export function textoDoAviso(
   tipo: TipoDeAviso,
   c: CobrancaParaAvisar,
+  idioma: Idioma = IDIOMA_PADRAO,
 ): { assunto: string; corpo: string } {
   const valor = emReais(c.valor_centavos)
+  const vencimento = dataDoEmail(c.vencimento, idioma)
+  const comunidade = c.nome
   const fim = [
     '',
-    `Para pagar (Pix, boleto ou cartão), use este link: ${c.link}`,
+    t(idioma, 'Para pagar (Pix, boleto ou cartão), use este link: {{link}}', { link: c.link }),
     '',
-    'O pagamento é feito fora do app. Se a igreja já pagou, desconsidere esta mensagem.',
-    `Equipe ${NOME_DO_APP}`,
+    t(idioma, 'O pagamento é feito fora do app. Se a igreja já pagou, desconsidere esta mensagem.'),
+    t(idioma, 'Equipe {{app}}'),
   ]
   if (tipo === 'criada') {
     return {
-      assunto: `${NOME_DO_APP}: assinatura de ${c.nome}`,
+      assunto: t(idioma, '{{app}}: assinatura de {{comunidade}}', { comunidade }),
       corpo: [
-        'Olá,',
+        t(idioma, 'Olá,'),
         '',
-        `A assinatura do ${NOME_DO_APP} da comunidade ${c.nome} (plano ${NOME_DO_PLANO[c.plano]}, ${NOME_DO_CICLO[c.ciclo]}) tem uma cobrança de ${valor}, com vencimento em ${data(c.vencimento)}.`,
+        t(
+          idioma,
+          'A assinatura do {{app}} da comunidade {{comunidade}} (plano {{plano}}, {{ciclo}}) tem uma cobrança de {{valor}}, com vencimento em {{vencimento}}.',
+          {
+            comunidade,
+            plano: t(idioma, NOME_DO_PLANO[c.plano]),
+            ciclo: t(idioma, NOME_DO_CICLO[c.ciclo]),
+            valor,
+            vencimento,
+          },
+        ),
         ...fim,
       ].join('\n'),
     }
   }
   if (tipo === 'so_leitura') {
     return {
-      assunto: `${NOME_DO_APP}: ${c.nome} está só para consulta`,
+      assunto: t(idioma, '{{app}}: {{comunidade}} está só para consulta', { comunidade }),
       corpo: [
-        'Olá,',
+        t(idioma, 'Olá,'),
         '',
-        `A comunidade ${c.nome} ficou só para consulta, porque a cobrança de ${valor} (vencida em ${data(c.vencimento)}) não foi paga.`,
-        'Nada foi apagado: todos continuam vendo encontros, escalas e repertório, e cada pessoa continua podendo exportar ou excluir os próprios dados. Só não dá para criar nem editar.',
-        'Assim que o pagamento for confirmado, tudo volta ao normal na hora.',
+        t(
+          idioma,
+          'A comunidade {{comunidade}} ficou só para consulta, porque a cobrança de {{valor}} (vencida em {{vencimento}}) não foi paga.',
+          { comunidade, valor, vencimento },
+        ),
+        t(
+          idioma,
+          'Nada foi apagado: todos continuam vendo encontros, escalas e repertório, e cada pessoa continua podendo exportar ou excluir os próprios dados. Só não dá para criar nem editar.',
+        ),
+        t(idioma, 'Assim que o pagamento for confirmado, tudo volta ao normal na hora.'),
         ...fim,
       ].join('\n'),
     }
   }
-  const prazo = c.tolerancia_ate ? data(c.tolerancia_ate) : ''
+  const prazo = c.tolerancia_ate ? dataDoEmail(c.tolerancia_ate, idioma) : ''
   return {
-    assunto: `${NOME_DO_APP}: cobrança de ${c.nome} em aberto`,
+    assunto: t(idioma, '{{app}}: cobrança de {{comunidade}} em aberto', { comunidade }),
     corpo: [
-      'Olá,',
+      t(idioma, 'Olá,'),
       '',
-      `A cobrança de ${valor} da comunidade ${c.nome} venceu em ${data(c.vencimento)} e ainda não aparece como paga.`,
-      `Até ${prazo}, tudo continua funcionando. Depois disso, a comunidade fica só para consulta: ninguém perde dados e todos continuam vendo tudo, mas não dá para criar nem editar.`,
+      t(
+        idioma,
+        'A cobrança de {{valor}} da comunidade {{comunidade}} venceu em {{vencimento}} e ainda não aparece como paga.',
+        { comunidade, valor, vencimento },
+      ),
+      t(
+        idioma,
+        'Até {{prazo}}, tudo continua funcionando. Depois disso, a comunidade fica só para consulta: ninguém perde dados e todos continuam vendo tudo, mas não dá para criar nem editar.',
+        { prazo },
+      ),
       ...fim,
     ].join('\n'),
   }
@@ -274,16 +303,17 @@ async function enviarAviso(
 ): Promise<{ enviados: number; falhas: number }> {
   const resultado = { enviados: 0, falhas: 0 }
   const admins = (
-    await dono.query<{ id: string; email: string }>(
-      `select a.id, a.email from uj.vinculos v join uj.contas a on a.id = v.conta_id
+    await dono.query<{ id: string; email: string; idioma: string | null }>(
+      `select a.id, a.email, a.idioma from uj.vinculos v join uj.contas a on a.id = v.conta_id
         where v.comunidade_id = $1 and v.papel = 'admin' and v.estado = 'ativo'
           and a.estado = 'ativa'
         order by a.id`,
       [c.comunidade_id],
     )
   ).rows
-  const { assunto, corpo } = textoDoAviso(tipo, c)
   for (const admin of admins) {
+    // Cada admin no seu idioma (D102); sem escolha na conta, português.
+    const { assunto, corpo } = textoDoAviso(tipo, c, idiomaDe(admin.idioma))
     const cliente = await dono.connect()
     try {
       await cliente.query('begin')

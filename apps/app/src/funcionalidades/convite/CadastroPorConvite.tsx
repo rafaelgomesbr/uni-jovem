@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
+import { useIdioma } from '@/i18n'
 import { nomeDoAparelho, plataformaAtual } from '@/servicos/aparelho'
 import { api } from '@/servicos/api'
 import type { SessaoAberta } from '@/servicos/contrato'
@@ -100,6 +101,7 @@ export function CadastroPorConvite({
    */
   aoVoltar?: () => void
 }) {
+  const { t } = useIdioma()
   const sessao = useSessao()
   const consultas = useQueryClient()
   const [passo, setPassoAtual] = useState<Passo>('inicio')
@@ -164,7 +166,7 @@ export function CadastroPorConvite({
         await sessao.trocarComunidade(convite.comunidadeId)
       }
       await atualizarDepoisDoAceite(consultas, convite.comunidadeId)
-      anunciar('Conta criada.')
+      anunciar(t('Conta criada.'))
       return convite
     },
     onSuccess: (resposta) => {
@@ -202,7 +204,7 @@ export function CadastroPorConvite({
     ehErroDaApi(concluir.error, 'conta_existente') ||
     (ehErroDaApi(concluir.error) && concluir.error.status === 409 && !precisaAtualizar)
   // O papel `alert` não fala no iOS: o aviso novo é anunciado nas três plataformas.
-  useAnunciar(jaTemConta ? 'Este e-mail já tem conta.' : null)
+  useAnunciar(jaTemConta ? t('Este e-mail já tem conta.') : null)
 
   function entrarNaContaQueJaTenho() {
     guardarConviteEmEspera(token)
@@ -216,7 +218,7 @@ export function CadastroPorConvite({
 
   if (travado) {
     return (
-      <QuadroDeAcesso titulo="Criar conta" semVoltar chaveDoPasso="travado">
+      <QuadroDeAcesso titulo={t('Criar conta')} semVoltar chaveDoPasso="travado">
         <CadastroTravado
           aoVoltar={() => {
             guardarConviteEmEspera(token)
@@ -230,11 +232,11 @@ export function CadastroPorConvite({
   if (passo === 'inicio') {
     return (
       <QuadroDeAcesso
-        titulo="Crie sua conta"
+        titulo={t('Crie sua conta')}
         apoio={
           convocacao
-            ? `Crie sua conta para responder à convocação da ${comunidade}.`
-            : `Crie sua conta para participar da ${comunidade}.`
+            ? t('Crie sua conta para responder à convocação da {{comunidade}}.', { comunidade })
+            : t('Crie sua conta para participar da {{comunidade}}.', { comunidade })
         }
         {...(aoVoltar ? { aoVoltar } : { semVoltar: true })}
         chaveDoPasso="inicio"
@@ -246,20 +248,20 @@ export function CadastroPorConvite({
         <BotaoDeAcesso
           marca="email"
           nivel={provedores === 0 ? 'primario' : provedores === 1 ? 'secundario' : 'terciario'}
-          titulo="Criar conta com e-mail"
+          titulo={t('Criar conta com e-mail')}
           aoPressionar={() => irPara('dados')}
         />
         <LinkDeAcesso
           tamanho="rodape"
-          rotulo="Já tem conta? Entrar"
-          dica="Depois de entrar, você volta para este convite."
+          rotulo={t('Já tem conta? Entrar')}
+          dica={t('Depois de entrar, você volta para este convite.')}
           aoPressionar={entrarNaContaQueJaTenho}
         >
           <Texto variante="meta" cor="textoSuave">
-            Já tem conta?
+            {t('Já tem conta?')}
           </Texto>
           <Texto variante="botao" cor="destaque">
-            Entrar
+            {t('Entrar')}
           </Texto>
         </LinkDeAcesso>
       </QuadroDeAcesso>
@@ -269,9 +271,9 @@ export function CadastroPorConvite({
   if (passo === 'dados') {
     const continuar = () => {
       const novos: Erros = {}
-      if (!email.trim()) novos.email = TEXTO_DO_E_MAIL_VAZIO
-      else if (!emailParecido(email)) novos.email = TEXTO_DO_E_MAIL_INCOMPLETO
-      const problema = erroDaSenhaNova(senha, { email })
+      if (!email.trim()) novos.email = t(TEXTO_DO_E_MAIL_VAZIO)
+      else if (!emailParecido(email)) novos.email = t(TEXTO_DO_E_MAIL_INCOMPLETO)
+      const problema = erroDaSenhaNova(senha, { email }, t)
       if (problema) novos.senha = problema
       setErros(novos)
       if (Object.keys(novos).length > 0) {
@@ -283,21 +285,21 @@ export function CadastroPorConvite({
     }
     return (
       <QuadroDeAcesso
-        titulo="Seu e-mail e sua senha"
-        apoio="Use o e-mail que você mais olha: é com ele que você entra."
+        titulo={t('Seu e-mail e sua senha')}
+        apoio={t('Use o e-mail que você mais olha: é com ele que você entra.')}
         aoVoltar={() => irPara('inicio')}
         chaveDoPasso="dados"
         direcao={direcao}
         refDoTitulo={titulo}
         barraDeAcao={
           <BarraDeAcao>
-            <Botao titulo="Continuar" tamanho="alto" aoPressionar={continuar} />
+            <Botao titulo={t('Continuar')} tamanho="alto" aoPressionar={continuar} />
           </BarraDeAcao>
         }
       >
         <View style={{ gap: ESPACO.e4 }}>
           <CampoDeAcesso
-            rotulo="E-mail"
+            rotulo={t('E-mail')}
             value={email}
             onChangeText={(texto) => {
               setEmail(texto)
@@ -305,7 +307,7 @@ export function CadastroPorConvite({
             }}
             onBlur={() => {
               if (email.trim() && !emailParecido(email)) {
-                setErros((e) => ({ ...e, email: TEXTO_DO_E_MAIL_INCOMPLETO }))
+                setErros((e) => ({ ...e, email: t(TEXTO_DO_E_MAIL_INCOMPLETO) }))
               }
             }}
             erro={erros.email ?? null}
@@ -321,7 +323,7 @@ export function CadastroPorConvite({
             submitBehavior="submit"
           />
           <CampoDeAcesso
-            rotulo="Crie uma senha"
+            rotulo={t('Crie uma senha')}
             senha
             value={senha}
             onChangeText={(texto) => {
@@ -329,7 +331,7 @@ export function CadastroPorConvite({
               if (erros.senha) setErros((e) => ({ ...e, senha: undefined }))
             }}
             erro={erros.senha ?? null}
-            apoio={statusDaSenha(senha).texto}
+            apoio={statusDaSenha(senha, t).texto}
             disparoDeErro={disparoDeErro}
             autoCapitalize="none"
             autoCorrect={false}
@@ -342,11 +344,11 @@ export function CadastroPorConvite({
         {jaTemConta ? (
           <View style={{ gap: ESPACO.e8 }}>
             <Texto variante="meta" peso="forte" accessibilityRole="alert">
-              Este e-mail já tem conta.
+              {t('Este e-mail já tem conta.')}
             </Texto>
-            <LinkDeAcesso rotulo="Entrar" aoPressionar={entrarNaContaQueJaTenho}>
+            <LinkDeAcesso rotulo={t('Entrar')} aoPressionar={entrarNaContaQueJaTenho}>
               <Texto variante="botao" cor="destaque">
-                Entrar
+                {t('Entrar')}
               </Texto>
             </LinkDeAcesso>
           </View>
@@ -358,7 +360,7 @@ export function CadastroPorConvite({
   if (passo === 'idade') {
     const continuar = () => {
       if (nome.trim().length < 2) {
-        setErros({ nome: 'Digite seu nome.' })
+        setErros({ nome: t('Digite seu nome.') })
         setDisparoDeErro((n) => n + 1)
         return
       }
@@ -368,7 +370,7 @@ export function CadastroPorConvite({
     }
     return (
       <FaltaPouco
-        apoio="Só mais duas coisas."
+        apoio={t('Só mais duas coisas.')}
         nome={{
           valor: nome,
           aoMudar: (texto) => {
@@ -385,19 +387,19 @@ export function CadastroPorConvite({
         carregando={false}
         aoVoltar={() => irPara('dados')}
         aoConfirmar={continuar}
-        rotuloDoBotao="Continuar"
+        rotuloDoBotao={t('Continuar')}
         refDoTitulo={titulo}
         chaveDoPasso="idade"
       />
     )
   }
 
-  const motivoDaFe = motivoDoConsentimento(fe, adolescente, responsavel)
+  const motivoDaFe = motivoDoConsentimento(fe, adolescente, responsavel, t)
   const senhaFraca = ehErroDaApi(concluir.error, 'senha_fraca') ? concluir.error.mensagem : null
   const outroErro = concluir.error && !senhaFraca && !jaTemConta
   return (
     <QuadroDeAcesso
-      titulo={`Participar da ${comunidade}`}
+      titulo={t('Participar da {{comunidade}}', { comunidade })}
       aoVoltar={() => irPara('idade')}
       chaveDoPasso="fe"
       direcao={direcao}
@@ -405,8 +407,8 @@ export function CadastroPorConvite({
       barraDeAcao={
         <BarraDeAcao>
           <Botao
-            titulo="Criar conta e participar"
-            rotuloAcessivel={`Criar conta e participar da ${comunidade}`}
+            titulo={t('Criar conta e participar')}
+            rotuloAcessivel={t('Criar conta e participar da {{comunidade}}', { comunidade })}
             tamanho="alto"
             aoPressionar={() => {
               if (!motivoDaFe) concluir.mutate()

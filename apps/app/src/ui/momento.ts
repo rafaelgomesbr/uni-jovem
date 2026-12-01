@@ -1,4 +1,8 @@
 /** Data (`AAAA-MM-DD`) e hora (`HH:MM`) locais dos campos de momento: conversão e formato. */
+import type { Idioma } from '@uj/dominio'
+
+import { idiomaAtivo } from '@/i18n/idiomaAtivo'
+import { localDoIntl } from '@/i18n/formatos'
 
 export type TipoDeMomento = 'data' | 'hora'
 
@@ -38,12 +42,16 @@ export function deDate(tipo: TipoDeMomento, d: Date): string {
     : `${dois(d.getHours())}:${dois(d.getMinutes())}`
 }
 
-/** "Sáb., 15 de nov. de 2026" ou "16:00". */
-export function formatarMomento(tipo: TipoDeMomento, valor: string | null): string | null {
+/** "Sáb., 15 de nov. de 2026" ou "16:00", no idioma do app. */
+export function formatarMomento(
+  tipo: TipoDeMomento,
+  valor: string | null,
+  idioma: Idioma = idiomaAtivo(),
+): string | null {
   if (!valor) return null
   if (tipo === 'hora') return /^\d{2}:\d{2}$/.test(valor) ? valor : null
   if (!/^\d{4}-\d{2}-\d{2}$/.test(valor)) return null
-  const texto = new Intl.DateTimeFormat('pt-BR', {
+  const texto = new Intl.DateTimeFormat(localDoIntl(idioma), {
     weekday: 'short',
     day: 'numeric',
     month: 'short',

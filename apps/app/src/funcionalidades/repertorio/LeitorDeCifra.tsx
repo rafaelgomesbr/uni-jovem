@@ -3,6 +3,7 @@ import { BORDA, ESPACO, RAIO, RITMO } from '@uj/tokens'
 import { useEffect } from 'react'
 import { View } from 'react-native'
 
+import { paraTraduzir, useIdioma } from '@/i18n'
 import { Aviso } from '@/ui/Aviso'
 import { Botao } from '@/ui/Botao'
 import { Cartao } from '@/ui/Cartao'
@@ -46,8 +47,9 @@ interface Props {
   andamentoBpm?: number | null
 }
 
-const AVISO_DE_TEXTO_LIVRE =
-  'Esta cifra está em texto livre, então o tom e o capotraste não mudam os acordes. Quem organiza pode converter a cifra na edição da música.'
+const AVISO_DE_TEXTO_LIVRE = paraTraduzir(
+  'Esta cifra está em texto livre, então o tom e o capotraste não mudam os acordes. Quem organiza pode converter a cifra na edição da música.',
+)
 
 /**
  * Leitor de cifra (D61, visual A em D71, controles e cor dos acordes em D82, tema e rolagem em
@@ -69,6 +71,7 @@ export function LeitorDeCifra({
 }: Props) {
   const interno = useAjustesDaCifra(tamanhoInicial === undefined ? {} : { tamanhoInicial })
   const a = ajustes ?? interno
+  const { t } = useIdioma()
   const { cores } = useTema()
   const { aumentarContraste } = usePreferenciasDeAcessibilidade()
   const telaRola = useRolagemDaTela()
@@ -101,33 +104,41 @@ export function LeitorDeCifra({
 
   if (!cifra || !cifra.trim()) {
     return (
-      <Aviso tipo="info" titulo="Esta música ainda não tem cifra">
-        Quem organiza pode cadastrar a cifra na música, na Biblioteca.
+      <Aviso tipo="info" titulo={t('Esta música ainda não tem cifra')}>
+        {t('Quem organiza pode cadastrar a cifra na música, na Biblioteca.')}
       </Aviso>
     )
   }
 
-  const titulo = tituloDoTom(pronta)
-  const comoTocar = fraseDeComoTocar(pronta, a.capotraste)
+  const titulo = tituloDoTom(pronta, t)
+  const comoTocar = fraseDeComoTocar(pronta, a.capotraste, t)
   const divergencia = tomDivergente(tomOriginal, metadadosDaCifra(cifra).tom)
   const temTomDoDia = !!tomDoDia
-  const resumoDoCapotraste = [fraseDoCapotraste(a.capotraste), comoTocar].filter(Boolean).join('. ')
+  const resumoDoCapotraste = [fraseDoCapotraste(a.capotraste, t), comoTocar]
+    .filter(Boolean)
+    .join('. ')
 
   return (
     <View style={{ gap: ESPACO.e16 }}>
       {pronta.transpoe ? null : (
-        <Aviso tipo="info" titulo="Sem transposição">
-          {AVISO_DE_TEXTO_LIVRE}
+        <Aviso tipo="info" titulo={t('Sem transposição')}>
+          {t(AVISO_DE_TEXTO_LIVRE)}
         </Aviso>
       )}
 
       {divergencia ? (
-        <Aviso tipo="info" titulo={`A cifra está escrita em ${divergencia.daCifra}`}>
-          {`O cadastro da música diz ${divergencia.cadastrado}. A tela segue o tom da cifra. Quem organiza pode acertar o tom na Biblioteca.`}
+        <Aviso
+          tipo="info"
+          titulo={t('A cifra está escrita em {{tom}}', { tom: divergencia.daCifra })}
+        >
+          {t(
+            'O cadastro da música diz {{tom}}. A tela segue o tom da cifra. Quem organiza pode acertar o tom na Biblioteca.',
+            { tom: divergencia.cadastrado },
+          )}
         </Aviso>
       ) : null}
 
-      <Cartao sobrancelha="Tom" opaco intervalo={ESPACO.e12}>
+      <Cartao sobrancelha={t('Tom')} opaco intervalo={ESPACO.e12}>
         <TextoAnunciado soMudancas variante="tituloCartao">
           {titulo}
         </TextoAnunciado>
@@ -138,16 +149,16 @@ export function LeitorDeCifra({
           aoSubir={a.subirMeioTom}
         />
         <Texto variante="legenda" cor="textoSuave">
-          {FRASE_DO_PASSO_DO_TOM}
+          {t(FRASE_DO_PASSO_DO_TOM)}
         </Texto>
 
         {a.ajuste !== 0 ? (
           <>
             <Texto variante="legenda" cor="textoSuave">
-              {fraseDoAjustePessoal(temTomDoDia, semAjuste.tomQueSoa)}
+              {fraseDoAjustePessoal(temTomDoDia, semAjuste.tomQueSoa, t)}
             </Texto>
             <Botao
-              titulo={tituloDeVoltarAoTom(temTomDoDia, semAjuste.tomQueSoa)}
+              titulo={tituloDeVoltarAoTom(temTomDoDia, semAjuste.tomQueSoa, t)}
               variante="terciario"
               alinhado
               aoPressionar={a.voltarAoTomDoDia}
@@ -156,9 +167,9 @@ export function LeitorDeCifra({
         ) : null}
       </Cartao>
 
-      <Cartao sobrancelha="Capotraste" opaco intervalo={ESPACO.e12}>
+      <Cartao sobrancelha={t('Capotraste')} opaco intervalo={ESPACO.e12}>
         <View accessible accessibilityLabel={resumoDoCapotraste} style={{ gap: ESPACO.e4 }}>
-          <Texto variante="tituloItem">{fraseDoCapotraste(a.capotraste)}</Texto>
+          <Texto variante="tituloItem">{fraseDoCapotraste(a.capotraste, t)}</Texto>
           {comoTocar ? (
             <Texto variante="meta" cor="textoSuave">
               {comoTocar}
@@ -175,7 +186,7 @@ export function LeitorDeCifra({
         />
       </Cartao>
 
-      <Cartao sobrancelha="Tamanho da letra" opaco>
+      <Cartao sobrancelha={t('Tamanho da letra')} opaco>
         <BotoesDaLetra
           noMinimo={a.leitura.noMinimo}
           noMaximo={a.leitura.noMaximo}
@@ -191,7 +202,7 @@ export function LeitorDeCifra({
           #FFFFFF: 7,98; #FFD166 sobre #1F1B44: 11,22). O Modo palco continua escuro. */}
       <ProvedorDeSuperficie superficie="opaca">
         <View
-          accessibilityLabel="Cifra para tocar"
+          accessibilityLabel={t('Cifra para tocar')}
           style={{
             backgroundColor: cores.superficie,
             borderRadius: RAIO.cartao,

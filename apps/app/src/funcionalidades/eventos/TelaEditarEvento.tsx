@@ -1,6 +1,7 @@
 import { useLocalSearchParams } from 'expo-router'
 
 import { useSessao } from '@/estado/sessao'
+import { useIdioma } from '@/i18n'
 import { Aviso } from '@/ui/Aviso'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { ErroDaTela } from '@/ui/Falha'
@@ -19,6 +20,7 @@ import { EditarDadosDoEncontro } from './EditarDadosDoEncontro'
  */
 export function TelaEditarEvento() {
   const { comunidadeAtiva } = useSessao()
+  const { t } = useIdioma()
   const eventoId = parametro(useLocalSearchParams<{ eventoId: string }>().eventoId)
   const evento = useEvento(comunidadeAtiva?.id ?? null, eventoId)
   // A regra do encontro aberto: o líder do ministério edita só os encontros do ministério dele.
@@ -33,8 +35,8 @@ export function TelaEditarEvento() {
   }
   if (evento.isPending) {
     return (
-      <Tela pilha titulo="Editar encontro">
-        <Esqueleto rotulo="Carregando o encontro">
+      <Tela pilha titulo={t('Editar encontro')}>
+        <Esqueleto rotulo={t('Carregando o encontro')}>
           <CartaoDeEsqueleto titulo />
           <CartaoDeEsqueleto />
         </Esqueleto>
@@ -43,23 +45,23 @@ export function TelaEditarEvento() {
   }
   if (evento.error) {
     return (
-      <Tela pilha titulo="Editar encontro">
+      <Tela pilha titulo={t('Editar encontro')}>
         <ErroDaTela erro={evento.error} aoTentarDeNovo={() => void evento.refetch()} />
       </Tela>
     )
   }
   if (!pode('evento', 'editar')) {
     return (
-      <Tela pilha titulo="Editar encontro">
-        <Aviso tipo="info" titulo="Só a organização edita este encontro">
-          Você pode ver o encontro, mas não alterar.
+      <Tela pilha titulo={t('Editar encontro')}>
+        <Aviso tipo="info" titulo={t('Só a organização edita este encontro')}>
+          {t('Você pode ver o encontro, mas não alterar.')}
         </Aviso>
       </Tela>
     )
   }
   const inicial = evento.data
   return (
-    <Tela pilha titulo="Editar encontro" descricao={inicial.titulo}>
+    <Tela pilha titulo={t('Editar encontro')} descricao={inicial.titulo}>
       <EditarDadosDoEncontro
         comunidadeId={comunidadeAtiva.id}
         inicial={inicial}

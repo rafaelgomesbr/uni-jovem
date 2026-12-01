@@ -2,6 +2,7 @@ import { Redirect, Stack } from 'expo-router'
 
 import { AtualizacaoAutomatica } from '@/estado/AtualizacaoAutomatica'
 import { useSessao } from '@/estado/sessao'
+import { useIdioma } from '@/i18n'
 import { BarraDaPilha, leiauteDaTelaNaPilha } from '@/funcionalidades/navegacao/BarraDaPilha'
 import { useOpcoesDaPilha } from '@/funcionalidades/navegacao/opcoesDaPilha'
 import { FaixaNasTelas } from '@/funcionalidades/comunidade/SoParaConsulta'
@@ -20,6 +21,7 @@ export default function LayoutAutenticado() {
   const { estado } = useSessao()
   const opcoesDaPilha = useOpcoesDaPilha()
   const { cores } = useTema()
+  const { t } = useIdioma()
   // Folha nativa (2.12.19): com a altura do conteúdo, nunca uma lista de alturas (ver `opcoesDaFolha`).
   const folha = opcoesDaFolhaNativa(cores)
   // Formulário longo e câmera (3.4.3 e 3.5.3): tela cheia, com "Fechar" no lugar de "Voltar".
@@ -28,7 +30,7 @@ export default function LayoutAutenticado() {
   if (estado === 'carregando') {
     return (
       <Tela rolar={false}>
-        <Esqueleto rotulo="Abrindo o app">
+        <Esqueleto rotulo={t('Abrindo o app')}>
           <CartaoDeEsqueleto titulo />
         </Esqueleto>
       </Tela>
@@ -50,132 +52,144 @@ export default function LayoutAutenticado() {
         screenOptions={{ ...opcoesDaPilha, headerShown: false }}
         screenLayout={leiauteDaTelaNaPilha}
       >
-        <Stack.Screen name="(abas)" options={{ headerShown: false, title: 'Início' }} />
-        <Stack.Screen name="trocar-comunidade" options={{ title: 'Comunidade', ...folha }} />
+        <Stack.Screen name="(abas)" options={{ headerShown: false, title: t('Início') }} />
+        <Stack.Screen name="trocar-comunidade" options={{ title: t('Comunidade'), ...folha }} />
         <Stack.Screen
           name="como-conseguir-convite"
-          options={{ title: 'Como conseguir um convite', ...folha }}
+          options={{ title: t('Como conseguir um convite'), ...folha }}
         />
-        <Stack.Screen name="convidar" options={{ title: 'Convidar' }} />
+        <Stack.Screen name="convidar" options={{ title: t('Convidar') }} />
         {/* ADR 0007: entrar sem convite, criar comunidade e o código da comunidade. */}
-        <Stack.Screen name="comece-por-aqui" options={{ title: 'Outra comunidade' }} />
+        <Stack.Screen name="comece-por-aqui" options={{ title: t('Outra comunidade') }} />
         {/* Degrau antes do Início, uma vez por entrada: sem gesto de voltar para o código. */}
         <Stack.Screen
           name="boas-vindas"
-          options={{ title: 'Boas-vindas', gestureEnabled: false }}
+          options={{ title: t('Boas-vindas'), gestureEnabled: false }}
         />
-        <Stack.Screen name="tenho-um-codigo" options={{ title: 'Tenho um código' }} />
-        <Stack.Screen name="procurar-comunidade" options={{ title: 'Procurar comunidade' }} />
-        <Stack.Screen name="comunidade-encontrada/[idPublico]" options={{ title: 'Comunidade' }} />
-        <Stack.Screen name="denunciar-comunidade" options={{ title: 'Denunciar comunidade' }} />
+        <Stack.Screen name="tenho-um-codigo" options={{ title: t('Tenho um código') }} />
+        <Stack.Screen name="procurar-comunidade" options={{ title: t('Procurar comunidade') }} />
+        <Stack.Screen
+          name="comunidade-encontrada/[idPublico]"
+          options={{ title: t('Comunidade') }}
+        />
+        <Stack.Screen name="denunciar-comunidade" options={{ title: t('Denunciar comunidade') }} />
         <Stack.Screen
           name="criar-comunidade"
-          options={{ title: 'Criar comunidade', ...telaCheia }}
+          options={{ title: t('Criar comunidade'), ...telaCheia }}
         />
-        <Stack.Screen name="codigo-da-comunidade" options={{ title: 'Código da comunidade' }} />
-        <Stack.Screen name="membro/[vinculoId]" options={{ title: 'Pessoa' }} />
-        <Stack.Screen name="pessoas" options={{ title: 'Pessoas' }} />
-        <Stack.Screen name="pedidos-de-entrada" options={{ title: 'Pedidos de entrada' }} />
-        <Stack.Screen name="aparelhos" options={{ title: 'Aparelhos' }} />
-        <Stack.Screen name="ativar-2fa" options={{ title: 'Segurança' }} />
-        <Stack.Screen name="plataforma/index" options={{ title: 'Plataforma' }} />
-        <Stack.Screen name="plataforma/nova" options={{ title: 'Nova comunidade' }} />
-        <Stack.Screen name="plataforma/[comunidadeId]" options={{ title: 'Comunidade' }} />
+        <Stack.Screen name="codigo-da-comunidade" options={{ title: t('Código da comunidade') }} />
+        <Stack.Screen name="membro/[vinculoId]" options={{ title: t('Pessoa') }} />
+        <Stack.Screen name="pessoas" options={{ title: t('Pessoas') }} />
+        <Stack.Screen name="pedidos-de-entrada" options={{ title: t('Pedidos de entrada') }} />
+        <Stack.Screen name="aparelhos" options={{ title: t('Aparelhos') }} />
+        <Stack.Screen name="ativar-2fa" options={{ title: t('Segurança') }} />
+        <Stack.Screen name="plataforma/index" options={{ title: t('Plataforma') }} />
+        <Stack.Screen name="plataforma/nova" options={{ title: t('Nova comunidade') }} />
+        <Stack.Screen name="plataforma/[comunidadeId]" options={{ title: t('Comunidade') }} />
         <Stack.Screen
           name="plataforma/assinaturas"
-          options={{ title: TITULO_DO_PAINEL_DE_ASSINATURAS }}
+          options={{ title: t(TITULO_DO_PAINEL_DE_ASSINATURAS) }}
         />
         {/* D78: páginas comuns da pilha (não modais): o encontro que elas criam abre por cima com a
             barra de abas, que um modal nativo cobriria. */}
-        <Stack.Screen name="evento/novo" options={{ title: 'Novo encontro' }} />
+        <Stack.Screen name="evento/novo" options={{ title: t('Novo encontro') }} />
         {/* "Igual ao último encontro" (cópia pedida pela pessoa, D69): a conferência. */}
         <Stack.Screen
           name="evento/igual-ao-ultimo"
-          options={{ title: 'Igual ao último encontro' }}
+          options={{ title: t('Igual ao último encontro') }}
         />
-        <Stack.Screen name="evento/[eventoId]/index" options={{ title: 'Encontro' }} />
-        <Stack.Screen name="evento/[eventoId]/editar" options={{ title: 'Editar' }} />
+        <Stack.Screen name="evento/[eventoId]/index" options={{ title: t('Encontro') }} />
+        <Stack.Screen name="evento/[eventoId]/editar" options={{ title: t('Editar') }} />
         <Stack.Screen
           name="evento/[eventoId]/status"
-          options={{ title: 'Cancelar ou adiar', presentation: 'modal' }}
+          options={{ title: t('Cancelar ou adiar'), presentation: 'modal' }}
         />
         <Stack.Screen
           name="evento/[eventoId]/duplicar"
-          options={{ title: 'Duplicar', ...telaCheia }}
+          options={{ title: t('Duplicar'), ...telaCheia }}
         />
         <Stack.Screen
           name="evento/[eventoId]/etapa/[etapaId]"
-          options={{ title: 'Etapa e equipe' }}
+          options={{ title: t('Etapa e equipe') }}
         />
-        <Stack.Screen name="evento/[eventoId]/ao-vivo" options={{ title: 'Ao vivo' }} />
+        <Stack.Screen name="evento/[eventoId]/ao-vivo" options={{ title: t('Ao vivo') }} />
         {/* Louvor (D61): repertório do encontro, Meu repertório e a cifra grande. */}
-        <Stack.Screen name="evento/[eventoId]/repertorio" options={{ title: 'Repertório' }} />
-        <Stack.Screen name="louvor" options={{ title: 'Louvor' }} />
-        <Stack.Screen name="meu-repertorio/index" options={{ title: 'Meu repertório' }} />
-        <Stack.Screen name="meu-repertorio/[eventoId]/[itemId]" options={{ title: 'Cifra' }} />
-        <Stack.Screen name="evento/[eventoId]/inscricoes" options={{ title: 'Inscrições' }} />
-        <Stack.Screen name="evento/[eventoId]/checkin" options={{ title: 'Marcar quem chegou' }} />
-        <Stack.Screen name="evento/[eventoId]/ler-qr" options={{ title: 'Ler QR', ...telaCheia }} />
-        <Stack.Screen name="serie/[serieId]" options={{ title: 'Repetição' }} />
-        <Stack.Screen name="agenda/[data]" options={{ title: 'Linha do tempo do dia' }} />
+        <Stack.Screen name="evento/[eventoId]/repertorio" options={{ title: t('Repertório') }} />
+        <Stack.Screen name="louvor" options={{ title: t('Louvor') }} />
+        <Stack.Screen name="meu-repertorio/index" options={{ title: t('Meu repertório') }} />
+        <Stack.Screen name="meu-repertorio/[eventoId]/[itemId]" options={{ title: t('Cifra') }} />
+        <Stack.Screen name="evento/[eventoId]/inscricoes" options={{ title: t('Inscrições') }} />
+        <Stack.Screen
+          name="evento/[eventoId]/checkin"
+          options={{ title: t('Marcar quem chegou') }}
+        />
+        <Stack.Screen
+          name="evento/[eventoId]/ler-qr"
+          options={{ title: t('Ler QR'), ...telaCheia }}
+        />
+        <Stack.Screen name="serie/[serieId]" options={{ title: t('Repetição') }} />
+        <Stack.Screen name="agenda/[data]" options={{ title: t('Linha do tempo do dia') }} />
         <Stack.Screen
           name="escalas/substituicao/[atribuicaoId]"
-          options={{ title: 'Substituição', presentation: 'modal' }}
+          options={{ title: t('Substituição'), presentation: 'modal' }}
         />
-        <Stack.Screen name="conta" options={{ title: 'Perfil' }} />
-        <Stack.Screen name="conta/seguranca" options={{ title: 'Segurança' }} />
-        <Stack.Screen name="oracao/index" options={{ title: 'Pedidos de oração' }} />
-        <Stack.Screen name="oracao/novo" options={{ title: 'Pedir oração' }} />
-        <Stack.Screen name="oracao/[pedidoId]" options={{ title: 'Pedido de oração' }} />
-        <Stack.Screen name="sugestoes/index" options={{ title: 'Sugestões' }} />
-        <Stack.Screen name="sugestoes/nova" options={{ title: 'Sugerir uma ideia' }} />
-        <Stack.Screen name="sugestoes/[sugestaoId]" options={{ title: 'Sugestão' }} />
-        <Stack.Screen name="bloqueados" options={{ title: 'Pessoas bloqueadas' }} />
-        <Stack.Screen name="conteudos/index" options={{ title: 'Biblioteca' }} />
-        <Stack.Screen name="conteudos/[tipo]/novo" options={{ title: 'Novo conteúdo' }} />
-        <Stack.Screen name="conteudos/[tipo]/[itemId]" options={{ title: 'Conteúdo' }} />
-        <Stack.Screen name="avisos/index" options={{ title: 'Avisos' }} />
-        <Stack.Screen name="avisos/novo" options={{ title: 'Novo aviso' }} />
-        <Stack.Screen name="avisos/[avisoId]" options={{ title: 'Aviso' }} />
-        <Stack.Screen name="relatorios/index" options={{ title: 'Relatórios' }} />
-        <Stack.Screen name="relatorios/exportacoes" options={{ title: 'Exportar CSV' }} />
+        <Stack.Screen name="conta" options={{ title: t('Perfil') }} />
+        <Stack.Screen name="conta/seguranca" options={{ title: t('Segurança') }} />
+        <Stack.Screen name="oracao/index" options={{ title: t('Pedidos de oração') }} />
+        <Stack.Screen name="oracao/novo" options={{ title: t('Pedir oração') }} />
+        <Stack.Screen name="oracao/[pedidoId]" options={{ title: t('Pedido de oração') }} />
+        <Stack.Screen name="sugestoes/index" options={{ title: t('Sugestões') }} />
+        <Stack.Screen name="sugestoes/nova" options={{ title: t('Sugerir uma ideia') }} />
+        <Stack.Screen name="sugestoes/[sugestaoId]" options={{ title: t('Sugestão') }} />
+        <Stack.Screen name="bloqueados" options={{ title: t('Pessoas bloqueadas') }} />
+        <Stack.Screen name="conteudos/index" options={{ title: t('Biblioteca') }} />
+        <Stack.Screen name="conteudos/[tipo]/novo" options={{ title: t('Novo conteúdo') }} />
+        <Stack.Screen name="conteudos/[tipo]/[itemId]" options={{ title: t('Conteúdo') }} />
+        <Stack.Screen name="avisos/index" options={{ title: t('Avisos') }} />
+        <Stack.Screen name="avisos/novo" options={{ title: t('Novo aviso') }} />
+        <Stack.Screen name="avisos/[avisoId]" options={{ title: t('Aviso') }} />
+        <Stack.Screen name="relatorios/index" options={{ title: t('Relatórios') }} />
+        <Stack.Screen name="relatorios/exportacoes" options={{ title: t('Exportar CSV') }} />
         {/* F23: o resumo do mês (organização) e quem está sumido (organização e líderes). */}
-        <Stack.Screen name="resumo-do-mes" options={{ title: 'Resumo do mês' }} />
-        <Stack.Screen name="quem-esta-sumido" options={{ title: 'Quem está sumido' }} />
+        <Stack.Screen name="resumo-do-mes" options={{ title: t('Resumo do mês') }} />
+        <Stack.Screen name="quem-esta-sumido" options={{ title: t('Quem está sumido') }} />
         {/* ADR 0010: os ministérios da igreja, a página de cada um e o formulário curto. */}
-        <Stack.Screen name="ministerios/index" options={{ title: 'Ministérios' }} />
-        <Stack.Screen name="ministerios/novo" options={{ title: 'Novo ministério' }} />
-        <Stack.Screen name="ministerios/[ministerioId]/index" options={{ title: 'Ministério' }} />
+        <Stack.Screen name="ministerios/index" options={{ title: t('Ministérios') }} />
+        <Stack.Screen name="ministerios/novo" options={{ title: t('Novo ministério') }} />
+        <Stack.Screen
+          name="ministerios/[ministerioId]/index"
+          options={{ title: t('Ministério') }}
+        />
         <Stack.Screen
           name="ministerios/[ministerioId]/editar"
-          options={{ title: 'Editar ministério' }}
+          options={{ title: t('Editar ministério') }}
         />
         <Stack.Screen
           name="ministerios/[ministerioId]/convidar"
-          options={{ title: 'Convidar para o ministério' }}
+          options={{ title: t('Convidar para o ministério') }}
         />
-        <Stack.Screen name="locais/index" options={{ title: 'Locais' }} />
-        <Stack.Screen name="locais/[localId]" options={{ title: 'Local' }} />
-        <Stack.Screen name="modelos" options={{ title: 'Modelos' }} />
-        <Stack.Screen name="denuncias" options={{ title: 'Denúncias' }} />
-        <Stack.Screen name="notificacoes" options={{ title: 'Quando o app me avisa' }} />
-        <Stack.Screen name="caixa-de-notificacoes" options={{ title: 'Notificações' }} />
-        <Stack.Screen name="versiculo/index" options={{ title: 'Versículo do dia' }} />
-        <Stack.Screen name="versiculo/traducao" options={{ title: 'Sobre a tradução' }} />
-        <Stack.Screen name="missao" options={{ title: 'Primeiros passos' }} />
-        <Stack.Screen name="privacidade" options={{ title: 'Privacidade' }} />
-        <Stack.Screen name="pendencias" options={{ title: 'Uso sem internet' }} />
+        <Stack.Screen name="locais/index" options={{ title: t('Locais') }} />
+        <Stack.Screen name="locais/[localId]" options={{ title: t('Local') }} />
+        <Stack.Screen name="modelos" options={{ title: t('Modelos') }} />
+        <Stack.Screen name="denuncias" options={{ title: t('Denúncias') }} />
+        <Stack.Screen name="notificacoes" options={{ title: t('Quando o app me avisa') }} />
+        <Stack.Screen name="caixa-de-notificacoes" options={{ title: t('Notificações') }} />
+        <Stack.Screen name="versiculo/index" options={{ title: t('Versículo do dia') }} />
+        <Stack.Screen name="versiculo/traducao" options={{ title: t('Sobre a tradução') }} />
+        <Stack.Screen name="missao" options={{ title: t('Primeiros passos') }} />
+        <Stack.Screen name="privacidade" options={{ title: t('Privacidade') }} />
+        <Stack.Screen name="pendencias" options={{ title: t('Uso sem internet') }} />
         {/* Antiga aba Programas (D57): redireciona para a Agenda no modo Lista. */}
-        <Stack.Screen name="programacoes" options={{ title: 'Agenda' }} />
+        <Stack.Screen name="programacoes" options={{ title: t('Agenda') }} />
         {/* Antiga aba Escalas (D68): redireciona para a Agenda, "Só o que é meu". */}
-        <Stack.Screen name="escalas/index" options={{ title: 'Agenda' }} />
-        <Stack.Screen name="excluir-conta" options={{ title: 'Excluir conta' }} />
+        <Stack.Screen name="escalas/index" options={{ title: t('Agenda') }} />
+        <Stack.Screen name="excluir-conta" options={{ title: t('Excluir conta') }} />
         {/* D77: limpar os próximos encontros e excluir a comunidade (dois passos, sem digitar). */}
         <Stack.Screen
           name="limpar-proximos-encontros"
-          options={{ title: 'Limpar próximos encontros' }}
+          options={{ title: t('Limpar próximos encontros') }}
         />
-        <Stack.Screen name="excluir-comunidade" options={{ title: 'Excluir comunidade' }} />
+        <Stack.Screen name="excluir-comunidade" options={{ title: t('Excluir comunidade') }} />
       </Stack>
       {/* A barra de abas também nas telas empilhadas de navegação (D56), por cima da pilha. */}
       <BarraDaPilha />

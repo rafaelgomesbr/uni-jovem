@@ -2,9 +2,15 @@ import cookie from '@fastify/cookie'
 import formbody from '@fastify/formbody'
 import Fastify, { type FastifyError, type FastifyInstance } from 'fastify'
 import type pg from 'pg'
-import { NOME_DO_APP } from '@uj/dominio'
 import { ErroHttp } from './http.ts'
-import { CSP_PUBLICA, html, pagina } from './publico/html.ts'
+import { idiomaDoPedido } from './idiomas/traducao.ts'
+import {
+  cabecalhosDoIdioma,
+  CSP_PUBLICA,
+  html,
+  pagina,
+  tradutoresDaPagina,
+} from './publico/html.ts'
 import { opcoesDoLog } from './log.ts'
 import type { Config } from './config.ts'
 import { EmailDesligado, FalhaNoEnvio, type Correio } from './correio/correio.ts'
@@ -162,19 +168,24 @@ export function criarServidor(
         mensagem: 'Não encontramos este endereço. Confira o link ou atualize o app.',
       })
     }
+    // A página, no idioma do navegador (D102).
+    const idioma = idiomaDoPedido(pedido)
+    const { t, tx } = tradutoresDaPagina(idioma)
     return resposta
       .code(404)
       .header('Content-Type', 'text/html; charset=utf-8')
       .header('Content-Security-Policy', CSP_PUBLICA)
+      .headers(cabecalhosDoIdioma(idioma))
       .send(
         pagina(
-          html`<h1>Página não encontrada</h1>
+          html`<h1>${tx('Página não encontrada')}</h1>
             <p>
-              O endereço pode ter sido digitado errado ou a página não existe mais. Confira o link
-              com quem compartilhou.
+              ${tx(
+                'O endereço pode ter sido digitado errado ou a página não existe mais. Confira o link com quem compartilhou.',
+              )}
             </p>
-            <p><a href="/">Ir para o início do ${NOME_DO_APP}</a></p>`,
-          { titulo: 'Página não encontrada', indexavel: false },
+            <p><a href="/">${tx('Ir para o início do {{app}}')}</a></p>`,
+          { titulo: t('Página não encontrada'), indexavel: false, idioma },
         ),
       )
   })

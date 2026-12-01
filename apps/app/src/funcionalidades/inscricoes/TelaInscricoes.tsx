@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
+import { useIdioma } from '@/i18n'
 import type { Inscricao } from '@/servicos/contratoDosEventos'
 import { Aviso } from '@/ui/Aviso'
 import { BarraDeAcao } from '@/ui/BarraDeAcao'
@@ -45,10 +46,11 @@ export function filtrarInscricoes(lista: readonly Inscricao[], filtro: FiltroDeI
 /** Rota `/evento/[eventoId]/inscricoes`: vagas, espera, a lista interna e o link público. */
 export function TelaInscricoes() {
   const { comunidadeAtiva } = useSessao()
+  const { t } = useIdioma()
   const eventoId = parametro(useLocalSearchParams<{ eventoId: string }>().eventoId)
   if (!comunidadeAtiva || !eventoId) {
     return (
-      <Tela pilha titulo="Inscrições">
+      <Tela pilha titulo={t('Inscrições')}>
         <SemComunidade oQue="as inscrições" />
       </Tela>
     )
@@ -61,16 +63,17 @@ export function TelaInscricoes() {
       recurso="inscricao"
       acao="ler_lista"
       negado={
-        <Tela pilha titulo="Inscrições">
-          <Aviso tipo="info" titulo="Só quem organiza o encontro vê a lista">
-            A lista de inscritos tem dados de contato e fica só com a organização e os líderes do
-            ministério do encontro.
+        <Tela pilha titulo={t('Inscrições')}>
+          <Aviso tipo="info" titulo={t('Só quem organiza o encontro vê a lista')}>
+            {t(
+              'A lista de inscritos tem dados de contato e fica só com a organização e os líderes do ministério do encontro.',
+            )}
           </Aviso>
         </Tela>
       }
       carregando={
-        <Tela pilha titulo="Inscrições">
-          <Esqueleto rotulo="Carregando as inscrições">
+        <Tela pilha titulo={t('Inscrições')}>
+          <Esqueleto rotulo={t('Carregando as inscrições')}>
             <LinhaDeEsqueleto altura={88} />
             <LinhaDeEsqueleto altura={56} />
           </Esqueleto>
@@ -88,6 +91,7 @@ export function TelaInscricoes() {
  * ícone, nunca só cor). Quem organiza abre as opções de uma inscrição com um toque.
  */
 function Inscricoes({ comunidadeId, eventoId }: { comunidadeId: string; eventoId: string }) {
+  const { t } = useIdioma()
   const pode = usePode()
   const evento = useEvento(comunidadeId, eventoId)
   const lista = useInscricoes(comunidadeId, eventoId)
@@ -98,14 +102,15 @@ function Inscricoes({ comunidadeId, eventoId }: { comunidadeId: string; eventoId
 
   async function pedirCancelamento(i: Inscricao) {
     const ok = await confirmar({
-      titulo: `Cancelar a inscrição de ${i.nome}?`,
-      mensagem: 'A vaga fica livre; se houver lista de espera, a primeira pessoa da fila sobe.',
-      confirmar: 'Cancelar inscrição',
+      titulo: t('Cancelar a inscrição de {{nome}}?', { nome: i.nome }),
+      mensagem: t('A vaga fica livre; se houver lista de espera, a primeira pessoa da fila sobe.'),
+      confirmar: t('Cancelar inscrição'),
       destrutivo: true,
     })
     if (ok)
       cancelar.mutate(i.id, {
-        onSuccess: () => mostrarToast({ texto: `Inscrição de ${i.nome} cancelada.` }),
+        onSuccess: () =>
+          mostrarToast({ texto: t('Inscrição de {{nome}} cancelada.', { nome: i.nome }) }),
       })
   }
 
@@ -113,14 +118,14 @@ function Inscricoes({ comunidadeId, eventoId }: { comunidadeId: string; eventoId
   return (
     <Tela
       pilha
-      titulo="Inscrições"
+      titulo={t('Inscrições')}
       {...(e ? { descricao: e.titulo } : {})}
       {...(pode('presenca', 'registrar')
         ? {
             barraDeAcao: (
               <BarraDeAcao>
                 <Botao
-                  titulo="Marcar quem chegou"
+                  titulo={t('Marcar quem chegou')}
                   tamanho="grande"
                   icone="qr"
                   aoPressionar={() =>
@@ -133,7 +138,7 @@ function Inscricoes({ comunidadeId, eventoId }: { comunidadeId: string; eventoId
         : {})}
     >
       {lista.isPending ? (
-        <Esqueleto rotulo="Carregando as inscrições">
+        <Esqueleto rotulo={t('Carregando as inscrições')}>
           <LinhaDeEsqueleto altura={88} />
           <LinhaDeEsqueleto altura={56} />
           <LinhaDeEsqueleto altura={56} />
@@ -142,7 +147,7 @@ function Inscricoes({ comunidadeId, eventoId }: { comunidadeId: string; eventoId
       ) : lista.error ? (
         <ErroDaTela
           erro={lista.error}
-          titulo="Não deu para carregar as inscrições."
+          titulo={t('Não deu para carregar as inscrições.')}
           aoTentarDeNovo={() => void lista.refetch()}
         />
       ) : (
@@ -157,21 +162,21 @@ function Inscricoes({ comunidadeId, eventoId }: { comunidadeId: string; eventoId
             />
           </EntradaEmCascata>
           <PilulasDeFiltro
-            rotulo="Mostrar"
+            rotulo={t('Mostrar')}
             selecionadas={[filtro]}
             aoMudar={(v) => {
               if (v[0]) setFiltro(v[0])
             }}
             pilulas={[
-              { valor: 'todas', rotulo: 'Todas' },
-              { valor: 'confirmada', rotulo: 'Confirmadas' },
-              { valor: 'espera', rotulo: 'Espera' },
-              { valor: 'cancelada', rotulo: 'Canceladas' },
-              { valor: 'presentes', rotulo: 'Presentes' },
+              { valor: 'todas', rotulo: t('Todas') },
+              { valor: 'confirmada', rotulo: t('Confirmadas') },
+              { valor: 'espera', rotulo: t('Espera') },
+              { valor: 'cancelada', rotulo: t('Canceladas') },
+              { valor: 'presentes', rotulo: t('Presentes') },
             ]}
           />
           {cancelar.error ? (
-            <AvisoDeFalha erro={cancelar.error} titulo="A inscrição não foi cancelada" />
+            <AvisoDeFalha erro={cancelar.error} titulo={t('A inscrição não foi cancelada')} />
           ) : null}
           <ListaFiltrada
             inscricoes={filtrarInscricoes(lista.data.inscricoes, filtro)}
@@ -188,15 +193,15 @@ function Inscricoes({ comunidadeId, eventoId }: { comunidadeId: string; eventoId
       ) : null}
       <MenuDeAcoes
         aberto={escolhida !== null}
-        titulo={escolhida?.nome ?? 'Inscrição'}
+        titulo={escolhida?.nome ?? t('Inscrição')}
         aoFechar={() => setEscolhida(null)}
         acoes={
           escolhida && escolhida.estado !== 'cancelada'
             ? [
                 {
-                  titulo: 'Cancelar inscrição',
+                  titulo: t('Cancelar inscrição'),
                   icone: 'cancelar',
-                  descricao: 'A vaga fica livre para a fila',
+                  descricao: t('A vaga fica livre para a fila'),
                   destrutiva: true,
                   aoPressionar: () => void pedirCancelamento(escolhida),
                 },
@@ -225,15 +230,20 @@ function Vagas({
   capacidade: number | null
   listaDeEspera: boolean
 }) {
+  const { t } = useIdioma()
   const cheio = capacidade !== null && confirmadas >= capacidade
   const falado =
     capacidade !== null
-      ? `${confirmadas} de ${capacidade} ${capacidade === 1 ? 'vaga preenchida' : 'vagas preenchidas'}`
-      : `${confirmadas} ${confirmadas === 1 ? 'inscrição confirmada' : 'inscrições confirmadas'}`
+      ? t('{{confirmadas}} de {{n}} vaga preenchida', {
+          confirmadas,
+          n: capacidade,
+          plural: '{{confirmadas}} de {{n}} vagas preenchidas',
+        })
+      : t('{{n}} inscrição confirmada', { n: confirmadas, plural: '{{n}} inscrições confirmadas' })
   return (
     <Cartao
-      sobrancelha="Vagas"
-      extra={cheio ? <Chip situacao="aguardando" texto="Esgotadas" /> : undefined}
+      sobrancelha={t('Vagas')}
+      extra={cheio ? <Chip situacao="aguardando" texto={t('Esgotadas')} /> : undefined}
     >
       <View accessible accessibilityLabel={falado} style={{ gap: ESPACO.e8 }}>
         <View
@@ -249,17 +259,20 @@ function Vagas({
           </Texto>
           <Texto variante="tituloItem" accessibilityRole="text">
             {capacidade !== null
-              ? `de ${capacidade} ${capacidade === 1 ? 'vaga' : 'vagas'}`
+              ? t('de {{n}} vaga', { n: capacidade, plural: 'de {{n}} vagas' })
               : confirmadas === 1
-                ? 'confirmada'
-                : 'confirmadas'}
+                ? t('confirmada')
+                : t('confirmadas')}
           </Texto>
         </View>
         {capacidade !== null ? (
           <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             <BarraDeProgresso
               fracao={capacidade ? confirmadas / capacidade : 0}
-              rotulo={`Vagas preenchidas: ${confirmadas} de ${capacidade}`}
+              rotulo={t('Vagas preenchidas: {{confirmadas}} de {{capacidade}}', {
+                confirmadas,
+                capacidade,
+              })}
               cor="primaria"
               trilho="tonal"
             />
@@ -268,13 +281,13 @@ function Vagas({
       </View>
       <Numeros
         itens={[
-          { numero: espera, rotulo: 'na lista de espera' },
-          { numero: presentes, rotulo: 'presentes' },
+          { numero: espera, rotulo: t('na lista de espera') },
+          { numero: presentes, rotulo: t('presentes') },
         ]}
       />
       {cheio && !listaDeEspera ? (
         <Texto variante="legenda" cor="textoSuave">
-          As vagas acabaram e o encontro não tem lista de espera.
+          {t('As vagas acabaram e o encontro não tem lista de espera.')}
         </Texto>
       ) : null}
     </Cartao>
@@ -296,26 +309,27 @@ function ListaFiltrada({
   publica: boolean
   idPublico: string | null
 }) {
+  const { t } = useIdioma()
   if (inscricoes.length === 0) {
     return vazioTotal ? (
       <VazioComSol
-        titulo="Ninguém se inscreveu ainda."
+        titulo={t('Ninguém se inscreveu ainda.')}
         descricao={
           publica && idPublico
-            ? 'Compartilhe o link da página pública, logo abaixo, para receber inscrições.'
-            : 'Membros se inscrevem pelo app, na página do encontro.'
+            ? t('Compartilhe o link da página pública, logo abaixo, para receber inscrições.')
+            : t('Membros se inscrevem pelo app, na página do encontro.')
         }
-        acao={{ titulo: 'Voltar para o encontro', aoPressionar: () => voltarOu('/agenda') }}
+        acao={{ titulo: t('Voltar para o encontro'), aoPressionar: () => voltarOu('/agenda') }}
       />
     ) : (
       <Cartao>
-        <Texto variante="tituloItem">Ninguém nesta situação.</Texto>
+        <Texto variante="tituloItem">{t('Ninguém nesta situação.')}</Texto>
         <Texto variante="corpo" cor="textoSuave">
-          Escolha outra opção em Mostrar.
+          {t('Escolha outra opção em Mostrar.')}
         </Texto>
         <View style={{ flexDirection: 'row' }}>
           <Botao
-            titulo="Mostrar todas"
+            titulo={t('Mostrar todas')}
             variante="secundario"
             tamanho="medio"
             aoPressionar={aoMostrarTodas}
@@ -329,7 +343,7 @@ function ListaFiltrada({
       <Lista>
         {inscricoes.map((i) => {
           const contato = [i.telefone, i.email].filter(Boolean).join(' · ')
-          const origem = i.origem === 'membro' ? 'Membro' : 'Página pública'
+          const origem = i.origem === 'membro' ? t('Membro') : t('Página pública')
           const descricao = [origem, contato].filter(Boolean).join(' · ')
           const podeCancelar = !!aoEscolher && i.estado !== 'cancelada'
           return (
@@ -346,15 +360,25 @@ function ListaFiltrada({
                       : i.estado === 'espera'
                         ? { situacao: 'aguardando' as const }
                         : { tom: 'neutro' as const })}
-                    texto={NOME_DO_ESTADO_DA_INSCRICAO[i.estado]}
+                    texto={t(NOME_DO_ESTADO_DA_INSCRICAO[i.estado])}
                   />
-                  {i.presente ? <Chip situacao="aceitou" texto="Presente" /> : null}
+                  {i.presente ? <Chip situacao="aceitou" texto={t('Presente')} /> : null}
                 </View>
               }
               {...(podeCancelar
                 ? {
                     semSeta: true,
-                    rotuloAcessivel: `${i.nome}. ${NOME_DO_ESTADO_DA_INSCRICAO[i.estado]}${i.presente ? ', presente' : ''}. ${descricao}. Abrir opções`,
+                    rotuloAcessivel: i.presente
+                      ? t('{{nome}}. {{estado}}, presente. {{descricao}}. Abrir opções', {
+                          nome: i.nome,
+                          estado: t(NOME_DO_ESTADO_DA_INSCRICAO[i.estado]),
+                          descricao,
+                        })
+                      : t('{{nome}}. {{estado}}. {{descricao}}. Abrir opções', {
+                          nome: i.nome,
+                          estado: t(NOME_DO_ESTADO_DA_INSCRICAO[i.estado]),
+                          descricao,
+                        }),
                     aoPressionar: () => aoEscolher(i),
                   }
                 : {})}

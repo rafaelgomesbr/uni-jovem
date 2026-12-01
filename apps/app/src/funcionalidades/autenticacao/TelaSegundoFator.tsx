@@ -5,6 +5,7 @@ import { useState } from 'react'
 
 import { NOME_DO_APP } from '@/constantes'
 import { useSessao } from '@/estado/sessao'
+import { useIdioma } from '@/i18n'
 import { BarraDeAcao } from '@/ui/BarraDeAcao'
 import { Botao } from '@/ui/Botao'
 import { Campo } from '@/ui/Campo'
@@ -17,6 +18,7 @@ import { Tela } from '@/ui/Tela'
  * terciário "Usar um código de recuperação", e a barra de ação com o primário.
  */
 export function TelaSegundoFator() {
+  const { t } = useIdioma()
   const sessao = useSessao()
   const [codigo, setCodigo] = useState('')
   const [recuperacao, setRecuperacao] = useState(false)
@@ -32,7 +34,9 @@ export function TelaSegundoFator() {
   function enviar() {
     const limpo = codigo.trim()
     if (!limpo) {
-      setErro(recuperacao ? 'Informe um código de recuperação.' : 'Informe o código de 6 números.')
+      setErro(
+        recuperacao ? t('Informe um código de recuperação.') : t('Informe o código de 6 números.'),
+      )
       return
     }
     setErro(null)
@@ -43,16 +47,18 @@ export function TelaSegundoFator() {
     <Tela
       pilha
       aurora={1}
-      titulo="Código extra ao entrar"
+      titulo={t('Código extra ao entrar')}
       descricao={
         recuperacao
-          ? 'Digite um dos códigos de recuperação que você guardou. Cada código vale uma vez.'
-          : `Abra o seu app autenticador e digite o código de 6 números do ${NOME_DO_APP}.`
+          ? t('Digite um dos códigos de recuperação que você guardou. Cada código vale uma vez.')
+          : t('Abra o seu app autenticador e digite o código de 6 números do {{app}}.', {
+              app: NOME_DO_APP,
+            })
       }
       barraDeAcao={
         <BarraDeAcao>
           <Botao
-            titulo="Confirmar"
+            titulo={t('Confirmar')}
             tamanho="grande"
             aoPressionar={enviar}
             carregando={confirmar.isPending}
@@ -63,7 +69,7 @@ export function TelaSegundoFator() {
       <CartaoDeVidro intervalo={ESPACO.e8}>
         <Campo
           key={recuperacao ? 'recuperacao' : 'autenticador'}
-          rotulo={recuperacao ? 'Código de recuperação' : 'Código do autenticador'}
+          rotulo={recuperacao ? t('Código de recuperação') : t('Código do autenticador')}
           value={codigo}
           onChangeText={setCodigo}
           erro={erro}
@@ -78,7 +84,7 @@ export function TelaSegundoFator() {
           onSubmitEditing={enviar}
         />
         <Botao
-          titulo={recuperacao ? 'Usar o app autenticador' : 'Usar um código de recuperação'}
+          titulo={recuperacao ? t('Usar o app autenticador') : t('Usar um código de recuperação')}
           variante="terciario"
           alinhado
           aoPressionar={() => {

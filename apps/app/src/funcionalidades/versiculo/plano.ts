@@ -1,4 +1,8 @@
 import { proximosVersiculos } from '@uj/conteudo'
+import type { Idioma } from '@uj/dominio'
+
+import { idiomaAtivo } from '@/i18n/idiomaAtivo'
+import { tradutorPara } from '@/i18n/traduzir'
 
 /** Quantos dias o aparelho deixa agendados (o iOS aceita até 64 pendentes). */
 export const DIAS_AGENDADOS = 30
@@ -26,7 +30,9 @@ export function planejarVersiculos(
   agora: Date,
   hora: string,
   quantidade = DIAS_AGENDADOS,
+  idioma: Idioma = idiomaAtivo(),
 ): VersiculoAgendado[] {
+  const t = tradutorPara(idioma)
   const [h, m] = hora.split(':').map(Number) as [number, number]
   const hoje = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate(), h, m)
   const inicio = hoje.getTime() > agora.getTime() ? hoje : new Date(hoje.getTime() + 86_400_000)
@@ -35,7 +41,8 @@ export function planejarVersiculos(
     return {
       id: `${PREFIXO}${data.getFullYear()}-${dois(data.getMonth() + 1)}-${dois(data.getDate())}`,
       quando,
-      titulo: `Versículo do dia: ${versiculo.referencia}`,
+      // O texto bíblico é da tradução em português (Bíblia Livre): só o título segue o idioma.
+      titulo: t('Versículo do dia: {{referencia}}', { referencia: versiculo.referencia }),
       corpo: versiculo.texto,
     }
   })

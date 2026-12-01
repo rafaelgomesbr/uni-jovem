@@ -6,7 +6,6 @@ import {
   LIMITES_DA_COMUNIDADE_NOVA,
   modoDeEntradaHabilitado,
   MODOS_DE_ENTRADA,
-  NOME_DO_APP,
   PAPEIS,
   podeConcederPapel,
 } from '@uj/dominio'
@@ -15,6 +14,8 @@ import { gerarToken, hmacDeToken } from '../autenticacao/cripto.ts'
 import { sortearCodigo } from '../autenticacao/codigoDaComunidade.ts'
 import type { Config } from '../config.ts'
 import type { Correio } from '../correio/correio.ts'
+import { emailConviteParaComunidade } from '../correio/textos.ts'
+import { idiomaDoPedido } from '../idiomas/traducao.ts'
 import { ErroHttp, NAO_ENCONTRADO, SEM_PERMISSAO, traduzirErroDoBanco, validar } from '../http.ts'
 import {
   nome as campoNome,
@@ -824,19 +825,14 @@ export function registrarRotasDeComunidade(app: FastifyInstance, d: Dependencias
     })
     const link = linkDoConvite(d.config, convite.token)
     if (emailDestino && corpo.enviarPorEmail) {
+      // Quem recebe ainda não tem conta: o e-mail sai no idioma de quem convidou (D102).
       d.emSegundoPlano(
         d.correio.enviar({
           para: emailDestino,
-          assunto: `Você foi convidado para o ${NOME_DO_APP}`,
-          corpo: [
-            'Olá!',
-            '',
-            `Você recebeu um convite para participar de uma comunidade no ${NOME_DO_APP}.`,
-            `Abra o link para aceitar (vale até ${convite.expiraEm.toLocaleDateString('pt-BR')}):`,
+          ...emailConviteParaComunidade(idiomaDoPedido(pedido), {
             link,
-            '',
-            'Se você não esperava este convite, pode ignorar esta mensagem.',
-          ].join('\n'),
+            expiraEm: convite.expiraEm,
+          }),
           chaveDeIdempotencia: convite.id,
         }),
       )

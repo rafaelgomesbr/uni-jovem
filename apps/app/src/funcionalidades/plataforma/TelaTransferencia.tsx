@@ -6,6 +6,7 @@ import { View } from 'react-native'
 
 import { CHAVES } from '@/estado/clienteDeConsulta'
 import { useSessao } from '@/estado/sessao'
+import { useIdioma } from '@/i18n'
 import { api } from '@/servicos/api'
 import { AvisoDeFalha, ErroDaTela } from '@/ui/Falha'
 import { confirmar } from '@/utilidades/confirmar'
@@ -47,6 +48,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
  */
 export function TelaTransferencia() {
   const { conta } = useSessao()
+  const { t, idioma } = useIdioma()
   const consultas = useQueryClient()
   const [email, setEmail] = useState('')
   const [erroDoEmail, setErroDoEmail] = useState<string | null>(null)
@@ -67,7 +69,7 @@ export function TelaTransferencia() {
     mutationFn: (destino) => api.post('/api/v1/plataforma/transferencia', { email: destino }),
     onSuccess: async () => {
       setEmail('')
-      mostrarToast({ texto: 'Transferência iniciada. Agora a outra conta precisa aceitar.' })
+      mostrarToast({ texto: t('Transferência iniciada. Agora a outra conta precisa aceitar.') })
       await atualizar()
     },
   })
@@ -78,10 +80,10 @@ export function TelaTransferencia() {
       mostrarToast({
         texto:
           acao === 'aceitar'
-            ? 'Você aceitou. A transferência pode ser concluída depois das 72 horas de espera.'
+            ? t('Você aceitou. A transferência pode ser concluída depois das 72 horas de espera.')
             : acao === 'cancelar'
-              ? 'Transferência cancelada.'
-              : 'Transferência concluída. A outra conta agora é a Criadora da plataforma.',
+              ? t('Transferência cancelada.')
+              : t('Transferência concluída. A outra conta agora é a Criadora da plataforma.'),
       })
       await Promise.all([atualizar(), consultas.invalidateQueries({ queryKey: CHAVES.eu })])
     },
@@ -100,93 +102,109 @@ export function TelaTransferencia() {
   async function comecar() {
     const destino = email.trim().toLowerCase()
     if (!EMAIL.test(destino)) {
-      setErroDoEmail('Confira o e-mail: ele precisa ter o formato nome@exemplo.com.')
+      setErroDoEmail(t('Confira o e-mail: ele precisa ter o formato nome@exemplo.com.'))
       return
     }
     setErroDoEmail(null)
     const ok = await confirmar({
-      titulo: 'Iniciar a transferência?',
-      mensagem: `A conta ${destino} vai poder aceitar ser a Criadora da plataforma. Depois do aceite, há 72 horas de espera antes de concluir.`,
-      confirmar: 'Iniciar transferência',
+      titulo: t('Iniciar a transferência?'),
+      mensagem: t(
+        'A conta {{email}} vai poder aceitar ser a Criadora da plataforma. Depois do aceite, há 72 horas de espera antes de concluir.',
+        { email: destino },
+      ),
+      confirmar: t('Iniciar transferência'),
       destrutivo: true,
     })
     if (ok) iniciar.executar(destino)
   }
 
-  const t = aberta.data ?? null
-  const souDestino = t !== null && t.paraConta === conta?.id
-  const prazoPassou = t !== null && Date.parse(t.efetivaApos) <= agora
+  const aberto = aberta.data ?? null
+  const souDestino = aberto !== null && aberto.paraConta === conta?.id
+  const prazoPassou = aberto !== null && Date.parse(aberto.efetivaApos) <= agora
 
   return (
     <Tela
       pilha
-      titulo="Transferir propriedade"
-      descricao="O papel de Criador é único: aceite com o código do autenticador e 72 horas de espera, que qualquer um dos dois pode cancelar."
+      titulo={t('Transferir propriedade')}
+      descricao={t(
+        'O papel de Criador é único: aceite com o código do autenticador e 72 horas de espera, que qualquer um dos dois pode cancelar.',
+      )}
     >
       {iniciar.erro ? (
-        <AvisoDeFalha erro={iniciar.erro} titulo="A transferência não começou" />
+        <AvisoDeFalha erro={iniciar.erro} titulo={t('A transferência não começou')} />
       ) : null}
-      {agir.erro ? <AvisoDeFalha erro={agir.erro} titulo="A transferência não mudou" /> : null}
+      {agir.erro ? <AvisoDeFalha erro={agir.erro} titulo={t('A transferência não mudou')} /> : null}
 
       {aberta.isPending ? (
-        <Esqueleto rotulo="Procurando transferência em aberto">
+        <Esqueleto rotulo={t('Procurando transferência em aberto')}>
           <CartaoDeEsqueleto />
         </Esqueleto>
       ) : aberta.error ? (
         <ErroDaTela erro={aberta.error} aoTentarDeNovo={() => void aberta.refetch()} />
-      ) : t ? (
+      ) : aberto ? (
         <CartaoDeVidro
-          sobrancelha={souDestino ? 'Transferência para você' : `Para ${t.paraNome}`}
+          sobrancelha={
+            souDestino
+              ? t('Transferência para você')
+              : t('Para {{nome}}', { nome: aberto.paraNome })
+          }
           acoes={
             <View style={{ gap: ESPACO.e8 }}>
-              {souDestino && !t.aceitaEm ? (
+              {souDestino && !aberto.aceitaEm ? (
                 <Botao
-                  titulo="Aceitar"
-                  rotuloAcessivel="Aceitar ser a Criadora da plataforma"
+                  titulo={t('Aceitar')}
+                  rotuloAcessivel={t('Aceitar ser a Criadora da plataforma')}
                   larguraTotal
                   carregando={agir.executando && agir.variaveis === 'aceitar'}
                   aoPressionar={() =>
                     void pedir(
                       'aceitar',
-                      'Aceitar a transferência?',
-                      'Você passa a ter o poder de plataforma depois das 72 horas de espera, quando a transferência for concluída.',
-                      'Aceitar',
+                      t('Aceitar a transferência?'),
+                      t(
+                        'Você passa a ter o poder de plataforma depois das 72 horas de espera, quando a transferência for concluída.',
+                      ),
+                      t('Aceitar'),
                     )
                   }
                 />
               ) : null}
               {!souDestino && conta?.criador ? (
                 <Botao
-                  titulo="Concluir a transferência"
+                  titulo={t('Concluir a transferência')}
                   larguraTotal
-                  desabilitado={!t.aceitaEm || !prazoPassou}
+                  desabilitado={!aberto.aceitaEm || !prazoPassou}
                   motivo={
-                    !t.aceitaEm
-                      ? 'A outra conta ainda não aceitou.'
-                      : `Disponível a partir de ${formatarDataEHora(t.efetivaApos)}.`
+                    !aberto.aceitaEm
+                      ? t('A outra conta ainda não aceitou.')
+                      : t('Disponível a partir de {{quando}}.', {
+                          quando: formatarDataEHora(aberto.efetivaApos, idioma),
+                        })
                   }
                   carregando={agir.executando && agir.variaveis === 'concluir'}
                   aoPressionar={() =>
                     void pedir(
                       'concluir',
-                      'Concluir a transferência?',
-                      `${t.paraNome} passa a ser a Criadora da plataforma e você deixa de ter o poder de plataforma.`,
-                      'Concluir',
+                      t('Concluir a transferência?'),
+                      t(
+                        '{{nome}} passa a ser a Criadora da plataforma e você deixa de ter o poder de plataforma.',
+                        { nome: aberto.paraNome },
+                      ),
+                      t('Concluir'),
                     )
                   }
                 />
               ) : null}
               <Botao
-                titulo={souDestino ? 'Recusar' : 'Cancelar a transferência'}
+                titulo={souDestino ? t('Recusar') : t('Cancelar a transferência')}
                 variante="destrutivo"
                 larguraTotal
                 carregando={agir.executando && agir.variaveis === 'cancelar'}
                 aoPressionar={() =>
                   void pedir(
                     'cancelar',
-                    souDestino ? 'Recusar a transferência?' : 'Cancelar a transferência?',
-                    'Nada muda: o papel de Criador continua com quem tem hoje.',
-                    souDestino ? 'Recusar' : 'Cancelar transferência',
+                    souDestino ? t('Recusar a transferência?') : t('Cancelar a transferência?'),
+                    t('Nada muda: o papel de Criador continua com quem tem hoje.'),
+                    souDestino ? t('Recusar') : t('Cancelar transferência'),
                   )
                 }
               />
@@ -195,25 +213,40 @@ export function TelaTransferencia() {
         >
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: ESPACO.e8 }}>
             <Chip
-              texto={t.aceitaEm ? 'Aceita' : 'Sem aceite'}
-              tom={t.aceitaEm ? 'sucesso' : 'alerta'}
+              texto={aberto.aceitaEm ? t('Aceita') : t('Sem aceite')}
+              tom={aberto.aceitaEm ? 'sucesso' : 'alerta'}
             />
             <Chip
-              texto={prazoPassou ? 'Espera cumprida' : 'Em espera'}
+              texto={prazoPassou ? t('Espera cumprida') : t('Em espera')}
               tom={prazoPassou ? 'sucesso' : 'neutro'}
             />
           </View>
           <Texto variante="meta" cor="textoSuave">
-            {`Iniciada em ${formatarDataEHora(t.criadoEm)}. Pode ser concluída a partir de ${formatarDataEHora(t.efetivaApos)}${t.aceitaEm ? `; aceita em ${formatarDataEHora(t.aceitaEm)}.` : ', depois do aceite.'}`}
+            {aberto.aceitaEm
+              ? t(
+                  'Iniciada em {{inicio}}. Pode ser concluída a partir de {{prazo}}; aceita em {{aceite}}.',
+                  {
+                    inicio: formatarDataEHora(aberto.criadoEm, idioma),
+                    prazo: formatarDataEHora(aberto.efetivaApos, idioma),
+                    aceite: formatarDataEHora(aberto.aceitaEm, idioma),
+                  },
+                )
+              : t(
+                  'Iniciada em {{inicio}}. Pode ser concluída a partir de {{prazo}}, depois do aceite.',
+                  {
+                    inicio: formatarDataEHora(aberto.criadoEm, idioma),
+                    prazo: formatarDataEHora(aberto.efetivaApos, idioma),
+                  },
+                )}
           </Texto>
         </CartaoDeVidro>
       ) : conta?.criador ? (
         <CartaoDeVidro
-          sobrancelha="Iniciar transferência"
+          sobrancelha={t('Iniciar transferência')}
           opaco
           acoes={
             <Botao
-              titulo="Iniciar transferência"
+              titulo={t('Iniciar transferência')}
               variante="destrutivo"
               larguraTotal
               carregando={iniciar.executando}
@@ -222,10 +255,12 @@ export function TelaTransferencia() {
           }
         >
           <Texto variante="corpo" cor="textoSuave">
-            A conta de destino precisa existir, estar ativa e ter o código extra ao entrar ligado.
+            {t(
+              'A conta de destino precisa existir, estar ativa e ter o código extra ao entrar ligado.',
+            )}
           </Texto>
           <Campo
-            rotulo="E-mail da conta de destino"
+            rotulo={t('E-mail da conta de destino')}
             value={email}
             onChangeText={setEmail}
             erro={erroDoEmail}
@@ -239,18 +274,20 @@ export function TelaTransferencia() {
       ) : (
         <EstadoVazio
           icone="chave"
-          titulo="Nenhuma transferência para você"
-          descricao="Quando o Criador iniciar uma transferência para a sua conta, ela aparece aqui."
+          titulo={t('Nenhuma transferência para você')}
+          descricao={t(
+            'Quando o Criador iniciar uma transferência para a sua conta, ela aparece aqui.',
+          )}
           acao={{
-            titulo: 'Voltar',
+            titulo: t('Voltar'),
             variante: 'secundario',
             aoPressionar: () => voltarOu('/perfil'),
           }}
         />
       )}
 
-      <PedidoDeCodigo prova={iniciar.prova} motivo="Para iniciar a transferência" />
-      <PedidoDeCodigo prova={agir.prova} motivo="Para continuar a transferência" />
+      <PedidoDeCodigo prova={iniciar.prova} motivo={t('Para iniciar a transferência')} />
+      <PedidoDeCodigo prova={agir.prova} motivo={t('Para continuar a transferência')} />
     </Tela>
   )
 }

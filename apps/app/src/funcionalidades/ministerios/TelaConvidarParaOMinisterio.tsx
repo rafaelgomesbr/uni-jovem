@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
+import { paraTraduzir, useIdioma } from '@/i18n'
 import { VALIDADE_MAXIMA_DIAS, VALIDADE_PADRAO_DIAS } from '@/servicos/contratoDosConvites'
 import type { DetalheDoMinisterio } from '@/servicos/contratoDosMinisterios'
 import { Acordeao } from '@/ui/Acordeao'
@@ -40,33 +41,31 @@ import {
 
 type Validade = '1' | '2' | '3' | '7'
 
-const VALIDADES = [
-  { valor: '1', rotulo: '1 dia' },
-  { valor: '2', rotulo: '2 dias' },
-  { valor: '3', rotulo: '3 dias' },
-  { valor: '7', rotulo: '7 dias' },
-] as const
+const VALIDADES = ['1', '2', '3', '7'] as const
 
 /** A validade que a tela sugere para a função (líder 2 dias, membro 7). */
 const validadePadrao = (funcao: FuncaoNoMinisterio) =>
   String(VALIDADE_PADRAO_DIAS[funcao]) as Validade
 
-export const FRASE_DO_LIDER_PARA_UMA_PESSOA = 'O convite de líder vale para uma pessoa.'
+export const FRASE_DO_LIDER_PARA_UMA_PESSOA = paraTraduzir(
+  'O convite de líder vale para uma pessoa.',
+)
 
-/** O nome da função no cartão do convite criado. */
+/** O nome da função no cartão do convite criado (em português; a tela traduz). */
 const FUNCAO_NO_CARTAO: Readonly<Record<FuncaoNoMinisterio, string>> = {
-  membro: 'Membro do ministério',
-  lider: 'Líder do ministério',
+  membro: paraTraduzir('Membro do ministério'),
+  lider: paraTraduzir('Líder do ministério'),
 }
 
 /** Rota `/ministerios/[ministerioId]/convidar`: o link para entrar num ministério. */
 export function TelaConvidarParaOMinisterio() {
+  const { t } = useIdioma()
   const { comunidadeAtiva } = useSessao()
   const ministerioId = parametro(useLocalSearchParams<{ ministerioId: string }>().ministerioId)
   if (!comunidadeAtiva || !ministerioId) {
     return (
-      <Tela pilha titulo="Convidar para o ministério">
-        <SemComunidade oQue="os convites do ministério" />
+      <Tela pilha titulo={t('Convidar para o ministério')}>
+        <SemComunidade oQue={t('os convites do ministério')} />
       </Tela>
     )
   }
@@ -91,12 +90,13 @@ function Carregar({
   papel: Papel
   ministerioId: string
 }) {
+  const { t } = useIdioma()
   const detalhe = useMinisterio(comunidadeId, ministerioId)
   const soConsulta = useSoParaConsulta()
   if (detalhe.isPending) {
     return (
-      <Tela pilha titulo="Convidar para o ministério">
-        <Esqueleto rotulo="Carregando o ministério">
+      <Tela pilha titulo={t('Convidar para o ministério')}>
+        <Esqueleto rotulo={t('Carregando o ministério')}>
           <View style={{ gap: ESPACO.e16 }}>
             <LinhaDeEsqueleto altura={72} />
             <LinhaDeEsqueleto altura={72} />
@@ -107,11 +107,11 @@ function Carregar({
   }
   if (!detalhe.data) {
     return (
-      <Tela pilha titulo="Convidar para o ministério">
+      <Tela pilha titulo={t('Convidar para o ministério')}>
         <AvisoDeFalha
           erro={detalhe.error}
-          titulo="Não deu para abrir o ministério."
-          mensagem="Confira a internet e tente de novo."
+          titulo={t('Não deu para abrir o ministério.')}
+          mensagem={t('Confira a internet e tente de novo.')}
           aoTentarDeNovo={() => void detalhe.refetch()}
         />
       </Tela>
@@ -121,21 +121,25 @@ function Carregar({
   const quem = quemConvidaNoMinisterio({ papel, ministerio: m, soConsulta })
   if (!quem.pode) {
     return (
-      <Tela pilha titulo="Convidar para o ministério">
+      <Tela pilha titulo={t('Convidar para o ministério')}>
         <EstadoVazio
           icone="seguranca"
           titulo={
             m.arquivado
-              ? 'Este ministério está arquivado'
-              : 'Convites do ministério são da liderança'
+              ? t('Este ministério está arquivado')
+              : t('Convites do ministério são da liderança')
           }
           descricao={
             m.arquivado
-              ? 'Ministério arquivado não recebe pessoas novas. Reative o ministério para convidar.'
-              : 'Quem lidera o ministério ou organiza a igreja cria os convites. Fale com um deles.'
+              ? t(
+                  'Ministério arquivado não recebe pessoas novas. Reative o ministério para convidar.',
+                )
+              : t(
+                  'Quem lidera o ministério ou organiza a igreja cria os convites. Fale com um deles.',
+                )
           }
           acao={{
-            titulo: 'Voltar para o ministério',
+            titulo: t('Voltar para o ministério'),
             aoPressionar: () =>
               voltarOu({ pathname: '/ministerios/[ministerioId]', params: { ministerioId: m.id } }),
           }}
@@ -174,6 +178,7 @@ function Formulario({
   ministerio: DetalheDoMinisterio
   funcoes: readonly FuncaoNoMinisterio[]
 }) {
+  const { t } = useIdioma()
   const { conta } = useSessao()
   const [funcao, setFuncaoEscolhida] = useState<FuncaoNoMinisterio>('membro')
   const [quantasEscolhidas, setQuantas] = useState<Quantas>('uma')
@@ -217,29 +222,32 @@ function Formulario({
     return (
       <Tela
         pilha
-        titulo="Convite criado"
-        descricao="Mande o link agora: por segurança, ele só aparece uma vez."
+        titulo={t('Convite criado')}
+        descricao={t('Mande o link agora: por segurança, ele só aparece uma vez.')}
         refDoTitulo={tituloRef}
       >
         <LinkCompartilhavel
-          titulo={`Convite para o ministério ${m.nome}`}
-          papel={FUNCAO_NO_CARTAO[funcao]}
-          destino={`Ministério ${m.nome}`}
+          titulo={t('Convite para o ministério {{nome}}', { nome: m.nome })}
+          papel={t(FUNCAO_NO_CARTAO[funcao])}
+          destino={t('Ministério {{nome}}', { nome: m.nome })}
           link={criar.data.link}
           expiraEm={criar.data.expiraEm}
           mostrarQr
-          mensagem={mensagemDoConviteDoMinisterio(funcao, m.nome, igreja, conta?.nome)}
+          mensagem={mensagemDoConviteDoMinisterio(funcao, m.nome, igreja, conta?.nome, t)}
           quemPodeUsar={
             usos > 1
-              ? `Até ${usos} pessoas podem entrar por este link. Mande só para quem você quer convidar, como o grupo do ministério.`
-              : 'O link vale para uma pessoa. Mande só para quem você quer convidar.'
+              ? t(
+                  'Até {{usos}} pessoas podem entrar por este link. Mande só para quem você quer convidar, como o grupo do ministério.',
+                  { usos },
+                )
+              : t('O link vale para uma pessoa. Mande só para quem você quer convidar.')
           }
         />
         <Texto variante="corpo" cor="textoSuave">
-          {quemEntraDireto(papel, igreja)}
+          {quemEntraDireto(papel, igreja, t)}
         </Texto>
         <Botao
-          titulo="Criar outro convite"
+          titulo={t('Criar outro convite')}
           variante="secundario"
           icone="convidar"
           aoPressionar={() => {
@@ -248,7 +256,7 @@ function Formulario({
           }}
         />
         <Botao
-          titulo="Voltar para o ministério"
+          titulo={t('Voltar para o ministério')}
           variante="terciario"
           aoPressionar={voltarAoMinisterio}
         />
@@ -259,73 +267,89 @@ function Formulario({
   return (
     <Tela
       pilha
-      titulo="Convidar para o ministério"
-      descricao={`Um link para entrar no ministério ${m.nome}.`}
+      titulo={t('Convidar para o ministério')}
+      descricao={t('Um link para entrar no ministério {{nome}}.', { nome: m.nome })}
       refDoTitulo={tituloRef}
       acao={
         <BotaoDoCabecalho
-          titulo="Criar"
-          rotuloAcessivel={`Criar o convite para o ministério ${m.nome}`}
+          titulo={t('Criar')}
+          rotuloAcessivel={t('Criar o convite para o ministério {{nome}}', { nome: m.nome })}
           carregando={criar.isPending}
           aoPressionar={enviar}
         />
       }
     >
       <RolarAoTopoQuando pedido={criar.isError ? criar.submittedAt : 0} />
-      {criar.error ? <AvisoDeFalha erro={criar.error} titulo="O convite não foi criado" /> : null}
+      {criar.error ? (
+        <AvisoDeFalha erro={criar.error} titulo={t('O convite não foi criado')} />
+      ) : null}
       {funcoes.length > 1 ? (
         <ListaDeOpcoes
-          rotulo="Entra como"
+          rotulo={t('Entra como')}
           valor={funcao}
           aoMudar={setFuncao}
           opcoes={[
             {
               valor: 'membro',
-              rotulo: 'Membro',
-              descricao: 'Participa do ministério e é chamado para servir.',
+              rotulo: t('Membro'),
+              descricao: t('Participa do ministério e é chamado para servir.'),
             },
             {
               valor: 'lider',
-              rotulo: 'Líder do ministério',
-              descricao: 'Quem entrar por este link vira líder do ministério.',
+              rotulo: t('Líder do ministério'),
+              descricao: t('Quem entrar por este link vira líder do ministério.'),
             },
           ]}
         />
       ) : null}
       <ListaDeOpcoes
-        rotulo="Para quantas pessoas"
+        rotulo={t('Para quantas pessoas')}
         valor={quantas}
         aoMudar={setQuantas}
         opcoes={
           lider
-            ? [{ valor: 'uma', rotulo: 'Uma pessoa', descricao: FRASE_DO_LIDER_PARA_UMA_PESSOA }]
+            ? [
+                {
+                  valor: 'uma',
+                  rotulo: t('Uma pessoa'),
+                  descricao: t(FRASE_DO_LIDER_PARA_UMA_PESSOA),
+                },
+              ]
             : [
                 {
                   valor: 'uma',
-                  rotulo: 'Uma pessoa',
-                  descricao: 'O link vale para uma pessoa só.',
+                  rotulo: t('Uma pessoa'),
+                  descricao: t('O link vale para uma pessoa só.'),
                 },
                 {
                   valor: 'varias',
-                  rotulo: 'Várias pessoas (para mandar num grupo)',
-                  descricao: `Até ${USOS_DE.varias} pessoas entram pelo mesmo link.`,
+                  rotulo: t('Várias pessoas (para mandar num grupo)'),
+                  descricao: t('Até {{varias}} pessoas entram pelo mesmo link.', {
+                    varias: USOS_DE.varias,
+                  }),
                 },
               ]
         }
       />
       <Texto variante="corpo" cor="textoSuave">
-        {resumoDoConviteDoMinisterio(funcao, quantas, Number(validade))}
+        {resumoDoConviteDoMinisterio(funcao, quantas, Number(validade), t)}
       </Texto>
       <Acordeao
         chave="convidar-ministerio-mais-opcoes"
-        rotuloRecolhido="Mais opções: validade do link. Recolhido, toque para ver."
-        rotuloAberto="Mais opções: validade do link. Aberto, toque para recolher."
-        cabecalho={() => <Texto variante="tituloItem">Mais opções</Texto>}
+        rotuloRecolhido={t('Mais opções: validade do link. Recolhido, toque para ver.')}
+        rotuloAberto={t('Mais opções: validade do link. Aberto, toque para recolher.')}
+        cabecalho={() => <Texto variante="tituloItem">{t('Mais opções')}</Texto>}
       >
-        <Secao titulo="Validade" rodape={`O máximo são ${VALIDADE_MAXIMA_DIAS} dias.`}>
+        <Secao
+          titulo={t('Validade')}
+          rodape={t('O máximo são {{n}} dias.', { n: VALIDADE_MAXIMA_DIAS })}
+        >
           <Segmentos
-            rotulo="Validade do link"
-            segmentos={VALIDADES}
+            rotulo={t('Validade do link')}
+            segmentos={VALIDADES.map((v) => ({
+              valor: v,
+              rotulo: t('1 dia', { n: Number(v), plural: '{{n}} dias' }),
+            }))}
             valor={validade}
             aoMudar={setValidade}
           />

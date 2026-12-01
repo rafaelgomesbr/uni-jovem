@@ -1,5 +1,7 @@
 import { mensagemDoErro, SemConexao } from '@/servicos/erros'
 
+import { useIdioma } from '@/i18n'
+
 import { Aviso } from './Aviso'
 import { EstadoVazio } from './EstadoVazio'
 import { useAnunciar } from './useAnunciar'
@@ -20,14 +22,15 @@ interface PropsDoAvisoDeFalha {
  * (o papel `alert` não fala no iOS). Erro que pede ação não vai em toast.
  */
 export function AvisoDeFalha({ erro, mensagem, titulo, aoTentarDeNovo }: PropsDoAvisoDeFalha) {
+  const { t } = useIdioma()
   const semConexao = erro instanceof SemConexao
   return (
     <Aviso
       tipo={semConexao ? 'alerta' : 'erro'}
-      titulo={titulo ?? (semConexao ? 'Sem conexão' : 'Não deu certo')}
+      titulo={titulo ?? (semConexao ? t('Sem conexão') : t('Não deu certo'))}
       anunciar
       {...(aoTentarDeNovo
-        ? { acao: { titulo: 'Tentar de novo', aoPressionar: aoTentarDeNovo } }
+        ? { acao: { titulo: t('Tentar de novo'), aoPressionar: aoTentarDeNovo } }
         : {})}
     >
       {mensagem ?? mensagemDoErro(erro)}
@@ -58,10 +61,15 @@ export function ErroDaTela({
   aoTentarDeNovo,
   acaoSecundaria,
 }: PropsDoErroDaTela) {
+  const { t } = useIdioma()
   const semConexao = erro instanceof SemConexao
   const tituloFinal =
     titulo ??
-    (semConexao ? 'Sem conexão' : oQue ? `Não deu para carregar ${oQue}` : 'Não deu para abrir')
+    (semConexao
+      ? t('Sem conexão')
+      : oQue
+        ? t('Não deu para carregar {{oQue}}', { oQue })
+        : t('Não deu para abrir'))
   const descricao = mensagemDoErro(erro)
   useAnunciar(`${tituloFinal}. ${descricao}`)
   return (
@@ -69,7 +77,7 @@ export function ErroDaTela({
       icone={semConexao ? 'semConexao' : 'erro'}
       titulo={tituloFinal}
       descricao={descricao}
-      acao={{ titulo: 'Tentar de novo', icone: 'sincronizar', aoPressionar: aoTentarDeNovo }}
+      acao={{ titulo: t('Tentar de novo'), icone: 'sincronizar', aoPressionar: aoTentarDeNovo }}
       {...(acaoSecundaria ? { acaoSecundaria } : {})}
     />
   )

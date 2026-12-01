@@ -1,5 +1,6 @@
 import { router } from 'expo-router'
 
+import { useIdioma } from '@/i18n'
 import { formatarQuando } from '@/utilidades/datas'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { LinhaDeLista, Lista } from '@/ui/LinhaDeLista'
@@ -10,12 +11,15 @@ import { useOffline } from './ProvedorOffline'
 
 /** Sem conexão, o Início mostra o que está guardado neste aparelho para abrir na hora. */
 export function EventosPreparados() {
+  const { t, idioma } = useIdioma()
   const offline = useOffline()
   if (!offline.disponivel || (!offline.pacotes.length && !offline.repertorios.length)) return null
   return (
     <Secao
-      titulo="Baixados para usar sem internet"
-      rodape="Abrem mesmo sem conexão. O que você marcar vai para o servidor quando a internet voltar."
+      titulo={t('Baixados para usar sem internet')}
+      rodape={t(
+        'Abrem mesmo sem conexão. O que você marcar vai para o servidor quando a internet voltar.',
+      )}
     >
       <CartaoDeVidro lista>
         <Lista>
@@ -24,7 +28,10 @@ export function EventosPreparados() {
               key={p.eventoId}
               icone="guardadoNoAparelho"
               titulo={p.titulo}
-              descricao={`${formatarQuando(p.inicio, p.fuso)} · válido até ${diaEMesNoAparelho(offline.validoAte ?? p.validoAte)}`}
+              descricao={t('{{quando}} · válido até {{dia}}', {
+                quando: formatarQuando(p.inicio, p.fuso, idioma),
+                dia: diaEMesNoAparelho(offline.validoAte ?? p.validoAte),
+              })}
               aoPressionar={() =>
                 router.push({ pathname: '/evento/[eventoId]', params: { eventoId: p.eventoId } })
               }
@@ -35,9 +42,17 @@ export function EventosPreparados() {
             <LinhaDeLista
               key={`repertorio-${r.eventoId}`}
               icone="musica"
-              titulo={`Repertório: ${r.titulo}`}
-              descricao={`${r.musicas} ${r.musicas === 1 ? 'música' : 'músicas'} · ${formatarQuando(r.inicio, r.fuso)} · válido até ${diaEMesNoAparelho(offline.validoAte ?? r.validoAte)}`}
-              rotuloAcessivel={`Repertório de ${r.titulo}, pronto para tocar sem internet. Abrir o Meu repertório.`}
+              titulo={t('Repertório: {{encontro}}', { encontro: r.titulo })}
+              descricao={t('{{n}} música · {{quando}} · válido até {{dia}}', {
+                n: r.musicas,
+                plural: '{{n}} músicas · {{quando}} · válido até {{dia}}',
+                quando: formatarQuando(r.inicio, r.fuso, idioma),
+                dia: diaEMesNoAparelho(offline.validoAte ?? r.validoAte),
+              })}
+              rotuloAcessivel={t(
+                'Repertório de {{encontro}}, pronto para tocar sem internet. Abrir o Meu repertório.',
+                { encontro: r.titulo },
+              )}
               aoPressionar={() => router.push('/meu-repertorio')}
             />
           ))}

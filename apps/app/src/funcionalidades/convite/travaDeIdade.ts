@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
-import { NOME_DO_APP } from '@/constantes'
 import { gravarPreferenciaLocal, lerPreferenciaLocal } from '@/estado/preferenciaLocal'
+import { paraTraduzir } from '@/i18n/traduzir'
 
 /**
  * Trava de idade no aparelho (TC-01.v2): depois de alguém responder "Tenho
@@ -13,7 +13,10 @@ import { gravarPreferenciaLocal, lerPreferenciaLocal } from '@/estado/preferenci
 const CHAVE = 'uj.cadastro.menor-de-16-em'
 export const DURACAO_DA_TRAVA_MS = 24 * 60 * 60 * 1000
 
-export const MENSAGEM_DA_TRAVA = `Para ter uma conta no ${NOME_DO_APP} é preciso ter 16 anos ou mais.`
+/** Com `{{app}}` no lugar do nome do app: quem mostra usa `t(MENSAGEM_DA_TRAVA, { app: NOME_DO_APP })`. */
+export const MENSAGEM_DA_TRAVA = paraTraduzir(
+  'Para ter uma conta no {{app}} é preciso ter 16 anos ou mais.',
+)
 
 export async function marcarMenorDe16(agora = Date.now()): Promise<void> {
   await gravarPreferenciaLocal(CHAVE, agora)

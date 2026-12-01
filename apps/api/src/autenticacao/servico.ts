@@ -1,8 +1,16 @@
-import { LIMITES_DE_PEDIDOS, NOME_DO_APP } from '@uj/dominio'
+import { IDIOMA_PADRAO, LIMITES_DE_PEDIDOS, NOME_DO_APP, type Idioma } from '@uj/dominio'
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto'
 import type pg from 'pg'
 import type { Config } from '../config.ts'
 import type { Correio } from '../correio/correio.ts'
+import {
+  emailAlertaDeSeguranca,
+  emailCodigoDeVerificacao,
+  emailContaExcluida,
+  emailConviteJaTemConta,
+  emailRedefinicaoDeSenha,
+} from '../correio/textos.ts'
+import { idiomaDe } from '../idiomas/traducao.ts'
 import { ErroHttp } from '../http.ts'
 import {
   cifrar,
@@ -308,9 +316,10 @@ async function conferirSegundoFator(
     totp_ultimo_contador: string | null
     falhas_2fa: number
     bloqueado: boolean
+    idioma: string | null
   }>(
     `select email, totp_segredo_cifrado, totp_ativado_em, totp_ultimo_contador, falhas_2fa,
-            coalesce(bloqueio_2fa_ate > now(), false) as bloqueado
+            coalesce(bloqueio_2fa_ate > now(), false) as bloqueado, idioma
        from uj.contas where id = $1 for update`,
     [contaId],
   )
@@ -365,14 +374,7 @@ async function conferirSegundoFator(
     d.emSegundoPlano(
       d.correio.enviar({
         para: conta.email,
-        assunto: `Alerta de segurança do ${NOME_DO_APP}`,
-        corpo: [
-          'Houve várias tentativas de código de verificação erradas na sua conta.',
-          `Por segurança, o código extra ao entrar ficou bloqueado por ${BLOQUEIO_2FA_MIN} minutos.`,
-          '',
-          'Se não foi você, alguém pode conhecer a sua senha: troque-a assim que puder,',
-          'em Perfil > Segurança ou pela opção "Esqueci a senha".',
-        ].join('\n'),
+        ...emailAlertaDeSeguranca(idiomaDe(conta.idioma), BLOQUEIO_2FA_MIN),
       }),
     )
   } else {
@@ -539,17 +541,22 @@ export async function sair(d: DependenciasAuth, sessaoId: string, contaId: strin
 /**
  * Sempre "aceito": a resposta não revela se o e-mail tem conta. O trabalho
  * (procurar a conta, gravar o link, enviar) roda depois da resposta, para que
- * o tempo de resposta também não revele.
+ * o tempo de resposta também não revele. O e-mail sai no idioma da conta; sem
+ * escolha nela, no do pedido (D102).
  */
-export function pedirRecuperacao(d: DependenciasAuth, email: string): void {
+export function pedirRecuperacao(
+  d: DependenciasAuth,
+  email: string,
+  idiomaDoPedido: Idioma = IDIOMA_PADRAO,
+): void {
   d.emSegundoPlano(
     (async () => {
       const token = gerarToken()
       const conta = await emTx(d.auth, async (c) => {
-        const { rows } = await c.query<{ id: string; email: string }>(
+        const { rows } = await c.query<{ id: string; email: string; idioma: string | null }>(
           // Conta criada por Google ou Apple (sem senha) também cria a primeira
           // senha por aqui. O Criador sem senha só pelo primeiro acesso.
-          `select id, email from uj.contas
+          `select id, email, idioma from uj.contas
             where email = $1 and estado = 'ativa'
               and (senha_hash is not null or not plataforma_proprietario)`,
           [normalizarEmail(email)],
@@ -573,15 +580,10 @@ export function pedirRecuperacao(d: DependenciasAuth, email: string): void {
       const link = new URL(`/redefinir-senha#t=${token}`, d.config.URL_PUBLICA).toString()
       await d.correio.enviar({
         para: conta.email,
-        assunto: `Redefinição de senha do ${NOME_DO_APP}`,
-        corpo: [
-          `Recebemos um pedido para redefinir a senha da sua conta no ${NOME_DO_APP}.`,
-          '',
-          `Para criar uma senha nova, abra este link em até ${VALIDADE_RECUPERACAO_MIN} minutos:`,
+        ...emailRedefinicaoDeSenha(idiomaDe(conta.idioma, idiomaDoPedido), {
           link,
-          '',
-          'Se não foi você, ignore esta mensagem. Sua senha atual continua valendo.',
-        ].join('\n'),
+          minutos: VALIDADE_RECUPERACAO_MIN,
+        }),
       })
     })(),
   )
@@ -1012,6 +1014,8 @@ export async function iniciarCadastroPorConvite(
     email: string
     whatsapp: string | null
     faixaEtaria?: FaixaEtaria | 'menos_16' | undefined
+    /** Do `Accept-Language` (D102): o e-mail sai nele; com conta, vale o idioma dela. */
+    idioma?: Idioma | undefined
   },
 ): Promise<{ verificacaoId: string }> {
   // TC-01: menor de 16 para aqui, sem gravar nada e sem consumir o convite.
@@ -1043,19 +1047,14 @@ export async function iniciarCadastroPorConvite(
     throw COTA_ESGOTADA()
 
   const verificacaoId = randomUUID()
-  const existe = await d.auth.query('select 1 from uj.contas where email = $1', [email])
+  const existe = await d.auth.query<{ idioma: string | null }>(
+    'select idioma from uj.contas where email = $1',
+    [email],
+  )
   if (existe.rows.length > 0) {
     await d.correio.enviar({
       para: email,
-      assunto: `Seu convite para o ${NOME_DO_APP}`,
-      corpo: [
-        `Olá, ${primeiroNome}!`,
-        '',
-        `Você recebeu um convite, mas este e-mail já tem conta no ${NOME_DO_APP}.`,
-        'Entre com a sua conta e abra o link do convite de novo para aceitar.',
-        '',
-        'Se você não pediu isto, ignore esta mensagem.',
-      ].join('\n'),
+      ...emailConviteJaTemConta(idiomaDe(existe.rows[0]!.idioma, pedido.idioma), primeiroNome),
       chaveDeIdempotencia: verificacaoId,
     })
     return { verificacaoId }
@@ -1075,16 +1074,11 @@ export async function iniciarCadastroPorConvite(
   )
   await d.correio.enviar({
     para: email,
-    // O código não vai no assunto: ele apareceria na notificação da tela bloqueada.
-    assunto: `Seu código de verificação do ${NOME_DO_APP}`,
-    corpo: [
-      `Olá, ${primeiroNome}!`,
-      '',
-      `Seu código de verificação é ${codigo}.`,
-      `Ele vale por ${VALIDADE_CODIGO_MIN} minutos.`,
-      '',
-      'Se você não pediu este código, ignore esta mensagem.',
-    ].join('\n'),
+    ...emailCodigoDeVerificacao(idiomaDe(null, pedido.idioma), {
+      primeiroNome,
+      codigo,
+      minutos: VALIDADE_CODIGO_MIN,
+    }),
     chaveDeIdempotencia: verificacaoId,
   })
   return { verificacaoId }
@@ -1467,6 +1461,8 @@ export async function excluirConta(
     codigo: string | null
     /** Reautenticação por Google ou Apple: identidade já conferida no provedor. */
     identidade?: IdentidadeDoProvedor | null
+    /** Do `Accept-Language`, para o aviso quando a conta seguia o celular (D102). */
+    idioma?: Idioma | undefined
   },
 ): Promise<void> {
   if (pedido.identidade) {
@@ -1485,6 +1481,15 @@ export async function excluirConta(
   const unicas = await comunidadesSemOutroAdmin(d, pedido.contaId)
   if (unicas.length > 0) throw new ErroUnicoAdmin(unicas)
   const prova = await gravarProvaDeReautenticacao(d, pedido.contaId)
+  // Lido antes: a exclusão apaga a escolha de idioma junto com a identidade (0043).
+  const idiomaDoAviso = idiomaDe(
+    (
+      await d.auth.query<{ idioma: string | null }>('select idioma from uj.contas where id = $1', [
+        pedido.contaId,
+      ])
+    ).rows[0]?.idioma,
+    pedido.idioma,
+  )
   let emailAntigo: string
   try {
     emailAntigo = (
@@ -1507,20 +1512,7 @@ export async function excluirConta(
     if (codigo === 'UJ004' || codigo === 'UJ042') throw SESSAO_INVALIDA()
     throw e
   }
-  d.emSegundoPlano(
-    d.correio.enviar({
-      para: emailAntigo,
-      assunto: `Sua conta no ${NOME_DO_APP} foi excluída`,
-      corpo: [
-        'Olá!',
-        '',
-        `Sua conta no ${NOME_DO_APP} foi excluída, como você pediu. Seus dados pessoais foram apagados`,
-        'e, onde você aparecia, agora aparece "Pessoa removida".',
-        '',
-        'Se não foi você, responda a este e-mail o quanto antes.',
-      ].join('\n'),
-    }),
-  )
+  d.emSegundoPlano(d.correio.enviar({ para: emailAntigo, ...emailContaExcluida(idiomaDoAviso) }))
 }
 
 /** Declaração de idade de conta já existente (TC-01). */

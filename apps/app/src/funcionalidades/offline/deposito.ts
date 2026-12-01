@@ -1,6 +1,7 @@
 import * as SQLite from 'expo-sqlite'
 
 import type { PacoteDoRepertorio } from '@/servicos/contratoV3'
+import { paraTraduzir, traduzirAgora } from '@/i18n'
 import { ErroLocal } from '@/servicos/erros'
 
 import {
@@ -82,8 +83,9 @@ create table if not exists repertorio_pdfs (
 );
 `
 
-export const MENSAGEM_SEM_CIFRAGEM =
-  'Este aparelho não tem a cifragem do banco local, então o modo sem internet fica desligado.'
+export const MENSAGEM_SEM_CIFRAGEM = paraTraduzir(
+  'Este aparelho não tem a cifragem do banco local, então o modo sem internet fica desligado.',
+)
 
 class SemCifragem extends Error {}
 
@@ -190,11 +192,13 @@ class ParticaoSqlite implements Particao {
 
   async enfileirar(op: NovaOperacao): Promise<'nova' | 'repetida'> {
     if (!tipoPermitidoOffline(op.tipo)) {
-      throw new ErroLocal('Esta ação não pode ser guardada no aparelho. Ela exige conexão.')
+      throw new ErroLocal(
+        paraTraduzir('Esta ação não pode ser guardada no aparelho. Ela exige conexão.'),
+      )
     }
     // A comunidade gravada na operação é a da partição: nunca outra.
     if (op.comunidadeId !== this.comunidadeId) {
-      throw new ErroLocal('Esta alteração é de outra comunidade e não foi guardada.')
+      throw new ErroLocal(paraTraduzir('Esta alteração é de outra comunidade e não foi guardada.'))
     }
     const r = await this.db.runAsync(
       `insert or ignore into operacoes
@@ -282,7 +286,7 @@ class ParticaoSqlite implements Particao {
         const p = lerJson<PacoteOffline | null>(l.conteudo, null)
         return {
           eventoId: l.evento_id,
-          titulo: p?.evento.titulo ?? 'Programação',
+          titulo: p?.evento.titulo ?? traduzirAgora('Programação'),
           inicio: p?.evento.inicio ?? l.baixado_em,
           duracaoMin: p?.evento.duracaoMin ?? 0,
           fuso: p?.evento.fuso ?? 'America/Sao_Paulo',

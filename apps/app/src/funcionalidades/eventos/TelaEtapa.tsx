@@ -2,6 +2,7 @@ import { Redirect, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 
 import { useSessao } from '@/estado/sessao'
+import { useIdioma } from '@/i18n'
 import type { DetalheDoEvento } from '@/servicos/contratoDosEventos'
 import { Aviso } from '@/ui/Aviso'
 import { Botao } from '@/ui/Botao'
@@ -31,6 +32,7 @@ export { EQUIPE_GERAL }
  */
 export function TelaEtapa() {
   const { comunidadeAtiva } = useSessao()
+  const { t } = useIdioma()
   const params = useLocalSearchParams<{ eventoId: string; etapaId: string }>()
   const eventoId = parametro(params.eventoId)
   const etapaId = parametro(params.etapaId)
@@ -51,7 +53,7 @@ export function TelaEtapa() {
   if (evento.isPending) {
     return (
       <Tela pilha>
-        <Esqueleto rotulo="Carregando a equipe">
+        <Esqueleto rotulo={t('Carregando a equipe')}>
           <CartaoDeEsqueleto titulo />
           <CartaoDeEsqueleto />
         </Esqueleto>
@@ -66,7 +68,11 @@ export function TelaEtapa() {
     )
   }
   return (
-    <Tela pilha titulo="Para o encontro inteiro" descricao={`Equipe de ${evento.data.titulo}`}>
+    <Tela
+      pilha
+      titulo={t('Para o encontro inteiro')}
+      descricao={t('Equipe de {{titulo}}', { titulo: evento.data.titulo })}
+    >
       <NoEncontro evento={evento.data}>
         <Equipe evento={evento.data} comunidadeId={comunidadeAtiva.id} />
       </NoEncontro>
@@ -75,6 +81,7 @@ export function TelaEtapa() {
 }
 
 function Equipe({ evento, comunidadeId }: { evento: DetalheDoEvento; comunidadeId: string }) {
+  const { t, idioma } = useIdioma()
   const pode = usePode()
   const [convocando, setConvocando] = useState(false)
   const tirar = useTirarDaConvocacao(evento, comunidadeId)
@@ -96,12 +103,12 @@ function Equipe({ evento, comunidadeId }: { evento: DetalheDoEvento; comunidadeI
     })),
   ].filter((a) => a.etapaId === null)
   // Uma linha por pessoa, com todos os papéis dela.
-  const { banda, equipe } = montarQuemVai(doEncontro, evento.etapas)
+  const { banda, equipe } = montarQuemVai(doEncontro, evento.etapas, idioma)
   const pessoas: PessoaNaLista[] = [...banda, ...equipe]
 
   const convocar = atribuir ? (
     <Botao
-      titulo="Chamar alguém"
+      titulo={t('Chamar alguém')}
       icone="adicionar"
       variante="terciario"
       alinhado
@@ -112,10 +119,10 @@ function Equipe({ evento, comunidadeId }: { evento: DetalheDoEvento; comunidadeI
   return (
     <>
       {atribuir && evento.status === 'rascunho' ? (
-        <Aviso tipo="info">{AVISO_DE_RASCUNHO}</Aviso>
+        <Aviso tipo="info">{t(AVISO_DE_RASCUNHO)}</Aviso>
       ) : null}
       {pessoas.length ? (
-        <CartaoDeVidro sobrancelha="Quem vai" lista {...(convocar ? { acoes: convocar } : {})}>
+        <CartaoDeVidro sobrancelha={t('Quem vai')} lista {...(convocar ? { acoes: convocar } : {})}>
           <Lista>
             {pessoas.map((p) => (
               <LinhaDaPessoaNaEquipe
@@ -127,9 +134,9 @@ function Equipe({ evento, comunidadeId }: { evento: DetalheDoEvento; comunidadeI
           </Lista>
         </CartaoDeVidro>
       ) : (
-        <CartaoDeVidro sobrancelha="Quem vai" {...(convocar ? { acoes: convocar } : {})}>
+        <CartaoDeVidro sobrancelha={t('Quem vai')} {...(convocar ? { acoes: convocar } : {})}>
           <Texto variante="corpo" cor="textoSuave">
-            Ninguém foi convocado ainda.
+            {t('Ninguém foi convocado ainda.')}
           </Texto>
         </CartaoDeVidro>
       )}

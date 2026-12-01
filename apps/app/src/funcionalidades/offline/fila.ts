@@ -3,6 +3,7 @@ import {
   CODIGO_COMUNIDADE_SO_LEITURA,
   MENSAGEM_SO_PARA_CONSULTA,
 } from '@/servicos/contratoDaAssinatura'
+import { paraTraduzir, traduzirAgora, type Traduzir } from '@/i18n'
 import { ehErroDaApi, ErroLocal } from '@/servicos/erros'
 import { avisarSoParaConsulta } from '@/servicos/sinalDeSoConsulta'
 import { formatarDataEHora } from '@/utilidades/formatos'
@@ -205,14 +206,15 @@ async function aplicarResultado(
       await particao.atualizarOperacao(op.chave, {
         estado: 'rejeitada',
         motivo: r.motivo ?? 'rejeitada',
-        mensagem: r.mensagem ?? 'O servidor não aceitou esta alteração.',
+        mensagem: r.mensagem ?? paraTraduzir('O servidor não aceitou esta alteração.'),
       })
       return 'rejeitadas'
     case 'conflito':
       await particao.atualizarOperacao(op.chave, {
         estado: 'conflito',
         motivo: r.motivo ?? 'conflito',
-        mensagem: r.mensagem ?? 'Isto mudou no servidor enquanto você estava sem conexão.',
+        mensagem:
+          r.mensagem ?? paraTraduzir('Isto mudou no servidor enquanto você estava sem conexão.'),
         estadoDoServidor: r.estado ?? null,
       })
       return 'conflitos'
@@ -238,7 +240,7 @@ export async function enviarFila(
     await particao.atualizarOperacao(op.chave, {
       estado: 'rejeitada',
       motivo: 'outra_comunidade',
-      mensagem: 'Esta alteração é de outra comunidade e não foi enviada.',
+      mensagem: paraTraduzir('Esta alteração é de outra comunidade e não foi enviada.'),
     })
     resumo.rejeitadas++
   }
@@ -324,12 +326,15 @@ export async function refazerOperacao(
   return nova.chave
 }
 
-/** Texto para "Copiar": legível por gente, sem identificadores internos. */
-export function textoParaCopiar(op: OperacaoNaFila): string {
+/**
+ * Texto para "Copiar": legível por gente, sem identificadores internos. A mensagem guardada é a
+ * da API (ou a do app), em português: a tradução vem do catálogo.
+ */
+export function textoParaCopiar(op: OperacaoNaFila, t: Traduzir = traduzirAgora): string {
   return [
     op.descricao,
-    `Feita em ${formatarDataEHora(op.criadaEm)}.`,
-    op.mensagem ? `Resposta do servidor: ${op.mensagem}` : null,
+    t('Feita em {{quando}}.', { quando: formatarDataEHora(op.criadaEm) }),
+    op.mensagem ? t('Resposta do servidor: {{mensagem}}', { mensagem: t(op.mensagem) }) : null,
   ]
     .filter(Boolean)
     .join('\n')

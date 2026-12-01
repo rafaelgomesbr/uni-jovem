@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query'
 import { aplicarComando } from '@uj/dominio'
 
 import type { RetratoAoVivo } from '@/servicos/contratoDosEventos'
+import { paraTraduzir, traduzirAgora } from '@/i18n'
 import { ErroLocal } from '@/servicos/erros'
 
 import type { ControleDoAoVivo } from '../aoVivo/tempo'
@@ -38,7 +39,8 @@ export function useAoVivoLocal(eventoId: string, retratoOnline: RetratoAoVivo | 
 
   const comandar = useMutation({
     mutationFn: async (controle: ControleDoAoVivo) => {
-      if (!base || !retrato) throw new ErroLocal('Baixe o encontro para conduzir sem internet.')
+      if (!base || !retrato)
+        throw new ErroLocal(paraTraduzir('Baixe o encontro para conduzir sem internet.'))
       const agora = new Date()
       // A mesma máquina de estados da API: comando impossível nem entra na fila.
       const teste = aplicarComando(
@@ -57,7 +59,10 @@ export function useAoVivoLocal(eventoId: string, retratoOnline: RetratoAoVivo | 
             comandos: [{ comando: controle, ocorridoEm: agora.toISOString() }],
           },
           eventoId,
-          descricao: `Ao vivo de "${base.evento.titulo}" (só neste aparelho)`,
+          // Fica guardada na fila: nasce no idioma desta hora.
+          descricao: traduzirAgora('Ao vivo de "{{encontro}}" (só neste aparelho)', {
+            encontro: base.evento.titulo,
+          }),
           contexto: { baseAoVivo: base },
         },
         { vinculoId: guardado?.pacote.vinculoId ?? null },

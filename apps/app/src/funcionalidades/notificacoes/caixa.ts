@@ -5,11 +5,13 @@ import {
   useQueryClient,
   type InfiniteData,
 } from '@tanstack/react-query'
-import type { TipoDeNotificacao } from '@uj/dominio'
+import type { Idioma, TipoDeNotificacao } from '@uj/dominio'
 import type { Href } from 'expo-router'
 
 import { CHAVES } from '@/estado/clienteDeConsulta'
 import { useSessao } from '@/estado/sessao'
+import { idiomaAtivo } from '@/i18n/idiomaAtivo'
+import { tradutorPara } from '@/i18n/traduzir'
 import { api } from '@/servicos/api'
 import type { NaoLidasDoSino } from '@/servicos/contratoV3'
 import type { NomeDoIcone } from '@/ui/Icone'
@@ -152,15 +154,20 @@ export function destinoDaNotificacao(
 }
 
 /** "agora", "há 5 min", "há 2 h", "há 3 dias"; passada uma semana, a data. */
-export function tempoRelativo(iso: string, agora: Date = new Date()): string {
+export function tempoRelativo(
+  iso: string,
+  agora: Date = new Date(),
+  idioma: Idioma = idiomaAtivo(),
+): string {
+  const t = tradutorPara(idioma)
   const minutos = Math.floor((agora.getTime() - new Date(iso).getTime()) / 60_000)
-  if (minutos < 1) return 'agora'
-  if (minutos < 60) return `há ${minutos} min`
+  if (minutos < 1) return t('agora')
+  if (minutos < 60) return t('há {{n}} min', { n: minutos })
   const horas = Math.floor(minutos / 60)
-  if (horas < 24) return `há ${horas} h`
+  if (horas < 24) return t('há {{n}} h', { n: horas })
   const dias = Math.floor(horas / 24)
-  if (dias < 7) return dias === 1 ? 'há 1 dia' : `há ${dias} dias`
-  return formatarData(iso)
+  if (dias < 7) return t('há {{n}} dia', { n: dias, plural: 'há {{n}} dias' })
+  return formatarData(iso, idioma)
 }
 
 /** Novas (não lidas) em cima, antes (lidas) embaixo, cada grupo na ordem que a API mandou. */
@@ -181,8 +188,12 @@ export interface ResumoDoTipo {
  * As contagens do selo por tipo, em palavras: "4 avisos novos", "1 convocação nova", "2 pedidos
  * de entrada novos" e, do que sobra, "3 outras novas". Zero não aparece.
  */
-export function resumoPorTipo(q: Partial<NaoLidasDoSino> | undefined): ResumoDoTipo[] {
+export function resumoPorTipo(
+  q: Partial<NaoLidasDoSino> | undefined,
+  idioma: Idioma = idiomaAtivo(),
+): ResumoDoTipo[] {
   if (!q) return []
+  const t = tradutorPara(idioma)
   const avisos = q.avisos ?? 0
   const convocacoes = q.convocacoes ?? 0
   const pedidos = q.pedidosDeEntrada ?? 0
@@ -191,33 +202,37 @@ export function resumoPorTipo(q: Partial<NaoLidasDoSino> | undefined): ResumoDoT
   if (avisos > 0) {
     linhas.push({
       chave: 'avisos',
-      texto: `${avisos} ${avisos === 1 ? 'aviso novo' : 'avisos novos'}`,
+      texto: t('{{n}} aviso novo', { n: avisos, plural: '{{n}} avisos novos' }),
     })
   }
   if (convocacoes > 0) {
     linhas.push({
       chave: 'convocacoes',
-      texto: `${convocacoes} ${convocacoes === 1 ? 'convocação nova' : 'convocações novas'}`,
+      texto: t('{{n}} convocação nova', { n: convocacoes, plural: '{{n}} convocações novas' }),
     })
   }
   if (pedidos > 0) {
     linhas.push({
       chave: 'pedidosDeEntrada',
-      texto: `${pedidos} ${pedidos === 1 ? 'pedido de entrada novo' : 'pedidos de entrada novos'}`,
+      texto: t('{{n}} pedido de entrada novo', {
+        n: pedidos,
+        plural: '{{n}} pedidos de entrada novos',
+      }),
     })
   }
   if (outras > 0) {
     linhas.push({
       chave: 'outras',
-      texto: `${outras} ${outras === 1 ? 'outra nova' : 'outras novas'}`,
+      texto: t('{{n}} outra nova', { n: outras, plural: '{{n}} outras novas' }),
     })
   }
   return linhas
 }
 
 /** "3 não lidas", "1 não lida". */
-export function textoDeNaoLidas(n: number): string {
-  return n === 1 ? '1 não lida' : `${n} não lidas`
+export function textoDeNaoLidas(n: number, idioma: Idioma = idiomaAtivo()): string {
+  const t = tradutorPara(idioma)
+  return t('{{n}} não lida', { n, plural: '{{n}} não lidas' })
 }
 
 /**

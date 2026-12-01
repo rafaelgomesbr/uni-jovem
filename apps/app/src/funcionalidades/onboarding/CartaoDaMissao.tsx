@@ -1,5 +1,6 @@
 import { router } from 'expo-router'
 
+import { useIdioma } from '@/i18n'
 import { Botao, ParDeBotoes } from '@/ui/Botao'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { Texto } from '@/ui/Texto'
@@ -17,26 +18,27 @@ export function useMissaoPendente(): boolean {
  * quando a pessoa conclui ou pula (e continua no Perfil para rever).
  */
 export function CartaoDaMissao() {
+  const { t } = useIdioma()
   const { progresso, salvar } = useProgressoDaMissao()
   if (!progresso || progresso.estado === 'concluido' || progresso.estado === 'pulado') return null
   const continuar = progresso.estado === 'em_andamento' || progresso.estado === 'pausado'
   return (
     <CartaoDeVidro
-      sobrancelha="Primeiros passos"
+      sobrancelha={t('Primeiros passos')}
       acoes={
         <ParDeBotoes>
           <Botao
-            titulo={continuar ? 'Continuar' : 'Começar'}
+            titulo={continuar ? t('Continuar') : t('Começar')}
             variante="secundario"
             rotuloAcessivel={
-              continuar ? 'Continuar os primeiros passos' : 'Começar os primeiros passos'
+              continuar ? t('Continuar os primeiros passos') : t('Começar os primeiros passos')
             }
             aoPressionar={() => router.push('/missao')}
           />
           <Botao
-            titulo="Agora não"
+            titulo={t('Agora não')}
             variante="terciario"
-            dica="Fica em Perfil, Ajuda, para quando quiser."
+            dica={t('Fica em Perfil, Ajuda, para quando quiser.')}
             aoPressionar={() => salvar({ ...progresso, estado: 'pulado' })}
           />
         </ParDeBotoes>
@@ -44,8 +46,8 @@ export function CartaoDaMissao() {
     >
       <Texto variante="corpo">
         {continuar
-          ? 'Você parou no meio do passeio. Continue de onde parou quando quiser.'
-          : 'Um passeio de poucos minutos pelo app, com exemplos que não mudam nada de verdade.'}
+          ? t('Você parou no meio do passeio. Continue de onde parou quando quiser.')
+          : t('Um passeio de poucos minutos pelo app, com exemplos que não mudam nada de verdade.')}
       </Texto>
     </CartaoDeVidro>
   )

@@ -1,4 +1,6 @@
 import type pg from 'pg'
+import { idiomaDe } from '../idiomas/traducao.ts'
+import { textoDaNotificacao } from './textosDoPush.ts'
 import type { MensagemPush, ResultadoDoEnvio, TransportePush } from './transportes.ts'
 
 /**
@@ -10,6 +12,9 @@ import type { MensagemPush, ResultadoDoEnvio, TransportePush } from './transport
  * contando tentativa). Cada reserva tem um identificador aleatório que a
  * conclusão exige: só quem reservou conclui. Entre lotes,
  * espera `intervaloMs` ou um `acordar()` (gancho de aviso publicado).
+ *
+ * Idioma (D102, migração 0044): o banco grava o texto em português; aqui ele sai no idioma de
+ * quem recebe (`para_idioma`: o da conta, senão o do aparelho), pelo catálogo de `textosDoPush.ts`.
  *
  * Parada limpa: `parar()` não pega lote novo, espera o envio em curso e fecha
  * as conexões do transporte.
@@ -24,6 +29,8 @@ interface Linha {
   texto_titulo: string
   texto_corpo: string
   dados: Record<string, unknown>
+  /** Da conta ou, sem escolha nela, do aparelho (0044). Nulo: português. */
+  para_idioma?: string | null
 }
 
 export interface OpcoesDoTrabalhador {
@@ -107,12 +114,13 @@ export class TrabalhadorDePush {
       120,
     ])
     for (const l of rows) {
+      const texto = textoDaNotificacao(idiomaDe(l.para_idioma), l.texto_titulo, l.texto_corpo)
       const m: MensagemPush = {
         token: l.para_token,
         plataforma: l.para_plataforma,
         ambienteApns: l.para_ambiente,
-        titulo: l.texto_titulo,
-        corpo: l.texto_corpo,
+        titulo: texto.titulo,
+        corpo: texto.corpo,
         dados: Object.fromEntries(Object.entries(l.dados).map(([k, v]) => [k, String(v)])),
       }
       let r: ResultadoDoEnvio

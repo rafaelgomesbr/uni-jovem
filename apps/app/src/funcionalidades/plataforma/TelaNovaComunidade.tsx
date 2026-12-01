@@ -7,6 +7,7 @@ import { View } from 'react-native'
 import { NOME_DO_APP } from '@/constantes'
 import { CHAVES } from '@/estado/clienteDeConsulta'
 import { useSessao } from '@/estado/sessao'
+import { useIdioma } from '@/i18n'
 import { api } from '@/servicos/api'
 import type { ComunidadeCriada } from '@/servicos/contrato'
 import { Aviso } from '@/ui/Aviso'
@@ -58,6 +59,7 @@ interface Pedido {
  */
 export function TelaNovaComunidade() {
   const { conta } = useSessao()
+  const { t } = useIdioma()
   const consultas = useQueryClient()
   const [nome, setNome] = useState('')
   const [cor, setCor] = useState<CorDaComunidade>(COR_PADRAO)
@@ -92,13 +94,15 @@ export function TelaNovaComunidade() {
 
   if (!conta?.criador) {
     return (
-      <Tela pilha titulo="Nova comunidade">
+      <Tela pilha titulo={t('Nova comunidade')}>
         <EstadoVazio
           icone="seguranca"
-          titulo="Área do Criador"
-          descricao="Só o Criador da plataforma cria comunidades. Para entrar numa, use o convite que você recebeu."
+          titulo={t('Área do Criador')}
+          descricao={t(
+            'Só o Criador da plataforma cria comunidades. Para entrar numa, use o convite que você recebeu.',
+          )}
           acao={{
-            titulo: 'Entrar com um convite',
+            titulo: t('Entrar com um convite'),
             aoPressionar: () => router.replace('/tenho-um-codigo'),
           }}
         />
@@ -121,8 +125,10 @@ export function TelaNovaComunidade() {
     const email = emailDoAdmin.trim().toLowerCase()
     const nomeOk = nomeLimpo.length >= 2
     const emailOk = quem === 'eu' || !email || EMAIL.test(email)
-    setErroDoNome(nomeOk ? null : 'O nome precisa ter pelo menos 2 letras.')
-    setErroDoEmail(emailOk ? null : 'Confira o e-mail: ele precisa ter o formato nome@exemplo.com.')
+    setErroDoNome(nomeOk ? null : t('O nome precisa ter pelo menos 2 letras.'))
+    setErroDoEmail(
+      emailOk ? null : t('Confira o e-mail: ele precisa ter o formato nome@exemplo.com.'),
+    )
     if (!nomeOk || !emailOk || !conta) return
     if (!trava.pegar()) return
     pedirFoco()
@@ -139,22 +145,28 @@ export function TelaNovaComunidade() {
   return (
     <Tela
       pilha
-      titulo="Nova comunidade"
-      descricao="Depois dá para ajustar tudo nas configurações."
+      titulo={t('Nova comunidade')}
+      descricao={t('Depois dá para ajustar tudo nas configurações.')}
       refDoTitulo={tituloRef}
       acao={
         <BotaoDoCabecalho
-          titulo="Criar"
-          rotuloAcessivel={nome.trim() ? `Criar a comunidade ${nome.trim()}` : 'Criar comunidade'}
+          titulo={t('Criar')}
+          rotuloAcessivel={
+            nome.trim()
+              ? t('Criar a comunidade {{nome}}', { nome: nome.trim() })
+              : t('Criar comunidade')
+          }
           aoPressionar={enviar}
           carregando={criar.executando}
         />
       }
     >
-      {criar.erro ? <AvisoDeFalha erro={criar.erro} titulo="A comunidade não foi criada" /> : null}
+      {criar.erro ? (
+        <AvisoDeFalha erro={criar.erro} titulo={t('A comunidade não foi criada')} />
+      ) : null}
       <CartaoDeVidro opaco>
         <Campo
-          rotulo="Nome da comunidade"
+          rotulo={t('Nome da comunidade')}
           exemplo="Jovens Central"
           value={nome}
           onChangeText={setNome}
@@ -164,42 +176,47 @@ export function TelaNovaComunidade() {
         />
       </CartaoDeVidro>
 
-      <Secao titulo="Cor">
+      <Secao titulo={t('Cor')}>
         <CartaoDeVidro opaco>
           <SeletorDeCor valor={cor} aoMudar={setCor} />
         </CartaoDeVidro>
       </Secao>
 
-      <Secao titulo="Prévia" rodape="Assim ela aparece no topo do app de quem participa.">
+      <Secao titulo={t('Prévia')} rodape={t('Assim ela aparece no topo do app de quem participa.')}>
         <PilulaDaComunidade
-          nome={nome.trim() || 'Nova comunidade'}
+          nome={nome.trim() || t('Nova comunidade')}
           vazia={false}
           podeTrocar={false}
-          rotulo={`Prévia: comunidade ${nome.trim() || 'Nova comunidade'}`}
+          rotulo={t('Prévia: comunidade {{nome}}', { nome: nome.trim() || t('Nova comunidade') })}
           aoPressionar={null}
         />
       </Secao>
 
-      <Secao titulo="Quem vai administrar">
+      <Secao titulo={t('Quem vai administrar')}>
         <CartaoDeVidro opaco intervalo={ESPACO.e16}>
           <Segmentos
-            rotulo="Quem vai administrar"
+            rotulo={t('Quem vai administrar')}
             valor={quem}
             aoMudar={setQuem}
             segmentos={[
-              { valor: 'eu', rotulo: 'Eu mesmo' },
-              { valor: 'outra', rotulo: 'Outra pessoa' },
+              { valor: 'eu', rotulo: t('Eu mesmo') },
+              { valor: 'outra', rotulo: t('Outra pessoa') },
             ]}
           />
           {quem === 'eu' ? (
             <Texto variante="legenda" cor="textoSuave">
-              {`Logo depois de criar, você confirma a entrada com a sua conta (${conta.email}) e a comunidade já abre para você.`}
+              {t(
+                'Logo depois de criar, você confirma a entrada com a sua conta ({{email}}) e a comunidade já abre para você.',
+                { email: conta.email },
+              )}
             </Texto>
           ) : (
             <Campo
-              rotulo="E-mail de quem vai administrar"
+              rotulo={t('E-mail de quem vai administrar')}
               opcional
-              ajuda="Com e-mail, só essa pessoa usa o convite. Sem e-mail, vale para quem abrir o link primeiro. O link vale 7 dias."
+              ajuda={t(
+                'Com e-mail, só essa pessoa usa o convite. Sem e-mail, vale para quem abrir o link primeiro. O link vale 7 dias.',
+              )}
               value={emailDoAdmin}
               onChangeText={setEmailDoAdmin}
               erro={erroDoEmail}
@@ -215,16 +232,23 @@ export function TelaNovaComunidade() {
 
       {quem === 'eu' ? (
         <Secao
-          titulo="Fuso horário"
-          rodape="A agenda e os horários seguem o fuso do lugar dos encontros."
+          titulo={t('Fuso horário')}
+          rodape={t('A agenda e os horários seguem o fuso do lugar dos encontros.')}
         >
           <CartaoDeVidro opaco intervalo={ESPACO.e8}>
-            <ListaDeOpcoes rotulo="Fuso" valor={fuso} aoMudar={setFuso} opcoes={opcoesDeFuso()} />
+            <ListaDeOpcoes
+              rotulo={t('Fuso')}
+              valor={fuso}
+              aoMudar={setFuso}
+              opcoes={opcoesDeFuso(undefined, t)}
+            />
           </CartaoDeVidro>
         </Secao>
       ) : (
         <Texto variante="legenda" cor="textoSuave">
-          {`Fuso: ${nomeDoFuso(FUSO_PADRAO)}. Quem administrar ajusta na aba Comunidade, em Configurações.`}
+          {t('Fuso: {{fuso}}. Quem administrar ajusta na aba Comunidade, em Configurações.', {
+            fuso: nomeDoFuso(FUSO_PADRAO, t),
+          })}
         </Texto>
       )}
     </Tela>
@@ -240,6 +264,7 @@ function ComunidadeCriadaAgora({
   pedido: Pedido
   refDoTitulo: Ref<NoDeTexto>
 }) {
+  const { t } = useIdioma()
   const { link, expiraEm } = criada.conviteDoPrimeiroAdmin
   const token = lerTokenDoConvite(link)
 
@@ -250,24 +275,30 @@ function ComunidadeCriadaAgora({
   return (
     <Tela
       pilha
-      titulo="Comunidade criada"
-      descricao={`Agora mande o convite para quem vai administrar ${pedido.nome}. Por segurança, o link só aparece agora.`}
+      titulo={t('Comunidade criada')}
+      descricao={t(
+        'Agora mande o convite para quem vai administrar {{comunidade}}. Por segurança, o link só aparece agora.',
+        { comunidade: pedido.nome },
+      )}
       refDoTitulo={refDoTitulo}
     >
       <LinkCompartilhavel
-        titulo={`Convite de administrador de ${pedido.nome}`}
-        papel="Administrador"
+        titulo={t('Convite de administrador de {{comunidade}}', { comunidade: pedido.nome })}
+        papel={t('Administrador')}
         link={link}
         expiraEm={expiraEm}
         emailDestino={pedido.emailDoAdmin}
         mostrarQr
-        mensagem={`Você foi convidado para administrar ${pedido.nome} no ${NOME_DO_APP}. Abra o link para aceitar:`}
+        mensagem={t(
+          'Você foi convidado para administrar {{comunidade}} no {{app}}. Abra o link para aceitar:',
+          { comunidade: pedido.nome, app: NOME_DO_APP },
+        )}
       />
       <CartaoDeVidro lista>
         <LinhaDeLista
           avatar={{ nome: pedido.nome, cor: pedido.cor }}
           titulo={pedido.nome}
-          descricao="Aguardando o administrador. Ver na Plataforma"
+          descricao={t('Aguardando o administrador. Ver na Plataforma')}
           aoPressionar={() =>
             router.replace({
               pathname: '/plataforma/[comunidadeId]',
@@ -297,6 +328,7 @@ function EntrarNaNova({
   refDoTitulo: Ref<NoDeTexto>
 }) {
   const { comunidades, trocarComunidade } = useSessao()
+  const { t } = useIdioma()
   const consultas = useQueryClient()
   const entrou = comunidades.some((c) => c.id === criada.id)
   const ajustado = useRef(false)
@@ -318,20 +350,24 @@ function EntrarNaNova({
 
   if (entrou) {
     return (
-      <Tela pilha titulo={`Bem-vindo a ${pedido.nome}`} refDoTitulo={refDoTitulo}>
+      <Tela
+        pilha
+        titulo={t('Bem-vindo a {{comunidade}}', { comunidade: pedido.nome })}
+        refDoTitulo={refDoTitulo}
+      >
         <Cartao
           variante="momento"
           pose="pleno"
-          etiqueta="Próximo passo"
-          titulo="Chame a sua equipe"
+          etiqueta={t('Próximo passo')}
+          titulo={t('Chame a sua equipe')}
           acoes={
             <ParDeBotoes>
               <Botao
-                titulo="Abrir a Comunidade"
+                titulo={t('Abrir a Comunidade')}
                 aoPressionar={() => router.replace('/comunidade')}
               />
               <Botao
-                titulo="Ir para o início"
+                titulo={t('Ir para o início')}
                 variante="secundario"
                 aoPressionar={() => router.replace('/')}
               />
@@ -339,17 +375,22 @@ function EntrarNaNova({
           }
         >
           <Texto variante="corpo" cor="textoSuave">
-            {`Você é o administrador de ${pedido.nome}, que já está aberta no app. Convide a liderança para começar.`}
+            {t(
+              'Você é o administrador de {{comunidade}}, que já está aberta no app. Convide a liderança para começar.',
+              { comunidade: pedido.nome },
+            )}
           </Texto>
         </Cartao>
         {gravarFuso.isPending ? (
           <TextoAnunciado variante="legenda" cor="textoSuave">
-            Gravando o fuso horário
+            {t('Gravando o fuso horário')}
           </TextoAnunciado>
         ) : null}
         {gravarFuso.error ? (
-          <Aviso tipo="alerta" titulo="O fuso não foi gravado">
-            {`A comunidade ficou no ${nomeDoFuso(FUSO_PADRAO)}. Ajuste na aba Comunidade, em Configurações.`}
+          <Aviso tipo="alerta" titulo={t('O fuso não foi gravado')}>
+            {t('A comunidade ficou no {{fuso}}. Ajuste na aba Comunidade, em Configurações.', {
+              fuso: nomeDoFuso(FUSO_PADRAO, t),
+            })}
           </Aviso>
         ) : null}
       </Tela>
@@ -360,27 +401,27 @@ function EntrarNaNova({
     <AceitarComConta
       token={token}
       comunidade={pedido.nome}
-      papel="Administrador"
+      papel={t('Administrador')}
       cartaoDoConvite={
         <Cartao
           variante="momento"
           pose="nascendo"
-          etiqueta="Comunidade criada"
-          titulo="Agora, entre nela"
+          etiqueta={t('Comunidade criada')}
+          titulo={t('Agora, entre nela')}
           acoes={
             <View style={{ alignItems: 'flex-start' }}>
               <Botao
-                titulo="Copiar o link"
+                titulo={t('Copiar o link')}
                 icone="copiar"
                 variante="terciario"
                 alinhado
-                rotuloAcessivel="Copiar o link para entrar depois"
+                rotuloAcessivel={t('Copiar o link para entrar depois')}
                 aoPressionar={async () => {
                   const ok = await copiarTexto(criada.conviteDoPrimeiroAdmin.link)
                   mostrarToast(
                     ok
-                      ? { texto: 'Link copiado.' }
-                      : { texto: 'Não foi possível copiar agora.', tipo: 'erro' },
+                      ? { texto: t('Link copiado.') }
+                      : { texto: t('Não foi possível copiar agora.'), tipo: 'erro' },
                   )
                 }}
               />
@@ -388,7 +429,10 @@ function EntrarNaNova({
           }
         >
           <Texto variante="corpo" cor="textoSuave">
-            {`${pedido.nome} foi criada. Confirme a sua entrada como administrador para ela abrir no app. Prefere entrar depois? Guarde o link: vale 7 dias, só funciona com a sua conta e não aparece de novo.`}
+            {t(
+              '{{comunidade}} foi criada. Confirme a sua entrada como administrador para ela abrir no app. Prefere entrar depois? Guarde o link: vale 7 dias, só funciona com a sua conta e não aparece de novo.',
+              { comunidade: pedido.nome },
+            )}
           </Texto>
         </Cartao>
       }

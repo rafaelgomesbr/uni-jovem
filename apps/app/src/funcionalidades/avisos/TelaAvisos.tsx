@@ -1,6 +1,7 @@
 import { router } from 'expo-router'
 
 import { useSessao } from '@/estado/sessao'
+import { traduzirAgora, useIdioma, type Traduzir } from '@/i18n'
 import type { Aviso } from '@/servicos/contratoDosModulos'
 import { Botao } from '@/ui/Botao'
 import { Cartao } from '@/ui/Cartao'
@@ -27,22 +28,23 @@ const novoAviso = () => router.push('/avisos/novo')
  */
 export function TelaAvisos() {
   const { comunidadeAtiva } = useSessao()
+  const { t } = useIdioma()
   const pode = usePode()
   const publica = pode('aviso', 'publicar')
   return (
     <Tela
       pilha
-      titulo="Avisos"
+      titulo={t('Avisos')}
       descricao={
         publica
-          ? 'Escreva, publique, fixe no topo ou tire do ar. Rascunhos só a organização vê.'
-          : 'Recados da organização da comunidade. Os fixados ficam no topo.'
+          ? t('Escreva, publique, fixe no topo ou tire do ar. Rascunhos só a organização vê.')
+          : t('Recados da organização da comunidade. Os fixados ficam no topo.')
       }
       {...(comunidadeAtiva && publica
         ? {
             acoes: (
               <Botao
-                titulo="Novo aviso"
+                titulo={t('Novo aviso')}
                 icone="adicionar"
                 variante="secundario"
                 aoPressionar={novoAviso}
@@ -54,18 +56,19 @@ export function TelaAvisos() {
       {comunidadeAtiva ? (
         <ListaDeAvisos comunidadeId={comunidadeAtiva.id} publica={publica} />
       ) : (
-        <SemComunidade oQue="os avisos" />
+        <SemComunidade oQue={t('os avisos')} />
       )}
     </Tela>
   )
 }
 
 function ListaDeAvisos({ comunidadeId, publica }: { comunidadeId: string; publica: boolean }) {
+  const { t } = useIdioma()
   const avisos = useAvisos(comunidadeId)
   const aAvisar = usePessoasAAvisar(comunidadeId)
   if (avisos.isPending) {
     return (
-      <Esqueleto rotulo="Carregando os avisos">
+      <Esqueleto rotulo={t('Carregando os avisos')}>
         <LinhaDeEsqueleto altura={72} />
         <LinhaDeEsqueleto altura={72} />
         <LinhaDeEsqueleto altura={72} />
@@ -76,7 +79,7 @@ function ListaDeAvisos({ comunidadeId, publica }: { comunidadeId: string; public
     return (
       <ErroDaTela
         erro={avisos.error}
-        oQue="os avisos"
+        oQue={t('os avisos')}
         aoTentarDeNovo={() => void avisos.refetch()}
       />
     )
@@ -84,10 +87,18 @@ function ListaDeAvisos({ comunidadeId, publica }: { comunidadeId: string; public
   if (avisos.data.length === 0) {
     return (
       <VazioComSol
-        titulo="Nenhum aviso por enquanto."
-        descricao={publica ? 'Escreva o primeiro aviso.' : 'Os avisos da liderança aparecem aqui.'}
+        titulo={t('Nenhum aviso por enquanto.')}
+        descricao={
+          publica ? t('Escreva o primeiro aviso.') : t('Os avisos da liderança aparecem aqui.')
+        }
         {...(publica
-          ? { acao: { titulo: 'Novo aviso', icone: 'adicionar' as const, aoPressionar: novoAviso } }
+          ? {
+              acao: {
+                titulo: t('Novo aviso'),
+                icone: 'adicionar' as const,
+                aoPressionar: novoAviso,
+              },
+            }
           : {})}
       />
     )
@@ -97,10 +108,10 @@ function ListaDeAvisos({ comunidadeId, publica }: { comunidadeId: string; public
   return (
     <>
       {fixados.length ? (
-        <Grupo titulo="Fixados" avisos={fixados} mostrarEstado={publica} aAvisar={aAvisar} />
+        <Grupo titulo={t('Fixados')} avisos={fixados} mostrarEstado={publica} aAvisar={aAvisar} />
       ) : null}
       {recentes.length ? (
-        <Grupo titulo="Recentes" avisos={recentes} mostrarEstado={publica} aAvisar={aAvisar} />
+        <Grupo titulo={t('Recentes')} avisos={recentes} mostrarEstado={publica} aAvisar={aAvisar} />
       ) : null}
     </>
   )
@@ -134,14 +145,24 @@ function Grupo({
  * O que a linha diz abaixo do título: "há 2 dias" no publicado; "Vai avisar 11 pessoas" no
  * rascunho (a organização sabe o que o botão fará); "Fora do ar" no despublicado.
  */
-export function descricaoDoAviso(aviso: Aviso, aAvisar: number | null, agora = new Date()): string {
+export function descricaoDoAviso(
+  aviso: Aviso,
+  aAvisar: number | null,
+  agora = new Date(),
+  t: Traduzir = traduzirAgora,
+): string {
   if (aviso.estado === 'rascunho') {
     return aAvisar
-      ? `Vai avisar ${aAvisar} ${aAvisar === 1 ? 'pessoa' : 'pessoas'} ao publicar`
-      : 'Ainda não publicado'
+      ? t('Vai avisar {{n}} pessoa ao publicar', {
+          n: aAvisar,
+          plural: 'Vai avisar {{n}} pessoas ao publicar',
+        })
+      : t('Ainda não publicado')
   }
-  if (aviso.estado === 'despublicado') return 'Fora do ar para os membros'
-  return aviso.publicadoEm ? `Publicado ${dataRelativa(aviso.publicadoEm, agora)}` : ''
+  if (aviso.estado === 'despublicado') return t('Fora do ar para os membros')
+  return aviso.publicadoEm
+    ? t('Publicado {{quando}}', { quando: dataRelativa(aviso.publicadoEm, agora, t) })
+    : ''
 }
 
 function LinhaDoAviso({
@@ -153,10 +174,11 @@ function LinhaDoAviso({
   mostrarEstado: boolean
   aAvisar: number | null
 }) {
-  const descricao = descricaoDoAviso(aviso, aAvisar)
+  const { t } = useIdioma()
+  const descricao = descricaoDoAviso(aviso, aAvisar, new Date(), t)
   const partes = [
-    aviso.fixado ? 'Fixado' : null,
-    mostrarEstado ? NOME_DO_ESTADO[aviso.estado] : null,
+    aviso.fixado ? t('Fixado') : null,
+    mostrarEstado ? t(NOME_DO_ESTADO[aviso.estado]) : null,
     descricao,
   ].filter(Boolean)
   const chip = mostrarEstado && aviso.estado !== 'publicado'
@@ -171,7 +193,7 @@ function LinhaDoAviso({
         ? {
             extra: (
               <Chip
-                texto={aviso.estado === 'rascunho' ? 'Rascunho' : 'Fora do ar'}
+                texto={aviso.estado === 'rascunho' ? t('Rascunho') : t('Fora do ar')}
                 tom={aviso.estado === 'rascunho' ? 'neutro' : 'alerta'}
               />
             ),

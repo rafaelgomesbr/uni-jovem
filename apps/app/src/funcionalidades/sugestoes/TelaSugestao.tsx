@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
+import { useIdioma } from '@/i18n'
 import {
   STATUS_DA_SUGESTAO,
   type StatusDaSugestao,
@@ -44,10 +45,11 @@ import {
 export function TelaSugestao() {
   const sugestaoId = parametro(useLocalSearchParams<{ sugestaoId: string }>().sugestaoId)
   const { comunidadeAtiva } = useSessao()
+  const { t } = useIdioma()
   if (!comunidadeAtiva || !sugestaoId) {
     return (
-      <Tela pilha titulo="Sugestão">
-        {comunidadeAtiva ? null : <SemComunidade oQue="a sugestão" />}
+      <Tela pilha titulo={t('Sugestão')}>
+        {comunidadeAtiva ? null : <SemComunidade oQue={t('a sugestão')} />}
       </Tela>
     )
   }
@@ -55,12 +57,13 @@ export function TelaSugestao() {
 }
 
 function Detalhe({ comunidadeId, sugestaoId }: { comunidadeId: string; sugestaoId: string }) {
+  const { t } = useIdioma()
   const pode = usePode()
   const sugestao = useSugestao(comunidadeId, sugestaoId)
   if (sugestao.isPending) {
     return (
-      <Tela pilha titulo="Sugestão">
-        <Esqueleto rotulo="Carregando a sugestão">
+      <Tela pilha titulo={t('Sugestão')}>
+        <Esqueleto rotulo={t('Carregando a sugestão')}>
           <CartaoDeEsqueleto titulo />
         </Esqueleto>
       </Tela>
@@ -68,12 +71,12 @@ function Detalhe({ comunidadeId, sugestaoId }: { comunidadeId: string; sugestaoI
   }
   if (sugestao.error) {
     return (
-      <Tela pilha titulo="Sugestão">
+      <Tela pilha titulo={t('Sugestão')}>
         <EstadoVazio
           icone={sugestao.error instanceof SemConexao ? 'semConexao' : 'erro'}
-          titulo="Não deu para abrir a sugestão"
+          titulo={t('Não deu para abrir a sugestão')}
           descricao={mensagemDoErro(sugestao.error)}
-          acao={{ titulo: 'Tentar de novo', aoPressionar: () => void sugestao.refetch() }}
+          acao={{ titulo: t('Tentar de novo'), aoPressionar: () => void sugestao.refetch() }}
         />
       </Tela>
     )
@@ -89,7 +92,7 @@ function Detalhe({ comunidadeId, sugestaoId }: { comunidadeId: string; sugestaoI
           comunidadeId={comunidadeId}
           recursoTipo="sugestao"
           recursoId={s.id}
-          descricao={`a sugestão "${s.titulo}"`}
+          descricao={t('a sugestão "{{titulo}}"', { titulo: s.titulo })}
           // Bloquear quem enviou uma sugestão anônima revelaria a autoria.
           podeBloquear={!s.anonima}
           // Depois de bloquear, o conteúdo some: a tela volta.
@@ -102,22 +105,21 @@ function Detalhe({ comunidadeId, sugestaoId }: { comunidadeId: string; sugestaoI
 
 /** Situação, quem enviou e quando, o texto em `leitura` e a resposta da organização. */
 function Leitura({ sugestao: s }: { sugestao: Sugestao }) {
+  const { t, idioma } = useIdioma()
+  const data = formatarData(s.criadoEm, idioma)
   return (
     <>
       <View style={{ gap: ESPACO.e8 }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: ESPACO.e8 }}>
-          <Chip texto={NOME_DO_STATUS[s.status]} tom={TOM_DO_STATUS[s.status]} />
-          {s.anonima ? <Chip texto="Anônima" tom="neutro" /> : null}
+          <Chip texto={t(NOME_DO_STATUS[s.status])} tom={TOM_DO_STATUS[s.status]} />
+          {s.anonima ? <Chip texto={t('Anônima')} tom="neutro" /> : null}
         </View>
         <Texto variante="meta" cor="textoSuave">
-          {[
-            s.minha
-              ? 'Sua sugestão'
-              : s.anonima
-                ? 'Enviada sem nome'
-                : `De ${s.autorNome ?? 'uma pessoa'}`,
-            `em ${formatarData(s.criadoEm)}`,
-          ].join(' ')}
+          {s.minha
+            ? t('Sua sugestão em {{data}}', { data })
+            : s.anonima
+              ? t('Enviada sem nome em {{data}}', { data })
+              : t('De {{nome}} em {{data}}', { nome: s.autorNome ?? t('uma pessoa'), data })}
         </Texto>
       </View>
       <CartaoDeVidro>
@@ -125,21 +127,21 @@ function Leitura({ sugestao: s }: { sugestao: Sugestao }) {
           {s.texto}
         </Texto>
       </CartaoDeVidro>
-      <CartaoDeVidro sobrancelha="Resposta da organização">
+      <CartaoDeVidro sobrancelha={t('Resposta da organização')}>
         {s.resposta ? (
           <>
             <Texto variante="leitura" selectable>
               {s.resposta}
             </Texto>
             <Texto variante="meta" cor="textoSuave">
-              {[s.respondidaPorNome, s.respondidaEm ? formatarData(s.respondidaEm) : null]
+              {[s.respondidaPorNome, s.respondidaEm ? formatarData(s.respondidaEm, idioma) : null]
                 .filter(Boolean)
                 .join(' · ')}
             </Texto>
           </>
         ) : (
           <Texto variante="corpo" cor="textoSuave">
-            Ainda sem resposta. Quando a organização responder, aparece aqui.
+            {t('Ainda sem resposta. Quando a organização responder, aparece aqui.')}
           </Texto>
         )}
       </CartaoDeVidro>
@@ -153,6 +155,7 @@ function Leitura({ sugestao: s }: { sugestao: Sugestao }) {
  * destrutiva, com confirmação nativa.
  */
 function Moderacao({ comunidadeId, sugestao }: { comunidadeId: string; sugestao: Sugestao }) {
+  const { t } = useIdioma()
   const [status, setStatus] = useState<StatusDaSugestao>(sugestao.status)
   const [resposta, setResposta] = useState(sugestao.resposta ?? '')
   const moderar = useModerarSugestao(comunidadeId)
@@ -161,9 +164,9 @@ function Moderacao({ comunidadeId, sugestao }: { comunidadeId: string; sugestao:
 
   async function pedirExclusao() {
     const ok = await confirmar({
-      titulo: 'Excluir esta sugestão?',
-      mensagem: 'Ela some para quem enviou e para a organização. Não dá para desfazer.',
-      confirmar: 'Excluir sugestão',
+      titulo: t('Excluir esta sugestão?'),
+      mensagem: t('Ela some para quem enviou e para a organização. Não dá para desfazer.'),
+      confirmar: t('Excluir sugestão'),
       destrutivo: true,
     })
     if (ok) excluir.mutate(sugestao.id, { onSuccess: () => voltarOu('/sugestoes') })
@@ -175,10 +178,10 @@ function Moderacao({ comunidadeId, sugestao }: { comunidadeId: string; sugestao:
       titulo={sugestao.titulo}
       acao={
         <BotaoDoCabecalho
-          titulo="Salvar"
-          rotuloAcessivel="Salvar situação e resposta"
+          titulo={t('Salvar')}
+          rotuloAcessivel={t('Salvar situação e resposta')}
           desabilitado={!mudou}
-          motivo="Mude o status ou a resposta para salvar."
+          motivo={t('Mude o status ou a resposta para salvar.')}
           carregando={moderar.isPending}
           aoPressionar={() =>
             moderar.mutate(
@@ -188,49 +191,49 @@ function Moderacao({ comunidadeId, sugestao }: { comunidadeId: string; sugestao:
                 resposta: resposta.trim() || null,
                 versao: sugestao.versao,
               },
-              { onSuccess: () => mostrarToast({ texto: 'Resposta salva' }) },
+              { onSuccess: () => mostrarToast({ texto: t('Resposta salva') }) },
             )
           }
         />
       }
     >
       <Leitura sugestao={sugestao} />
-      <Secao titulo="Responder à ideia">
+      <Secao titulo={t('Responder à ideia')}>
         <Segmentos
-          rotulo="Situação"
+          rotulo={t('Situação')}
           valor={status}
           aoMudar={setStatus}
-          segmentos={STATUS_DA_SUGESTAO.map((v) => ({ valor: v, rotulo: NOME_DO_STATUS[v] }))}
+          segmentos={STATUS_DA_SUGESTAO.map((v) => ({ valor: v, rotulo: t(NOME_DO_STATUS[v]) }))}
         />
         <CartaoDeVidro opaco>
           <Campo
-            rotulo="Resposta (quem sugeriu lê)"
+            rotulo={t('Resposta (quem sugeriu lê)')}
             value={resposta}
             onChangeText={setResposta}
             multiline
             maxLength={2000}
             mostrarContador
-            ajuda="Deixe em branco para não responder agora."
+            ajuda={t('Deixe em branco para não responder agora.')}
           />
         </CartaoDeVidro>
         {moderar.error ? (
-          <Aviso tipo="erro" titulo="Não deu para salvar a moderação" anunciar>
+          <Aviso tipo="erro" titulo={t('Não deu para salvar a moderação')} anunciar>
             {mensagemDoErro(moderar.error)}
           </Aviso>
         ) : null}
       </Secao>
       {excluir.error ? (
-        <Aviso tipo="erro" titulo="Não deu para excluir" anunciar>
+        <Aviso tipo="erro" titulo={t('Não deu para excluir')} anunciar>
           {mensagemDoErro(excluir.error)}
         </Aviso>
       ) : null}
       <CartaoDeVidro lista opaco>
         <LinhaDeLista
           icone="excluir"
-          titulo="Excluir sugestão"
-          descricao="Some para quem enviou e para a organização."
-          rotuloAcessivel="Excluir sugestão"
-          dica="Some para quem enviou e para a organização. Pede confirmação."
+          titulo={t('Excluir sugestão')}
+          descricao={t('Some para quem enviou e para a organização.')}
+          rotuloAcessivel={t('Excluir sugestão')}
+          dica={t('Some para quem enviou e para a organização. Pede confirmação.')}
           destrutivo
           aoPressionar={excluir.isPending ? undefined : () => void pedirExclusao()}
         />
@@ -240,7 +243,7 @@ function Moderacao({ comunidadeId, sugestao }: { comunidadeId: string; sugestao:
           comunidadeId={comunidadeId}
           recursoTipo="sugestao"
           recursoId={sugestao.id}
-          descricao={`a sugestão "${sugestao.titulo}"`}
+          descricao={t('a sugestão "{{titulo}}"', { titulo: sugestao.titulo })}
           podeBloquear={!sugestao.anonima}
           aoBloquear={voltar}
         />

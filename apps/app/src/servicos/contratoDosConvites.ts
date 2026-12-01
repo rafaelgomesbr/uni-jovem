@@ -6,6 +6,8 @@
  */
 import { NOME_DO_APP, type FuncaoNoMinisterio } from '@uj/dominio'
 
+import { paraTraduzir, type Traduzir } from '@/i18n/traduzir'
+
 import type { ConsultaDeConvite, SituacaoDoConvite } from './contrato'
 
 /**
@@ -204,44 +206,75 @@ export interface SessaoComConvite {
 
 /**
  * Erros do aceite que encerram o convite para esta conta: título e texto humanos, sem depender da
- * mensagem da API. Os outros erros seguem com a mensagem da API acima dos botões.
+ * mensagem da API. Os outros erros seguem com a mensagem da API acima dos botões. Em português,
+ * chaves do catálogo (D102); o nome do app entra como `{{app}}` (D5).
  */
-export const ERROS_QUE_ENCERRAM_O_CONVITE: Readonly<Record<string, readonly [string, string]>> = {
+const CHAVES_DO_FIM_DO_CONVITE: Readonly<Record<string, readonly [string, string]>> = {
   ministerio_arquivado: [
-    'Este ministério não recebe pessoas agora',
-    'O ministério deste convite foi arquivado. Fale com quem mandou o link.',
+    paraTraduzir('Este ministério não recebe pessoas agora'),
+    paraTraduzir('O ministério deste convite foi arquivado. Fale com quem mandou o link.'),
   ],
   vinculo_desativado: [
-    'Sua participação nesta igreja está pausada',
-    'A liderança desativou sua participação nesta igreja. Fale com ela para voltar; depois, o convite pode ser usado.',
+    paraTraduzir('Sua participação nesta igreja está pausada'),
+    paraTraduzir(
+      'A liderança desativou sua participação nesta igreja. Fale com ela para voltar; depois, o convite pode ser usado.',
+    ),
   ],
   limite_de_pedidos: [
-    'Você já tem muitos pedidos esperando',
-    'Espere a liderança responder aos pedidos que você já mandou antes de mandar outro.',
+    paraTraduzir('Você já tem muitos pedidos esperando'),
+    paraTraduzir(
+      'Espere a liderança responder aos pedidos que você já mandou antes de mandar outro.',
+    ),
   ],
   pedido_recusado_recentemente: [
-    'Seu pedido foi recusado há pouco',
-    'A liderança desta igreja recusou um pedido seu há pouco tempo. Fale com quem mandou o link antes de tentar de novo.',
+    paraTraduzir('Seu pedido foi recusado há pouco'),
+    paraTraduzir(
+      'A liderança desta igreja recusou um pedido seu há pouco tempo. Fale com quem mandou o link antes de tentar de novo.',
+    ),
   ],
   // 409 do app que não manda `entendeMinisterio`: este app manda sempre, mas a saída fica pronta.
   atualize_o_app: [
-    `Atualize o ${NOME_DO_APP}`,
-    `Para entrar no ministério, atualize o ${NOME_DO_APP} na loja de aplicativos do seu celular. Depois, toque no link do convite de novo.`,
+    paraTraduzir('Atualize o {{app}}'),
+    paraTraduzir(
+      'Para entrar no ministério, atualize o {{app}} na loja de aplicativos do seu celular. Depois, toque no link do convite de novo.',
+    ),
   ],
   // Revisão de 01/12/2026: quem saiu ou foi removido só volta por link de um admin.
   vinculo_removido: [
-    'Você não pode entrar por este link',
-    'Você não pode entrar nesta comunidade por este link. Fale com a liderança.',
+    paraTraduzir('Você não pode entrar por este link'),
+    paraTraduzir('Você não pode entrar nesta comunidade por este link. Fale com a liderança.'),
   ],
   // ADR 0012: o encontro da convocação foi cancelado, encerrado ou já aconteceu.
   encontro_indisponivel: [
-    'Este encontro não recebe mais respostas',
-    'O encontro deste convite foi cancelado ou já aconteceu. Fale com quem mandou o link.',
+    paraTraduzir('Este encontro não recebe mais respostas'),
+    paraTraduzir(
+      'O encontro deste convite foi cancelado ou já aconteceu. Fale com quem mandou o link.',
+    ),
   ],
   proprio_convite_de_lider: [
-    'Este convite é para outra pessoa',
-    'Quem cria um convite de líder não pode usá-lo em si mesmo. Mande o link para quem vai liderar o ministério.',
+    paraTraduzir('Este convite é para outra pessoa'),
+    paraTraduzir(
+      'Quem cria um convite de líder não pode usá-lo em si mesmo. Mande o link para quem vai liderar o ministério.',
+    ),
   ],
+}
+
+/**
+ * Os mesmos textos em português, com o nome do app no lugar. Para mostrar em outro idioma, use
+ * `fimDoConviteTraduzido` (que põe o `{{app}}` em qualquer idioma).
+ */
+export const ERROS_QUE_ENCERRAM_O_CONVITE: Readonly<Record<string, readonly [string, string]>> =
+  Object.fromEntries(
+    Object.entries(CHAVES_DO_FIM_DO_CONVITE).map(([codigo, [titulo, texto]]) => [
+      codigo,
+      [titulo.replaceAll('{{app}}', NOME_DO_APP), texto.replaceAll('{{app}}', NOME_DO_APP)],
+    ]),
+  )
+
+/** O título e o texto do fim do convite no idioma do `t`, ou `null` se o código não encerra. */
+export function fimDoConviteTraduzido(codigo: string, t: Traduzir): [string, string] | null {
+  const par = CHAVES_DO_FIM_DO_CONVITE[codigo]
+  return par ? [t(par[0], { app: NOME_DO_APP }), t(par[1], { app: NOME_DO_APP })] : null
 }
 
 /**

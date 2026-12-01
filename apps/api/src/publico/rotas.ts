@@ -1,3 +1,4 @@
+import type { Idioma } from '@uj/dominio'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type pg from 'pg'
 import QRCode from 'qrcode'
@@ -5,7 +6,17 @@ import { z } from 'zod'
 import { gerarToken, hashDeToken } from '../autenticacao/cripto.ts'
 import { Limitador, truncarIp } from '../autenticacao/limitador.ts'
 import type { Config } from '../config.ts'
-import { CSP_PUBLICA, ESTILO, Seguro, SCRIPT_CANCELAR, html, pagina } from './html.ts'
+import { idiomaDoPedido } from '../idiomas/traducao.ts'
+import {
+  cabecalhosDoIdioma,
+  CSP_PUBLICA,
+  ESTILO,
+  Seguro,
+  SCRIPT_CANCELAR,
+  html,
+  pagina,
+  tradutoresDaPagina,
+} from './html.ts'
 import { dataPorExtenso, normalizarTelefone, verificarTurnstile } from './apoio.ts'
 import { VERSAO_DO_TEXTO } from '../privacidade/consentimentos.ts'
 
@@ -15,6 +26,9 @@ import { VERSAO_DO_TEXTO } from '../privacidade/consentimentos.ts'
  * funcionam sem JavaScript). Só falam com as funções públicas do banco
  * (`uj.evento_publico`, `uj.inscrever_publico`, `uj.cancelar_inscricao_publica`):
  * nada interno, nenhuma lista de participantes.
+ *
+ * Idioma (D102): o do navegador (`Accept-Language`). O que a organização escreveu (título,
+ * descrição, local, categoria, motivo) fica como foi escrito.
  */
 
 interface EventoPublico {
@@ -60,17 +74,19 @@ function responder(r: FastifyReply, status: number, conteudo: string) {
     .send(conteudo)
 }
 
-function naoEncontrado(r: FastifyReply) {
+function naoEncontrado(r: FastifyReply, idioma: Idioma) {
+  const { t, tx } = tradutoresDaPagina(idioma)
   return responder(
     r,
     404,
     pagina(
-      html`<h1>Evento não encontrado</h1>
+      html`<h1>${tx('Evento não encontrado')}</h1>
         <p class="suave">
-          Confira o link com quem compartilhou. Ele pode ter sido digitado errado ou o evento não
-          está mais disponível.
+          ${tx(
+            'Confira o link com quem compartilhou. Ele pode ter sido digitado errado ou o evento não está mais disponível.',
+          )}
         </p>`,
-      { titulo: 'Evento não encontrado' },
+      { titulo: t('Evento não encontrado'), idioma },
     ),
   )
 }
@@ -87,17 +103,16 @@ function textoParaWhatsapp(
   e: { titulo: string; inicio: Date; fuso: string; local_nome: string | null },
   codigo: string,
   cancelar: string,
+  idioma: Idioma,
 ): string {
+  const { t } = tradutoresDaPagina(idioma)
   return [
-    `Inscrição: ${e.titulo}`,
-    `${dataPorExtenso(e.inicio, e.fuso)}${e.local_nome ? `, ${e.local_nome}` : ''}`,
-    `Código de entrada: ${codigo}`,
-    `Para ver o QR de novo, cancelar ou apagar os dados: ${cancelar}`,
+    t('Inscrição: {{titulo}}', { titulo: e.titulo }),
+    `${dataPorExtenso(e.inicio, e.fuso, idioma)}${e.local_nome ? `, ${e.local_nome}` : ''}`,
+    t('Código de entrada: {{codigo}}', { codigo }),
+    t('Para ver o QR de novo, cancelar ou apagar os dados: {{link}}', { link: cancelar }),
   ].join('\n')
 }
-
-const MENSAGEM_OCUPADO =
-  'Muita gente se inscrevendo agora. Espere alguns segundos e toque de novo em "Confirmar inscrição".'
 
 /**
  * Pico maior que o pool de conexões: o pedido esperou uma conexão livre além
@@ -112,11 +127,12 @@ function ehFilaDoBancoEsgotada(erro: unknown): boolean {
 }
 
 /** "Inscrever outra pessoa": volta ao formulário com o mesmo contato, sem pôr nada na URL. */
-function botaoOutraPessoa(id: string, telefone: string, email: string): Seguro {
+function botaoOutraPessoa(id: string, telefone: string, email: string, idioma: Idioma): Seguro {
+  const { tx } = tradutoresDaPagina(idioma)
   return html`<form method="post" action="/e/${id}/outra">
     <input type="hidden" name="telefone" value="${telefone}" />
     <input type="hidden" name="email" value="${email}" />
-    <button type="submit" class="secundario">Inscrever outra pessoa</button>
+    <button type="submit" class="secundario">${tx('Inscrever outra pessoa')}</button>
   </form>`
 }
 
@@ -124,14 +140,18 @@ async function cartaoDoCodigo(
   e: { titulo: string; inicio: Date; fuso: string },
   estado: string | null,
   codigo: string,
+  idioma: Idioma,
 ): Promise<Seguro> {
+  const { t, tx } = tradutoresDaPagina(idioma)
   const qr = await QRCode.toString(codigo, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' })
   return html`<div class="cartao">
-    <p><strong>${e.titulo}</strong><br />${dataPorExtenso(e.inicio, e.fuso)}</p>
-    ${estado === 'espera' ? html`<p>Se abrir uma vaga, sua inscrição passa a confirmada automaticamente.</p>` : ''}
-    <p>Na entrada, mostre este código:</p>
-    <div class="qr" role="img" aria-label="Código de entrada ${codigo}">${new Seguro(qr)}</div>
-    <p>Código: <strong>${codigo}</strong></p>
+    <p><strong>${e.titulo}</strong><br />${dataPorExtenso(e.inicio, e.fuso, idioma)}</p>
+    ${estado === 'espera' ? html`<p>${tx('Se abrir uma vaga, sua inscrição passa a confirmada automaticamente.')}</p>` : ''}
+    <p>${tx('Na entrada, mostre este código:')}</p>
+    <div class="qr" role="img" aria-label="${t('Código de entrada {{codigo}}', { codigo })}">
+      ${new Seguro(qr)}
+    </div>
+    <p>${tx('Código:')} <strong>${codigo}</strong></p>
   </div>`
 }
 
@@ -147,8 +167,9 @@ export function registrarPaginasPublicas(app: FastifyInstance, o: OpcoesPublicas
 
   const urlDoEvento = (id: string) => new URL(`/e/${id}`, o.config.URL_PUBLICA).toString()
 
-  function detalhes(e: EventoPublico): Seguro {
-    const quando = dataPorExtenso(e.inicio, e.fuso)
+  function detalhes(e: EventoPublico, idioma: Idioma): Seguro {
+    const { t, tx } = tradutoresDaPagina(idioma)
+    const quando = dataPorExtenso(e.inicio, e.fuso, idioma)
     const mapa =
       e.local_latitude !== null && e.local_longitude !== null
         ? `https://www.openstreetmap.org/?mlat=${e.local_latitude}&mlon=${e.local_longitude}#map=17/${e.local_latitude}/${e.local_longitude}`
@@ -157,18 +178,18 @@ export function registrarPaginasPublicas(app: FastifyInstance, o: OpcoesPublicas
         <span class="selo">${e.categoria}</span> <span class="suave">${e.comunidade_nome}</span>
       </p>
       <h1>${e.titulo}</h1>
-      ${e.status === 'cancelado' ? html`<p class="erro">Este evento foi cancelado.${e.motivo_status ? ` ${e.motivo_status}` : ''}</p>` : ''}
-      ${e.status === 'adiado' ? html`<p class="erro">Este evento foi adiado.${e.motivo_status ? ` ${e.motivo_status}` : ''}</p>` : ''}
+      ${e.status === 'cancelado' ? html`<p class="erro">${tx('Este evento foi cancelado.')}${e.motivo_status ? ` ${e.motivo_status}` : ''}</p>` : ''}
+      ${e.status === 'adiado' ? html`<p class="erro">${tx('Este evento foi adiado.')}${e.motivo_status ? ` ${e.motivo_status}` : ''}</p>` : ''}
       <div class="cartao">
-        <p><strong>Quando:</strong> ${quando} (${e.duracao_min} min)</p>
-        ${e.local_nome ? html`<p><strong>Onde:</strong> ${e.local_nome}${e.local_endereco ? html`, ${e.local_endereco}` : ''}</p>` : ''}
-        ${mapa ? html`<p><a href="${mapa}" rel="noopener noreferrer">Ver no mapa</a></p>` : ''}
-        ${e.capacidade !== null ? html`<p><strong>Vagas:</strong> ${e.vagas_restantes ?? 0} de ${e.capacidade}${e.vagas_restantes === 0 && e.lista_de_espera ? ' (lista de espera aberta)' : ''}</p>` : ''}
+        <p><strong>${tx('Quando:')}</strong> ${quando} (${e.duracao_min} min)</p>
+        ${e.local_nome ? html`<p><strong>${tx('Onde:')}</strong> ${e.local_nome}${e.local_endereco ? html`, ${e.local_endereco}` : ''}</p>` : ''}
+        ${mapa ? html`<p><a href="${mapa}" rel="noopener noreferrer">${tx('Ver no mapa')}</a></p>` : ''}
+        ${e.capacidade !== null ? html`<p><strong>${tx('Vagas:')}</strong> ${t('{{restantes}} de {{capacidade}}', { restantes: e.vagas_restantes ?? 0, capacidade: e.capacidade })}${e.vagas_restantes === 0 && e.lista_de_espera ? ` ${t('(lista de espera aberta)')}` : ''}</p>` : ''}
       </div>
       ${e.descricao ? html`<p>${e.descricao}</p>` : ''}
       ${
         e.informacoes_uteis
-          ? html`<h2>Informações úteis</h2>
+          ? html`<h2>${tx('Informações úteis')}</h2>
               <p>${e.informacoes_uteis}</p>`
           : ''
       }`
@@ -177,23 +198,28 @@ export function registrarPaginasPublicas(app: FastifyInstance, o: OpcoesPublicas
   function formulario(
     id: string,
     e: EventoPublico,
+    idioma: Idioma,
     erro?: string,
     valores: Record<string, string> = {},
     aviso?: string,
   ): Seguro {
+    const { t, tx } = tradutoresDaPagina(idioma)
     if (!e.inscricoes_abertas) {
       return html`<div class="cartao">
-        <p class="suave">As inscrições para este evento estão encerradas.</p>
+        <p class="suave">${tx('As inscrições para este evento estão encerradas.')}</p>
       </div>`
     }
     if (e.vagas_restantes === 0 && !e.lista_de_espera) {
-      return html`<div class="cartao"><p class="suave">As vagas acabaram.</p></div>`
+      return html`<div class="cartao"><p class="suave">${tx('As vagas acabaram.')}</p></div>`
     }
-    return html` <h2 id="inscricao">Inscrição</h2>
+    const privacidade = html`<a href="/privacidade#inscricao"
+      >${tx('Saiba mais sobre a privacidade')}</a
+    >`
+    return html` <h2 id="inscricao">${tx('Inscrição')}</h2>
       ${erro ? html`<p class="erro" role="alert">${erro}</p>` : ''}
       ${aviso ? html`<p class="ok" role="status">${aviso}</p>` : ''}
       <form method="post" action="/e/${id}/inscricao" class="cartao" novalidate>
-        <label for="nome">Nome de quem vai participar</label>
+        <label for="nome">${tx('Nome de quem vai participar')}</label>
         <input
           id="nome"
           name="nome"
@@ -213,7 +239,7 @@ export function registrarPaginasPublicas(app: FastifyInstance, o: OpcoesPublicas
           placeholder="(11) 91234-5678"
           value="${valores['telefone'] ?? ''}"
         />
-        <label for="email">E-mail <span class="suave">(opcional)</span></label>
+        <label for="email">${tx('E-mail')} <span class="suave">${tx('(opcional)')}</span></label>
         <input
           id="email"
           name="email"
@@ -223,30 +249,31 @@ export function registrarPaginasPublicas(app: FastifyInstance, o: OpcoesPublicas
           value="${valores['email'] ?? ''}"
         />
         <div class="isca" aria-hidden="true">
-          <label for="site">Não preencha</label
+          <label for="site">${tx('Não preencha')}</label
           ><input id="site" name="site" tabindex="-1" autocomplete="off" />
         </div>
         <div class="caixa">
           <input id="consentimento" name="consentimento" type="checkbox" value="sim" required />
           <label for="consentimento"
-            >Concordo que a ${e.comunidade_nome} use meu nome, WhatsApp e e-mail (se eu informar) só
-            para organizar este evento. Sei que me inscrever num evento de igreja mostra que
-            participo de uma comunidade religiosa. Meus dados são apagados ${e.retencao_dias} dias
-            depois do evento. Posso cancelar e apagar antes pelo link que recebo ao me inscrever.
-            <a href="/privacidade#inscricao">Saiba mais sobre a privacidade</a>.</label
+            >${tx(
+              'Concordo que a {{comunidade}} use meu nome, WhatsApp e e-mail (se eu informar) só para organizar este evento. Sei que me inscrever num evento de igreja mostra que participo de uma comunidade religiosa. Meus dados são apagados {{dias}} dias depois do evento. Posso cancelar e apagar antes pelo link que recebo ao me inscrever.',
+              { comunidade: e.comunidade_nome, dias: e.retencao_dias },
+            )}
+            ${privacidade}.</label
           >
         </div>
         <div class="caixa">
           <input id="idade" name="idade" type="checkbox" value="sim" required />
           <label for="idade"
-            >A pessoa inscrita tem 16 anos ou mais, ou eu sou o pai, a mãe ou o responsável legal
-            dela e informei o meu WhatsApp como contato.</label
+            >${tx(
+              'A pessoa inscrita tem 16 anos ou mais, ou eu sou o pai, a mãe ou o responsável legal dela e informei o meu WhatsApp como contato.',
+            )}</label
           >
         </div>
         ${o.chaveDoSiteTurnstile ? html`<div class="cf-turnstile" data-sitekey="${o.chaveDoSiteTurnstile}"></div>` : ''}
         <p>
           <button type="submit">
-            ${e.vagas_restantes === 0 ? 'Entrar na lista de espera' : 'Confirmar inscrição'}
+            ${e.vagas_restantes === 0 ? t('Entrar na lista de espera') : t('Confirmar inscrição')}
           </button>
         </p>
       </form>`
@@ -263,28 +290,34 @@ export function registrarPaginasPublicas(app: FastifyInstance, o: OpcoesPublicas
   )
 
   app.get('/e/:idPublico', async (pedido, resposta) => {
+    const idioma = idiomaDoPedido(pedido)
+    resposta.headers(cabecalhosDoIdioma(idioma))
     const id = idPublico.safeParse((pedido.params as { idPublico: string }).idPublico)
-    if (!id.success) return naoEncontrado(resposta)
+    if (!id.success) return naoEncontrado(resposta, idioma)
     const e = await lerEvento(id.data)
-    if (!e) return naoEncontrado(resposta)
+    if (!e) return naoEncontrado(resposta, idioma)
     return responder(
       resposta,
       200,
-      pagina(html`${detalhes(e)}${formulario(id.data, e)}`, {
+      pagina(html`${detalhes(e, idioma)}${formulario(id.data, e, idioma)}`, {
         titulo: e.titulo,
-        descricao: `${dataPorExtenso(e.inicio, e.fuso)}${e.local_nome ? ` · ${e.local_nome}` : ''} · ${e.comunidade_nome}`,
+        descricao: `${dataPorExtenso(e.inicio, e.fuso, idioma)}${e.local_nome ? ` · ${e.local_nome}` : ''} · ${e.comunidade_nome}`,
         urlCanonica: urlDoEvento(id.data),
         cor: e.comunidade_cor,
         scripts: o.chaveDoSiteTurnstile
           ? ['https://challenges.cloudflare.com/turnstile/v0/api.js']
           : [],
+        idioma,
       }),
     )
   })
 
   app.post('/e/:idPublico/inscricao', async (pedido, resposta) => {
+    const idioma = idiomaDoPedido(pedido)
+    const { t, tx } = tradutoresDaPagina(idioma)
+    resposta.headers(cabecalhosDoIdioma(idioma))
     const id = idPublico.safeParse((pedido.params as { idPublico: string }).idPublico)
-    if (!id.success) return naoEncontrado(resposta)
+    if (!id.success) return naoEncontrado(resposta, idioma)
     let lido: EventoPublico | undefined
     try {
       lido = await lerEvento(id.data)
@@ -296,17 +329,18 @@ export function registrarPaginasPublicas(app: FastifyInstance, o: OpcoesPublicas
         resposta.header('Retry-After', '5'),
         503,
         pagina(
-          html`<h1>Muita gente se inscrevendo agora</h1>
+          html`<h1>${tx('Muita gente se inscrevendo agora')}</h1>
             <p>
-              Espere alguns segundos e tente de novo. Se voltar pelo botão do navegador, o que você
-              preencheu continua lá.
+              ${tx(
+                'Espere alguns segundos e tente de novo. Se voltar pelo botão do navegador, o que você preencheu continua lá.',
+              )}
             </p>
-            <p><a class="botao" href="/e/${id.data}#inscricao">Voltar ao evento</a></p>`,
-          { titulo: 'Tente de novo' },
+            <p><a class="botao" href="/e/${id.data}#inscricao">${tx('Voltar ao evento')}</a></p>`,
+          { titulo: t('Tente de novo'), idioma },
         ),
       )
     }
-    if (!lido) return naoEncontrado(resposta)
+    if (!lido) return naoEncontrado(resposta, idioma)
     const e = lido
     const corpo = (pedido.body ?? {}) as Record<string, string | undefined>
     const valores = {
@@ -318,24 +352,25 @@ export function registrarPaginasPublicas(app: FastifyInstance, o: OpcoesPublicas
       responder(
         resposta,
         status,
-        pagina(html`${detalhes(e)}${formulario(id.data, e, mensagem, valores)}`, {
+        pagina(html`${detalhes(e, idioma)}${formulario(id.data, e, idioma, mensagem, valores)}`, {
           titulo: e.titulo,
           scripts: o.chaveDoSiteTurnstile
             ? ['https://challenges.cloudflare.com/turnstile/v0/api.js']
             : [],
+          idioma,
         }),
       )
 
     const ip = truncarIp(pedido.ip)
     if (!limInscricaoIp.tentar(ip) || !limInscricaoEvento.tentar(id.data)) {
-      return comErro(429, 'Muitas inscrições seguidas. Espere alguns minutos e tente de novo.')
+      return comErro(429, t('Muitas inscrições seguidas. Espere alguns minutos e tente de novo.'))
     }
     // Campo-isca preenchido: robô. Responde como sucesso genérico e não grava nada.
     if (corpo['site']) {
       return responder(
         resposta,
         200,
-        pagina(html`<h1>Recebemos sua inscrição</h1>`, { titulo: 'Inscrição' }),
+        pagina(html`<h1>${tx('Recebemos sua inscrição')}</h1>`, { titulo: t('Inscrição'), idioma }),
       )
     }
     if (
@@ -346,22 +381,23 @@ export function registrarPaginasPublicas(app: FastifyInstance, o: OpcoesPublicas
         o.buscar,
       ))
     ) {
-      return comErro(400, 'Não conseguimos confirmar que você não é um robô. Tente de novo.')
+      return comErro(400, t('Não conseguimos confirmar que você não é um robô. Tente de novo.'))
     }
     const nome = valores.nome.trim()
-    if (nome.length < 1) return comErro(400, 'Informe o nome de quem vai participar.')
+    if (nome.length < 1) return comErro(400, t('Informe o nome de quem vai participar.'))
     if (nome.length > 120)
-      return comErro(400, 'O nome passou de 120 letras. Use uma forma mais curta.')
+      return comErro(400, t('O nome passou de 120 letras. Use uma forma mais curta.'))
     const telefone = normalizarTelefone(valores.telefone)
-    if (!telefone) return comErro(400, 'Informe o WhatsApp com DDD, por exemplo (11) 91234-5678.')
+    if (!telefone)
+      return comErro(400, t('Informe o WhatsApp com DDD, por exemplo (11) 91234-5678.'))
     const email = valores.email.trim().toLowerCase()
     if (email && !z.email().safeParse(email).success)
-      return comErro(400, 'O e-mail não parece válido.')
+      return comErro(400, t('O e-mail não parece válido.'))
     if (corpo['consentimento'] !== 'sim') {
-      return comErro(400, 'Para se inscrever, marque a concordância com o uso dos seus dados.')
+      return comErro(400, t('Para se inscrever, marque a concordância com o uso dos seus dados.'))
     }
     if (corpo['idade'] !== 'sim') {
-      return comErro(400, 'Para se inscrever, confirme a idade ou que você é o responsável.')
+      return comErro(400, t('Para se inscrever, confirme a idade ou que você é o responsável.'))
     }
 
     const token = gerarToken()
@@ -381,22 +417,30 @@ export function registrarPaginasPublicas(app: FastifyInstance, o: OpcoesPublicas
       ).rows[0]
     } catch (err) {
       const codigo = (err as { code?: string }).code
-      if (codigo === 'UJ031') return comErro(409, 'As vagas acabaram enquanto você preenchia.')
+      if (codigo === 'UJ031') return comErro(409, t('As vagas acabaram enquanto você preenchia.'))
       if (codigo === 'UJ030')
-        return comErro(409, 'As inscrições para este evento estão encerradas.')
+        return comErro(409, t('As inscrições para este evento estão encerradas.'))
       if (ehFilaDoBancoEsgotada(err)) {
         resposta.header('Retry-After', '5')
-        return comErro(503, MENSAGEM_OCUPADO)
+        return comErro(
+          503,
+          t(
+            'Muita gente se inscrevendo agora. Espere alguns segundos e toque de novo em "Confirmar inscrição".',
+          ),
+        )
       }
       if (codigo === 'UJ036') {
         return comErro(
           409,
-          `Este WhatsApp já tem ${TETO_POR_WHATSAPP} inscrições neste evento. Para inscrever mais pessoas, fale com a organização.`,
+          t(
+            'Este WhatsApp já tem {{n}} inscrições neste evento. Para inscrever mais pessoas, fale com a organização.',
+            { n: TETO_POR_WHATSAPP },
+          ),
         )
       }
       throw err
     }
-    if (!r) return naoEncontrado(resposta)
+    if (!r) return naoEncontrado(resposta, idioma)
     // A mesma pessoa (WhatsApp e nome) de novo: diz que ela já está inscrita,
     // sem fingir sucesso. Nada de código, QR ou estado (M2 de 0015): quem só
     // sabe o número e o nome de alguém não leva a entrada dela; o código volta
@@ -407,26 +451,28 @@ export function registrarPaginasPublicas(app: FastifyInstance, o: OpcoesPublicas
         409,
         pagina(
           html` <p class="suave">${e.comunidade_nome}</p>
-            <h1>Esta pessoa já está inscrita neste evento</h1>
+            <h1>${tx('Esta pessoa já está inscrita neste evento')}</h1>
             <div class="cartao">
-              <p><strong>${e.titulo}</strong><br />${dataPorExtenso(e.inicio, e.fuso)}</p>
+              <p><strong>${e.titulo}</strong><br />${dataPorExtenso(e.inicio, e.fuso, idioma)}</p>
               <p>
-                <strong>${nome}</strong> já tem inscrição com este WhatsApp. Nada foi feito agora: a
-                inscrição de antes continua valendo.
+                <strong>${nome}</strong>
+                ${tx(
+                  'já tem inscrição com este WhatsApp. Nada foi feito agora: a inscrição de antes continua valendo.',
+                )}
               </p>
               <p>
-                Para ver o código de entrada de novo, use o link de cancelamento que apareceu na
-                primeira inscrição e toque em "Ver meu código de entrada". Se perdeu o link, fale
-                com a organização no dia.
+                ${tx(
+                  'Para ver o código de entrada de novo, use o link de cancelamento que apareceu na primeira inscrição e toque em "Ver meu código de entrada". Se perdeu o link, fale com a organização no dia.',
+                )}
               </p>
             </div>
-            <div class="acoes">${botaoOutraPessoa(id.data, valores.telefone, email)}</div>`,
-          { titulo: 'Já inscrito', cor: e.comunidade_cor },
+            <div class="acoes">${botaoOutraPessoa(id.data, valores.telefone, email, idioma)}</div>`,
+          { titulo: t('Já inscrito'), cor: e.comunidade_cor, idioma },
         ),
       )
     }
     const cancelar = new URL(`/e/${id.data}/cancelar#t=${token}`, o.config.URL_PUBLICA).toString()
-    const meuWhatsapp = `https://wa.me/?text=${encodeURIComponent(textoParaWhatsapp(e, r.codigo_checkin, cancelar))}`
+    const meuWhatsapp = `https://wa.me/?text=${encodeURIComponent(textoParaWhatsapp(e, r.codigo_checkin, cancelar, idioma))}`
     const compartilhar = `https://wa.me/?text=${encodeURIComponent(`${e.titulo}: ${urlDoEvento(id.data)}`)}`
     return responder(
       resposta,
@@ -434,26 +480,28 @@ export function registrarPaginasPublicas(app: FastifyInstance, o: OpcoesPublicas
       pagina(
         html` <p class="suave">${e.comunidade_nome}</p>
           <h1>
-            ${r.estado === 'espera' ? 'Inscrição na lista de espera' : 'Inscrição confirmada'}
+            ${r.estado === 'espera' ? t('Inscrição na lista de espera') : t('Inscrição confirmada')}
           </h1>
           <p><strong>${nome}</strong></p>
-          <p class="print">Tire um print: é a entrada dessa pessoa.</p>
-          ${await cartaoDoCodigo(e, r.estado, r.codigo_checkin)}
+          <p class="print">${tx('Tire um print: é a entrada dessa pessoa.')}</p>
+          ${await cartaoDoCodigo(e, r.estado, r.codigo_checkin, idioma)}
           <div class="acoes">
             <a class="botao" href="${meuWhatsapp}" rel="noopener noreferrer"
-              >Mandar para o meu WhatsApp</a
+              >${tx('Mandar para o meu WhatsApp')}</a
             >
-            ${botaoOutraPessoa(id.data, valores.telefone, email)}
+            ${botaoOutraPessoa(id.data, valores.telefone, email, idioma)}
           </div>
           <p>
-            Para cancelar ou apagar os dados desta inscrição, use este link:
-            <a href="${cancelar}">cancelar esta inscrição</a>. Ele só aparece aqui e na mensagem do
-            WhatsApp.
+            ${tx('Para cancelar ou apagar os dados desta inscrição, use este link:')}
+            <a href="${cancelar}">${tx('cancelar esta inscrição')}</a>.
+            ${tx('Ele só aparece aqui e na mensagem do WhatsApp.')}
           </p>
           <p>
-            <a href="${compartilhar}" rel="noopener noreferrer">Convidar alguém pelo WhatsApp</a>
+            <a href="${compartilhar}" rel="noopener noreferrer"
+              >${tx('Convidar alguém pelo WhatsApp')}</a
+            >
           </p>`,
-        { titulo: 'Inscrição', cor: e.comunidade_cor },
+        { titulo: t('Inscrição'), cor: e.comunidade_cor, idioma },
       ),
     )
   })
@@ -462,10 +510,13 @@ export function registrarPaginasPublicas(app: FastifyInstance, o: OpcoesPublicas
   // e-mail e o nome em branco. POST para o contato não ir para a URL (log,
   // histórico). Só lê o evento; quem grava é a inscrição, com os limites dela.
   app.post('/e/:idPublico/outra', async (pedido, resposta) => {
+    const idioma = idiomaDoPedido(pedido)
+    const { t } = tradutoresDaPagina(idioma)
+    resposta.headers(cabecalhosDoIdioma(idioma))
     const id = idPublico.safeParse((pedido.params as { idPublico: string }).idPublico)
-    if (!id.success) return naoEncontrado(resposta)
+    if (!id.success) return naoEncontrado(resposta, idioma)
     const e = await lerEvento(id.data)
-    if (!e) return naoEncontrado(resposta)
+    if (!e) return naoEncontrado(resposta, idioma)
     const corpo = (pedido.body ?? {}) as Record<string, string | undefined>
     const valores = {
       nome: '',
@@ -476,78 +527,91 @@ export function registrarPaginasPublicas(app: FastifyInstance, o: OpcoesPublicas
       resposta,
       200,
       pagina(
-        html`${detalhes(e)}${formulario(
+        html`${detalhes(e, idioma)}${formulario(
           id.data,
           e,
+          idioma,
           undefined,
           valores,
-          'Mesmo WhatsApp da inscrição anterior. Agora preencha o nome da outra pessoa.',
+          t('Mesmo WhatsApp da inscrição anterior. Agora preencha o nome da outra pessoa.'),
         )}`,
         {
           titulo: e.titulo,
           scripts: o.chaveDoSiteTurnstile
             ? ['https://challenges.cloudflare.com/turnstile/v0/api.js']
             : [],
+          idioma,
         },
       ),
     )
   })
 
   app.get('/e/:idPublico/cancelar', async (pedido, resposta) => {
+    const idioma = idiomaDoPedido(pedido)
+    const { t, tx } = tradutoresDaPagina(idioma)
+    resposta.headers(cabecalhosDoIdioma(idioma))
     const id = idPublico.safeParse((pedido.params as { idPublico: string }).idPublico)
-    if (!id.success) return naoEncontrado(resposta)
+    if (!id.success) return naoEncontrado(resposta, idioma)
     const e = await lerEvento(id.data)
-    if (!e) return naoEncontrado(resposta)
+    if (!e) return naoEncontrado(resposta, idioma)
     return responder(
       resposta,
       200,
       pagina(
         html` <p class="suave">${e.comunidade_nome}</p>
-          <h1>Cancelar inscrição</h1>
-          <p><strong>${e.titulo}</strong>, ${dataPorExtenso(e.inicio, e.fuso)}</p>
+          <h1>${tx('Cancelar inscrição')}</h1>
+          <p><strong>${e.titulo}</strong>, ${dataPorExtenso(e.inicio, e.fuso, idioma)}</p>
           <p id="sem-token" class="erro" hidden>
-            Abra o link completo que você recebeu ao se inscrever.
+            ${tx('Abra o link completo que você recebeu ao se inscrever.')}
           </p>
           <noscript
             ><p class="erro">
-              Para cancelar, abra este link num navegador com JavaScript ativado.
+              ${tx('Para cancelar, abra este link num navegador com JavaScript ativado.')}
             </p></noscript
           >
           <form method="post" action="/e/${id.data}/cancelar" class="cartao">
             <input type="hidden" id="token" name="token" />
             <p>
-              <button type="submit" name="acao" value="codigo">Ver meu código de entrada</button>
+              <button type="submit" name="acao" value="codigo">
+                ${tx('Ver meu código de entrada')}
+              </button>
             </p>
-            <p>Ao cancelar, sua vaga fica livre para outra pessoa.</p>
+            <p>${tx('Ao cancelar, sua vaga fica livre para outra pessoa.')}</p>
             <p>
-              <button type="submit" name="acao" value="cancelar">Cancelar minha inscrição</button>
+              <button type="submit" name="acao" value="cancelar">
+                ${tx('Cancelar minha inscrição')}
+              </button>
             </p>
             <p>
-              Se preferir, cancele e apague agora seu nome, WhatsApp e e-mail, sem esperar o prazo
-              de retenção. Depois disso este link deixa de funcionar.
+              ${tx(
+                'Se preferir, cancele e apague agora seu nome, WhatsApp e e-mail, sem esperar o prazo de retenção. Depois disso este link deixa de funcionar.',
+              )}
             </p>
             <p>
               <button type="submit" name="acao" value="apagar">
-                Cancelar e apagar meus dados agora
+                ${tx('Cancelar e apagar meus dados agora')}
               </button>
             </p>
           </form>`,
-        { titulo: 'Cancelar inscrição', scripts: ['/publico/cancelar.js'] },
+        { titulo: t('Cancelar inscrição'), scripts: ['/publico/cancelar.js'], idioma },
       ),
     )
   })
 
   app.post('/e/:idPublico/cancelar', async (pedido: FastifyRequest, resposta) => {
+    const idioma = idiomaDoPedido(pedido)
+    const { t, tx } = tradutoresDaPagina(idioma)
+    resposta.headers(cabecalhosDoIdioma(idioma))
     const id = idPublico.safeParse((pedido.params as { idPublico: string }).idPublico)
-    if (!id.success) return naoEncontrado(resposta)
+    if (!id.success) return naoEncontrado(resposta, idioma)
     if (!limCancelarIp.tentar(truncarIp(pedido.ip))) {
       return responder(
         resposta,
         429,
         pagina(
-          html`<h1>Muitas tentativas</h1>
-            <p>Espere alguns minutos.</p>`,
-          { titulo: 'Cancelar' },
+          html`<h1>${tx('Muitas tentativas')}</h1>
+            <p>${tx('Espere alguns minutos.')}</p>`,
+          { titulo: t('Cancelar'), idioma },
         ),
       )
     }
@@ -570,9 +634,9 @@ export function registrarPaginasPublicas(app: FastifyInstance, o: OpcoesPublicas
           resposta,
           404,
           pagina(
-            html`<h1>Não encontramos esta inscrição</h1>
-              <p class="suave">Ela pode já ter sido cancelada ou apagada.</p>`,
-            { titulo: 'Inscrição' },
+            html`<h1>${tx('Não encontramos esta inscrição')}</h1>
+              <p class="suave">${tx('Ela pode já ter sido cancelada ou apagada.')}</p>`,
+            { titulo: t('Inscrição'), idioma },
           ),
         )
       }
@@ -582,10 +646,10 @@ export function registrarPaginasPublicas(app: FastifyInstance, o: OpcoesPublicas
         pagina(
           html` <p class="suave">${e.comunidade_nome}</p>
             <h1>
-              ${achada.estado === 'espera' ? 'Você está na lista de espera' : 'Inscrição confirmada'}
+              ${achada.estado === 'espera' ? t('Você está na lista de espera') : t('Inscrição confirmada')}
             </h1>
-            ${await cartaoDoCodigo(e, achada.estado, achada.codigo_checkin)}`,
-          { titulo: 'Inscrição', cor: e.comunidade_cor },
+            ${await cartaoDoCodigo(e, achada.estado, achada.codigo_checkin, idioma)}`,
+          { titulo: t('Inscrição'), cor: e.comunidade_cor, idioma },
         ),
       )
     }
@@ -605,17 +669,22 @@ export function registrarPaginasPublicas(app: FastifyInstance, o: OpcoesPublicas
       pagina(
         ok
           ? apagar
-            ? html`<h1>Inscrição cancelada e dados apagados</h1>
-                <p>Apagamos seu nome, WhatsApp e e-mail desta inscrição. Obrigado por avisar.</p>`
-            : html`<h1>Inscrição cancelada</h1>
-                <p>Obrigado por avisar. A vaga ficou livre para outra pessoa.</p>
-                <p class="suave">
-                  Seus dados serão apagados no prazo informado. Para apagar agora, abra o mesmo link
-                  de novo e escolha "Cancelar e apagar meus dados agora".
+            ? html`<h1>${tx('Inscrição cancelada e dados apagados')}</h1>
+                <p>
+                  ${tx(
+                    'Apagamos seu nome, WhatsApp e e-mail desta inscrição. Obrigado por avisar.',
+                  )}
                 </p>`
-          : html`<h1>Não encontramos esta inscrição</h1>
-              <p class="suave">Ela pode já ter sido cancelada ou apagada.</p>`,
-        { titulo: 'Cancelar inscrição' },
+            : html`<h1>${tx('Inscrição cancelada')}</h1>
+                <p>${tx('Obrigado por avisar. A vaga ficou livre para outra pessoa.')}</p>
+                <p class="suave">
+                  ${tx(
+                    'Seus dados serão apagados no prazo informado. Para apagar agora, abra o mesmo link de novo e escolha "Cancelar e apagar meus dados agora".',
+                  )}
+                </p>`
+          : html`<h1>${tx('Não encontramos esta inscrição')}</h1>
+              <p class="suave">${tx('Ela pode já ter sido cancelada ou apagada.')}</p>`,
+        { titulo: t('Cancelar inscrição'), idioma },
       ),
     )
   })

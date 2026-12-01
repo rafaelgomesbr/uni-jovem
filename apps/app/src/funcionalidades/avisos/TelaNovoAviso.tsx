@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react'
 import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
+import { paraTraduzir, traduzirAgora, useIdioma, type Traduzir } from '@/i18n'
 import { mensagemDoErro } from '@/servicos/erros'
 import {
   dataDoInstante,
@@ -37,7 +38,7 @@ interface ValoresDoFormulario {
   ate: string
 }
 
-const SEM_INTERNET_PARA_AVISAR = 'Precisa de internet para avisar as pessoas.'
+const SEM_INTERNET_PARA_AVISAR = paraTraduzir('Precisa de internet para avisar as pessoas.')
 
 export function valoresIniciais(
   aviso: { titulo: string; texto: string; visivelAte: string | null } | null,
@@ -54,14 +55,15 @@ export function valoresIniciais(
 export function lerFormulario(
   v: ValoresDoFormulario,
   fuso: string,
+  t: Traduzir = traduzirAgora,
 ):
   | { erros: Partial<Record<keyof ValoresDoFormulario, string>> }
   | { dados: Omit<DadosDoAviso, 'fixado'> } {
   const erros: Partial<Record<keyof ValoresDoFormulario, string>> = {}
-  if (v.titulo.trim().length < 2) erros.titulo = 'Dê um título ao aviso.'
-  if (!v.texto.trim()) erros.texto = 'Escreva o aviso.'
+  if (v.titulo.trim().length < 2) erros.titulo = t('Dê um título ao aviso.')
+  if (!v.texto.trim()) erros.texto = t('Escreva o aviso.')
   const data = v.ate ? dataValidaOuNula(v.ate) : null
-  if (v.ate && !data) erros.ate = 'Escolha o dia de novo no calendário.'
+  if (v.ate && !data) erros.ate = t('Escolha o dia de novo no calendário.')
   if (Object.keys(erros).length) return { erros }
   return {
     dados: {
@@ -92,17 +94,18 @@ export function CamposDoAviso({
   /** Outros controles de "Mais opções" (o interruptor de fixar, só no aviso novo). */
   maisOpcoes?: ReactNode
 }) {
+  const { t } = useIdioma()
   return (
     <>
       <Campo
-        rotulo="Título"
+        rotulo={t('Título')}
         value={valores.titulo}
         onChangeText={(titulo) => aoMudar({ ...valores, titulo })}
         erro={erros.titulo ?? null}
         maxLength={120}
       />
       <Campo
-        rotulo="Texto do aviso"
+        rotulo={t('Texto do aviso')}
         value={valores.texto}
         onChangeText={(texto) => aoMudar({ ...valores, texto })}
         erro={erros.texto ?? null}
@@ -112,15 +115,17 @@ export function CamposDoAviso({
       />
       <Acordeao
         recuo={0}
-        rotuloRecolhido="Mais opções. Recolhido, toque para ver."
-        rotuloAberto="Mais opções. Aberto, toque para recolher."
-        cabecalho={() => <Texto variante="tituloItem">Mais opções</Texto>}
+        rotuloRecolhido={t('Mais opções. Recolhido, toque para ver.')}
+        rotuloAberto={t('Mais opções. Aberto, toque para recolher.')}
+        cabecalho={() => <Texto variante="tituloItem">{t('Mais opções')}</Texto>}
       >
         <View style={{ gap: ESPACO.e16, paddingTop: ESPACO.e8 }}>
           <CampoDeData
-            rotulo="Mostrar até"
+            rotulo={t('Mostrar até')}
             opcional
-            ajuda="Depois deste dia o aviso sai do ar sozinho. Sem data, fica até você tirar do ar."
+            ajuda={t(
+              'Depois deste dia o aviso sai do ar sozinho. Sem data, fica até você tirar do ar.',
+            )}
             valor={valores.ate || null}
             minimo={hojeNoFuso(fuso)}
             aoMudar={(ate) => aoMudar({ ...valores, ate })}
@@ -128,7 +133,7 @@ export function CamposDoAviso({
           />
           {valores.ate ? (
             <Botao
-              titulo="Sem data final"
+              titulo={t('Sem data final')}
               variante="terciario"
               alinhado
               aoPressionar={() => aoMudar({ ...valores, ate: '' })}
@@ -139,7 +144,7 @@ export function CamposDoAviso({
       </Acordeao>
       {/* O erro do dia escolhido não pode ficar escondido com "Mais opções" fechado. */}
       {erros.ate ? (
-        <Aviso tipo="erro" titulo="Mostrar até" anunciar>
+        <Aviso tipo="erro" titulo={t('Mostrar até')} anunciar>
           {erros.ate}
         </Aviso>
       ) : null}
@@ -157,20 +162,22 @@ export function CamposDoAviso({
  */
 export function TelaNovoAviso() {
   const { comunidadeAtiva } = useSessao()
+  const { t } = useIdioma()
   const pode = usePode()
   if (!comunidadeAtiva) {
     return (
-      <Tela pilha titulo="Novo aviso">
-        <SemComunidade oQue="o novo aviso" />
+      <Tela pilha titulo={t('Novo aviso')}>
+        <SemComunidade oQue={t('o novo aviso')} />
       </Tela>
     )
   }
   if (!pode('aviso', 'publicar')) {
     return (
-      <Tela pilha titulo="Novo aviso">
-        <Aviso tipo="info" titulo="Só a organização publica avisos">
-          Organizadores e administradores escrevem os avisos. Você recebe cada um no Início e na aba
-          Comunidade.
+      <Tela pilha titulo={t('Novo aviso')}>
+        <Aviso tipo="info" titulo={t('Só a organização publica avisos')}>
+          {t(
+            'Organizadores e administradores escrevem os avisos. Você recebe cada um no Início e na aba Comunidade.',
+          )}
         </Aviso>
       </Tela>
     )
@@ -179,6 +186,7 @@ export function TelaNovoAviso() {
 }
 
 function Formulario({ comunidadeId }: { comunidadeId: string }) {
+  const { t } = useIdioma()
   const fuso = useFusoDaComunidade()
   const online = useEstaOnline()
   const aAvisar = usePessoasAAvisar(comunidadeId)
@@ -204,9 +212,12 @@ function Formulario({ comunidadeId }: { comunidadeId: string }) {
           mostrarToast({
             texto: publicar
               ? aAvisar
-                ? `Publicado. ${aAvisar} ${aAvisar === 1 ? 'pessoa avisada' : 'pessoas avisadas'}.`
-                : 'Aviso publicado.'
-              : 'Rascunho guardado',
+                ? t('Publicado. {{n}} pessoa avisada.', {
+                    n: aAvisar,
+                    plural: 'Publicado. {{n}} pessoas avisadas.',
+                  })
+                : t('Aviso publicado.')
+              : t('Rascunho guardado'),
           })
           liberar()
           voltarOu('/avisos')
@@ -220,7 +231,7 @@ function Formulario({ comunidadeId }: { comunidadeId: string }) {
   }
 
   function salvar(publicar: boolean) {
-    const r = lerFormulario(valores, fuso)
+    const r = lerFormulario(valores, fuso, t)
     if ('erros' in r) {
       setErros(r.erros)
       return
@@ -233,8 +244,11 @@ function Formulario({ comunidadeId }: { comunidadeId: string }) {
     setEsperando(true)
     mostrarDesfazer({
       texto: aAvisar
-        ? `Publicando e avisando ${aAvisar} ${aAvisar === 1 ? 'pessoa' : 'pessoas'}.`
-        : 'Publicando o aviso.',
+        ? t('Publicando e avisando {{n}} pessoa.', {
+            n: aAvisar,
+            plural: 'Publicando e avisando {{n}} pessoas.',
+          })
+        : t('Publicando o aviso.'),
       // Só aqui a chamada sai: se o app for encerrado antes, nada foi publicado nem avisado.
       aoConfirmar: () => enviar(true, r.dados),
       aoDesfazer: () => setEsperando(false),
@@ -245,26 +259,26 @@ function Formulario({ comunidadeId }: { comunidadeId: string }) {
   return (
     <Tela
       pilha
-      titulo="Novo aviso"
+      titulo={t('Novo aviso')}
       acao={
         <BotaoDoCabecalho
-          titulo="Publicar"
+          titulo={t('Publicar')}
           // O nome completo diz quantas pessoas serão avisadas ("Publicar e avisar 12 pessoas").
-          rotuloAcessivel={rotuloDePublicar(aAvisar)}
+          rotuloAcessivel={rotuloDePublicar(aAvisar, t)}
           // Na espera do Desfazer, já é "Publicando...": a chamada sai quando o tempo acaba.
           carregando={esperando || (criar.isPending && criar.variables?.publicar === true)}
           desabilitado={ocupado || !online}
-          {...(online ? {} : { motivo: SEM_INTERNET_PARA_AVISAR })}
+          {...(online ? {} : { motivo: t(SEM_INTERNET_PARA_AVISAR) })}
           aoPressionar={() => salvar(true)}
-          dica={`Membros veem o aviso e recebem notificação, se tiverem ligado. ${frasePraDesfazer(segundosDoDesfazer)}`}
+          dica={`${t('Membros veem o aviso e recebem notificação, se tiverem ligado.')} ${frasePraDesfazer(segundosDoDesfazer, t)}`}
         />
       }
     >
-      {online ? null : <MotivoDoCabecalho>{SEM_INTERNET_PARA_AVISAR}</MotivoDoCabecalho>}
+      {online ? null : <MotivoDoCabecalho>{t(SEM_INTERNET_PARA_AVISAR)}</MotivoDoCabecalho>}
       <RolarAoTopoQuando pedido={criar.isError ? criar.submittedAt : 0} />
       {criar.error ? (
-        <Aviso tipo="erro" titulo="Não deu para publicar" anunciar>
-          {`${mensagemDoErro(criar.error)} Seu texto continua aqui. Tente de novo.`}
+        <Aviso tipo="erro" titulo={t('Não deu para publicar')} anunciar>
+          {`${mensagemDoErro(criar.error)} ${t('Seu texto continua aqui. Tente de novo.')}`}
         </Aviso>
       ) : null}
       <Cartao variante="plano" style={{ gap: ESPACO.e16 }}>
@@ -275,13 +289,15 @@ function Formulario({ comunidadeId }: { comunidadeId: string }) {
           fuso={fuso}
           maisOpcoes={
             <Interruptor
-              rotulo="Fixar no topo"
+              rotulo={t('Fixar no topo')}
               ligado={fixado}
               aoMudar={setFixado}
               descricao={
                 fixado
-                  ? 'Ligado: aparece primeiro no mural, no Início e na lista. Só vale ao publicar.'
-                  : 'Desligado: entra na ordem de publicação.'
+                  ? t(
+                      'Ligado: aparece primeiro no mural, no Início e na lista. Só vale ao publicar.',
+                    )
+                  : t('Desligado: entra na ordem de publicação.')
               }
             />
           }
@@ -289,7 +305,7 @@ function Formulario({ comunidadeId }: { comunidadeId: string }) {
       </Cartao>
       {/* O rascunho é a saída menos comum: no fim do formulário; o "Publicar" fica no cabeçalho. */}
       <Botao
-        titulo="Guardar rascunho"
+        titulo={t('Guardar rascunho')}
         variante="secundario"
         tamanho="grande"
         larguraTotal

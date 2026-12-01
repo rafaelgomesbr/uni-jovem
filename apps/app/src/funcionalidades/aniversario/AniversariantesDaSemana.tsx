@@ -5,6 +5,7 @@ import { View } from 'react-native'
 
 import { gravarPreferenciaLocal, lerPreferenciaLocal } from '@/estado/preferenciaLocal'
 import { useSessao } from '@/estado/sessao'
+import { useIdioma } from '@/i18n'
 import { hojeNoFuso, type DataLocal } from '@/utilidades/datas'
 import { Botao, ParDeBotoes } from '@/ui/Botao'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
@@ -28,8 +29,10 @@ import {
 export interface LinhaDoAniversariante {
   vinculoId: string
   nome: string
-  /** "Hoje", "Amanhã" ou "Sábado, 6/12". */
+  /** "Hoje", "Amanhã" ou "Sábado, 6/12", no idioma da tela. */
   quando: string
+  /** Faz aniversário hoje (o selo "Hoje"): não depende do texto, que muda com o idioma. */
+  ehHoje: boolean
 }
 
 /**
@@ -42,6 +45,7 @@ export function useAniversariantesDaSemana(
   comunidadeId: string,
   hojeDoInicio: DataLocal,
 ): LinhaDoAniversariante[] {
+  const { t, idioma } = useIdioma()
   const { verAniversarios } = usePermissoesDaFrequencia()
   const fuso = useFusoDaComunidade()
   const consulta = useAniversariantes(comunidadeId, verAniversarios)
@@ -55,10 +59,11 @@ export function useAniversariantesDaSemana(
     })
     .filter((x) => x.dias >= 0)
     .sort((x, y) => x.dias - y.dias)
-    .map(({ a, hoje }) => ({
+    .map(({ a, hoje, dias }) => ({
       vinculoId: a.vinculoId,
       nome: a.nome,
-      quando: quandoFazAniversario(a, hoje),
+      quando: quandoFazAniversario(a, hoje, t, idioma),
+      ehHoje: dias === 0,
     }))
 }
 
@@ -68,21 +73,26 @@ export function useAniversariantesDaSemana(
  * de WhatsApp: o app lembra, a pessoa decide como dar os parabéns.
  */
 export function AniversariantesDaSemana({ linhas }: { linhas: LinhaDoAniversariante[] }) {
+  const { t } = useIdioma()
   if (linhas.length === 0) return null
   return (
-    <CartaoDeVidro sobrancelha="Aniversariantes da semana" lista>
+    <CartaoDeVidro sobrancelha={t('Aniversariantes da semana')} lista>
       <Lista>
         {linhas.map((a) => {
-          const ehHoje = a.quando === 'Hoje'
+          const ehHoje = a.ehHoje
           return (
             <LinhaDeLista
               key={a.vinculoId}
               icone="celebrar"
               titulo={a.nome}
-              descricao={ehHoje ? 'Faz aniversário hoje' : a.quando}
-              {...(ehHoje ? { extra: <Chip texto="Hoje" tom="quente" icone="celebrar" /> } : {})}
+              descricao={ehHoje ? t('Faz aniversário hoje') : a.quando}
+              {...(ehHoje
+                ? { extra: <Chip texto={t('Hoje')} tom="quente" icone="celebrar" /> }
+                : {})}
               rotuloAcessivel={
-                ehHoje ? `${a.nome} faz aniversário hoje` : `${a.nome} faz aniversário: ${a.quando}`
+                ehHoje
+                  ? t('{{nome}} faz aniversário hoje', { nome: a.nome })
+                  : t('{{nome}} faz aniversário: {{quando}}', { nome: a.nome, quando: a.quando })
               }
             />
           )
@@ -146,6 +156,7 @@ export function useLembreteDoAniversario(): Lembrete {
  * Perguntar de novo toda semana a quem já disse não seria insistente; o texto diz onde pôr depois.
  */
 export function LembreteDoAniversario({ lembrete }: { lembrete: Lembrete }) {
+  const { t } = useIdioma()
   const { cores } = useTema()
   if (!lembrete.visivel) return null
   return (
@@ -153,26 +164,26 @@ export function LembreteDoAniversario({ lembrete }: { lembrete: Lembrete }) {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e12 }}>
         <Icone nome="celebrar" cor={cores.destaque} tamanho={22} />
         <View style={{ flex: 1, gap: ESPACO.e4 }}>
-          <Texto variante="corpo">Quer que a comunidade lembre do seu aniversário?</Texto>
-          <Texto variante="apoio">Se preferir, dá para pôr depois em Editar perfil.</Texto>
+          <Texto variante="corpo">{t('Quer que a comunidade lembre do seu aniversário?')}</Texto>
+          <Texto variante="apoio">{t('Se preferir, dá para pôr depois em Editar perfil.')}</Texto>
         </View>
       </View>
       <ParDeBotoes>
         <Botao
-          titulo="Pôr meu aniversário"
+          titulo={t('Pôr meu aniversário')}
           variante="secundario"
           tamanho="medio"
-          dica="Abre Editar perfil"
+          dica={t('Abre Editar perfil')}
           aoPressionar={() => {
             lembrete.esconder()
             router.push('/editar-perfil')
           }}
         />
         <Botao
-          titulo="Agora não"
+          titulo={t('Agora não')}
           variante="terciario"
           tamanho="medio"
-          dica="Não pergunta mais neste aparelho"
+          dica={t('Não pergunta mais neste aparelho')}
           aoPressionar={lembrete.nuncaMais}
         />
       </ParDeBotoes>

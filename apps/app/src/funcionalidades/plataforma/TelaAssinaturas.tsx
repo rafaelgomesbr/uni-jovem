@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
+import type { Idioma } from '@uj/dominio'
 import { ESPACO } from '@uj/tokens'
 import { router } from 'expo-router'
 import { useState } from 'react'
@@ -6,6 +7,9 @@ import { View } from 'react-native'
 
 import { CHAVES } from '@/estado/clienteDeConsulta'
 import { useSessao } from '@/estado/sessao'
+import { paraTraduzir, useIdioma, type Traduzir } from '@/i18n'
+import { idiomaAtivo } from '@/i18n/idiomaAtivo'
+import { tradutorPara } from '@/i18n/traduzir'
 import type {
   AssinaturaDaComunidade,
   CicloDaAssinatura,
@@ -53,27 +57,27 @@ import {
 export const SITUACAO: Readonly<
   Record<SituacaoDaAssinatura, { nome: string; icone: NomeDoIcone; tom: TomDoChip }>
 > = {
-  teste: { nome: 'Em teste', icone: 'relogio', tom: 'info' },
-  ativa: { nome: 'Em dia', icone: 'confirmado', tom: 'sucesso' },
-  em_atraso: { nome: 'Atrasada', icone: 'avisoAlerta', tom: 'alerta' },
-  so_leitura: { nome: 'Só consulta', icone: 'cadeado', tom: 'erro' },
-  isenta: { nome: 'Isenta', icone: 'coracao', tom: 'neutro' },
+  teste: { nome: paraTraduzir('Em teste'), icone: 'relogio', tom: 'info' },
+  ativa: { nome: paraTraduzir('Em dia'), icone: 'confirmado', tom: 'sucesso' },
+  em_atraso: { nome: paraTraduzir('Atrasada'), icone: 'avisoAlerta', tom: 'alerta' },
+  so_leitura: { nome: paraTraduzir('Só consulta'), icone: 'cadeado', tom: 'erro' },
+  isenta: { nome: paraTraduzir('Isenta'), icone: 'coracao', tom: 'neutro' },
 }
 
 const NOME_DO_PLANO: Readonly<Record<PlanoDaAssinatura, string>> = {
-  congregacao: 'Congregação',
-  igreja: 'Igreja',
+  congregacao: paraTraduzir('Congregação'),
+  igreja: paraTraduzir('Igreja'),
 }
 
 const NOME_DO_CICLO: Readonly<Record<CicloDaAssinatura, string>> = {
-  mensal: 'Mensal',
-  anual: 'Anual',
+  mensal: paraTraduzir('Mensal'),
+  anual: paraTraduzir('Anual'),
 }
 
 type Filtro = 'todas' | SituacaoDaAssinatura
 
 const FILTROS: readonly { valor: Filtro; rotulo: string }[] = [
-  { valor: 'todas', rotulo: 'Todas' },
+  { valor: 'todas', rotulo: paraTraduzir('Todas') },
   { valor: 'teste', rotulo: SITUACAO.teste.nome },
   { valor: 'ativa', rotulo: SITUACAO.ativa.nome },
   { valor: 'em_atraso', rotulo: SITUACAO.em_atraso.nome },
@@ -82,48 +86,53 @@ const FILTROS: readonly { valor: Filtro; rotulo: string }[] = [
 ]
 
 /** "Até quando" depende da situação: o fim do teste, do período pago ou da tolerância. */
-export function ateQuando(a: AssinaturaDaComunidade): string {
+export function ateQuando(a: AssinaturaDaComunidade, idioma: Idioma = idiomaAtivo()): string {
+  const t = tradutorPara(idioma)
+  const data = (iso: string) => formatarData(iso, idioma)
   switch (a.situacao) {
     case 'teste':
-      return a.testeAte ? `Teste até ${formatarData(a.testeAte)}` : 'Em teste'
+      return a.testeAte ? t('Teste até {{data}}', { data: data(a.testeAte) }) : t('Em teste')
     case 'ativa':
-      return a.pagoAte ? `Em dia até ${formatarData(a.pagoAte)}` : 'Em dia'
+      return a.pagoAte ? t('Em dia até {{data}}', { data: data(a.pagoAte) }) : t('Em dia')
     case 'em_atraso':
       return a.toleranciaAte
-        ? `Tolerância até ${formatarData(a.toleranciaAte)}`
-        : 'Atrasada, sem data de tolerância'
+        ? t('Tolerância até {{data}}', { data: data(a.toleranciaAte) })
+        : t('Atrasada, sem data de tolerância')
     case 'so_leitura':
-      return 'Só consulta até regularizar'
+      return t('Só consulta até regularizar')
     case 'isenta':
-      return 'Sem prazo'
+      return t('Sem prazo')
   }
 }
 
-function textoDaCobranca(c: UltimaCobranca | null): string | null {
+function textoDaCobranca(c: UltimaCobranca | null, t: Traduzir, idioma: Idioma): string | null {
   if (!c) return null
+  const data = (iso: string) => formatarData(iso, idioma)
   switch (c.situacao) {
     case 'paga':
-      return c.pagaEm ? `Última cobrança paga em ${formatarData(c.pagaEm)}` : 'Última cobrança paga'
+      return c.pagaEm
+        ? t('Última cobrança paga em {{data}}', { data: data(c.pagaEm) })
+        : t('Última cobrança paga')
     case 'pendente':
       return c.vencimento
-        ? `Última cobrança em aberto, vence em ${formatarData(c.vencimento)}`
-        : 'Última cobrança em aberto'
+        ? t('Última cobrança em aberto, vence em {{data}}', { data: data(c.vencimento) })
+        : t('Última cobrança em aberto')
     case 'vencida':
       return c.vencimento
-        ? `Última cobrança vencida em ${formatarData(c.vencimento)}`
-        : 'Última cobrança vencida'
+        ? t('Última cobrança vencida em {{data}}', { data: data(c.vencimento) })
+        : t('Última cobrança vencida')
     case 'cancelada':
-      return 'Última cobrança cancelada'
+      return t('Última cobrança cancelada')
   }
 }
 
 /** Plano, ciclo, piloto e fundador numa linha só ("Igreja · Mensal · Piloto · Fundador"). */
-function resumoDoPlano(a: AssinaturaDaComunidade): string {
+function resumoDoPlano(a: AssinaturaDaComunidade, t: Traduzir): string {
   return [
-    a.plano ? `Plano ${NOME_DO_PLANO[a.plano]}` : 'Sem plano escolhido',
-    a.ciclo ? NOME_DO_CICLO[a.ciclo] : null,
-    a.piloto ? 'Piloto' : null,
-    a.fundador ? 'Fundador' : null,
+    a.plano ? t('Plano {{plano}}', { plano: t(NOME_DO_PLANO[a.plano]) }) : t('Sem plano escolhido'),
+    a.ciclo ? t(NOME_DO_CICLO[a.ciclo]) : null,
+    a.piloto ? t('Piloto') : null,
+    a.fundador ? t('Fundador') : null,
   ]
     .filter(Boolean)
     .join(' · ')
@@ -138,25 +147,28 @@ interface Pedido {
 }
 
 /** A frase do interruptor geral desligado (o Criador lê isto antes de mexer em qualquer igreja). */
-export const TEXTO_DA_COBRANCA_DESLIGADA =
-  'A cobrança está desligada: nenhuma igreja é cobrada e ninguém fica só para consulta.'
+export const TEXTO_DA_COBRANCA_DESLIGADA = paraTraduzir(
+  'A cobrança está desligada: nenhuma igreja é cobrada e ninguém fica só para consulta.',
+)
 
-export const TEXTO_DA_COBRANCA_LIGADA =
-  'A cobrança está ligada: as igrejas fora do teste e sem isenção recebem a cobrança por e-mail, e quem não paga fica só para consulta depois da tolerância.'
+export const TEXTO_DA_COBRANCA_LIGADA = paraTraduzir(
+  'A cobrança está ligada: as igrejas fora do teste e sem isenção recebem a cobrança por e-mail, e quem não paga fica só para consulta depois da tolerância.',
+)
 
 /**
  * O interruptor geral, no alto da tela: ícone, título e frase dizem o estado (a cor só acompanha).
  * Sem o campo na resposta (API anterior), não diz nada em vez de adivinhar.
  */
 function SituacaoDaCobranca({ ativa }: { ativa: boolean | null }) {
+  const { t } = useIdioma()
   if (ativa === null) return null
   return ativa ? (
-    <Aviso tipo="alerta" titulo="Cobrança ligada">
-      {TEXTO_DA_COBRANCA_LIGADA}
+    <Aviso tipo="alerta" titulo={t('Cobrança ligada')}>
+      {t(TEXTO_DA_COBRANCA_LIGADA)}
     </Aviso>
   ) : (
-    <Aviso tipo="info" titulo="Cobrança desligada">
-      {TEXTO_DA_COBRANCA_DESLIGADA}
+    <Aviso tipo="info" titulo={t('Cobrança desligada')}>
+      {t(TEXTO_DA_COBRANCA_DESLIGADA)}
     </Aviso>
   )
 }
@@ -169,18 +181,19 @@ function SituacaoDaCobranca({ ativa }: { ativa: boolean | null }) {
  */
 export function TelaAssinaturas() {
   const { conta } = useSessao()
+  const { t } = useIdioma()
   const lista = useAssinaturas()
   const [filtro, setFiltro] = useState<Filtro>('todas')
   const [aberta, setAberta] = useState<string | null>(null)
 
   if (!conta?.criador) {
     return (
-      <Tela pilha titulo="Assinaturas">
+      <Tela pilha titulo={t('Assinaturas')}>
         <EstadoVazio
           icone="seguranca"
-          titulo="Área do Criador"
-          descricao="Só quem criou a plataforma acessa esta área."
-          acao={{ titulo: 'Voltar para o início', aoPressionar: () => router.replace('/') }}
+          titulo={t('Área do Criador')}
+          descricao={t('Só quem criou a plataforma acessa esta área.')}
+          acao={{ titulo: t('Voltar para o início'), aoPressionar: () => router.replace('/') }}
         />
       </Tela>
     )
@@ -189,42 +202,48 @@ export function TelaAssinaturas() {
   const todas = lista.data?.assinaturas ?? []
   const visiveis = filtro === 'todas' ? todas : todas.filter((a) => a.situacao === filtro)
   const escolhida = todas.find((a) => a.comunidadeId === aberta) ?? null
+  const filtros = FILTROS.map((f) => ({ ...f, rotulo: t(f.rotulo) }))
 
   return (
     <Tela
       pilha
-      titulo="Assinaturas"
-      descricao="A situação de cada igreja. Mudanças ficam na auditoria"
+      titulo={t('Assinaturas')}
+      descricao={t('A situação de cada igreja. Mudanças ficam na auditoria')}
     >
       {exigeProvaDeSegundoFator(lista.error) ? (
         <ProvaDeSegundoFator
-          motivo="Para ver as assinaturas"
+          motivo={t('Para ver as assinaturas')}
           aoConfirmar={() => void lista.refetch()}
         />
       ) : lista.isPending ? (
-        <Esqueleto rotulo="Carregando as assinaturas">
+        <Esqueleto rotulo={t('Carregando as assinaturas')}>
           <CartaoDeEsqueleto />
           <CartaoDeEsqueleto />
         </Esqueleto>
       ) : assinaturasIndisponiveis(lista.error) ? (
         <EstadoVazio
           icone="plataforma"
-          titulo="Assinaturas ainda não chegaram a este servidor"
-          descricao="Quando a versão nova da API estiver aqui, a situação de cada igreja aparece nesta tela."
-          acao={{ titulo: 'Voltar para a Plataforma', aoPressionar: () => voltarOu('/plataforma') }}
+          titulo={t('Assinaturas ainda não chegaram a este servidor')}
+          descricao={t(
+            'Quando a versão nova da API estiver aqui, a situação de cada igreja aparece nesta tela.',
+          )}
+          acao={{
+            titulo: t('Voltar para a Plataforma'),
+            aoPressionar: () => voltarOu('/plataforma'),
+          }}
         />
       ) : lista.error ? (
         <ErroDaTela
           erro={lista.error}
-          titulo="As assinaturas não abriram"
+          titulo={t('As assinaturas não abriram')}
           aoTentarDeNovo={() => void lista.refetch()}
         />
       ) : (
         <>
           <SituacaoDaCobranca ativa={lista.data?.cobrancaAtiva ?? null} />
           <PilulasDeFiltro
-            rotulo="Mostrar assinaturas"
-            pilulas={FILTROS}
+            rotulo={t('Mostrar assinaturas')}
+            pilulas={filtros}
             selecionadas={[filtro]}
             aoMudar={([v]) => {
               if (v) setFiltro(v)
@@ -236,25 +255,27 @@ export function TelaAssinaturas() {
               icone="plataforma"
               titulo={
                 todas.length === 0
-                  ? 'Nenhuma igreja ainda'
-                  : `Nenhuma igreja na situação "${FILTROS.find((f) => f.valor === filtro)?.rotulo ?? ''}"`
+                  ? t('Nenhuma igreja ainda')
+                  : t('Nenhuma igreja na situação "{{situacao}}"', {
+                      situacao: filtros.find((f) => f.valor === filtro)?.rotulo ?? '',
+                    })
               }
               descricao={
                 todas.length === 0
-                  ? 'Quando uma comunidade for criada, a assinatura dela aparece aqui.'
-                  : 'Escolha outra situação ou veja todas.'
+                  ? t('Quando uma comunidade for criada, a assinatura dela aparece aqui.')
+                  : t('Escolha outra situação ou veja todas.')
               }
               acao={
                 todas.length === 0
                   ? {
-                      titulo: 'Voltar para a Plataforma',
+                      titulo: t('Voltar para a Plataforma'),
                       aoPressionar: () => voltarOu('/plataforma'),
                     }
-                  : { titulo: 'Ver todas', aoPressionar: () => setFiltro('todas') }
+                  : { titulo: t('Ver todas'), aoPressionar: () => setFiltro('todas') }
               }
             />
           ) : (
-            <Secao titulo="Igrejas">
+            <Secao titulo={t('Igrejas')}>
               <CartaoDeVidro lista>
                 <Lista>
                   {visiveis.map((a) => (
@@ -283,15 +304,17 @@ function LinhaDaAssinatura({
   assinatura: AssinaturaDaComunidade
   aoAbrir: () => void
 }) {
+  const { t, idioma } = useIdioma()
   const s = SITUACAO[a.situacao]
-  const descricao = `${resumoDoPlano(a)}\n${ateQuando(a)}`
+  const nome = t(s.nome)
+  const descricao = `${resumoDoPlano(a, t)}\n${ateQuando(a, idioma)}`
   return (
     <LinhaDeLista
       titulo={a.nome}
       descricao={descricao}
       linhasDaDescricao={3}
-      extra={<Chip texto={s.nome} tom={s.tom} icone={s.icone} />}
-      rotuloAcessivel={`${a.nome}. ${s.nome}. ${descricao.replace('\n', '. ')}. Abrir`}
+      extra={<Chip texto={nome} tom={s.tom} icone={s.icone} />}
+      rotuloAcessivel={`${a.nome}. ${nome}. ${descricao.replace('\n', '. ')}. ${t('Abrir')}`}
       aoPressionar={aoAbrir}
     />
   )
@@ -308,6 +331,7 @@ function FolhaDaAssinatura({
   assinatura: AssinaturaDaComunidade | null
   aoFechar: () => void
 }) {
+  const { t } = useIdioma()
   const consultas = useQueryClient()
   const reler = () => consultas.invalidateQueries({ queryKey: CHAVES.assinaturas, exact: true })
 
@@ -318,12 +342,12 @@ function FolhaDaAssinatura({
       const anterior = p.anterior
       mostrarToast({
         texto: anterior
-          ? `Assinatura de ${p.nome} atualizada.`
-          : `Assinatura de ${p.nome} voltou ao que era.`,
+          ? t('Assinatura de {{nome}} atualizada.', { nome: p.nome })
+          : t('Assinatura de {{nome}} voltou ao que era.', { nome: p.nome }),
         ...(anterior
           ? {
               acao: {
-                titulo: 'Desfazer',
+                titulo: t('Desfazer'),
                 aoPressionar: () => mudar.executar({ ...p, mudanca: anterior, anterior: null }),
               },
             }
@@ -337,15 +361,17 @@ function FolhaDaAssinatura({
   const simular = useAcaoDePlataforma<unknown, { comunidadeId: string; nome: string }>({
     mutationFn: ({ comunidadeId }) => simularPagamento(comunidadeId),
     onSuccess: async (_r, p) => {
-      mostrarToast({ texto: `Pagamento simulado para ${p.nome}.` })
+      mostrarToast({ texto: t('Pagamento simulado para {{nome}}.', { nome: p.nome }) })
       await reler()
     },
   })
 
   return (
     <>
-      {mudar.erro ? <AvisoDeFalha erro={mudar.erro} titulo="A assinatura não mudou" /> : null}
-      {simular.erro ? <AvisoDeFalha erro={simular.erro} titulo="A simulação não passou" /> : null}
+      {mudar.erro ? <AvisoDeFalha erro={mudar.erro} titulo={t('A assinatura não mudou')} /> : null}
+      {simular.erro ? (
+        <AvisoDeFalha erro={simular.erro} titulo={t('A simulação não passou')} />
+      ) : null}
       <FolhaNaTela aberta={assinatura !== null} titulo={assinatura?.nome ?? ''} aoFechar={aoFechar}>
         {assinatura ? (
           <Rascunho
@@ -359,9 +385,9 @@ function FolhaDaAssinatura({
               depoisDeFechar(() => {
                 void (async () => {
                   const ok = await confirmar({
-                    titulo: `Mudar a assinatura de ${assinatura.nome}?`,
-                    mensagem: descreverMudanca(mudanca),
-                    confirmar: 'Salvar mudanças',
+                    titulo: t('Mudar a assinatura de {{nome}}?', { nome: assinatura.nome }),
+                    mensagem: descreverMudanca(mudanca, t),
+                    confirmar: t('Salvar mudanças'),
                   })
                   if (ok) {
                     mudar.executar({
@@ -379,10 +405,11 @@ function FolhaDaAssinatura({
               depoisDeFechar(() => {
                 void (async () => {
                   const ok = await confirmar({
-                    titulo: `Simular pagamento de ${assinatura.nome}?`,
-                    mensagem:
+                    titulo: t('Simular pagamento de {{nome}}?', { nome: assinatura.nome }),
+                    mensagem: t(
                       'Só para teste, sem dinheiro de verdade: a igreja passa a "Em dia" como se tivesse pago.',
-                    confirmar: 'Simular pagamento',
+                    ),
+                    confirmar: t('Simular pagamento'),
                   })
                   if (ok) {
                     simular.executar({
@@ -396,23 +423,25 @@ function FolhaDaAssinatura({
           />
         ) : null}
       </FolhaNaTela>
-      <PedidoDeCodigo prova={mudar.prova ?? simular.prova} motivo="Para mudar a assinatura" />
+      <PedidoDeCodigo prova={mudar.prova ?? simular.prova} motivo={t('Para mudar a assinatura')} />
     </>
   )
 }
 
-function descreverMudanca(m: MudancaDaAssinatura): string {
+function descreverMudanca(m: MudancaDaAssinatura, t: Traduzir): string {
   return [
-    m.isenta === true ? 'Fica isenta, sem cobrança.' : null,
-    m.isenta === false ? 'Deixa de ser isenta e volta ao ciclo de cobrança.' : null,
-    m.piloto === true ? 'Entra no piloto, com 90 dias de teste.' : null,
-    m.piloto === false ? 'Sai do piloto.' : null,
-    m.fundador === true ? 'Vira fundadora, com o preço travado por 24 meses.' : null,
-    m.fundador === false ? 'Deixa de ser fundadora.' : null,
-    m.plano ? `Plano ${NOME_DO_PLANO[m.plano]}.` : null,
-    m.ciclo ? `Ciclo ${NOME_DO_CICLO[m.ciclo].toLowerCase()}.` : null,
+    m.isenta === true ? t('Fica isenta, sem cobrança.') : null,
+    m.isenta === false ? t('Deixa de ser isenta e volta ao ciclo de cobrança.') : null,
+    m.piloto === true ? t('Entra no piloto, com 90 dias de teste.') : null,
+    m.piloto === false ? t('Sai do piloto.') : null,
+    m.fundador === true ? t('Vira fundadora, com o preço travado por 24 meses.') : null,
+    m.fundador === false ? t('Deixa de ser fundadora.') : null,
+    m.plano ? t('Plano {{plano}}.', { plano: t(NOME_DO_PLANO[m.plano]) }) : null,
+    m.ciclo
+      ? t('Ciclo {{ciclo}}.', { ciclo: t(NOME_DO_CICLO[m.ciclo]).toLocaleLowerCase('pt-BR') })
+      : null,
     // Vale também para a isenção: ao desfazer, a API devolve a situação que a igreja tinha antes.
-    'Dá para desfazer logo depois.',
+    t('Dá para desfazer logo depois.'),
   ]
     .filter(Boolean)
     .join(' ')
@@ -471,6 +500,7 @@ function Rascunho({
   aoSalvar: (mudanca: MudancaDaAssinatura, anterior: MudancaDaAssinatura) => void
   aoSimular: () => void
 }) {
+  const { t, idioma } = useIdioma()
   const [isenta, setIsenta] = useState(a.situacao === 'isenta')
   const [piloto, setPiloto] = useState(a.piloto)
   const [fundador, setFundador] = useState<boolean | null>(a.fundador)
@@ -479,16 +509,16 @@ function Rascunho({
   const { mudanca, anterior } = diferenca(a, { isenta, piloto, fundador, plano, ciclo })
   const mudou = Object.keys(mudanca).length > 0
   const s = SITUACAO[a.situacao]
-  const cobranca = textoDaCobranca(a.ultimaCobranca)
+  const cobranca = textoDaCobranca(a.ultimaCobranca, t, idioma)
 
   return (
     <View style={{ gap: ESPACO.e16 }}>
       <View
         style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: ESPACO.e8 }}
       >
-        <Chip texto={s.nome} tom={s.tom} icone={s.icone} />
+        <Chip texto={t(s.nome)} tom={s.tom} icone={s.icone} />
         <Texto variante="corpo" cor="textoSuave">
-          {ateQuando(a)}
+          {ateQuando(a, idioma)}
         </Texto>
       </View>
       {cobranca ? (
@@ -500,21 +530,23 @@ function Rascunho({
       <CartaoDeVidro intervalo={0}>
         <Lista>
           <Interruptor
-            rotulo="Igreja isenta (sem cobrança)"
-            descricao={isenta ? 'Ligado: nunca recebe cobrança' : 'Desligado'}
+            rotulo={t('Igreja isenta (sem cobrança)')}
+            descricao={isenta ? t('Ligado: nunca recebe cobrança') : t('Desligado')}
             ligado={isenta}
             aoMudar={setIsenta}
           />
           <Interruptor
-            rotulo="Piloto (90 dias)"
-            descricao={piloto ? 'Ligado: o teste vai a 90 dias' : 'Desligado'}
+            rotulo={t('Piloto (90 dias)')}
+            descricao={piloto ? t('Ligado: o teste vai a 90 dias') : t('Desligado')}
             ligado={piloto}
             aoMudar={setPiloto}
           />
           {fundador !== null ? (
             <Interruptor
-              rotulo="Fundador (preço travado por 24 meses)"
-              descricao={fundador ? 'Ligado: o preço de fundador vale por 24 meses' : 'Desligado'}
+              rotulo={t('Fundador (preço travado por 24 meses)')}
+              descricao={
+                fundador ? t('Ligado: o preço de fundador vale por 24 meses') : t('Desligado')
+              }
               ligado={fundador}
               aoMudar={setFundador}
             />
@@ -523,19 +555,19 @@ function Rascunho({
       </CartaoDeVidro>
 
       <Segmentos
-        rotulo="Plano"
+        rotulo={t('Plano')}
         segmentos={[
-          { valor: 'congregacao', rotulo: NOME_DO_PLANO.congregacao },
-          { valor: 'igreja', rotulo: NOME_DO_PLANO.igreja },
+          { valor: 'congregacao', rotulo: t(NOME_DO_PLANO.congregacao) },
+          { valor: 'igreja', rotulo: t(NOME_DO_PLANO.igreja) },
         ]}
         valor={plano}
         aoMudar={setPlano}
       />
       <Segmentos
-        rotulo="Ciclo"
+        rotulo={t('Ciclo')}
         segmentos={[
-          { valor: 'mensal', rotulo: NOME_DO_CICLO.mensal },
-          { valor: 'anual', rotulo: NOME_DO_CICLO.anual },
+          { valor: 'mensal', rotulo: t(NOME_DO_CICLO.mensal) },
+          { valor: 'anual', rotulo: t(NOME_DO_CICLO.anual) },
         ]}
         valor={ciclo}
         aoMudar={setCiclo}
@@ -543,26 +575,26 @@ function Rascunho({
 
       {isenta && a.situacao !== 'isenta' ? (
         <Aviso tipo="info">
-          Isenta, a igreja não entra no ciclo de cobrança e nunca fica só para consulta.
+          {t('Isenta, a igreja não entra no ciclo de cobrança e nunca fica só para consulta.')}
         </Aviso>
       ) : null}
 
       <Botao
-        titulo="Salvar mudanças"
+        titulo={t('Salvar mudanças')}
         larguraTotal
         carregando={salvando}
         desabilitado={!mudou}
-        {...(mudou ? {} : { motivo: 'Nada mudou ainda.' })}
+        {...(mudou ? {} : { motivo: t('Nada mudou ainda.') })}
         aoPressionar={() => aoSalvar(mudanca, anterior)}
       />
       {simulacaoDisponivel ? (
         <Botao
-          titulo="Simular pagamento"
+          titulo={t('Simular pagamento')}
           variante="secundario"
           icone="confirmado"
           larguraTotal
           carregando={simulando}
-          dica="Só para teste: marca a igreja como em dia."
+          dica={t('Só para teste: marca a igreja como em dia.')}
           aoPressionar={aoSimular}
         />
       ) : null}

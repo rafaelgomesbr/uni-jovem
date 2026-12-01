@@ -1,15 +1,18 @@
-import type { VisibilidadeDeOracao } from '@uj/dominio'
+import type { Idioma, VisibilidadeDeOracao } from '@uj/dominio'
 
 import { useSessao } from '@/estado/sessao'
+import { paraTraduzir } from '@/i18n'
+import { idiomaAtivo } from '@/i18n/idiomaAtivo'
+import { tradutorPara } from '@/i18n/traduzir'
 import type { Opcao } from '@/ui/ListaDeOpcoes'
 
 import { useMembros } from '../comunidade/consultas'
 
 /** Nomes curtos das opções (TC-06). */
 export const NOME_DA_VISIBILIDADE: Readonly<Record<VisibilidadeDeOracao, string>> = {
-  somente_eu: 'Somente eu',
-  equipe_oracao: 'Equipe de oração',
-  comunidade: 'Comunidade',
+  somente_eu: paraTraduzir('Somente eu'),
+  equipe_oracao: paraTraduzir('Equipe de oração'),
+  comunidade: paraTraduzir('Comunidade'),
 }
 
 const ORDEM: Readonly<Record<VisibilidadeDeOracao, number>> = {
@@ -36,24 +39,53 @@ export function useContagemDeLeitores(comunidadeId: string): Contagem {
   }
 }
 
-const pessoas = (n: number) => (n === 1 ? '1 pessoa' : `${n} pessoas`)
+/**
+ * Textos de quem lê (D102): cada função recebe o `idioma` no fim; a tela passa o de `useIdioma()`.
+ * São avisos de privacidade: frase inteira por caso, para a tradução ficar fiel.
+ */
 
 /** Texto de quem vê, mostrado ANTES de publicar (TC-06.v1). */
 export function explicarVisibilidade(
   v: VisibilidadeDeOracao,
   comunidade: string,
   c: Contagem,
+  idioma: Idioma = idiomaAtivo(),
 ): string {
+  const t = tradutorPara(idioma)
   switch (v) {
     case 'somente_eu':
-      return 'Só você vê. Nem administradores nem o Criador do app têm tela para ler.'
+      return t('Só você vê. Nem administradores nem o Criador do app têm tela para ler.')
     case 'equipe_oracao':
       if (c.equipe === 0) {
-        return `Você e a equipe de oração da ${comunidade} veem. Hoje ninguém está na equipe, então só você vê até alguém ser designado. Administradores só veem se estiverem na equipe.`
+        return t(
+          'Você e a equipe de oração da {{comunidade}} veem. Hoje ninguém está na equipe, então só você vê até alguém ser designado. Administradores só veem se estiverem na equipe.',
+          { comunidade },
+        )
       }
-      return `Você e ${c.equipe === null ? 'as pessoas' : `as ${pessoas(c.equipe)}`} da equipe de oração da ${comunidade} veem. Administradores só veem se estiverem na equipe.`
+      if (c.equipe === null) {
+        return t(
+          'Você e as pessoas da equipe de oração da {{comunidade}} veem. Administradores só veem se estiverem na equipe.',
+          { comunidade },
+        )
+      }
+      return t(
+        'Você e a {{n}} pessoa da equipe de oração da {{comunidade}} veem. Administradores só veem se estiverem na equipe.',
+        {
+          comunidade,
+          n: c.equipe,
+          plural:
+            'Você e as {{n}} pessoas da equipe de oração da {{comunidade}} veem. Administradores só veem se estiverem na equipe.',
+        },
+      )
     case 'comunidade':
-      return `Você e todos os membros ativos da ${comunidade} veem${c.comunidade === null ? '' : ` (${pessoas(c.comunidade)} hoje)`}.`
+      if (c.comunidade === null) {
+        return t('Você e todos os membros ativos da {{comunidade}} veem.', { comunidade })
+      }
+      return t('Você e todos os membros ativos da {{comunidade}} veem ({{n}} pessoa hoje).', {
+        comunidade,
+        n: c.comunidade,
+        plural: 'Você e todos os membros ativos da {{comunidade}} veem ({{n}} pessoas hoje).',
+      })
   }
 }
 
@@ -61,46 +93,98 @@ export function explicarVisibilidade(
  * Quantas pessoas leem, para a descrição de cada opção (3.7.1): "Só você",
  * "4 pessoas além de você". A explicação completa vem abaixo da lista.
  */
-export function contagemDaVisibilidade(v: VisibilidadeDeOracao, c: Contagem): string {
-  if (v === 'somente_eu') return 'Só você lê.'
+export function contagemDaVisibilidade(
+  v: VisibilidadeDeOracao,
+  c: Contagem,
+  idioma: Idioma = idiomaAtivo(),
+): string {
+  const t = tradutorPara(idioma)
+  if (v === 'somente_eu') return t('Só você lê.')
   const n = v === 'equipe_oracao' ? c.equipe : c.comunidade
   if (n === null)
-    return v === 'equipe_oracao' ? 'Quem está na equipe de oração.' : 'Todos os membros ativos.'
-  if (n === 0) return 'Hoje, ninguém além de você.'
-  return `${pessoas(n)} além de você.`
+    return v === 'equipe_oracao'
+      ? t('Quem está na equipe de oração.')
+      : t('Todos os membros ativos.')
+  if (n === 0) return t('Hoje, ninguém além de você.')
+  return t('{{n}} pessoa além de você.', { n, plural: '{{n}} pessoas além de você.' })
 }
 
 /**
  * A frase grande do resumo antes de publicar: quem lê e com que nome. "Vai aparecer como
  * Anônimo para 15 pessoas." Com a equipe vazia, diz a verdade: só a própria pessoa vê.
  */
-export function quemVaiVer(v: VisibilidadeDeOracao, anonimo: boolean, c: Contagem): string {
-  const como = anonimo ? 'como Anônimo' : 'com o seu nome'
-  if (v === 'somente_eu') return 'Só você vai ver este pedido.'
+export function quemVaiVer(
+  v: VisibilidadeDeOracao,
+  anonimo: boolean,
+  c: Contagem,
+  idioma: Idioma = idiomaAtivo(),
+): string {
+  const t = tradutorPara(idioma)
+  if (v === 'somente_eu') return t('Só você vai ver este pedido.')
   if (v === 'equipe_oracao') {
     if (c.equipe === 0) {
-      return 'Hoje ninguém além de você está na equipe de oração, então só você vê até alguém ser designado.'
+      return t(
+        'Hoje ninguém além de você está na equipe de oração, então só você vê até alguém ser designado.',
+      )
     }
-    return `Vai aparecer ${como} para a equipe de oração${c.equipe === null ? '' : ` (${pessoas(c.equipe)})`}.`
+    if (c.equipe === null) {
+      return anonimo
+        ? t('Vai aparecer como Anônimo para a equipe de oração.')
+        : t('Vai aparecer com o seu nome para a equipe de oração.')
+    }
+    return anonimo
+      ? t('Vai aparecer como Anônimo para a equipe de oração ({{n}} pessoa).', {
+          n: c.equipe,
+          plural: 'Vai aparecer como Anônimo para a equipe de oração ({{n}} pessoas).',
+        })
+      : t('Vai aparecer com o seu nome para a equipe de oração ({{n}} pessoa).', {
+          n: c.equipe,
+          plural: 'Vai aparecer com o seu nome para a equipe de oração ({{n}} pessoas).',
+        })
   }
-  return `Vai aparecer ${como} para ${c.comunidade === null ? 'toda a comunidade' : pessoas(c.comunidade)}.`
+  if (c.comunidade === null) {
+    return anonimo
+      ? t('Vai aparecer como Anônimo para toda a comunidade.')
+      : t('Vai aparecer com o seu nome para toda a comunidade.')
+  }
+  return anonimo
+    ? t('Vai aparecer como Anônimo para {{n}} pessoa.', {
+        n: c.comunidade,
+        plural: 'Vai aparecer como Anônimo para {{n}} pessoas.',
+      })
+    : t('Vai aparecer com o seu nome para {{n}} pessoa.', {
+        n: c.comunidade,
+        plural: 'Vai aparecer com o seu nome para {{n}} pessoas.',
+      })
 }
 
-export function opcoesDeVisibilidade(c: Contagem): Opcao<VisibilidadeDeOracao>[] {
+export function opcoesDeVisibilidade(
+  c: Contagem,
+  idioma: Idioma = idiomaAtivo(),
+): Opcao<VisibilidadeDeOracao>[] {
+  const t = tradutorPara(idioma)
   return (Object.keys(NOME_DA_VISIBILIDADE) as VisibilidadeDeOracao[]).map((valor) => ({
     valor,
-    rotulo: valor === 'somente_eu' ? 'Somente eu (padrão)' : NOME_DA_VISIBILIDADE[valor],
-    descricao: contagemDaVisibilidade(valor, c),
+    rotulo: valor === 'somente_eu' ? t('Somente eu (padrão)') : t(NOME_DA_VISIBILIDADE[valor]),
+    descricao: contagemDaVisibilidade(valor, c, idioma),
   }))
 }
 
 /** Quantas pessoas vão ler (texto para o diálogo de confirmação). */
-export function leitores(v: VisibilidadeDeOracao, c: Contagem): string {
-  if (v === 'somente_eu') return 'Só você vai poder ler este pedido.'
+export function leitores(
+  v: VisibilidadeDeOracao,
+  c: Contagem,
+  idioma: Idioma = idiomaAtivo(),
+): string {
+  const t = tradutorPara(idioma)
+  if (v === 'somente_eu') return t('Só você vai poder ler este pedido.')
   const n = v === 'equipe_oracao' ? c.equipe : c.comunidade
-  if (n === null) return 'Outras pessoas vão poder ler este pedido.'
-  if (n === 0) return 'Hoje ninguém além de você vai poder ler este pedido.'
-  return `${pessoas(n)} ${n === 1 ? 'vai' : 'vão'} poder ler este pedido.`
+  if (n === null) return t('Outras pessoas vão poder ler este pedido.')
+  if (n === 0) return t('Hoje ninguém além de você vai poder ler este pedido.')
+  return t('{{n}} pessoa vai poder ler este pedido.', {
+    n,
+    plural: '{{n}} pessoas vão poder ler este pedido.',
+  })
 }
 
 export function ampliando(de: VisibilidadeDeOracao, para: VisibilidadeDeOracao): boolean {

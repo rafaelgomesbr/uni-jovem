@@ -15,6 +15,7 @@ import { useState } from 'react'
 import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
+import { traduzirAgora, useIdioma, type Traduzir } from '@/i18n'
 import type { DetalheDoMinisterio } from '@/servicos/contratoDosMinisterios'
 import { ehErroDaApi, mensagemDoErro } from '@/servicos/erros'
 import { Acordeao } from '@/ui/Acordeao'
@@ -43,27 +44,28 @@ import { chamadasDosMinisterios, useInvalidarMinisterios, useMinisterio } from '
 const SUGESTOES = sugestoesDeMinisterio()
 
 /** "Nenhuma área ligada", "1 área ligada", "3 áreas ligadas". */
-export function textoDasAreasLigadas(n: number): string {
-  if (n === 0) return 'Nenhuma área ligada'
-  return n === 1 ? '1 área ligada' : `${n} áreas ligadas`
+export function textoDasAreasLigadas(n: number, t: Traduzir = traduzirAgora): string {
+  if (n === 0) return t('Nenhuma área ligada')
+  return t('1 área ligada', { n, plural: '{{n}} áreas ligadas' })
 }
 
 /** Rota `/ministerios/novo`: criar um ministério (só a organização). */
 export function TelaNovoMinisterio() {
+  const { t } = useIdioma()
   const { comunidadeAtiva } = useSessao()
   const pode = usePode()
   if (!comunidadeAtiva) {
     return (
-      <Tela pilha titulo="Novo ministério">
-        <SemComunidade oQue="os ministérios" />
+      <Tela pilha titulo={t('Novo ministério')}>
+        <SemComunidade oQue={t('os ministérios')} />
       </Tela>
     )
   }
   if (!pode('ministerio', 'gerenciar')) {
     return (
-      <Tela pilha titulo="Novo ministério">
-        <Aviso tipo="info" titulo="Só a organização cria ministérios">
-          Fale com quem organiza a sua igreja para criar um ministério.
+      <Tela pilha titulo={t('Novo ministério')}>
+        <Aviso tipo="info" titulo={t('Só a organização cria ministérios')}>
+          {t('Fale com quem organiza a sua igreja para criar um ministério.')}
         </Aviso>
       </Tela>
     )
@@ -73,6 +75,7 @@ export function TelaNovoMinisterio() {
 
 /** Rota `/ministerios/[ministerioId]/editar`: nome, descrição e áreas ligadas. */
 export function TelaEditarMinisterio() {
+  const { t } = useIdioma()
   const { comunidadeAtiva } = useSessao()
   const pode = usePode()
   const params = useLocalSearchParams<{ ministerioId: string; reativar?: string }>()
@@ -82,24 +85,24 @@ export function TelaEditarMinisterio() {
   const detalhe = useMinisterio(comunidadeAtiva?.id ?? null, ministerioId)
   if (!comunidadeAtiva || !ministerioId) {
     return (
-      <Tela pilha titulo="Editar ministério">
-        <SemComunidade oQue="os ministérios" />
+      <Tela pilha titulo={t('Editar ministério')}>
+        <SemComunidade oQue={t('os ministérios')} />
       </Tela>
     )
   }
   if (!pode('ministerio', 'gerenciar')) {
     return (
-      <Tela pilha titulo="Editar ministério">
-        <Aviso tipo="info" titulo="Só a organização muda os ministérios">
-          Você pode ver o ministério, mas não alterar.
+      <Tela pilha titulo={t('Editar ministério')}>
+        <Aviso tipo="info" titulo={t('Só a organização muda os ministérios')}>
+          {t('Você pode ver o ministério, mas não alterar.')}
         </Aviso>
       </Tela>
     )
   }
   if (detalhe.isPending) {
     return (
-      <Tela pilha titulo="Editar ministério">
-        <Esqueleto rotulo="Carregando o ministério">
+      <Tela pilha titulo={t('Editar ministério')}>
+        <Esqueleto rotulo={t('Carregando o ministério')}>
           <LinhaDeEsqueleto altura={88} />
           <LinhaDeEsqueleto altura={88} />
         </Esqueleto>
@@ -108,11 +111,11 @@ export function TelaEditarMinisterio() {
   }
   if (!detalhe.data) {
     return (
-      <Tela pilha titulo="Editar ministério">
+      <Tela pilha titulo={t('Editar ministério')}>
         <AvisoDeFalha
           erro={detalhe.error}
-          titulo="Não deu para abrir o ministério."
-          mensagem="Confira a internet e tente de novo."
+          titulo={t('Não deu para abrir o ministério.')}
+          mensagem={t('Confira a internet e tente de novo.')}
           aoTentarDeNovo={() => void detalhe.refetch()}
         />
       </Tela>
@@ -142,6 +145,7 @@ function Formulario({
   /** Arquivado com nome repetido: o nome novo e a reativação vão juntos. */
   reativar?: boolean
 }) {
+  const { t } = useIdioma()
   const [nome, setNome] = useState(inicial?.nome ?? '')
   const [descricao, setDescricao] = useState(inicial?.descricao ?? '')
   const [areas, setAreas] = useState<ReadonlySet<string>>(() => new Set(inicial?.areas ?? []))
@@ -175,12 +179,14 @@ function Formulario({
       if (inicial) {
         mostrarToast({
           texto: reativar
-            ? `Ministério ${normalizarNomeDoMinisterio(nome)} reativado.`
-            : 'Alterações salvas.',
+            ? t('Ministério {{nome}} reativado.', { nome: normalizarNomeDoMinisterio(nome) })
+            : t('Alterações salvas.'),
         })
         voltarOu({ pathname: '/ministerios/[ministerioId]', params: { ministerioId: inicial.id } })
       } else {
-        mostrarToast({ texto: `Ministério ${normalizarNomeDoMinisterio(nome)} criado.` })
+        mostrarToast({
+          texto: t('Ministério {{nome}} criado.', { nome: normalizarNomeDoMinisterio(nome) }),
+        })
         router.replace({ pathname: '/ministerios/[ministerioId]', params: { ministerioId: r.id } })
       }
     },
@@ -191,8 +197,10 @@ function Formulario({
     if (!nomeDoMinisterioValido(nome)) {
       setErroDoNome(
         normalizarNomeDoMinisterio(nome).length < 2
-          ? 'Escreva o nome do ministério.'
-          : `O nome cabe em até ${LIMITE_DO_NOME_DO_MINISTERIO} letras.`,
+          ? t('Escreva o nome do ministério.')
+          : t('O nome cabe em até {{n}} letras.', {
+              n: LIMITE_DO_NOME_DO_MINISTERIO,
+            }),
       )
       return
     }
@@ -218,7 +226,7 @@ function Formulario({
     })
   }
 
-  const verbo = reativar ? 'Reativar' : inicial ? 'Salvar' : 'Criar'
+  const verbo = reativar ? t('Reativar') : inicial ? t('Salvar') : t('Criar')
   // Nome repetido é a recusa mais comum: a mensagem da API vai para junto do campo.
   const erroDaApi = salvar.error
   const repetido = ehErroDaApi(erroDaApi, 'nome_repetido')
@@ -227,7 +235,7 @@ function Formulario({
   return (
     <Tela
       pilha
-      titulo={inicial ? 'Editar ministério' : 'Novo ministério'}
+      titulo={inicial ? t('Editar ministério') : t('Novo ministério')}
       acao={
         <BotaoDoCabecalho
           titulo={verbo}
@@ -235,8 +243,8 @@ function Formulario({
           desabilitado={inicial !== null && !mudou}
           motivo={
             reativar
-              ? 'Mude o nome para reativar.'
-              : 'Mude o nome, a descrição ou as áreas para salvar.'
+              ? t('Mude o nome para reativar.')
+              : t('Mude o nome, a descrição ou as áreas para salvar.')
           }
           aoPressionar={enviar}
         />
@@ -244,14 +252,27 @@ function Formulario({
     >
       <RolarAoTopoQuando pedido={salvar.isError ? salvar.submittedAt : 0} />
       {reativar ? (
-        <Aviso tipo="info" titulo="Mude o nome para reativar">
-          {`Outro ministério ativo já se chama ${inicial?.nome ?? 'assim'}. Escolha um nome diferente e toque em Reativar: o ministério volta para a lista com o nome novo.`}
+        <Aviso tipo="info" titulo={t('Mude o nome para reativar')}>
+          {inicial
+            ? t(
+                'Outro ministério ativo já se chama {{nome}}. Escolha um nome diferente e toque em Reativar: o ministério volta para a lista com o nome novo.',
+                { nome: inicial.nome },
+              )
+            : t(
+                'Outro ministério ativo já se chama assim. Escolha um nome diferente e toque em Reativar: o ministério volta para a lista com o nome novo.',
+              )}
         </Aviso>
       ) : null}
       {erroDaApi && !repetido ? (
-        <Aviso tipo="erro" titulo={inicial ? 'Não deu para salvar' : 'Não deu para criar'} anunciar>
+        <Aviso
+          tipo="erro"
+          titulo={inicial ? t('Não deu para salvar') : t('Não deu para criar')}
+          anunciar
+        >
           {conflito
-            ? 'Outra pessoa mudou este ministério enquanto você editava. Volte e abra de novo para ver como ficou.'
+            ? t(
+                'Outra pessoa mudou este ministério enquanto você editava. Volte e abra de novo para ver como ficou.',
+              )
             : mensagemDoErro(erroDaApi)}
         </Aviso>
       ) : null}
@@ -259,13 +280,13 @@ function Formulario({
       {!inicial ? (
         <View style={{ gap: ESPACO.e8 }}>
           <Texto variante="secao" accessibilityRole="header">
-            Comece por uma sugestão
+            {t('Comece por uma sugestão')}
           </Texto>
           <Texto variante="apoio" cor="textoSuave">
-            Um toque preenche o nome e liga a área do Tenho interesse. Dá para mudar depois.
+            {t('Um toque preenche o nome e liga a área do Tenho interesse. Dá para mudar depois.')}
           </Texto>
           <PilulasDeFiltro
-            rotulo="Sugestões de ministério"
+            rotulo={t('Sugestões de ministério')}
             sangrar={false}
             quebrar
             pilulas={SUGESTOES.map((s) => ({ valor: s.nome, rotulo: s.nome }))}
@@ -279,7 +300,7 @@ function Formulario({
 
       <CartaoDeVidro opaco intervalo={ESPACO.e16}>
         <Campo
-          rotulo="Nome do ministério"
+          rotulo={t('Nome do ministério')}
           value={nome}
           onChangeText={(v) => {
             setNome(v)
@@ -287,31 +308,38 @@ function Formulario({
           }}
           maxLength={LIMITE_DO_NOME_DO_MINISTERIO}
           mostrarContador
-          exemplo="Música, Recepção, Desbravadores"
+          exemplo={t('Música, Recepção, Desbravadores')}
           autoCapitalize="sentences"
           erro={erroDoNome ?? (repetido ? mensagemDoErro(erroDaApi) : null)}
         />
         <Campo
-          rotulo="Descrição"
+          rotulo={t('Descrição')}
           opcional
           value={descricao}
           onChangeText={setDescricao}
           multiline
           maxLength={LIMITE_DA_DESCRICAO_DO_MINISTERIO}
           mostrarContador
-          ajuda="Uma frase para todos entenderem. Por exemplo: louvor dos sábados."
+          ajuda={t('Uma frase para todos entenderem. Por exemplo: louvor dos sábados.')}
         />
       </CartaoDeVidro>
 
       <Cartao lista>
         <Acordeao
           recuo={RECUO_DA_LISTA.texto}
-          rotuloRecolhido={`Áreas do Tenho interesse: ${textoDasAreasLigadas(emOrdem.length)}. Recolhido, toque para escolher.`}
-          rotuloAberto="Áreas do Tenho interesse. Aberto, toque para recolher."
+          rotuloRecolhido={t(
+            'Áreas do Tenho interesse: {{areas}}. Recolhido, toque para escolher.',
+            {
+              areas: textoDasAreasLigadas(emOrdem.length, t),
+            },
+          )}
+          rotuloAberto={t('Áreas do Tenho interesse. Aberto, toque para recolher.')}
           cabecalho={() => (
             <CabecalhoDeAcordeao
               icone="tenhoInteresse"
-              titulo={`Áreas do Tenho interesse: ${textoDasAreasLigadas(emOrdem.length)}`}
+              titulo={t('Áreas do Tenho interesse: {{areas}}', {
+                areas: textoDasAreasLigadas(emOrdem.length, t),
+              })}
             />
           )}
         >
@@ -323,8 +351,9 @@ function Formulario({
             }}
           >
             <Texto variante="apoio" cor="textoSuave">
-              Quem marcar estas áreas em Tenho interesse aparece para os líderes deste ministério,
-              que podem trazer a pessoa para cá.
+              {t(
+                'Quem marcar estas áreas em Tenho interesse aparece para os líderes deste ministério, que podem trazer a pessoa para cá.',
+              )}
             </Texto>
             {GRUPOS_DE_INTERESSE.map((grupo) => (
               <View key={grupo.id} style={{ gap: ESPACO.e8 }}>

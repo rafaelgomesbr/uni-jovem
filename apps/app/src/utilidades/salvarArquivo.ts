@@ -1,6 +1,8 @@
 import { File, Paths } from 'expo-file-system'
 import * as Sharing from 'expo-sharing'
 
+import { traduzirAgora } from '@/i18n/idiomaAtivo'
+
 export type TipoDeArquivo = 'csv' | 'json'
 
 const MIME: Readonly<Record<TipoDeArquivo, { mime: string; uti: string }>> = {
@@ -23,7 +25,7 @@ export async function salvarArquivo(
     arquivo.create({ overwrite: true })
     await arquivo.write(conteudo)
     if (!(await Sharing.isAvailableAsync())) {
-      throw new Error('Este aparelho não oferece compartilhamento de arquivos.')
+      throw new Error(traduzirAgora('Este aparelho não oferece compartilhamento de arquivos.'))
     }
     await Sharing.shareAsync(arquivo.uri, {
       mimeType: MIME[tipo].mime,

@@ -2,6 +2,7 @@ import { Redirect, router, useLocalSearchParams } from 'expo-router'
 import { useEffect } from 'react'
 
 import { useSessao } from '@/estado/sessao'
+import { useIdioma } from '@/i18n'
 import { Botao } from '@/ui/Botao'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { EstadoVazio } from '@/ui/EstadoVazio'
@@ -28,6 +29,7 @@ import { BlocoDaPrevia } from './TelaTenhoUmCodigo'
  * `/entrar` sem segmento continua sendo o login (`(publico)/entrar`).
  */
 export function TelaLinkDoCodigo() {
+  const { t } = useIdioma()
   const { estado } = useSessao()
   const parametros = useLocalSearchParams<{ codigo?: string | string[] }>()
   const bruto = parametro(parametros.codigo)
@@ -35,12 +37,14 @@ export function TelaLinkDoCodigo() {
 
   if (!codigo) {
     return (
-      <Tela pilha semVoltar titulo="Código não reconhecido">
+      <Tela pilha semVoltar titulo={t('Código não reconhecido')}>
         <EstadoVazio
           icone="erro"
-          titulo="Este link não tem um código válido"
-          descricao="O código tem 8 letras e números, como ABCD 2345. Confira o link com quem compartilhou ou digite o código no app."
-          acao={{ titulo: 'Voltar ao início', aoPressionar: () => router.replace('/') }}
+          titulo={t('Este link não tem um código válido')}
+          descricao={t(
+            'O código tem 8 letras e números, como ABCD 2345. Confira o link com quem compartilhou ou digite o código no app.',
+          )}
+          acao={{ titulo: t('Voltar ao início'), aoPressionar: () => router.replace('/') }}
           telaInteira
         />
       </Tela>
@@ -50,7 +54,7 @@ export function TelaLinkDoCodigo() {
   if (estado === 'carregando') {
     return (
       <Tela rolar={false}>
-        <Esqueleto rotulo="Abrindo o link">
+        <Esqueleto rotulo={t('Abrindo o link')}>
           <CartaoDeEsqueleto titulo />
         </Esqueleto>
       </Tela>
@@ -65,6 +69,7 @@ export function TelaLinkDoCodigo() {
  * guarda destino; o limite de consultas e a falta de internet não impedem de seguir.
  */
 function ConviteDoLink({ codigo }: { codigo: string }) {
+  const { t } = useIdioma()
   const previa = usePreviaDoCodigo(codigo)
   const tipoDoErro = previa.error ? tipoDoErroDaPrevia(previa.error) : null
   const recusado = tipoDoErro === 'nao_encontrado'
@@ -76,7 +81,11 @@ function ConviteDoLink({ codigo }: { codigo: string }) {
   }, [recusado, codigo])
 
   return (
-    <Tela pilha semVoltar titulo={recusado ? 'Código não encontrado' : 'Você recebeu um convite'}>
+    <Tela
+      pilha
+      semVoltar
+      titulo={recusado ? t('Código não encontrado') : t('Você recebeu um convite')}
+    >
       <BlocoDaPrevia
         carregando={previa.isPending}
         comunidade={previa.data?.comunidade ?? null}
@@ -87,11 +96,11 @@ function ConviteDoLink({ codigo }: { codigo: string }) {
       />
       {recusado ? null : (
         <Texto variante="corpo" cor="textoSuave">
-          Entre ou crie a sua conta para participar. O código fica guardado até você voltar.
+          {t('Entre ou crie a sua conta para participar. O código fica guardado até você voltar.')}
         </Texto>
       )}
       <Botao
-        titulo={recusado ? 'Ir para a entrada' : 'Entrar ou criar conta'}
+        titulo={recusado ? t('Ir para a entrada') : t('Entrar ou criar conta')}
         tamanho="grande"
         larguraTotal
         aoPressionar={() => router.push('/entrar')}

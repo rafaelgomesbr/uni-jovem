@@ -1,3 +1,4 @@
+import { useIdioma } from '@/i18n'
 import { Tela } from '@/ui/Tela'
 
 import { ComecePorAqui } from './ComecePorAqui'
@@ -8,8 +9,9 @@ import { ComecePorAqui } from './ComecePorAqui'
  * um pedido.
  */
 export function TelaComecePorAqui() {
+  const { t } = useIdioma()
   return (
-    <Tela pilha titulo="Outra comunidade">
+    <Tela pilha titulo={t('Outra comunidade')}>
       <ComecePorAqui />
     </Tela>
   )

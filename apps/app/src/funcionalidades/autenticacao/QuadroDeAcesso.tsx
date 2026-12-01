@@ -9,6 +9,7 @@ import {
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { useIdioma } from '@/i18n'
 import { BotaoIcone } from '@/ui/Botao'
 import { ContextoDaBarraFlutuanteEmbaixo } from '@/ui/BarraDeAcao'
 import type { NoDeTexto } from '@/ui/foco'
@@ -58,6 +59,7 @@ export function QuadroDeAcesso({
   barraDeAcao,
   children,
 }: PropsDoQuadroDeAcesso) {
+  const { t } = useIdioma()
   const { cores } = useTema()
   const margens = useSafeAreaInsets()
   const [alturaDaBarra, setAlturaDaBarra] = useState(0)
@@ -103,7 +105,7 @@ export function QuadroDeAcesso({
                 ) : (
                   <BotaoIcone
                     icone="voltar"
-                    rotulo="Voltar"
+                    rotulo={t('Voltar')}
                     circular
                     aoPressionar={aoVoltar ?? (() => voltarOu('/entrar'))}
                   />

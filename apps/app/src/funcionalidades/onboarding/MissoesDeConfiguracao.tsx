@@ -1,6 +1,7 @@
 import { router } from 'expo-router'
 
 import { useSessao } from '@/estado/sessao'
+import { useIdioma } from '@/i18n'
 import { NOTIFICACOES_DISPONIVEIS } from '@/servicos/notificacoesDoSistema'
 import { Chip } from '@/ui/Chip'
 import { LinhaDeLista, Lista } from '@/ui/LinhaDeLista'
@@ -25,6 +26,7 @@ interface Missao {
  * próximo evento. Só leitura: nenhuma missão grava na API por conta própria.
  */
 export function MissoesDeConfiguracao() {
+  const { t } = useIdioma()
   const { conta, comunidadeAtiva } = useSessao()
   const pode = usePode()
   const permissao = usePermissaoDoSistema()
@@ -37,8 +39,8 @@ export function MissoesDeConfiguracao() {
   const missoes: Missao[] = [
     {
       id: 'perfil',
-      titulo: 'Completar o perfil',
-      descricao: 'Seu WhatsApp ajuda a organização a falar com você.',
+      titulo: t('Completar o perfil'),
+      descricao: t('Seu WhatsApp ajuda a organização a falar com você.'),
       feita: !!conta?.whatsapp,
       ir: () => router.push('/conta'),
     },
@@ -46,8 +48,8 @@ export function MissoesDeConfiguracao() {
       ? [
           {
             id: 'notificacoes',
-            titulo: 'Ativar notificações',
-            descricao: 'Saiba quando for convocado ou quando um encontro mudar.',
+            titulo: t('Ativar notificações'),
+            descricao: t('Saiba quando for convocado ou quando um encontro mudar.'),
             feita: permissao === 'concedida',
             ir: () => router.push('/notificacoes'),
           },
@@ -55,12 +57,12 @@ export function MissoesDeConfiguracao() {
       : []),
     {
       id: 'evento',
-      titulo: organiza ? 'Preparar o próximo encontro' : 'Conferir o próximo encontro',
+      titulo: organiza ? t('Preparar o próximo encontro') : t('Conferir o próximo encontro'),
       descricao: proximo
-        ? `${proximo.titulo}: confira etapas, equipe e o que falta.`
+        ? t('{{titulo}}: confira etapas, equipe e o que falta.', { titulo: proximo.titulo })
         : organiza
-          ? 'Marque o próximo encontro e monte o roteiro do seu jeito.'
-          : 'Veja na agenda quando é o próximo encontro.',
+          ? t('Marque o próximo encontro e monte o roteiro do seu jeito.')
+          : t('Veja na agenda quando é o próximo encontro.'),
       feita: feitas.includes('evento'),
       ir: () => {
         if (progresso && !feitas.includes('evento')) {
@@ -82,8 +84,11 @@ export function MissoesDeConfiguracao() {
     <>
       <Texto variante="legenda" cor="textoSuave">
         {restantes === 0
-          ? 'Tudo configurado.'
-          : `Opcional. ${restantes === 1 ? 'Falta 1 item' : `Faltam ${restantes} itens`}, no seu ritmo.`}
+          ? t('Tudo configurado.')
+          : t('Opcional. Falta 1 item, no seu ritmo.', {
+              n: restantes,
+              plural: 'Opcional. Faltam {{n}} itens, no seu ritmo.',
+            })}
       </Texto>
       <Lista>
         {missoes.map((m) => (
@@ -92,8 +97,8 @@ export function MissoesDeConfiguracao() {
             icone={m.feita ? 'confirmado' : 'pendente'}
             titulo={m.titulo}
             descricao={m.descricao}
-            rotuloAcessivel={`${m.titulo}. ${m.feita ? 'Feito. ' : ''}${m.descricao}`}
-            {...(m.feita ? { extra: <Chip texto="Feito" tom="sucesso" icone="check" /> } : {})}
+            rotuloAcessivel={`${m.titulo}. ${m.feita ? t('Feito.') + ' ' : ''}${m.descricao}`}
+            {...(m.feita ? { extra: <Chip texto={t('Feito')} tom="sucesso" icone="check" /> } : {})}
             aoPressionar={m.ir}
           />
         ))}

@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 
+import { paraTraduzir, useIdioma } from '@/i18n'
 import { api } from '@/servicos/api'
 import type { MotivoDaDenuncia, RecursoDenunciavel } from '@/servicos/contratoDosModulos'
 import { AvisoDeFalha } from '@/ui/Falha'
@@ -17,16 +18,14 @@ import { naComunidade } from '../eventos/consultas'
 import { desbloquearPessoa, EXPLICACAO_DO_BLOQUEIO, useBloquear } from './bloqueios'
 
 export const NOME_DO_MOTIVO: Readonly<Record<MotivoDaDenuncia, string>> = {
-  ofensivo: 'Ofensivo ou desrespeitoso',
-  dados_de_terceiros: 'Expõe dados de outra pessoa',
-  spam: 'Propaganda ou repetido',
-  risco: 'Alguém pode estar em risco',
-  outro: 'Outro motivo',
+  ofensivo: paraTraduzir('Ofensivo ou desrespeitoso'),
+  dados_de_terceiros: paraTraduzir('Expõe dados de outra pessoa'),
+  spam: paraTraduzir('Propaganda ou repetido'),
+  risco: paraTraduzir('Alguém pode estar em risco'),
+  outro: paraTraduzir('Outro motivo'),
 }
 
-const OPCOES: readonly Opcao<MotivoDaDenuncia>[] = (
-  Object.keys(NOME_DO_MOTIVO) as MotivoDaDenuncia[]
-).map((valor) => ({ valor, rotulo: NOME_DO_MOTIVO[valor] }))
+const MOTIVOS = Object.keys(NOME_DO_MOTIVO) as MotivoDaDenuncia[]
 
 interface Props {
   comunidadeId: string
@@ -60,6 +59,11 @@ export function BotaoDenunciar({
   podeBloquear = true,
   aoBloquear,
 }: Props) {
+  const { t } = useIdioma()
+  const opcoes: readonly Opcao<MotivoDaDenuncia>[] = MOTIVOS.map((valor) => ({
+    valor,
+    rotulo: t(NOME_DO_MOTIVO[valor]),
+  }))
   const [motivo, setMotivo] = useState<MotivoDaDenuncia | null>(null)
   const [detalhe, setDetalhe] = useState('')
   const enviar = useMutation({
@@ -88,7 +92,7 @@ export function BotaoDenunciar({
     return (
       <>
         <Aviso tipo="sucesso" anunciar>
-          {enviar.data.mensagem}
+          {t(enviar.data.mensagem)}
         </Aviso>
         {bloquear}
       </>
@@ -97,20 +101,23 @@ export function BotaoDenunciar({
 
   return (
     <>
-      <Expansivel titulo="Denunciar" icone="denuncia">
+      <Expansivel titulo={t('Denunciar')} icone="denuncia">
         {() => (
           <>
             <Texto variante="legenda" cor="textoSuave">
-              A administração da comunidade vai analisar {descricao}. Ela não vê quem denunciou.
+              {t(
+                'A administração da comunidade vai analisar {{descricao}}. Ela não vê quem denunciou.',
+                { descricao },
+              )}
             </Texto>
             <ListaDeOpcoes
-              rotulo="Qual é o problema?"
-              opcoes={OPCOES}
+              rotulo={t('Qual é o problema?')}
+              opcoes={opcoes}
               valor={motivo}
               aoMudar={setMotivo}
             />
             <Campo
-              rotulo="Quer explicar? (opcional)"
+              rotulo={t('Quer explicar? (opcional)')}
               value={detalhe}
               onChangeText={setDetalhe}
               multiline
@@ -118,10 +125,10 @@ export function BotaoDenunciar({
             />
             {enviar.error ? <AvisoDeFalha erro={enviar.error} /> : null}
             <Botao
-              titulo="Enviar denúncia"
+              titulo={t('Enviar denúncia')}
               variante="destrutivo"
               desabilitado={motivo === null}
-              motivo="Escolha o motivo para enviar."
+              motivo={t('Escolha o motivo para enviar.')}
               carregando={enviar.isPending}
               aoPressionar={() => enviar.mutate()}
             />
@@ -153,17 +160,19 @@ function BloquearPessoa({
   descricao,
   aoBloquear,
 }: PropsDoBloqueio) {
+  const { t } = useIdioma()
   const consultas = useQueryClient()
   const bloquear = useBloquear(comunidadeId)
 
   async function desfazer(bloqueioId: string) {
     try {
       await desbloquearPessoa(consultas, comunidadeId, bloqueioId)
-      mostrarToast({ texto: 'Bloqueio desfeito.', tipo: 'info' })
+      mostrarToast({ texto: t('Bloqueio desfeito.'), tipo: 'info' })
     } catch {
       mostrarToast({
-        texto:
+        texto: t(
           'Não deu para desfazer agora. Tente em Perfil, Privacidade e dados, Pessoas bloqueadas.',
+        ),
         tipo: 'erro',
       })
     }
@@ -171,9 +180,9 @@ function BloquearPessoa({
 
   async function pedir() {
     const certeza = await confirmar({
-      titulo: 'Bloquear esta pessoa?',
-      mensagem: EXPLICACAO_DO_BLOQUEIO,
-      confirmar: 'Bloquear',
+      titulo: t('Bloquear esta pessoa?'),
+      mensagem: t(EXPLICACAO_DO_BLOQUEIO),
+      confirmar: t('Bloquear'),
       destrutivo: true,
     })
     if (!certeza) return
@@ -182,8 +191,8 @@ function BloquearPessoa({
       {
         onSuccess: (r) => {
           mostrarToast({
-            texto: 'Pessoa bloqueada. Ela não é avisada.',
-            acao: { titulo: 'Desfazer', aoPressionar: () => void desfazer(r.id) },
+            texto: t('Pessoa bloqueada. Ela não é avisada.'),
+            acao: { titulo: t('Desfazer'), aoPressionar: () => void desfazer(r.id) },
           })
           aoBloquear?.()
         },
@@ -194,17 +203,19 @@ function BloquearPessoa({
   return (
     <>
       {bloquear.error ? (
-        <AvisoDeFalha erro={bloquear.error} titulo="Não deu para bloquear" />
+        <AvisoDeFalha erro={bloquear.error} titulo={t('Não deu para bloquear')} />
       ) : null}
       <Botao
-        titulo="Bloquear esta pessoa"
+        titulo={t('Bloquear esta pessoa')}
         icone="ocultar"
         variante="terciario"
         alinhado
         carregando={bloquear.isPending}
         // Começa pelo texto visível (quem usa comando de voz diz o que vê).
-        rotuloAcessivel={`Bloquear esta pessoa, quem escreveu ${descricao}`}
-        dica="Esconde, só para você, os pedidos de oração e as sugestões dessa pessoa nesta comunidade."
+        rotuloAcessivel={t('Bloquear esta pessoa, quem escreveu {{descricao}}', { descricao })}
+        dica={t(
+          'Esconde, só para você, os pedidos de oração e as sugestões dessa pessoa nesta comunidade.',
+        )}
         aoPressionar={() => void pedir()}
       />
     </>

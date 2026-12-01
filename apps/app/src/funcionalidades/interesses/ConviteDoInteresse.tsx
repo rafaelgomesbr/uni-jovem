@@ -1,8 +1,11 @@
-import { areaDeInteresse } from '@uj/dominio'
+import { areaDeInteresse, areasEmOrdem, type Idioma } from '@uj/dominio'
 import { ALTURA, ESPACO, RAIO } from '@uj/tokens'
 import { router } from 'expo-router'
 import { View } from 'react-native'
 
+import { useIdioma } from '@/i18n'
+import { idiomaAtivo } from '@/i18n/idiomaAtivo'
+import { tradutorPara } from '@/i18n/traduzir'
 import { Botao } from '@/ui/Botao'
 import { Cartao } from '@/ui/Cartao'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
@@ -14,11 +17,43 @@ import { useMeusInteresses, useQuemQuerAjudar } from './consultas'
 import { textoDeQuantasPessoas } from './TelaQuemQuerAjudar'
 
 /** "Música: tocar, Cozinha e mais 2": as primeiras áreas marcadas, para caber numa linha. */
-export function resumoDasAreas(ids: readonly string[], maximo = 2): string {
-  const nomes = ids.map((id) => areaDeInteresse(id)?.nome).filter((n): n is string => !!n)
+export function resumoDasAreas(
+  ids: readonly string[],
+  maximo = 2,
+  idioma: Idioma = idiomaAtivo(),
+): string {
+  const t = tradutorPara(idioma)
+  const nomes = ids
+    .map((id) => areaDeInteresse(id)?.nome)
+    .filter((n): n is string => !!n)
+    .map((n) => t(n))
   if (nomes.length <= maximo) return nomes.join(', ')
   const resto = nomes.length - maximo
-  return `${nomes.slice(0, maximo).join(', ')} e mais ${resto}`
+  return t('{{nomes}} e mais {{n}}', { nomes: nomes.slice(0, maximo).join(', '), n: resto })
+}
+
+/**
+ * O `areasEmFrase` de `@uj/dominio` no idioma do app (D102): "Cozinha, Música: tocar e
+ * Recepção" e, passando de `maximo`, "... e mais 2". Na ordem do catálogo.
+ */
+export function areasEmFraseNoIdioma(
+  ids: readonly string[],
+  maximo = 3,
+  idioma: Idioma = idiomaAtivo(),
+): string {
+  const t = tradutorPara(idioma)
+  const nomes = areasEmOrdem(ids).map((id) => t(areaDeInteresse(id)?.nome ?? id))
+  if (nomes.length <= 1) return nomes[0] ?? ''
+  if (nomes.length <= maximo) {
+    return t('{{nomes}} e {{ultimo}}', {
+      nomes: nomes.slice(0, -1).join(', '),
+      ultimo: nomes.at(-1) ?? '',
+    })
+  }
+  return t('{{nomes}} e mais {{n}}', {
+    nomes: nomes.slice(0, maximo).join(', '),
+    n: nomes.length - maximo,
+  })
 }
 
 /**
@@ -35,6 +70,7 @@ export function ConviteDoInteresse({
   organiza: boolean
 }) {
   const { cores } = useTema()
+  const { t, idioma } = useIdioma()
   const meus = useMeusInteresses(comunidadeId)
   const todos = useQuemQuerAjudar(comunidadeId, organiza)
   if (!meus.data) return null
@@ -45,29 +81,34 @@ export function ConviteDoInteresse({
     : 0
   const textoDaLista =
     novos > 0
-      ? `${textoDeQuantasPessoas(quantos)}. ${novos === 1 ? '1 nova' : `${novos} novas`} para ver`
-      : textoDeQuantasPessoas(quantos)
+      ? `${textoDeQuantasPessoas(quantos, idioma)}. ${t('{{n}} nova para ver', {
+          n: novos,
+          plural: '{{n}} novas para ver',
+        })}`
+      : textoDeQuantasPessoas(quantos, idioma)
 
   return (
     <View style={{ gap: ESPACO.e12 }}>
       {marcou ? (
         <Cartao
           aoPressionar={() => router.push('/tenho-interesse')}
-          rotuloAcessivel={`Você quer ajudar em: ${resumoDasAreas(meus.data.areas, 99)}`}
-          dica="Abre Tenho interesse para mudar"
+          rotuloAcessivel={t('Você quer ajudar em: {{areas}}', {
+            areas: resumoDasAreas(meus.data.areas, 99, idioma),
+          })}
+          dica={t('Abre Tenho interesse para mudar')}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e12 }}>
             <Icone nome="tenhoInteresse" cor={cores.destaque} tamanho={24} />
             <View style={{ flex: 1, minWidth: 0, gap: ESPACO.e4 }}>
               <Texto variante="apoio" cor="textoSuave">
-                Você quer ajudar em
+                {t('Você quer ajudar em')}
               </Texto>
               <Texto variante="corpo" peso="medio">
-                {resumoDasAreas(meus.data.areas)}
+                {resumoDasAreas(meus.data.areas, 2, idioma)}
               </Texto>
             </View>
             <Texto variante="apoio" peso="medio" style={{ color: cores.destaque }}>
-              Mudar
+              {t('Mudar')}
             </Texto>
           </View>
         </Cartao>
@@ -88,16 +129,17 @@ export function ConviteDoInteresse({
             </View>
             <View style={{ flex: 1, minWidth: 0, gap: ESPACO.e4 }}>
               <Texto variante="tituloItem" accessibilityRole="header">
-                Onde você quer servir?
+                {t('Onde você quer servir?')}
               </Texto>
               <Texto variante="apoio" cor="textoSuave">
-                Música, cozinha, Desbravadores, recepção... Marque o que você gosta de fazer e a
-                liderança fica sabendo.
+                {t(
+                  'Música, cozinha, Desbravadores, recepção... Marque o que você gosta de fazer e a liderança fica sabendo.',
+                )}
               </Texto>
             </View>
           </View>
           <Botao
-            titulo="Escolher áreas"
+            titulo={t('Escolher áreas')}
             icone="tenhoInteresse"
             variante="secundario"
             aoPressionar={() => router.push('/tenho-interesse')}
@@ -109,7 +151,7 @@ export function ConviteDoInteresse({
         <Cartao
           aoPressionar={() => router.push('/quem-quer-ajudar')}
           rotuloAcessivel={textoDaLista}
-          dica="Abre a lista de quem quer ajudar"
+          dica={t('Abre a lista de quem quer ajudar')}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e12 }}>
             <Icone nome="pessoas" cor={cores.destaque} tamanho={24} />

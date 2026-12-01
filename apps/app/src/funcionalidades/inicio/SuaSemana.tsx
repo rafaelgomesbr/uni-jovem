@@ -1,7 +1,11 @@
+import type { Idioma } from '@uj/dominio'
 import { ALTURA, BORDA, ESPACO, RAIO } from '@uj/tokens'
 import { router } from 'expo-router'
 import { View } from 'react-native'
 
+import { useIdioma } from '@/i18n'
+import { idiomaAtivo } from '@/i18n/idiomaAtivo'
+import { tradutorPara } from '@/i18n/traduzir'
 import type { EncontroDaSemana, PessoaDaEscalaDaSemana } from '@/servicos/contratoDosEventos'
 import { Cartao } from '@/ui/Cartao'
 import { Chip } from '@/ui/Chip'
@@ -13,11 +17,11 @@ import { useTema } from '@/ui/tema'
 import {
   dataDoInstante,
   diaDaSemana,
-  DIAS_CURTOS,
+  diasCurtos,
   formatarDataPorExtenso,
   formatarHora,
   hojeNoFuso,
-  NOMES_DOS_DIAS,
+  nomesDosDias,
   somarDias,
   type DataLocal,
 } from '@/utilidades/datas'
@@ -29,10 +33,15 @@ import { CHIP_DO_ESTADO_DA_ATRIBUICAO, NOME_DO_STATUS } from '../eventos/nomes'
 export const PESSOAS_VISIVEIS = 4
 
 /** "Hoje", "Amanhã" ou "Quinta, 3 de dezembro". */
-export function rotuloDoDia(dia: DataLocal, hoje: DataLocal): string {
-  if (dia === hoje) return 'Hoje'
-  if (dia === somarDias(hoje, 1)) return 'Amanhã'
-  return primeiraMaiuscula(formatarDataPorExtenso(dia, false))
+export function rotuloDoDia(
+  dia: DataLocal,
+  hoje: DataLocal,
+  idioma: Idioma = idiomaAtivo(),
+): string {
+  const t = tradutorPara(idioma)
+  if (dia === hoje) return t('Hoje')
+  if (dia === somarDias(hoje, 1)) return t('Amanhã')
+  return primeiraMaiuscula(formatarDataPorExtenso(dia, false, idioma))
 }
 
 /** "Ana · Louvor · Violão": quem e o quê, numa linha. */
@@ -41,9 +50,13 @@ export function linhaDaEscala(p: Pick<PessoaDaEscalaDaSemana, 'nome' | 'funcao' 
 }
 
 /** "3 encontros nos próximos 7 dias" (ou nenhum). */
-export function resumoDaSemana(n: number): string {
-  if (n === 0) return 'Nenhum encontro nos próximos 7 dias.'
-  return n === 1 ? '1 encontro nos próximos 7 dias' : `${n} encontros nos próximos 7 dias`
+export function resumoDaSemana(n: number, idioma: Idioma = idiomaAtivo()): string {
+  const t = tradutorPara(idioma)
+  if (n === 0) return t('Nenhum encontro nos próximos 7 dias.')
+  return t('{{n}} encontro nos próximos 7 dias', {
+    n,
+    plural: '{{n}} encontros nos próximos 7 dias',
+  })
 }
 
 /**
@@ -61,6 +74,7 @@ export function SuaSemana({
   fuso: string
   agora?: Date
 }) {
+  const { t, idioma } = useIdioma()
   const hoje = hojeNoFuso(fuso, agora)
   const dias = Array.from({ length: 7 }, (_, i) => somarDias(hoje, i))
   const visiveis = encontros.filter((e) => e.status !== 'cancelado')
@@ -70,7 +84,7 @@ export function SuaSemana({
     porDia.set(dia, [...(porDia.get(dia) ?? []), e])
   }
   return (
-    <Secao titulo="Sua semana" estilo="titulo">
+    <Secao titulo={t('Sua semana')} estilo="titulo">
       <View style={{ gap: ESPACO.e12 }}>
         <FaixaDaSemana dias={dias} hoje={hoje} porDia={porDia} />
         {visiveis.length === 0 ? (
@@ -78,7 +92,7 @@ export function SuaSemana({
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e12 }}>
               <Sol pose="escondido" lado={48} halo={false} />
               <Texto variante="corpo" cor="textoSuave" style={{ flex: 1 }}>
-                Nenhum encontro nos próximos 7 dias. Quando marcarem, ele aparece aqui.
+                {t('Nenhum encontro nos próximos 7 dias. Quando marcarem, ele aparece aqui.')}
               </Texto>
             </View>
           </Cartao>
@@ -88,7 +102,7 @@ export function SuaSemana({
             .map((d) => (
               <View key={d} style={{ gap: ESPACO.e8 }}>
                 <Texto variante="apoio" peso="forte" cor="textoSuave" accessibilityRole="header">
-                  {rotuloDoDia(d, hoje)}
+                  {rotuloDoDia(d, hoje, idioma)}
                 </Texto>
                 {porDia.get(d)!.map((e) => (
                   <CartaoDoEncontroDaSemana key={e.id} encontro={e} fuso={fuso} />
@@ -115,18 +129,21 @@ function FaixaDaSemana({
   porDia: ReadonlyMap<DataLocal, readonly EncontroDaSemana[]>
 }) {
   const { cores } = useTema()
+  const { t, idioma } = useIdioma()
   const falado = dias
     .filter((d) => porDia.has(d))
     .map((d) => {
       const n = porDia.get(d)!.length
-      const nome = d === hoje ? 'hoje' : NOMES_DOS_DIAS[diaDaSemana(d)]
-      return `${nome}, ${n === 1 ? '1 encontro' : `${n} encontros`}`
+      const nome = d === hoje ? t('hoje') : nomesDosDias(idioma)[diaDaSemana(d)]
+      return t('{{dia}}, {{n}} encontro', { dia: nome, n, plural: '{{dia}}, {{n}} encontros' })
     })
   return (
     <View
       accessible
       accessibilityLabel={
-        falado.length ? `Esta semana: ${falado.join('; ')}.` : 'Nenhum encontro esta semana.'
+        falado.length
+          ? t('Esta semana: {{dias}}.', { dias: falado.join('; ') })
+          : t('Nenhum encontro esta semana.')
       }
       style={{ flexDirection: 'row', justifyContent: 'space-between', gap: ESPACO.e4 }}
     >
@@ -152,7 +169,7 @@ function FaixaDaSemana({
               peso="medio"
               {...(ehHoje ? { style: { color: cores.sobrePrimaria } } : { cor: 'textoSuave' })}
             >
-              {primeiraMaiuscula(DIAS_CURTOS[diaDaSemana(d)] ?? '')}
+              {primeiraMaiuscula(diasCurtos(idioma)[diaDaSemana(d)] ?? '')}
             </Texto>
             <Texto
               variante="tituloItem"
@@ -187,27 +204,29 @@ function CartaoDoEncontroDaSemana({
   fuso: string
 }) {
   const { cores } = useTema()
+  const { t } = useIdioma()
   const minhas = e.escala.filter((p) => p.eu)
   const outras = e.escala.filter((p) => !p.eu)
   const mostradas = outras.slice(0, PESSOAS_VISIVEIS)
   const resto = outras.length - mostradas.length
   const hora = formatarHora(e.inicio, fuso)
   const situacao =
-    e.status === 'rascunho' || e.status === 'adiado' ? NOME_DO_STATUS[e.status] : null
+    e.status === 'rascunho' || e.status === 'adiado' ? t(NOME_DO_STATUS[e.status]) : null
+  const estado = (p: PessoaDaEscalaDaSemana) => t(CHIP_DO_ESTADO_DA_ATRIBUICAO[p.estado].texto)
   const falado = [
     `${hora}, ${e.titulo}`,
     e.localNome,
     situacao,
     minhas.length
-      ? `Sua parte: ${minhas
-          .map((p) => `${nomeDaParte(p)}, ${CHIP_DO_ESTADO_DA_ATRIBUICAO[p.estado].texto}`)
-          .join('; ')}`
+      ? t('Sua parte: {{partes}}', {
+          partes: minhas.map((p) => `${nomeDaParte(p)}, ${estado(p)}`).join('; '),
+        })
       : null,
     outras.length
-      ? `Escala: ${outras.map(linhaDaEscala).join('; ')}`
+      ? t('Escala: {{pessoas}}', { pessoas: outras.map(linhaDaEscala).join('; ') })
       : minhas.length
         ? null
-        : 'Ninguém escalado ainda',
+        : t('Ninguém escalado ainda'),
   ]
     .filter(Boolean)
     .join('. ')
@@ -217,7 +236,7 @@ function CartaoDoEncontroDaSemana({
         router.push({ pathname: '/evento/[eventoId]', params: { eventoId: e.id } })
       }
       rotuloAcessivel={falado}
-      dica="Abre o encontro"
+      dica={t('Abre o encontro')}
     >
       <View style={{ gap: ESPACO.e12 }}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: ESPACO.e12 }}>
@@ -265,12 +284,9 @@ function CartaoDoEncontroDaSemana({
           >
             <Icone nome="pessoa" cor={cores.destaque} tamanho={18} />
             <Texto variante="corpo" peso="medio" style={{ flex: 1 }}>
-              Você: {nomeDaParte(p)}
+              {t('Você: {{parte}}', { parte: nomeDaParte(p) })}
             </Texto>
-            <Chip
-              texto={CHIP_DO_ESTADO_DA_ATRIBUICAO[p.estado].texto}
-              tom={CHIP_DO_ESTADO_DA_ATRIBUICAO[p.estado].tom}
-            />
+            <Chip texto={estado(p)} tom={CHIP_DO_ESTADO_DA_ATRIBUICAO[p.estado].tom} />
           </View>
         ))}
 
@@ -290,13 +306,13 @@ function CartaoDoEncontroDaSemana({
             ))}
             {resto > 0 ? (
               <Texto variante="apoio" cor="textoSuave">
-                {resto === 1 ? 'e mais 1 pessoa' : `e mais ${resto} pessoas`}
+                {t('e mais {{n}} pessoa', { n: resto, plural: 'e mais {{n}} pessoas' })}
               </Texto>
             ) : null}
           </View>
         ) : minhas.length === 0 ? (
           <Texto variante="apoio" cor="textoSuave">
-            Ninguém escalado ainda.
+            {t('Ninguém escalado ainda.')}
           </Texto>
         ) : null}
       </View>

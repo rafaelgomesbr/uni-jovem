@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { View } from 'react-native'
 
 import { gravarPreferenciaLocal, lerPreferenciaLocal } from '@/estado/preferenciaLocal'
+import { useIdioma } from '@/i18n'
 import type { DataLocal } from '@/utilidades/datas'
 import { Botao, ParDeBotoes } from '@/ui/Botao'
 import { Cartao } from '@/ui/Cartao'
@@ -30,14 +31,15 @@ export function useQuantosSumidos(comunidadeId: string): number {
  * O Início só monta com alguém sumido. Tocar abre "Quem está sumido".
  */
 export function AvisoDeSumidos({ quantas }: { quantas: number }) {
+  const { t } = useIdioma()
   const { cores } = useTema()
   if (quantas === 0) return null
-  const texto = textoDoAvisoDeSumidos(quantas)
+  const texto = textoDoAvisoDeSumidos(quantas, t)
   return (
     <Cartao
       aoPressionar={() => router.push('/quem-esta-sumido')}
       rotuloAcessivel={texto}
-      dica="Abre a lista de quem está sumido"
+      dica={t('Abre a lista de quem está sumido')}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e12 }}>
         <Icone nome="pessoas" cor={cores.destaque} tamanho={24} />
@@ -94,9 +96,11 @@ export function useResumoPronto(comunidadeId: string, hoje: DataLocal): ResumoPr
  * também dispensa o cartão daquele mês (já foi visto); "Agora não" só dispensa.
  */
 export function CartaoDoResumoPronto({ resumo }: { resumo: ResumoPronto }) {
+  const { t, idioma } = useIdioma()
   const { cores } = useTema()
   const { mes, dispensar } = resumo
-  const titulo = `O resumo de ${nomeCurtoDoMes(mes)} está pronto`
+  const nomeDoMes = nomeCurtoDoMes(mes, idioma)
+  const titulo = t('O resumo de {{mes}} está pronto', { mes: nomeDoMes })
   return (
     <CartaoDeVidro>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e12 }}>
@@ -106,13 +110,13 @@ export function CartaoDoResumoPronto({ resumo }: { resumo: ResumoPronto }) {
             {titulo}
           </Texto>
           <Texto variante="apoio" cor="textoSuave">
-            Os números do mês, prontos para mandar à comissão.
+            {t('Os números do mês, prontos para mandar à comissão.')}
           </Texto>
         </View>
       </View>
       <ParDeBotoes>
         <Botao
-          titulo="Ver o resumo do mês"
+          titulo={t('Ver o resumo do mês')}
           variante="secundario"
           tamanho="medio"
           aoPressionar={() => {
@@ -121,10 +125,10 @@ export function CartaoDoResumoPronto({ resumo }: { resumo: ResumoPronto }) {
           }}
         />
         <Botao
-          titulo="Agora não"
+          titulo={t('Agora não')}
           variante="terciario"
           tamanho="medio"
-          rotuloAcessivel={`Agora não. Esconde o aviso do resumo de ${nomeCurtoDoMes(mes)}`}
+          rotuloAcessivel={t('Agora não. Esconde o aviso do resumo de {{mes}}', { mes: nomeDoMes })}
           aoPressionar={dispensar}
         />
       </ParDeBotoes>

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { CHAVES } from '@/estado/clienteDeConsulta'
 import { useSessao } from '@/estado/sessao'
+import { paraTraduzir, traduzirAgora, type Traduzir } from '@/i18n'
 import { api } from '@/servicos/api'
 import type { Aviso, EstadoDoAviso } from '@/servicos/contratoDosModulos'
 
@@ -9,9 +10,9 @@ import { chaveDoMural, useMembros } from '../comunidade/consultas'
 import { naComunidade } from '../eventos/consultas'
 
 export const NOME_DO_ESTADO: Readonly<Record<EstadoDoAviso, string>> = {
-  rascunho: 'Rascunho',
-  publicado: 'Publicado',
-  despublicado: 'Despublicado',
+  rascunho: paraTraduzir('Rascunho'),
+  publicado: paraTraduzir('Publicado'),
+  despublicado: paraTraduzir('Despublicado'),
 }
 
 const base = (comunidadeId: string) => `${naComunidade(comunidadeId)}/avisos`
@@ -45,9 +46,12 @@ export function usePessoasAAvisar(comunidadeId: string): number | null {
 }
 
 /** "Publicar e avisar 11 pessoas"; sem ninguém para avisar (ou sem a conta feita), só "Publicar". */
-export function rotuloDePublicar(pessoas: number | null): string {
-  if (!pessoas) return 'Publicar'
-  return `Publicar e avisar ${pessoas} ${pessoas === 1 ? 'pessoa' : 'pessoas'}`
+export function rotuloDePublicar(pessoas: number | null, t: Traduzir = traduzirAgora): string {
+  if (!pessoas) return t('Publicar')
+  return t('Publicar e avisar {{n}} pessoa', {
+    n: pessoas,
+    plural: 'Publicar e avisar {{n}} pessoas',
+  })
 }
 
 /** Aviso aparece também no Início e no mural: as três listas recarregam juntas. */

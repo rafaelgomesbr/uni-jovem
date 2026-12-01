@@ -1,6 +1,7 @@
 import { useQuery, type QueryClient } from '@tanstack/react-query'
 
 import { CHAVES } from '@/estado/clienteDeConsulta'
+import { paraTraduzir } from '@/i18n'
 import { useSessao } from '@/estado/sessao'
 import { api } from '@/servicos/api'
 import {
@@ -20,8 +21,8 @@ import { ehErroDaApi } from '@/servicos/erros'
  * Os nomes do painel que aparecem fora dele (a entrada na Plataforma, o título da rota): moram
  * aqui, num dos três arquivos que podem falar de assinatura (ver `SemCobrancaNoApp.test.ts`).
  */
-export const TITULO_DO_PAINEL_DE_ASSINATURAS = 'Assinaturas'
-export const ENTRADA_DO_PAINEL_DE_ASSINATURAS = 'Assinaturas das igrejas'
+export const TITULO_DO_PAINEL_DE_ASSINATURAS = paraTraduzir('Assinaturas')
+export const ENTRADA_DO_PAINEL_DE_ASSINATURAS = paraTraduzir('Assinaturas das igrejas')
 export const ROTA_DO_PAINEL_DE_ASSINATURAS = '/plataforma/assinaturas'
 
 /** A situação de cada igreja. Só o Criador busca; a API confere de novo. */

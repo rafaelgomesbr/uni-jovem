@@ -1,6 +1,7 @@
 import { ESPACO } from '@uj/tokens'
 import { View } from 'react-native'
 
+import { paraTraduzir, useIdioma } from '@/i18n'
 import { BarraDeAcao } from '@/ui/BarraDeAcao'
 import { Botao, ParDeBotoes } from '@/ui/Botao'
 import { Cartao } from '@/ui/Cartao'
@@ -22,21 +23,22 @@ import {
 } from './rotulosDaCifra'
 import type { RolagemAutomatica } from './useRolagemAutomatica'
 
-const MOTIVO_SEM_ROLAGEM = 'Abra a cifra na tela da música para ela rolar sozinha.'
+const MOTIVO_SEM_ROLAGEM = paraTraduzir('Abra a cifra na tela da música para ela rolar sozinha.')
 
 /** "Mais devagar" e "Mais rápido": o mesmo par no cartão, na barra e no Modo palco. */
 export function BotoesDoRitmo({ rolagem }: { rolagem: RolagemAutomatica }) {
+  const { t } = useIdioma()
   return (
     <ParDeBotoes>
       <Botao
-        titulo={ROTULO_MAIS_DEVAGAR}
+        titulo={t(ROTULO_MAIS_DEVAGAR)}
         variante="secundario"
         tamanho="medio"
         desabilitado={rolagem.noMinimo}
         aoPressionar={rolagem.maisDevagar}
       />
       <Botao
-        titulo={ROTULO_MAIS_RAPIDO}
+        titulo={t(ROTULO_MAIS_RAPIDO)}
         variante="secundario"
         tamanho="medio"
         desabilitado={rolagem.noMaximo}
@@ -48,13 +50,14 @@ export function BotoesDoRitmo({ rolagem }: { rolagem: RolagemAutomatica }) {
 
 /** "Marcar o ritmo": quatro toques no ritmo da música e o andamento sai calculado. */
 export function BotaoDoRitmo({ rolagem }: { rolagem: RolagemAutomatica }) {
+  const { t } = useIdioma()
   return (
     <Botao
-      titulo={tituloDoBotaoDoRitmo(rolagem.toques, rolagem.totalDeToques)}
+      titulo={tituloDoBotaoDoRitmo(rolagem.toques, rolagem.totalDeToques, t)}
       variante="secundario"
       tamanho="medio"
       larguraTotal
-      dica={fraseDeComoMarcar(rolagem.totalDeToques)}
+      dica={fraseDeComoMarcar(rolagem.totalDeToques, t)}
       aoPressionar={rolagem.marcarToque}
     />
   )
@@ -62,7 +65,8 @@ export function BotaoDoRitmo({ rolagem }: { rolagem: RolagemAutomatica }) {
 
 /** Anuncia quando a rolagem começa e quando para: o botão tocado some e o foco não diz nada. */
 function useAnunciarARolagem(rolando: boolean) {
-  useAnunciar(rolando ? FRASE_ROLANDO : FRASE_PAROU, { soMudancas: true })
+  const { t } = useIdioma()
+  useAnunciar(t(rolando ? FRASE_ROLANDO : FRASE_PAROU), { soMudancas: true })
 }
 
 /**
@@ -74,34 +78,35 @@ function useAnunciarARolagem(rolando: boolean) {
  * a rolagem; o botão faria o contrário do que promete. A barra do rodapé fica fora da rolagem.
  */
 export function CartaoRolarSozinho({ rolagem }: { rolagem: RolagemAutomatica }) {
+  const { t } = useIdioma()
   useAnunciarARolagem(rolagem.rolando)
   return (
-    <Cartao sobrancelha="Rolar sozinho" opaco intervalo={ESPACO.e12}>
+    <Cartao sobrancelha={t(ROTULO_ROLAR_SOZINHO)} opaco intervalo={ESPACO.e12}>
       <View style={{ gap: ESPACO.e4 }}>
         <TextoAnunciado soMudancas variante="tituloItem">
-          {fraseDoRitmo(rolagem.ritmo)}
+          {fraseDoRitmo(rolagem.ritmo, t)}
         </TextoAnunciado>
         <Texto variante="legenda" cor="textoSuave">
-          {fraseDaOrigemDoRitmo(rolagem.origem)}
+          {fraseDaOrigemDoRitmo(rolagem.origem, t)}
         </Texto>
       </View>
       {rolagem.rolando ? (
-        <Texto variante="corpo">{FRASE_ROLANDO}</Texto>
+        <Texto variante="corpo">{t(FRASE_ROLANDO)}</Texto>
       ) : (
         <>
           <Botao
-            titulo={ROTULO_ROLAR_SOZINHO}
+            titulo={t(ROTULO_ROLAR_SOZINHO)}
             icone="iniciar"
             tamanho="medio"
             larguraTotal
             desabilitado={!rolagem.disponivel}
-            motivo={MOTIVO_SEM_ROLAGEM}
+            motivo={t(MOTIVO_SEM_ROLAGEM)}
             aoPressionar={rolagem.iniciar}
           />
           <BotoesDoRitmo rolagem={rolagem} />
           <BotaoDoRitmo rolagem={rolagem} />
           <Texto variante="legenda" cor="textoSuave">
-            {fraseDeComoMarcar(rolagem.totalDeToques)}
+            {fraseDeComoMarcar(rolagem.totalDeToques, t)}
           </Texto>
         </>
       )}
@@ -111,12 +116,13 @@ export function CartaoRolarSozinho({ rolagem }: { rolagem: RolagemAutomatica }) 
 
 /** A barra do rodapé enquanto a cifra rola: a velocidade e "Parar", ao alcance do polegar. */
 export function BarraDaRolagem({ rolagem }: { rolagem: RolagemAutomatica }) {
+  const { t } = useIdioma()
   return (
     <BarraDeAcao>
       <View style={{ gap: ESPACO.e8 }}>
         <BotoesDoRitmo rolagem={rolagem} />
         <Botao
-          titulo={ROTULO_PARAR}
+          titulo={t(ROTULO_PARAR)}
           icone="pausar"
           tamanho="grande"
           larguraTotal
@@ -129,10 +135,11 @@ export function BarraDaRolagem({ rolagem }: { rolagem: RolagemAutomatica }) {
 
 /** No Modo palco: "Rolar sozinho" ou "Parar", no mesmo lugar (um botão que alterna). */
 export function BotaoRolarOuParar({ rolagem }: { rolagem: RolagemAutomatica }) {
+  const { t } = useIdioma()
   useAnunciarARolagem(rolagem.rolando)
   return (
     <Botao
-      titulo={rolagem.rolando ? ROTULO_PARAR : ROTULO_ROLAR_SOZINHO}
+      titulo={t(rolagem.rolando ? ROTULO_PARAR : ROTULO_ROLAR_SOZINHO)}
       icone={rolagem.rolando ? 'pausar' : 'iniciar'}
       tamanho="medio"
       larguraTotal

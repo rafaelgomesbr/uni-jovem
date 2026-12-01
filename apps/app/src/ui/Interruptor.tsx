@@ -11,6 +11,8 @@ import Animated, {
 } from 'react-native-reanimated'
 import { useEffect } from 'react'
 
+import { useIdioma } from '@/i18n'
+
 import { usePreferenciasDeAcessibilidade } from './acessibilidade'
 import { ALFA_DESABILITADO, comOpacidade } from './cor'
 import { useAnelDeFoco } from './foco'
@@ -55,7 +57,8 @@ export function Interruptor({
   const { cores } = useTema()
   const { reduzirMovimento } = usePreferenciasDeAcessibilidade()
   const anel = useAnelDeFoco(cores.foco)
-  const estado = descricao ?? (ligado ? 'Ligado' : 'Desligado')
+  const { t } = useIdioma()
+  const estado = descricao ?? (ligado ? t('Ligado') : t('Desligado'))
   const progresso = useSharedValue(ligado ? 1 : 0)
   useEffect(() => {
     progresso.set(

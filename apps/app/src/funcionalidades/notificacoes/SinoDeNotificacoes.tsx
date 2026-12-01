@@ -1,7 +1,11 @@
+import type { Idioma } from '@uj/dominio'
 import { ALTURA, ESPACO, RAIO } from '@uj/tokens'
 import { router } from 'expo-router'
 import { Pressable, View } from 'react-native'
 
+import { useIdioma } from '@/i18n'
+import { idiomaAtivo } from '@/i18n/idiomaAtivo'
+import { tradutorPara } from '@/i18n/traduzir'
 import { Icone } from '@/ui/Icone'
 import { SeloDeContagem } from '@/ui/MarcasDeNovidade'
 import { Texto } from '@/ui/Texto'
@@ -9,8 +13,11 @@ import { useTema } from '@/ui/tema'
 
 import { textoDeNaoLidas, useNaoLidas } from './caixa'
 
-export function rotuloDoSino(naoLidas: number | undefined): string {
-  return naoLidas ? `Notificações, ${textoDeNaoLidas(naoLidas)}` : 'Notificações'
+export function rotuloDoSino(naoLidas: number | undefined, idioma: Idioma = idiomaAtivo()): string {
+  const t = tradutorPara(idioma)
+  return naoLidas
+    ? t('Notificações, {{naoLidas}}', { naoLidas: textoDeNaoLidas(naoLidas, idioma) })
+    : t('Notificações')
 }
 
 /**
@@ -22,12 +29,13 @@ export function rotuloDoSino(naoLidas: number | undefined): string {
  */
 export function SinoDeNotificacoes({ comTexto = true }: { comTexto?: boolean }) {
   const { cores } = useTema()
+  const { t, idioma } = useIdioma()
   const { data: naoLidas } = useNaoLidas()
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={rotuloDoSino(naoLidas)}
-      accessibilityHint="Abre a caixa de notificações."
+      accessibilityLabel={rotuloDoSino(naoLidas, idioma)}
+      accessibilityHint={t('Abre a caixa de notificações.')}
       onPress={() => router.push('/caixa-de-notificacoes')}
       style={({ pressed }) => ({
         minWidth: ALTURA.iconeSo,
@@ -50,7 +58,7 @@ export function SinoDeNotificacoes({ comTexto = true }: { comTexto?: boolean }) 
       {comTexto ? (
         // O nome falado já é o rótulo do botão: o texto é só para quem enxerga.
         <Texto variante="botao" accessibilityElementsHidden importantForAccessibility="no">
-          Notificações
+          {t('Notificações')}
         </Texto>
       ) : null}
       {/* Com a palavra, o número fica depois dela: sobre o ícone ele escondia o sino (D79). */}

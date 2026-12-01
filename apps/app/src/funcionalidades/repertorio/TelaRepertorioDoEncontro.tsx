@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
+import { useIdioma, type Traduzir } from '@/i18n'
 import type { ItemDoRepertorio } from '@/servicos/contratoDoRepertorio'
 import type { DetalheDoEvento } from '@/servicos/contratoDosEventos'
 import { anunciar } from '@/ui/anunciar'
@@ -29,6 +30,7 @@ import { VazioComSol } from '../inscricoes/VazioComSol'
 import { SemComunidade } from '../navegacao/SemComunidade'
 import { BandaDoEncontro } from './BandaDoEncontro'
 import { BotaoAvisarABanda } from './BotaoAvisarABanda'
+import { textoDoResumoDoRepertorio } from './CartaoDoRepertorioNoEncontro'
 import {
   useMeuRepertorio,
   useRemoverDoRepertorio,
@@ -60,20 +62,21 @@ export function TelaRepertorioDoEncontro() {
  * toca (D73) o abre aqui, para o próximo encontro, em vez de dizer "você não está no louvor".
  */
 export function RepertorioDoEncontroPorId({ eventoId }: { eventoId: string | null }) {
+  const { t } = useIdioma()
   const { comunidadeAtiva } = useSessao()
   const evento = useEvento(comunidadeAtiva?.id ?? null, eventoId)
 
   if (!comunidadeAtiva || !eventoId) {
     return (
-      <Tela pilha titulo="Repertório">
+      <Tela pilha titulo={t('Repertório')}>
         <SemComunidade oQue="o repertório" />
       </Tela>
     )
   }
   if (evento.isPending) {
     return (
-      <Tela pilha titulo="Repertório">
-        <Esqueleto rotulo="Carregando o repertório">
+      <Tela pilha titulo={t('Repertório')}>
+        <Esqueleto rotulo={t('Carregando o repertório')}>
           <LinhaDeEsqueleto altura={88} />
           <LinhaDeEsqueleto altura={72} />
           <LinhaDeEsqueleto altura={72} />
@@ -83,10 +86,10 @@ export function RepertorioDoEncontroPorId({ eventoId }: { eventoId: string | nul
   }
   if (evento.error) {
     return (
-      <Tela pilha titulo="Repertório">
+      <Tela pilha titulo={t('Repertório')}>
         <ErroDaTela
           erro={evento.error}
-          titulo="Não deu para carregar o repertório."
+          titulo={t('Não deu para carregar o repertório.')}
           aoTentarDeNovo={() => void evento.refetch()}
         />
       </Tela>
@@ -101,6 +104,7 @@ export function RepertorioDoEncontroPorId({ eventoId }: { eventoId: string | nul
 }
 
 function Repertorio({ comunidadeId, evento }: { comunidadeId: string; evento: DetalheDoEvento }) {
+  const { t } = useIdioma()
   const pode = usePode()
   const edita = pode('etapa', 'gerenciar')
   const itens = useRepertorio(comunidadeId, evento.id)
@@ -121,8 +125,8 @@ function Repertorio({ comunidadeId, evento }: { comunidadeId: string; evento: De
 
   if (itens.isPending) {
     return (
-      <Tela pilha titulo="Repertório" descricao={evento.titulo} momento={momento}>
-        <Esqueleto rotulo="Carregando o repertório">
+      <Tela pilha titulo={t('Repertório')} descricao={evento.titulo} momento={momento}>
+        <Esqueleto rotulo={t('Carregando o repertório')}>
           <LinhaDeEsqueleto altura={88} />
           <LinhaDeEsqueleto altura={72} />
           <LinhaDeEsqueleto altura={72} />
@@ -132,10 +136,10 @@ function Repertorio({ comunidadeId, evento }: { comunidadeId: string; evento: De
   }
   if (itens.error) {
     return (
-      <Tela pilha titulo="Repertório" descricao={evento.titulo} momento={momento}>
+      <Tela pilha titulo={t('Repertório')} descricao={evento.titulo} momento={momento}>
         <ErroDaTela
           erro={itens.error}
-          titulo="Não deu para carregar o repertório."
+          titulo={t('Não deu para carregar o repertório.')}
           aoTentarDeNovo={() => void itens.refetch()}
         />
       </Tela>
@@ -144,7 +148,9 @@ function Repertorio({ comunidadeId, evento }: { comunidadeId: string; evento: De
 
   const todos = [...itens.data].sort((a, b) => a.ordem - b.ordem)
   const lista = todos.filter((i) => !tirados.has(i.id))
-  const resumo = resumoDoRepertorio(lista, etapaDoLouvor?.duracaoMin ?? null)
+  const previstos = etapaDoLouvor?.duracaoMin ?? null
+  const resumo = resumoDoRepertorio(lista, previstos)
+  const textoDoResumo = textoDoResumoDoRepertorio(resumo, previstos, t)
 
   function moverItem(de: number, para: number) {
     const item = lista[de]
@@ -155,7 +161,13 @@ function Repertorio({ comunidadeId, evento }: { comunidadeId: string; evento: De
       para,
     )
     reordenar.mutate(ids)
-    anunciar(`${item.titulo} agora é a música ${para + 1} de ${ids.length}.`)
+    anunciar(
+      t('{{musica}} agora é a música {{posicao}} de {{total}}.', {
+        musica: item.titulo,
+        posicao: para + 1,
+        total: ids.length,
+      }),
+    )
   }
 
   /** Tirar não pede "tem certeza?": some da lista e o servidor só é avisado depois da contagem. */
@@ -168,8 +180,11 @@ function Repertorio({ comunidadeId, evento }: { comunidadeId: string; evento: De
         return novo
       })
     mostrarDesfazer({
-      texto: `${item.titulo} saiu do repertório.`,
-      textoDaFalha: `Não deu para tirar ${item.titulo}. A música continua no repertório. Toque em Tentar de novo.`,
+      texto: t('{{musica}} saiu do repertório.', { musica: item.titulo }),
+      textoDaFalha: t(
+        'Não deu para tirar {{musica}}. A música continua no repertório. Toque em Tentar de novo.',
+        { musica: item.titulo },
+      ),
       aoDesfazer: soltar,
       aoFalhar: soltar,
       // Sai ao fim da contagem, ao sair da tela ou do app (D74), e repete se a rede falhar.
@@ -183,15 +198,15 @@ function Repertorio({ comunidadeId, evento }: { comunidadeId: string; evento: De
 
   const avisoDoRascunho = publicado ? undefined : (
     <Texto variante="legenda" cor="textoSuave">
-      Publique o encontro para avisar a banda.
+      {t('Publique o encontro para avisar a banda.')}
     </Texto>
   )
 
   return (
     <Tela
       pilha
-      titulo="Repertório"
-      descricao={lista.length > 0 ? `${evento.titulo} · ${resumo.texto}` : evento.titulo}
+      titulo={t('Repertório')}
+      descricao={lista.length > 0 ? `${evento.titulo} · ${textoDoResumo}` : evento.titulo}
       momento={momento}
       {...(edita
         ? {
@@ -206,8 +221,8 @@ function Repertorio({ comunidadeId, evento }: { comunidadeId: string; evento: De
                 {/* "Adicionar" no botão e "músicas" no rótulo: ao lado de "Avisar a banda" o texto longo
                     quebrava em duas linhas a 390 pt (capturas de 22/11/2026). */}
                 <Botao
-                  titulo="Adicionar"
-                  rotuloAcessivel="Adicionar músicas"
+                  titulo={t('Adicionar')}
+                  rotuloAcessivel={t('Adicionar músicas')}
                   icone="adicionar"
                   tamanho="grande"
                   aoPressionar={() => setAdicionando(true)}
@@ -220,13 +235,15 @@ function Repertorio({ comunidadeId, evento }: { comunidadeId: string; evento: De
       <EntradaEmCascata ordem={1}>
         <View style={{ gap: ESPACO.e12 }}>
           {lista.length > 0 && resumo.passaDoPrevisto ? (
-            <Aviso tipo="alerta" titulo="Passa do tempo da etapa">
-              As músicas somam mais que o tempo previsto para o louvor. É só um aviso: você decide.
+            <Aviso tipo="alerta" titulo={t('Passa do tempo da etapa')}>
+              {t(
+                'As músicas somam mais que o tempo previsto para o louvor. É só um aviso: você decide.',
+              )}
             </Aviso>
           ) : null}
           {euToco ? (
             <Botao
-              titulo="Abrir o meu repertório"
+              titulo={t('Abrir o meu repertório')}
               variante="secundario"
               icone="musica"
               aoPressionar={() => router.push('/meu-repertorio')}
@@ -235,25 +252,29 @@ function Repertorio({ comunidadeId, evento }: { comunidadeId: string; evento: De
         </View>
       </EntradaEmCascata>
 
-      {reordenar.error ? <AvisoDeFalha erro={reordenar.error} titulo="A ordem não mudou" /> : null}
-      {remover.error ? <AvisoDeFalha erro={remover.error} titulo="A música não saiu" /> : null}
+      {reordenar.error ? (
+        <AvisoDeFalha erro={reordenar.error} titulo={t('A ordem não mudou')} />
+      ) : null}
+      {remover.error ? <AvisoDeFalha erro={remover.error} titulo={t('A música não saiu')} /> : null}
 
       {lista.length === 0 ? (
         <VazioComSol
-          titulo="Nenhuma música no repertório"
+          titulo={t('Nenhuma música no repertório')}
           descricao={
             edita
-              ? 'Escolha na biblioteca as músicas do louvor deste encontro, na ordem em que serão tocadas.'
-              : 'A organização ainda não montou o repertório deste encontro.'
+              ? t(
+                  'Escolha na biblioteca as músicas do louvor deste encontro, na ordem em que serão tocadas.',
+                )
+              : t('A organização ainda não montou o repertório deste encontro.')
           }
           acao={
             edita
               ? {
-                  titulo: 'Adicionar músicas',
+                  titulo: t('Adicionar músicas'),
                   icone: 'adicionar',
                   aoPressionar: () => setAdicionando(true),
                 }
-              : { titulo: 'Voltar ao encontro', aoPressionar: () => router.back() }
+              : { titulo: t('Voltar ao encontro'), aoPressionar: () => router.back() }
           }
         />
       ) : edita ? (
@@ -284,8 +305,8 @@ function Repertorio({ comunidadeId, evento }: { comunidadeId: string; evento: De
                   variante="checkin"
                   hora={String(i + 1)}
                   titulo={item.titulo}
-                  descricao={descricaoDoItem(item)}
-                  rotuloAcessivel={`Música ${i + 1} de ${lista.length}: ${item.titulo}. ${descricaoDoItem(item)}.${item.nota ? ` Observação: ${item.nota}.` : ''} Abrir a cifra${item.temPdf ? ' e o PDF' : ''}.`}
+                  descricao={descricaoDoItem(item, t)}
+                  rotuloAcessivel={rotuloDaMusicaParaLer(item, i, lista.length, t)}
                   aoPressionar={() => abrirCifraDaBiblioteca(item)}
                 />
               ))}
@@ -316,12 +337,30 @@ function Repertorio({ comunidadeId, evento }: { comunidadeId: string; evento: De
             eventoId={evento.id}
             aoAbrirCifra={abrirCifraDaBiblioteca}
             aoTirar={tirarComDesfazer}
-            fraseDoDesfazer={frasePraDesfazer(segundosDoDesfazer)}
+            fraseDoDesfazer={frasePraDesfazer(segundosDoDesfazer, t)}
           />
         </>
       ) : null}
     </Tela>
   )
+}
+
+/** "Música 2 de 5: Oceanos. Tom A · de Hillsong. Observação: ... Abrir a cifra e o PDF." */
+function rotuloDaMusicaParaLer(
+  item: ItemDoRepertorio,
+  i: number,
+  total: number,
+  t: Traduzir,
+): string {
+  const base = t('Música {{posicao}} de {{total}}: {{musica}}. {{descricao}}.', {
+    posicao: i + 1,
+    total,
+    musica: item.titulo,
+    descricao: descricaoDoItem(item, t),
+  })
+  const nota = item.nota ? ` ${t('Observação: {{nota}}.', { nota: item.nota })}` : ''
+  const abrir = item.temPdf ? t('Abrir a cifra e o PDF.') : t('Abrir a cifra.')
+  return `${base}${nota} ${abrir}`
 }
 
 function abrirCifraDaBiblioteca(item: ItemDoRepertorio) {

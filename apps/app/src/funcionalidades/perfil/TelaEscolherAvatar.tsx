@@ -21,6 +21,7 @@ import { Pressable, View } from 'react-native'
 
 import { CHAVES } from '@/estado/clienteDeConsulta'
 import { useSessao } from '@/estado/sessao'
+import { useIdioma } from '@/i18n'
 import { api } from '@/servicos/api'
 import type { AvatarDaConta, Conta } from '@/servicos/contrato'
 import { mensagemDoErro } from '@/servicos/erros'
@@ -49,9 +50,10 @@ const LADO = Math.max(ALVO, TAMANHO_DO_AVATAR.linha + ESPACO.e12)
  */
 export function TelaEscolherAvatar() {
   const { conta } = useSessao()
+  const { t } = useIdioma()
   if (!conta)
     return (
-      <Tela pilha titulo="Escolher avatar">
+      <Tela pilha titulo={t('Escolher avatar')}>
         {null}
       </Tela>
     )
@@ -59,6 +61,7 @@ export function TelaEscolherAvatar() {
 }
 
 function EscolhaDoAvatar({ conta }: { conta: Conta }) {
+  const { t } = useIdioma()
   const consultas = useQueryClient()
   const atual = conta.avatar ?? null
   const temFoto = fotoDaConta(conta) !== null
@@ -79,7 +82,7 @@ function EscolhaDoAvatar({ conta }: { conta: Conta }) {
       api.put('/api/v1/eu/avatar', corpo ?? { icone: null, cor: null }),
     onSuccess: async () => {
       await consultas.invalidateQueries({ queryKey: CHAVES.eu })
-      mostrarToast({ texto: 'Avatar salvo' })
+      mostrarToast({ texto: t('Avatar salvo') })
       voltarOu('/perfil')
     },
   })
@@ -87,31 +90,31 @@ function EscolhaDoAvatar({ conta }: { conta: Conta }) {
   return (
     <Tela
       pilha
-      titulo="Escolher avatar"
+      titulo={t('Escolher avatar')}
       acao={
         <BotaoDoCabecalho
-          titulo="Salvar"
+          titulo={t('Salvar')}
           carregando={salvar.isPending}
           desabilitado={!mudou}
-          motivo="Escolha outro ícone ou outra cor para salvar."
+          motivo={t('Escolha outro ícone ou outra cor para salvar.')}
           aoPressionar={() => salvar.mutate(escolha)}
         />
       }
     >
-      <Stack.Screen options={{ title: 'Avatar' }} />
+      <Stack.Screen options={{ title: t('Avatar') }} />
       <RolarAoTopoQuando pedido={salvar.isError ? salvar.submittedAt : 0} />
       {salvar.error ? (
-        <Aviso tipo="erro" titulo="Não deu para salvar o avatar" anunciar>
+        <Aviso tipo="erro" titulo={t('Não deu para salvar o avatar')} anunciar>
           {mensagemDoErro(salvar.error)}
         </Aviso>
       ) : null}
       {temFoto ? (
         <Aviso
           tipo="info"
-          titulo="Você está usando uma foto"
-          acao={{ titulo: 'Trocar a foto', aoPressionar: () => router.push('/editar-perfil') }}
+          titulo={t('Você está usando uma foto')}
+          acao={{ titulo: t('Trocar a foto'), aoPressionar: () => router.push('/editar-perfil') }}
         >
-          O ícone e a cor aparecem para as pessoas quando você remove a foto.
+          {t('O ícone e a cor aparecem para as pessoas quando você remove a foto.')}
         </Aviso>
       ) : null}
       <CartaoDeVidro>
@@ -122,17 +125,18 @@ function EscolhaDoAvatar({ conta }: { conta: Conta }) {
               {conta.nome}
             </Texto>
             <Texto variante="legenda" cor="textoSuave">
-              É assim que as pessoas das suas comunidades veem você: na lista de pessoas, nos
-              encontros, no check-in e em quem está orando.
+              {t(
+                'É assim que as pessoas das suas comunidades veem você: na lista de pessoas, nos encontros, no check-in e em quem está orando.',
+              )}
             </Texto>
           </View>
         </View>
       </CartaoDeVidro>
 
-      <CartaoDeVidro sobrancelha="Ícone">
-        <Grade rotulo="Ícone do avatar">
+      <CartaoDeVidro sobrancelha={t('Ícone')}>
+        <Grade rotulo={t('Ícone do avatar')}>
           <Opcao
-            rotulo="Iniciais, sem ícone"
+            rotulo={t('Iniciais, sem ícone')}
             marcada={icone === null}
             aoEscolher={() => setIcone(null)}
             fundo={CORES_DO_AVATAR[corDoAvatarPeloNome(conta.nome)].fundo}
@@ -142,7 +146,7 @@ function EscolhaDoAvatar({ conta }: { conta: Conta }) {
           {ICONES_DO_AVATAR.map((nome) => (
             <Opcao
               key={nome}
-              rotulo={NOME_DO_ICONE_DO_AVATAR[nome]}
+              rotulo={t(NOME_DO_ICONE_DO_AVATAR[nome])}
               marcada={icone === nome}
               aoEscolher={() => setIcone(nome)}
               fundo={CORES_DO_AVATAR[cor].fundo}
@@ -158,17 +162,17 @@ function EscolhaDoAvatar({ conta }: { conta: Conta }) {
         </Grade>
       </CartaoDeVidro>
 
-      <CartaoDeVidro sobrancelha="Cor">
+      <CartaoDeVidro sobrancelha={t('Cor')}>
         {icone === null ? (
           <Texto variante="legenda" cor="textoSuave">
-            Com as iniciais, a cor vem do seu nome. Escolha um ícone para trocar.
+            {t('Com as iniciais, a cor vem do seu nome. Escolha um ícone para trocar.')}
           </Texto>
         ) : null}
-        <Grade rotulo="Cor do avatar">
+        <Grade rotulo={t('Cor do avatar')}>
           {NOMES_DAS_CORES_DO_AVATAR.map((nome) => (
             <Opcao
               key={nome}
-              rotulo={CORES_DO_AVATAR[nome].nome}
+              rotulo={t(CORES_DO_AVATAR[nome].nome)}
               marcada={icone !== null && cor === nome}
               desabilitada={icone === null}
               aoEscolher={() => setCor(nome)}

@@ -1,3 +1,5 @@
+import { traduzirAgora } from '@/i18n/idiomaAtivo'
+import type { Traduzir } from '@/i18n/traduzir'
 import { participacoesAtivas, participacoesGuardadas } from '@/servicos/contratoDasPontas'
 import type { Membro } from '@/servicos/contrato'
 import type { MinisterioDaPessoa } from '@/servicos/contratoDosMinisterios'
@@ -10,6 +12,8 @@ import { nomesEmFrase } from '../ministerios/textos'
  *
  * Pessoa desativada traz os ministérios com `guardada` (C3): eles voltam com a reativação, mas não
  * são participação ativa. Resumo, liderança e etiquetas leem só as ativas.
+ *
+ * D102: cada função recebe o `t` da tela; frases inteiras como chave, com singular e plural.
  */
 
 /** Líder primeiro, depois em ordem alfabética: o que a pessoa lidera é o que mais pesa. */
@@ -25,18 +29,32 @@ export function emOrdemDeLideranca(ministerios: readonly MinisterioDaPessoa[]) {
 export function resumoDosMinisterios(
   ministerios: readonly MinisterioDaPessoa[] | undefined,
   maximo = 2,
+  t: Traduzir = traduzirAgora,
 ): string {
   const nomes = emOrdemDeLideranca(participacoesAtivas(ministerios)).map((m) =>
-    m.funcao === 'lider' ? `${m.nome} (líder)` : m.nome,
+    m.funcao === 'lider' ? t('{{nome}} (líder)', { nome: m.nome }) : m.nome,
   )
-  if (nomes.length <= maximo) return nomesEmFrase(nomes)
-  return `${nomes.slice(0, maximo).join(', ')} e mais ${nomes.length - maximo}`
+  if (nomes.length <= maximo) return nomesEmFrase(nomes, t)
+  return t('{{nomes}} e mais {{n}}', {
+    nomes: nomes.slice(0, maximo).join(', '),
+    n: nomes.length - maximo,
+  })
 }
 
 /** "do ministério Música", "dos ministérios Música e Recepção". */
-export function dosMinisterios(ministerios: readonly { nome: string }[]): string {
-  const nomes = nomesEmFrase(ministerios.map((m) => m.nome))
-  return ministerios.length === 1 ? `do ministério ${nomes}` : `dos ministérios ${nomes}`
+export function dosMinisterios(
+  ministerios: readonly { nome: string }[],
+  t: Traduzir = traduzirAgora,
+): string {
+  const nomes = nomesEmFrase(
+    ministerios.map((m) => m.nome),
+    t,
+  )
+  return t('do ministério {{nomes}}', {
+    nomes,
+    n: ministerios.length,
+    plural: 'dos ministérios {{nomes}}',
+  })
 }
 
 /**
@@ -60,51 +78,122 @@ export function lideraSozinha(pessoa: Membro, todas: readonly Membro[]): Ministe
  * A confirmação de "Remover da comunidade": o acesso, os ministérios de que ela sai e os que ficam
  * sem líder. Remover apaga a participação, inclusive a guardada de quem está desativado.
  */
-export function mensagemDaRemocao(pessoa: Membro, todas: readonly Membro[]): string {
-  const frases = ['A pessoa perde o acesso. Para voltar, vai precisar de um convite novo.']
+export function mensagemDaRemocao(
+  pessoa: Membro,
+  todas: readonly Membro[],
+  t: Traduzir = traduzirAgora,
+): string {
+  const frases = [t('A pessoa perde o acesso. Para voltar, vai precisar de um convite novo.')]
   const ministerios = pessoa.ministerios ?? []
   if (ministerios.length > 0) {
     const guardados = participacoesGuardadas(ministerios).length === ministerios.length
+    const opcoes = {
+      nome: pessoa.nome,
+      ministerios: nomesEmFrase(
+        ministerios.map((m) => m.nome),
+        t,
+      ),
+      n: ministerios.length,
+    }
     frases.push(
       guardados
-        ? `${pessoa.nome} sai de vez ${dosMinisterios(ministerios)}, que estavam guardados para a volta.`
-        : `${pessoa.nome} sai ${dosMinisterios(ministerios)}.`,
+        ? t(
+            '{{nome}} sai de vez do ministério {{ministerios}}, que estavam guardados para a volta.',
+            {
+              ...opcoes,
+              plural:
+                '{{nome}} sai de vez dos ministérios {{ministerios}}, que estavam guardados para a volta.',
+            },
+          )
+        : t('{{nome}} sai do ministério {{ministerios}}.', {
+            ...opcoes,
+            plural: '{{nome}} sai dos ministérios {{ministerios}}.',
+          }),
     )
     const semLider = lideraSozinha(pessoa, todas)
-    if (semLider.length === 1) frases.push(`${semLider[0]!.nome} fica sem líder.`)
+    if (semLider.length === 1)
+      frases.push(t('{{nome}} fica sem líder.', { nome: semLider[0]!.nome }))
     else if (semLider.length > 1) {
-      frases.push(`${nomesEmFrase(semLider.map((m) => m.nome))} ficam sem líder.`)
+      frases.push(
+        t('{{nomes}} ficam sem líder.', {
+          nomes: nomesEmFrase(
+            semLider.map((m) => m.nome),
+            t,
+          ),
+        }),
+      )
     }
   }
   return frases.join(' ')
 }
 
 /** Desativar guarda os ministérios: a reativação devolve a pessoa a eles. */
-export function mensagemDaDesativacao(pessoa: Membro, nomeDaComunidade: string): string {
-  const base = `${pessoa.nome} perde o acesso a ${nomeDaComunidade} até ser reativado.`
+export function mensagemDaDesativacao(
+  pessoa: Membro,
+  nomeDaComunidade: string,
+  t: Traduzir = traduzirAgora,
+): string {
+  const base = t('{{nome}} perde o acesso a {{comunidade}} até ser reativado.', {
+    nome: pessoa.nome,
+    comunidade: nomeDaComunidade,
+  })
   const ministerios = participacoesAtivas(pessoa.ministerios)
   if (ministerios.length === 0) return base
   const lidera = ministerios.some((m) => m.funcao === 'lider')
-  return `${base} Os ministérios ficam guardados: ao reativar, volta ${
-    ministerios.length === 1 ? 'ao ministério' : 'aos ministérios'
-  } ${nomesEmFrase(ministerios.map((m) => m.nome))}${lidera ? ', com a mesma liderança' : ''}.`
+  const opcoes = {
+    ministerios: nomesEmFrase(
+      ministerios.map((m) => m.nome),
+      t,
+    ),
+    n: ministerios.length,
+  }
+  const resto = lidera
+    ? t(
+        'Os ministérios ficam guardados: ao reativar, volta ao ministério {{ministerios}}, com a mesma liderança.',
+        {
+          ...opcoes,
+          plural:
+            'Os ministérios ficam guardados: ao reativar, volta aos ministérios {{ministerios}}, com a mesma liderança.',
+        },
+      )
+    : t('Os ministérios ficam guardados: ao reativar, volta ao ministério {{ministerios}}.', {
+        ...opcoes,
+        plural:
+          'Os ministérios ficam guardados: ao reativar, volta aos ministérios {{ministerios}}.',
+      })
+  return `${base} ${resto}`
 }
 
 /**
  * "Volta aos ministérios Música e Recepção. Em Música, volta como líder." A reativação devolve o
  * que estava guardado (C3), com a liderança. `null` quando não há nada guardado.
  */
-export function textoDaVoltaAosMinisterios(pessoa: Membro): string | null {
+export function textoDaVoltaAosMinisterios(
+  pessoa: Membro,
+  t: Traduzir = traduzirAgora,
+): string | null {
   const voltam = emOrdemDeLideranca(pessoa.ministerios ?? [])
   if (voltam.length === 0) return null
-  const nomes = nomesEmFrase(voltam.map((m) => m.nome))
+  const nomes = nomesEmFrase(
+    voltam.map((m) => m.nome),
+    t,
+  )
   const lidera = voltam.filter((m) => m.funcao === 'lider')
   if (voltam.length === 1) {
-    return `Volta ao ministério ${nomes}${lidera.length > 0 ? ', como líder' : ''}.`
+    return lidera.length > 0
+      ? t('Volta ao ministério {{nomes}}, como líder.', { nomes })
+      : t('Volta ao ministério {{nomes}}.', { nomes })
   }
   const comoLider =
-    lidera.length > 0 ? ` Em ${nomesEmFrase(lidera.map((m) => m.nome))}, volta como líder.` : ''
-  return `Volta aos ministérios ${nomes}.${comoLider}`
+    lidera.length > 0
+      ? ` ${t('Em {{nomes}}, volta como líder.', {
+          nomes: nomesEmFrase(
+            lidera.map((m) => m.nome),
+            t,
+          ),
+        })}`
+      : ''
+  return `${t('Volta aos ministérios {{nomes}}.', { nomes })}${comoLider}`
 }
 
 /** Os ministérios que a pessoa lidera de verdade (para avisar ao rebaixar o papel para membro). */
@@ -115,11 +204,20 @@ export function ministeriosQueLidera(pessoa: Membro): MinisterioDaPessoa[] {
 }
 
 /** "Ana continua líder dos ministérios Música e Recepção e organiza os encontros deles." */
-export function textoDaLiderancaQueFica(pessoa: Membro): string | null {
+export function textoDaLiderancaQueFica(
+  pessoa: Membro,
+  t: Traduzir = traduzirAgora,
+): string | null {
   const lidera = ministeriosQueLidera(pessoa)
   if (lidera.length === 0) return null
-  const nomes = nomesEmFrase(lidera.map((m) => m.nome))
-  return lidera.length === 1
-    ? `${pessoa.nome} continua líder do ministério ${nomes} e organiza os encontros dele.`
-    : `${pessoa.nome} continua líder dos ministérios ${nomes} e organiza os encontros deles.`
+  const nomes = nomesEmFrase(
+    lidera.map((m) => m.nome),
+    t,
+  )
+  return t('{{nome}} continua líder do ministério {{nomes}} e organiza os encontros dele.', {
+    nome: pessoa.nome,
+    nomes,
+    n: lidera.length,
+    plural: '{{nome}} continua líder dos ministérios {{nomes}} e organiza os encontros deles.',
+  })
 }

@@ -1,6 +1,7 @@
 import { BORDA, corSobre, ESPACO } from '@uj/tokens'
 import { View } from 'react-native'
 
+import { useIdioma } from '@/i18n'
 import type { ComunidadeDoVinculo } from '@/servicos/contrato'
 import { Avatar, type FotoDoAvatar } from '@/ui/Avatar'
 import { Icone } from '@/ui/Icone'
@@ -67,12 +68,17 @@ interface PropsDaIdentidade {
  * cor), nome e detalhe (ex.: papel). Lida como um item só pelo leitor de tela.
  */
 export function IdentidadeDaComunidade({ nome, cor, detalhe, logo }: PropsDaIdentidade) {
+  const { t } = useIdioma()
   const { cores } = useTema()
   const fundo = HEX.test(cor) ? cor : cores.primaria
   return (
     <View
       accessible
-      accessibilityLabel={detalhe ? `Comunidade ${nome}. ${detalhe}` : `Comunidade ${nome}`}
+      accessibilityLabel={
+        detalhe
+          ? t('Comunidade {{nome}}. {{detalhe}}', { nome, detalhe })
+          : t('Comunidade {{nome}}', { nome })
+      }
       style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e12, flexShrink: 1 }}
     >
       <Avatar nome={nome} cor={fundo} tamanho="comunidade" foto={logo ?? null} decorativo />
@@ -98,6 +104,7 @@ export function EditorDoLogotipo({
 }: {
   comunidade: Pick<ComunidadeDoVinculo, 'id' | 'nome' | 'cor'> & ComLogo
 }) {
+  const { t } = useIdioma()
   const pode = usePode()
   const mutacoes = useLogotipo(comunidade.id)
   if (!pode('comunidade', 'trocar_logo')) return null
@@ -108,13 +115,13 @@ export function EditorDoLogotipo({
       cor={comunidade.cor}
       mutacoes={mutacoes}
       textos={{
-        titulo: 'Logotipo',
-        descricao: 'Aparece para os membros na pílula da comunidade e na troca de comunidade.',
-        remover: 'Remover logotipo',
-        perguntaDeRemover: 'Remover o logotipo?',
-        consequenciaDeRemover: 'No lugar dele voltam as iniciais na cor da comunidade.',
-        trocada: 'Logotipo atualizado',
-        removida: 'Logotipo removido',
+        titulo: t('Logotipo'),
+        descricao: t('Aparece para os membros na pílula da comunidade e na troca de comunidade.'),
+        remover: t('Remover logotipo'),
+        perguntaDeRemover: t('Remover o logotipo?'),
+        consequenciaDeRemover: t('No lugar dele voltam as iniciais na cor da comunidade.'),
+        trocada: t('Logotipo atualizado'),
+        removida: t('Logotipo removido'),
       }}
     />
   )

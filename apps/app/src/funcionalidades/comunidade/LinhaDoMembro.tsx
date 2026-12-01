@@ -2,6 +2,8 @@ import { NOME_DO_PAPEL } from '@uj/dominio'
 import { ESPACO } from '@uj/tokens'
 import { View } from 'react-native'
 
+import { traduzirAgora } from '@/i18n/idiomaAtivo'
+import type { Traduzir } from '@/i18n/traduzir'
 import type { Membro } from '@/servicos/contrato'
 import { Chip } from '@/ui/Chip'
 import { LinhaDeLista } from '@/ui/LinhaDeLista'
@@ -16,6 +18,8 @@ interface Props {
   membro: Membro
   ehVoce: boolean
   aoPressionar?: () => void
+  /** O `t` da tela que monta a lista (D102). */
+  t?: Traduzir
 }
 
 /**
@@ -25,18 +29,25 @@ interface Props {
  * Recepção", ADR 0010). E-mail e WhatsApp ficam só no detalhe. Devolve a
  * própria `LinhaDeLista` (com a chave), para a `Lista` recuar o separador.
  */
-export function linhaDoMembro({ comunidadeId, membro, ehVoce, aoPressionar }: Props) {
+export function linhaDoMembro({
+  comunidadeId,
+  membro,
+  ehVoce,
+  aoPressionar,
+  t = traduzirAgora,
+}: Props) {
   const oracao = membro.designacoes.includes('equipe_oracao')
-  const nome = ehVoce ? `${membro.nome} (você)` : membro.nome
-  const papel = NOME_DO_PAPEL[membro.papel]
-  const ministerios = resumoDosMinisterios(membro.ministerios)
+  const nome = ehVoce ? t('{{nome}} (você)', { nome: membro.nome }) : membro.nome
+  const papel = t(NOME_DO_PAPEL[membro.papel])
+  const ministerios = resumoDosMinisterios(membro.ministerios, 2, t)
+  const estado = t(NOME_DO_ESTADO_DO_VINCULO[membro.estado])
   const falado = [
     nome,
     papel,
-    ministerios ? `Ministérios: ${ministerios}` : null,
-    membro.estado !== 'ativo' ? NOME_DO_ESTADO_DO_VINCULO[membro.estado] : null,
-    oracao ? 'Equipe de oração' : null,
-    membro.criador ? 'Criador da plataforma' : null,
+    ministerios ? t('Ministérios: {{ministerios}}', { ministerios }) : null,
+    membro.estado !== 'ativo' ? estado : null,
+    oracao ? t('Equipe de oração') : null,
+    membro.criador ? t('Criador da plataforma') : null,
   ]
     .filter(Boolean)
     .join('. ')
@@ -62,15 +73,14 @@ export function linhaDoMembro({ comunidadeId, membro, ehVoce, aoPressionar }: Pr
         >
           <Chip texto={papel} tom={CHIP_DO_PAPEL[membro.papel].tom} />
           {membro.estado !== 'ativo' ? (
-            <Chip
-              texto={NOME_DO_ESTADO_DO_VINCULO[membro.estado]}
-              tom={CHIP_DO_ESTADO_DO_VINCULO[membro.estado].tom}
-            />
+            <Chip texto={estado} tom={CHIP_DO_ESTADO_DO_VINCULO[membro.estado].tom} />
           ) : null}
-          {oracao ? <Chip texto="Oração" tom="quente" /> : null}
+          {oracao ? <Chip texto={t('Oração')} tom="quente" /> : null}
         </View>
       }
-      rotuloAcessivel={aoPressionar ? `${falado}. Abrir para mudar papel ou situação` : falado}
+      rotuloAcessivel={
+        aoPressionar ? t('{{falado}}. Abrir para mudar papel ou situação', { falado }) : falado
+      }
       {...(aoPressionar ? { aoPressionar } : {})}
     />
   )

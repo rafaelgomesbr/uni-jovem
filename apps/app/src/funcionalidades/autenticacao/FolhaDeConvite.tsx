@@ -2,6 +2,7 @@ import * as Clipboard from 'expo-clipboard'
 import { router } from 'expo-router'
 import { useState } from 'react'
 
+import { useIdioma } from '@/i18n'
 import { paraTraduzir } from '@/i18n/traduzir'
 import { origemPublica } from '@/servicos/enderecos'
 import { Botao } from '@/ui/Botao'
@@ -68,8 +69,9 @@ export async function usarConviteCopiado(): Promise<void> {
   if (convite.tipo === 'convite') router.push('/convite')
 }
 
-export const TEXTO_DE_CONVITE_NAO_RECONHECIDO =
-  'Não reconheci esse link ou código. Cole o link inteiro, do começo ao fim, ou digite o código sem espaços.'
+export const TEXTO_DE_CONVITE_NAO_RECONHECIDO = paraTraduzir(
+  'Não reconheci esse link ou código. Cole o link inteiro, do começo ao fim, ou digite o código sem espaços.',
+)
 
 /**
  * `convite.folha` (D63): "Tenho um convite ou código". Um campo "Link ou
@@ -80,6 +82,7 @@ export const TEXTO_DE_CONVITE_NAO_RECONHECIDO =
  * pede o link inteiro e a entrada continua utilizável.
  */
 export function FolhaDeConvite() {
+  const { t } = useIdioma()
   const [texto, setTexto] = useState('')
   const [erro, setErro] = useState<string | null>(null)
 
@@ -98,7 +101,7 @@ export function FolhaDeConvite() {
   function continuar() {
     const convite = reconhecerConvite(texto)
     if (!convite) {
-      setErro(TEXTO_DE_CONVITE_NAO_RECONHECIDO)
+      setErro(t(TEXTO_DE_CONVITE_NAO_RECONHECIDO))
       return
     }
     setErro(null)
@@ -107,10 +110,10 @@ export function FolhaDeConvite() {
   }
 
   return (
-    <Folha titulo="Tenho um convite ou código">
+    <Folha titulo={t('Tenho um convite ou código')}>
       <Campo
-        rotulo="Link ou código"
-        ajuda="Cole o link que a liderança mandou ou digite o código da comunidade."
+        rotulo={t('Link ou código')}
+        ajuda={t('Cole o link que a liderança mandou ou digite o código da comunidade.')}
         value={texto}
         onChangeText={(novo) => {
           setTexto(novo)
@@ -119,7 +122,7 @@ export function FolhaDeConvite() {
         erro={erro}
         botao={
           <Botao
-            titulo="Colar"
+            titulo={t('Colar')}
             variante="secundario"
             icone="copiar"
             aoPressionar={() => void colar()}
@@ -131,7 +134,7 @@ export function FolhaDeConvite() {
         returnKeyType="go"
         onSubmitEditing={continuar}
       />
-      <Botao titulo="Continuar" tamanho="grande" larguraTotal aoPressionar={continuar} />
+      <Botao titulo={t('Continuar')} tamanho="grande" larguraTotal aoPressionar={continuar} />
     </Folha>
   )
 }

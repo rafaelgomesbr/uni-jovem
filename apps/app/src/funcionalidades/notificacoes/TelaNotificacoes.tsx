@@ -3,6 +3,7 @@ import { router } from 'expo-router'
 import { useState } from 'react'
 
 import { useSessao } from '@/estado/sessao'
+import { paraTraduzir, useIdioma } from '@/i18n'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { EstadoVazio } from '@/ui/EstadoVazio'
@@ -25,29 +26,33 @@ import { PermissaoDoSistema } from './PermissaoDoSistema'
  * A chave do tipo (`escalas`, `substituicoes`) é da API e não muda.
  */
 export const NOME_DO_TIPO_NA_TELA: Readonly<Record<TipoDeNotificacao, string>> = {
-  eventos: 'Encontros',
-  escalas: 'Convocações',
-  inscricoes: 'Inscrições',
-  tarefas: 'Tarefas',
-  substituicoes: 'Pedidos de ajuda',
-  alteracoes_importantes: 'Cancelamentos e adiamentos',
-  avisos: 'Avisos',
-  interesses: 'Quem quer ajudar',
-  ministerios: 'Ministérios',
+  eventos: paraTraduzir('Encontros'),
+  escalas: paraTraduzir('Convocações'),
+  inscricoes: paraTraduzir('Inscrições'),
+  tarefas: paraTraduzir('Tarefas'),
+  substituicoes: paraTraduzir('Pedidos de ajuda'),
+  alteracoes_importantes: paraTraduzir('Cancelamentos e adiamentos'),
+  avisos: paraTraduzir('Avisos'),
+  interesses: paraTraduzir('Quem quer ajudar'),
+  ministerios: paraTraduzir('Ministérios'),
 }
 
 const DESCRICAO_DO_TIPO: Readonly<Record<TipoDeNotificacao, string>> = {
-  eventos: 'Encontro novo ou publicado.',
-  escalas: 'Quando convocarem você e, para quem organiza, quando alguém não puder ir.',
-  inscricoes: 'Sua inscrição confirmada ou saindo da lista de espera.',
-  tarefas: 'Tarefas que forem suas.',
-  substituicoes: 'Pedidos de ajuda que você pode assumir.',
-  alteracoes_importantes: 'Encontro cancelado ou adiado.',
-  avisos: 'Aviso novo da organização.',
-  interesses:
+  eventos: paraTraduzir('Encontro novo ou publicado.'),
+  escalas: paraTraduzir(
+    'Quando convocarem você e, para quem organiza, quando alguém não puder ir.',
+  ),
+  inscricoes: paraTraduzir('Sua inscrição confirmada ou saindo da lista de espera.'),
+  tarefas: paraTraduzir('Tarefas que forem suas.'),
+  substituicoes: paraTraduzir('Pedidos de ajuda que você pode assumir.'),
+  alteracoes_importantes: paraTraduzir('Encontro cancelado ou adiado.'),
+  avisos: paraTraduzir('Aviso novo da organização.'),
+  interesses: paraTraduzir(
     'Quando a liderança for falar com você sobre o seu interesse e, para quem organiza, quando alguém quiser ajudar.',
-  ministerios:
+  ),
+  ministerios: paraTraduzir(
     'Quando você entrar ou sair de um ministério, ganhar ou perder a liderança e, para quem lidera, quando um encontro passar para o seu ministério.',
+  ),
 }
 
 /**
@@ -58,6 +63,7 @@ const DESCRICAO_DO_TIPO: Readonly<Record<TipoDeNotificacao, string>> = {
  */
 export function TelaNotificacoes() {
   const { comunidades, comunidadeAtiva } = useSessao()
+  const { t } = useIdioma()
   // Só a escolha explícita é estado; sem ela, vale a comunidade em uso (derivada a cada render).
   const [escolhaFeita, setEscolhida] = useState<string | null>(null)
   const escolhida =
@@ -69,19 +75,19 @@ export function TelaNotificacoes() {
   const versiculo = conta.data?.versiculo
 
   return (
-    <Tela pilha titulo="Quando o app me avisa">
-      <Secao titulo="Neste aparelho">
+    <Tela pilha titulo={t('Quando o app me avisa')}>
+      <Secao titulo={t('Neste aparelho')}>
         <PermissaoDoSistema ligadoNoApp />
       </Secao>
 
-      <Secao titulo="Por comunidade">
+      <Secao titulo={t('Por comunidade')}>
         {comunidades.length === 0 ? (
           <EstadoVazio
             icone="pessoas"
-            titulo="Nenhuma comunidade ainda"
-            descricao="Quando você entrar numa comunidade, escolha aqui o que ela pode avisar."
+            titulo={t('Nenhuma comunidade ainda')}
+            descricao={t('Quando você entrar numa comunidade, escolha aqui o que ela pode avisar.')}
             acao={{
-              titulo: 'Entrar numa comunidade',
+              titulo: t('Entrar numa comunidade'),
               variante: 'secundario',
               aoPressionar: () => router.push('/comece-por-aqui'),
             }}
@@ -90,7 +96,7 @@ export function TelaNotificacoes() {
           <>
             {comunidades.length > 1 ? (
               <PilulasDeFiltro
-                rotulo="Comunidade"
+                rotulo={t('Comunidade')}
                 pilulas={comunidades.map((c) => ({ valor: c.id, rotulo: c.nome }))}
                 selecionadas={escolhida ? [escolhida] : []}
                 aoMudar={(v) => {
@@ -109,23 +115,27 @@ export function TelaNotificacoes() {
         )}
       </Secao>
 
-      <Secao titulo="Versículo">
+      <Secao titulo={t('Versículo')}>
         <CartaoDeVidro lista>
           <LinhaDeLista
             icone="versiculo"
-            titulo="Versículo do dia"
+            titulo={t('Versículo do dia')}
             descricao={
               versiculo
                 ? versiculo.ativo
-                  ? 'Ligado. Vale para todas as suas comunidades.'
-                  : 'Desligado.'
-                : 'Ligar, desligar e escolher o horário.'
+                  ? t('Ligado. Vale para todas as suas comunidades.')
+                  : t('Desligado.')
+                : t('Ligar, desligar e escolher o horário.')
             }
             {...(versiculo?.ativo ? { valor: versiculo.hora } : {})}
-            rotuloAcessivel={`Versículo do dia. ${
-              versiculo ? (versiculo.ativo ? `Ligado, às ${versiculo.hora}` : 'Desligado') : ''
-            }`}
-            dica="Abre o horário e a notificação do versículo."
+            rotuloAcessivel={
+              versiculo
+                ? versiculo.ativo
+                  ? t('Versículo do dia. Ligado, às {{hora}}', { hora: versiculo.hora })
+                  : t('Versículo do dia. Desligado')
+                : t('Versículo do dia.')
+            }
+            dica={t('Abre o horário e a notificação do versículo.')}
             aoPressionar={() => router.push('/versiculo')}
           />
         </CartaoDeVidro>
@@ -140,11 +150,12 @@ export function TelaNotificacoes() {
  * tipos ficam desabilitados e dizem por quê.
  */
 function PreferenciasDaComunidade({ comunidadeId, nome }: { comunidadeId: string; nome: string }) {
+  const { t } = useIdioma()
   const prefs = usePreferenciasDaComunidade(comunidadeId)
   const salvar = useSalvarPreferenciasDaComunidade(comunidadeId)
   if (prefs.isPending) {
     return (
-      <Esqueleto rotulo="Carregando as preferências">
+      <Esqueleto rotulo={t('Carregando as preferências')}>
         <CartaoDeEsqueleto />
       </Esqueleto>
     )
@@ -153,13 +164,13 @@ function PreferenciasDaComunidade({ comunidadeId, nome }: { comunidadeId: string
     return (
       <AvisoDeFalha
         erro={prefs.error}
-        titulo="Não deu para carregar as preferências"
+        titulo={t('Não deu para carregar as preferências')}
         aoTentarDeNovo={() => void prefs.refetch()}
       />
     )
   }
   const { todas, tipos } = prefs.data
-  const principal = `Receber de ${nome}`
+  const principal = t('Receber de {{comunidade}}', { comunidade: nome })
   return (
     <>
       <CartaoDeVidro intervalo={0}>
@@ -167,20 +178,24 @@ function PreferenciasDaComunidade({ comunidadeId, nome }: { comunidadeId: string
           <Interruptor
             rotulo={principal}
             descricao={
-              todas ? 'Ligado: escolha os tipos abaixo.' : 'Desligado: nada desta comunidade.'
+              todas ? t('Ligado: escolha os tipos abaixo.') : t('Desligado: nada desta comunidade.')
             }
             ligado={todas}
             desabilitado={salvar.isPending}
             aoMudar={(v) => salvar.mutate({ todas: v })}
           />
-          {tipos.map((t) => (
+          {tipos.map((tipo) => (
             <Interruptor
-              key={t.tipo}
-              rotulo={NOME_DO_TIPO_NA_TELA[t.tipo]}
-              descricao={todas ? DESCRICAO_DO_TIPO[t.tipo] : `Ligue "${principal}" para escolher.`}
-              ligado={todas && t.ativo}
+              key={tipo.tipo}
+              rotulo={t(NOME_DO_TIPO_NA_TELA[tipo.tipo])}
+              descricao={
+                todas
+                  ? t(DESCRICAO_DO_TIPO[tipo.tipo])
+                  : t('Ligue "{{principal}}" para escolher.', { principal })
+              }
+              ligado={todas && tipo.ativo}
               desabilitado={!todas || salvar.isPending}
-              aoMudar={(v) => salvar.mutate({ tipos: { [t.tipo]: v } })}
+              aoMudar={(v) => salvar.mutate({ tipos: { [tipo.tipo]: v } })}
             />
           ))}
         </Lista>

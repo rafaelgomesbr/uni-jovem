@@ -8,6 +8,8 @@ import {
   type ConfirmacaoAberta,
 } from '@/utilidades/filaDeConfirmacao'
 
+import { useIdioma } from '@/i18n'
+
 import { usePreferenciasDeAcessibilidade } from './acessibilidade'
 import { Botao, ParDeBotoes } from './Botao'
 import { focar, type NoDeView } from './foco'
@@ -35,6 +37,7 @@ export function DialogoDeConfirmacao() {
  */
 function Dialogo({ aberta }: { aberta: ConfirmacaoAberta }) {
   const { cores, elevacao } = useTema()
+  const { t } = useIdioma()
   const { aumentarContraste } = usePreferenciasDeAcessibilidade()
   const id = useId()
   const cancelar = useRef<NoDeView>(null)
@@ -115,7 +118,7 @@ function Dialogo({ aberta }: { aberta: ConfirmacaoAberta }) {
             <ParDeBotoes>
               <Botao
                 ref={cancelar}
-                titulo={pedido.cancelar ?? 'Cancelar'}
+                titulo={pedido.cancelar ?? t('Cancelar')}
                 variante="secundario"
                 tamanho="grande"
                 aoPressionar={() => responder(false)}

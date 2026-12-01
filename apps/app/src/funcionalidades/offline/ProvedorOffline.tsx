@@ -27,6 +27,7 @@ import { useSessao } from '@/estado/sessao'
 import { api, type ClienteDaApi } from '@/servicos/api'
 import type { DetalheDaComunidade } from '@/servicos/contrato'
 import type { EncontroDoMeuRepertorio } from '@/servicos/contratoDoRepertorio'
+import { paraTraduzir } from '@/i18n'
 import { ErroLocal, mensagemDoErro, SemConexao } from '@/servicos/erros'
 
 import { invalidarFrequencia } from '../frequencia/consultas'
@@ -218,7 +219,8 @@ export function ProvedorOffline({ children, deposito = depositoPadrao, cliente =
     { semVinculo = false }: { semVinculo?: boolean } = {},
   ): Promise<Particao> {
     if (!deposito.disponivel) throw new ErroLocal(deposito.motivoIndisponivel ?? MENSAGEM_DA_WEB)
-    if (!contaId || !comunidadeId) throw new ErroLocal('Escolha uma comunidade primeiro.')
+    if (!contaId || !comunidadeId)
+      throw new ErroLocal(paraTraduzir('Escolha uma comunidade primeiro.'))
     const existente = await deposito.abrir(contaId, comunidadeId)
     if (existente) {
       if (vinculoId && !(await existente.meta()).vinculoId) {
@@ -448,7 +450,8 @@ export function ProvedorOffline({ children, deposito = depositoPadrao, cliente =
       if (!deposito.disponivel) {
         throw new ErroLocal(deposito.motivoIndisponivel ?? MENSAGEM_DA_WEB)
       }
-      if (!contaId || !comunidadeId) throw new ErroLocal('Escolha uma comunidade primeiro.')
+      if (!contaId || !comunidadeId)
+        throw new ErroLocal(paraTraduzir('Escolha uma comunidade primeiro.'))
       const p = await garantirParticao(null, { semVinculo: true })
       try {
         const resultado = await baixarRepertorio(p, cliente, eventoId)
@@ -471,7 +474,8 @@ export function ProvedorOffline({ children, deposito = depositoPadrao, cliente =
       if (!deposito.disponivel) {
         throw new ErroLocal(deposito.motivoIndisponivel ?? MENSAGEM_DA_WEB)
       }
-      if (!contaId || !comunidadeId) throw new ErroLocal('Escolha uma comunidade primeiro.')
+      if (!contaId || !comunidadeId)
+        throw new ErroLocal(paraTraduzir('Escolha uma comunidade primeiro.'))
       const pacote = await cliente.get<PacoteOffline>(caminhoDoPacote(comunidadeId, eventoId))
       const p = await deposito.criar({
         contaId,

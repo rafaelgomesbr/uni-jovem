@@ -3,8 +3,10 @@
  * corpo para a API. Puro, para testar sem tela. Os limites são os mesmos que
  * a API valida (título 2 a 120, duração 5 a 1440, capacidade 1 a 100000).
  */
-import { gerarDatas, type DiaDaSemana, type RegraDeRecorrencia } from '@uj/dominio'
+import { gerarDatas, type DiaDaSemana, type Idioma, type RegraDeRecorrencia } from '@uj/dominio'
 
+import { idiomaAtivo } from '@/i18n/idiomaAtivo'
+import { paraTraduzir, traduzirPara } from '@/i18n/traduzir'
 import type { DetalheDoEvento, TipoDeLocal, Visibilidade } from '@/servicos/contratoDosEventos'
 import {
   dataDoInstante,
@@ -113,38 +115,41 @@ interface OpcoesDeValidacao {
   duracaoOpcional: boolean
   /** Na edição da série toda, a data não vale (o dia vem da regra). */
   ignorarData?: boolean
+  /** O idioma das mensagens de erro (sem ele, o idioma ativo). */
+  idioma?: Idioma
 }
 
 export function validarRascunho(
   r: RascunhoDoEvento,
-  { fuso, duracaoOpcional, ignorarData = false }: OpcoesDeValidacao,
+  { fuso, duracaoOpcional, ignorarData = false, idioma = idiomaAtivo() }: OpcoesDeValidacao,
 ): { erros: ErrosDoRascunho; dados: EventoValidado | null } {
   const erros: ErrosDoRascunho = {}
+  const t = (texto: string) => traduzirPara(idioma, texto)
   const titulo = r.titulo.trim()
-  if (titulo.length < 2) erros.titulo = 'Dê um título com pelo menos 2 letras.'
+  if (titulo.length < 2) erros.titulo = t('Dê um título com pelo menos 2 letras.')
   const categoria = r.categoria.trim()
-  if (categoria.length < 2) erros.categoria = 'Escolha ou escreva uma categoria.'
+  if (categoria.length < 2) erros.categoria = t('Escolha ou escreva uma categoria.')
 
   const data = lerDataDigitada(r.data)
-  if (!data && !ignorarData) erros.data = 'Escolha a data.'
+  if (!data && !ignorarData) erros.data = t('Escolha a data.')
   const hora = lerHoraDigitada(r.hora)
-  if (!hora) erros.hora = 'Escolha a hora.'
+  if (!hora) erros.hora = t('Escolha a hora.')
 
   let duracaoMin: number | undefined
   if (r.duracao.trim()) {
     const n = Number(r.duracao.trim())
     if (!Number.isInteger(n) || n < 5 || n > 1440) {
-      erros.duracao = 'Use minutos inteiros, de 5 a 1440.'
+      erros.duracao = t('Use minutos inteiros, de 5 a 1440.')
     } else duracaoMin = n
   } else if (!duracaoOpcional) {
-    erros.duracao = 'Informe a duração em minutos.'
+    erros.duracao = t('Informe a duração em minutos.')
   }
 
   let capacidade: number | null = null
   if (r.capacidade.trim()) {
     const n = Number(r.capacidade.trim())
     if (!Number.isInteger(n) || n < 1 || n > 100000) {
-      erros.capacidade = 'Use um número de vagas a partir de 1, ou deixe em branco.'
+      erros.capacidade = t('Use um número de vagas a partir de 1, ou deixe em branco.')
     } else capacidade = n
   }
 
@@ -152,22 +157,22 @@ export function validarRascunho(
   if (r.inscricaoData.trim() || r.inscricaoHora.trim()) {
     const d = lerDataDigitada(r.inscricaoData)
     const h = r.inscricaoHora.trim() ? lerHoraDigitada(r.inscricaoHora) : '23:59'
-    if (!d) erros.inscricaoData = 'Escolha o dia do prazo.'
-    if (!h) erros.inscricaoHora = 'Escolha a hora do prazo.'
+    if (!d) erros.inscricaoData = t('Escolha o dia do prazo.')
+    if (!h) erros.inscricaoHora = t('Escolha a hora do prazo.')
     if (d && h) inscricaoAte = instanteDeDataEHora(d, h, fuso)
   }
 
   if (r.local === LOCAL_NOVO) {
     const l = r.novoLocal
-    if (l.nome.trim().length < 2) erros.novoLocal = 'Dê um nome ao local novo.'
+    if (l.nome.trim().length < 2) erros.novoLocal = t('Dê um nome ao local novo.')
     else if (l.tipo === 'externo' && !l.endereco.trim()) {
-      erros.novoLocal = 'Informe o endereço do local externo.'
+      erros.novoLocal = t('Informe o endereço do local externo.')
     }
   }
 
   const inicio = data && hora ? instanteDeDataEHora(data, hora, fuso) : ''
   if (inicio && inscricaoAte && inscricaoAte > inicio) {
-    erros.inscricaoData = 'O prazo de inscrição precisa terminar antes do início do evento.'
+    erros.inscricaoData = t('O prazo de inscrição precisa terminar antes do início do evento.')
   }
 
   if (Object.keys(erros).length) return { erros, dados: null }
@@ -218,18 +223,18 @@ export function mudancasDoEvento(
 
 /** Nomes humanos dos campos, para a tela de conflito. */
 export const NOME_DO_CAMPO: Readonly<Record<string, string>> = {
-  titulo: 'Título',
-  categoria: 'Categoria',
-  inicio: 'Data e hora',
-  duracaoMin: 'Duração',
-  localId: 'Local',
-  visibilidade: 'Visibilidade',
-  capacidade: 'Vagas',
-  listaDeEspera: 'Lista de espera',
-  inscricaoAte: 'Prazo de inscrição',
-  descricao: 'Descrição',
-  informacoesUteis: 'Informações úteis',
-  ministerioId: 'Ministério',
+  titulo: paraTraduzir('Título'),
+  categoria: paraTraduzir('Categoria'),
+  inicio: paraTraduzir('Data e hora'),
+  duracaoMin: paraTraduzir('Duração'),
+  localId: paraTraduzir('Local'),
+  visibilidade: paraTraduzir('Visibilidade'),
+  capacidade: paraTraduzir('Vagas'),
+  listaDeEspera: paraTraduzir('Lista de espera'),
+  inscricaoAte: paraTraduzir('Prazo de inscrição'),
+  descricao: paraTraduzir('Descrição'),
+  informacoesUteis: paraTraduzir('Informações úteis'),
+  ministerioId: paraTraduzir('Ministério'),
 }
 
 // ------------------------------------------------------------ série

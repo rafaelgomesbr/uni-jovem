@@ -3,6 +3,7 @@ import { useState } from 'react'
 
 import { CHAVES } from '@/estado/clienteDeConsulta'
 import { useSessao } from '@/estado/sessao'
+import { useIdioma } from '@/i18n'
 import { api } from '@/servicos/api'
 import { Botao } from '@/ui/Botao'
 import { AvisoDeFalha } from '@/ui/Falha'
@@ -50,12 +51,13 @@ function Folha({
   nome: string
   aoAdiar: () => void
 }) {
+  const { t } = useIdioma()
   const consultas = useQueryClient()
   const [aceite, setAceite] = useState(false)
   const aceitar = useMutation({
     mutationFn: () => api.post(`/api/v1/c/${comunidadeId}/termo-do-admin`, { aceite: true }),
     onSuccess: async () => {
-      mostrarToast({ texto: 'Termo aceito. Obrigado.' })
+      mostrarToast({ texto: t('Termo aceito. Obrigado.') })
       await Promise.all([
         consultas.invalidateQueries({ queryKey: CHAVES.eu }),
         consultas.invalidateQueries({ queryKey: CHAVES.comunidade(comunidadeId) }),
@@ -65,24 +67,24 @@ function Folha({
   return (
     // "Agora não" é a saída; um "Fechar" no topo faria o mesmo (pedido do dono, 30/11/2026, sem
     // redundância).
-    <FolhaNaTela aberta titulo="Termo do Administrador" aoFechar={aoAdiar} semFecharNoTopo>
+    <FolhaNaTela aberta titulo={t('Termo do Administrador')} aoFechar={aoAdiar} semFecharNoTopo>
       <Texto variante="corpo">
-        {`Você administra ${nome}. Antes de continuar, leia e aceite o termo.`}
+        {t('Você administra {{nome}}. Antes de continuar, leia e aceite o termo.', { nome })}
       </Texto>
       <TermoDoAdministrador aceite={aceite} aoMudar={setAceite} />
       {aceitar.error ? (
-        <AvisoDeFalha erro={aceitar.error} titulo="O aceite não foi gravado" />
+        <AvisoDeFalha erro={aceitar.error} titulo={t('O aceite não foi gravado')} />
       ) : null}
       <Botao
-        titulo="Aceitar e continuar"
+        titulo={t('Aceitar e continuar')}
         tamanho="grande"
         larguraTotal
         desabilitado={!aceite}
-        motivo={MENSAGEM_SEM_TERMO_DO_ADMIN}
+        motivo={t(MENSAGEM_SEM_TERMO_DO_ADMIN)}
         carregando={aceitar.isPending}
         aoPressionar={() => aceitar.mutate()}
       />
-      <Botao titulo="Agora não" variante="terciario" alinhado aoPressionar={aoAdiar} />
+      <Botao titulo={t('Agora não')} variante="terciario" alinhado aoPressionar={aoAdiar} />
     </FolhaNaTela>
   )
 }

@@ -1,5 +1,7 @@
 import { Alert } from 'react-native'
 
+import { traduzirAgora } from '@/i18n/idiomaAtivo'
+
 export interface PedidoDeConfirmacao {
   titulo: string
   mensagem: string
@@ -15,7 +17,7 @@ export function confirmar({
   titulo,
   mensagem,
   confirmar: rotulo,
-  cancelar = 'Cancelar',
+  cancelar = traduzirAgora('Cancelar'),
   destrutivo,
 }: PedidoDeConfirmacao) {
   return new Promise<boolean>((resolver) => {

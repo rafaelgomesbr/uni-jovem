@@ -1,6 +1,7 @@
 import { router } from 'expo-router'
 
 import { useSessao } from '@/estado/sessao'
+import { useIdioma } from '@/i18n'
 import { Aviso } from '@/ui/Aviso'
 import { Cartao } from '@/ui/Cartao'
 import { LinhaDeLista, Lista } from '@/ui/LinhaDeLista'
@@ -33,6 +34,7 @@ function BandaDoProximoEncontro({ comunidadeId }: { comunidadeId: string }) {
  * Biblioteca de músicas e os músicos.
  */
 export function TelaLouvor() {
+  const { t } = useIdioma()
   const pode = usePode()
   const { comunidadeAtiva } = useSessao()
   // Quem lidera um ministério também cadastra música nova (editar e apagar seguem da organização).
@@ -41,8 +43,8 @@ export function TelaLouvor() {
   return (
     <TelaDaComunidade
       oQue="o louvor"
-      titulo="Louvor"
-      descricao="O repertório do próximo encontro, a banda e as músicas."
+      titulo={t('Louvor')}
+      descricao={t('O repertório do próximo encontro, a banda e as músicas.')}
     >
       {() => (
         <>
@@ -51,38 +53,42 @@ export function TelaLouvor() {
               <Lista>
                 <LinhaDeLista
                   icone="musica"
-                  titulo="Repertório do próximo encontro"
-                  descricao="As músicas, a ordem e o tom do dia."
-                  rotuloAcessivel="Repertório do próximo encontro. As músicas, a ordem e o tom do dia."
+                  titulo={t('Repertório do próximo encontro')}
+                  descricao={t('As músicas, a ordem e o tom do dia.')}
+                  rotuloAcessivel={t(
+                    'Repertório do próximo encontro. As músicas, a ordem e o tom do dia.',
+                  )}
                   aoPressionar={() => router.push('/meu-repertorio')}
                 />
                 <LinhaDeLista
                   icone="conteudo"
-                  titulo="Biblioteca de músicas"
+                  titulo={t('Biblioteca de músicas')}
                   descricao={
                     cadastra
-                      ? 'Cadastre músicas, cifras, tons e andamento.'
-                      : 'As músicas da comunidade, com cifras, tons e andamento.'
+                      ? t('Cadastre músicas, cifras, tons e andamento.')
+                      : t('As músicas da comunidade, com cifras, tons e andamento.')
                   }
-                  rotuloAcessivel="Biblioteca de músicas. As músicas da comunidade."
+                  rotuloAcessivel={t('Biblioteca de músicas. As músicas da comunidade.')}
                   aoPressionar={() =>
                     router.push({ pathname: '/conteudos', params: { tipo: 'musicas' } })
                   }
                 />
                 <LinhaDeLista
                   icone="pessoa"
-                  titulo="Músicos"
-                  descricao="Quem toca na comunidade e o que toca."
-                  rotuloAcessivel="Músicos. Quem toca na comunidade e o que toca."
+                  titulo={t('Músicos')}
+                  descricao={t('Quem toca na comunidade e o que toca.')}
+                  rotuloAcessivel={t('Músicos. Quem toca na comunidade e o que toca.')}
                   aoPressionar={() =>
                     router.push({ pathname: '/conteudos', params: { tipo: 'musicos' } })
                   }
                 />
                 <LinhaDeLista
                   icone="eventos"
-                  titulo="Encontros"
-                  descricao="Abra o encontro e veja o repertório do louvor e a banda."
-                  rotuloAcessivel="Encontros. Abra o encontro e veja o repertório do louvor e a banda."
+                  titulo={t('Encontros')}
+                  descricao={t('Abra o encontro e veja o repertório do louvor e a banda.')}
+                  rotuloAcessivel={t(
+                    'Encontros. Abra o encontro e veja o repertório do louvor e a banda.',
+                  )}
                   aoPressionar={() => router.push('/agenda')}
                 />
               </Lista>
@@ -93,9 +99,10 @@ export function TelaLouvor() {
               <BandaDoProximoEncontro comunidadeId={comunidadeAtiva.id} />
             </EntradaEmCascata>
           ) : null}
-          <Aviso tipo="info" titulo="Só dentro da comunidade">
-            As letras e cifras ficam visíveis só para quem é da comunidade: não há link público nem
-            exportação.
+          <Aviso tipo="info" titulo={t('Só dentro da comunidade')}>
+            {t(
+              'As letras e cifras ficam visíveis só para quem é da comunidade: não há link público nem exportação.',
+            )}
           </Aviso>
         </>
       )}

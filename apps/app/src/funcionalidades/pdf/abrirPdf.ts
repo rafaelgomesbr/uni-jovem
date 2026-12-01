@@ -1,5 +1,6 @@
 import { Directory, File, Paths } from 'expo-file-system'
 
+import { paraTraduzir } from '@/i18n'
 import { ErroLocal } from '@/servicos/erros'
 
 /**
@@ -41,8 +42,9 @@ function nomeLocal(nome: string): string {
   return `${base || 'cifra'}.pdf`
 }
 
-export const MENSAGEM_SEM_LEITOR_DE_PDF =
-  'Este aparelho não tem um aplicativo para abrir PDF. Instale um leitor de PDF e tente de novo.'
+export const MENSAGEM_SEM_LEITOR_DE_PDF = paraTraduzir(
+  'Este aparelho não tem um aplicativo para abrir PDF. Instale um leitor de PDF e tente de novo.',
+)
 
 /** `aberto`: o visualizador do sistema foi apresentado. `baixado` só acontece na web. */
 export async function abrirPdfNoSistema(

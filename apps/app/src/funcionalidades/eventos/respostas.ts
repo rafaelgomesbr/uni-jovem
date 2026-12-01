@@ -2,6 +2,10 @@
  * As respostas dos convocados, em contas puras (D69): "9 de 11 responderam" e "Faltam: Bruno e
  * Camila". Quem tem duas partes conta uma vez só; quem aceitou ou recusou já respondeu.
  */
+import type { Idioma } from '@uj/dominio'
+
+import { idiomaAtivo } from '@/i18n/idiomaAtivo'
+import { traduzirPara } from '@/i18n/traduzir'
 import type { Atribuicao } from '@/servicos/contratoDosEventos'
 
 export function contarRespostas(
@@ -19,7 +23,10 @@ export function contarRespostas(
 }
 
 /** "Bruno", "Bruno e Camila" e "Bruno, Camila e Davi". */
-export function juntarNomes(nomes: readonly string[]): string {
+export function juntarNomes(nomes: readonly string[], idioma: Idioma = idiomaAtivo()): string {
   if (nomes.length <= 1) return nomes.join('')
-  return `${nomes.slice(0, -1).join(', ')} e ${nomes.at(-1)}`
+  return traduzirPara(idioma, '{{a}} e {{b}}', {
+    a: nomes.slice(0, -1).join(', '),
+    b: nomes.at(-1)!,
+  })
 }

@@ -1,5 +1,6 @@
 import { createElement, useEffect, useRef, useState } from 'react'
 
+import { paraTraduzir, useIdioma } from '@/i18n'
 import { api } from '@/servicos/api'
 import { ErroLocal } from '@/servicos/erros'
 import { Texto } from '@/ui/Texto'
@@ -45,6 +46,7 @@ function carregar(): Promise<Turnstile> {
 
 /** Um token novo por envio, inclusive ao reenviar o código ou corrigir os dados. */
 export function useVerificacaoHumana() {
+  const { t } = useIdioma()
   // O recipiente é estado, não ref: o desafio aparece só na tela "Falta pouco" (D63), depois da
   // configuração já ter chegado, e o efeito precisa rodar quando o elemento nasce.
   const [recipiente, setRecipiente] = useState<HTMLDivElement | null>(null)
@@ -108,17 +110,19 @@ export function useVerificacaoHumana() {
   return {
     elemento: (
       <>
-        {createElement('div', { ref: setRecipiente, 'aria-label': 'Verificação de segurança' })}
+        {createElement('div', { ref: setRecipiente, 'aria-label': t('Verificação de segurança') })}
         {falha ? (
           <Texto variante="corpo">
-            Não foi possível carregar a verificação de segurança. Recarregue a página.
+            {t('Não foi possível carregar a verificação de segurança. Recarregue a página.')}
           </Texto>
         ) : null}
       </>
     ),
     obterToken: (): string | undefined => {
       if (!configuracao || (configuracao.turnstileChaveDoSite && !token.current)) {
-        throw new ErroLocal('Aguarde a verificação de segurança antes de enviar o código.')
+        throw new ErroLocal(
+          paraTraduzir('Aguarde a verificação de segurança antes de enviar o código.'),
+        )
       }
       return token.current
     },

@@ -2,6 +2,7 @@ import { ESPACO } from '@uj/tokens'
 import { useState } from 'react'
 import { View } from 'react-native'
 
+import { useIdioma } from '@/i18n'
 import type { TamanhoDoBotao, VarianteDoBotao } from '@/ui/Botao'
 import { Botao } from '@/ui/Botao'
 import { AvisoDeFalha } from '@/ui/Falha'
@@ -32,6 +33,7 @@ export function BotaoAvisarABanda({
   variante?: VarianteDoBotao
   tamanho?: TamanhoDoBotao
 }) {
+  const { t } = useIdioma()
   const pode = usePode()
   const avisar = useAvisarABanda(comunidadeId, eventoId)
   // Durante a contagem o botão não se repete: um segundo toque enviaria o primeiro na hora.
@@ -41,8 +43,8 @@ export function BotaoAvisarABanda({
   function avisarABanda() {
     setEsperando(true)
     mostrarDesfazer({
-      texto: 'Avisando a banda de que o repertório mudou.',
-      textoDaFalha: 'Não deu para avisar a banda. Ninguém foi avisado. Toque em Tentar de novo.',
+      texto: t('Avisando a banda de que o repertório mudou.'),
+      textoDaFalha: t('Não deu para avisar a banda. Ninguém foi avisado. Toque em Tentar de novo.'),
       aoDesfazer: () => setEsperando(false),
       aoFalhar: () => setEsperando(false),
       // Sai ao fim da contagem, ao sair da tela ou do app (D74), e repete se a rede falhar.
@@ -52,10 +54,15 @@ export function BotaoAvisarABanda({
         mostrarToast({
           texto:
             r.convocadas === 0
-              ? 'Ninguém foi convocado ao louvor ainda. Convoque a banda no encontro.'
+              ? t('Ninguém foi convocado ao louvor ainda. Convoque a banda no encontro.')
               : r.avisadas > 0
-                ? `Pronto. Aviso enviado a ${r.avisadas} ${r.avisadas === 1 ? 'pessoa' : 'pessoas'} da banda.`
-                : 'Ninguém novo para avisar agora: a banda já foi avisada há pouco, ou desligou os avisos.',
+                ? t('Pronto. Aviso enviado a {{n}} pessoa da banda.', {
+                    n: r.avisadas,
+                    plural: 'Pronto. Aviso enviado a {{n}} pessoas da banda.',
+                  })
+                : t(
+                    'Ninguém novo para avisar agora: a banda já foi avisada há pouco, ou desligou os avisos.',
+                  ),
         })
       },
     })
@@ -63,15 +70,17 @@ export function BotaoAvisarABanda({
 
   return (
     <View style={{ gap: ESPACO.e8 }}>
-      {avisar.error ? <AvisoDeFalha erro={avisar.error} titulo="A banda não foi avisada" /> : null}
+      {avisar.error ? (
+        <AvisoDeFalha erro={avisar.error} titulo={t('A banda não foi avisada')} />
+      ) : null}
       <Botao
-        titulo="Avisar a banda"
+        titulo={t('Avisar a banda')}
         variante={variante}
         tamanho={tamanho}
         carregando={avisar.isPending || esperando}
         {...(publicado
           ? {}
-          : { desabilitado: true, motivo: 'Publique o encontro para avisar a banda.' })}
+          : { desabilitado: true, motivo: t('Publique o encontro para avisar a banda.') })}
         aoPressionar={avisarABanda}
       />
     </View>

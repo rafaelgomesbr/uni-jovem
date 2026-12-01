@@ -12,6 +12,7 @@
 import { Platform } from 'react-native'
 
 import { idiomaAtivo } from '@/i18n/idiomaAtivo'
+import { paraTraduzir } from '@/i18n/traduzir'
 
 import { plataformaAtual } from './aparelho'
 import { criarArmazenamentoDoRefresh } from './armazenamentoDoRefresh'
@@ -291,7 +292,7 @@ export function criarClienteDaApi(opcoes: OpcoesDoCliente): ClienteDaApi {
 
     if (autenticado && !acesso && !(await renovar())) {
       avisarPerda()
-      throw new ErroDaApi(401, 'nao_autenticado', 'Entre para continuar.')
+      throw new ErroDaApi(401, 'nao_autenticado', paraTraduzir('Entre para continuar.'))
     }
 
     for (let tentativa = 0; ; tentativa++) {

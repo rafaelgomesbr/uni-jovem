@@ -10,6 +10,8 @@
  * Tudo é opcional: API anterior (ou o interruptor da cobrança desligado) não manda os campos, e
  * ausência vale `false`. Com `soLeitura` ausente ou `false`, o app fica exatamente como antes.
  */
+import { traduzirAgora } from '@/i18n/idiomaAtivo'
+import { paraTraduzir } from '@/i18n/traduzir'
 
 /** Campos que a API acrescenta à comunidade do vínculo (`GET /api/v1/eu`, `comunidades[]`). */
 export interface CamposDaAssinaturaNaComunidade {
@@ -23,24 +25,30 @@ export interface CamposDaAssinaturaNaComunidade {
 export const CODIGO_COMUNIDADE_SO_LEITURA = 'comunidade_so_leitura'
 
 /** O que todos leem na faixa e no erro (o app usa a sua, mesmo que a API mande outra). */
-export const MENSAGEM_SO_PARA_CONSULTA =
-  'Esta comunidade está só para consulta. Fale com o administrador.'
+export const MENSAGEM_SO_PARA_CONSULTA = paraTraduzir(
+  'Esta comunidade está só para consulta. Fale com o administrador.',
+)
 
 /**
  * A faixa do ADMIN com a comunidade só para consulta: é ele quem recebe o e-mail, então "Fale com o
  * administrador" não serve. Sem preço, plano, link ou botão: só aponta para o e-mail (regra das lojas).
  */
-export const MENSAGEM_SO_PARA_CONSULTA_DO_ADMIN =
-  'Esta comunidade está só para consulta. Veja o e-mail enviado a você sobre a assinatura.'
+export const MENSAGEM_SO_PARA_CONSULTA_DO_ADMIN = paraTraduzir(
+  'Esta comunidade está só para consulta. Veja o e-mail enviado a você sobre a assinatura.',
+)
 
-/** A frase da consulta para quem lê: o admin é apontado para o e-mail; os demais, para o admin. */
+/**
+ * A frase da consulta para quem lê: o admin é apontado para o e-mail; os demais, para o admin. Em
+ * português (a chave): quem mostra traduz com `t(...)`.
+ */
 export function mensagemDaConsulta(papel: string | null | undefined): string {
   return papel === 'admin' ? MENSAGEM_SO_PARA_CONSULTA_DO_ADMIN : MENSAGEM_SO_PARA_CONSULTA
 }
 
 /** O aviso do admin no Início: sem preço, sem link, sem botão de ação externa. */
-export const MENSAGEM_ASSINATURA_PRECISA_DE_ATENCAO =
-  'A assinatura da comunidade precisa de atenção. Veja o e-mail enviado ao administrador.'
+export const MENSAGEM_ASSINATURA_PRECISA_DE_ATENCAO = paraTraduzir(
+  'A assinatura da comunidade precisa de atenção. Veja o e-mail enviado ao administrador.',
+)
 
 // ------------------------------------------------------------ painel do Criador
 
@@ -141,7 +149,7 @@ export function normalizarAssinaturas(resposta: unknown): AssinaturaDaComunidade
     return [
       {
         comunidadeId: id,
-        nome: texto(l.nome) ?? texto(comunidade.nome) ?? 'Comunidade sem nome',
+        nome: texto(l.nome) ?? texto(comunidade.nome) ?? traduzirAgora('Comunidade sem nome'),
         situacao: SITUACOES.has(l.situacao as SituacaoDaAssinatura)
           ? (l.situacao as SituacaoDaAssinatura)
           : 'teste',

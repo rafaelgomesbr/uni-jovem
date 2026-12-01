@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 
 import { CHAVES } from '@/estado/clienteDeConsulta'
+import { paraTraduzir } from '@/i18n'
 import { api } from '@/servicos/api'
 import type { RecursoDenunciavel } from '@/servicos/contratoDosModulos'
 import type { DadosDoAvatar } from '@/ui/Avatar'
@@ -83,5 +84,6 @@ export function useDesbloquear(comunidadeId: string) {
 }
 
 /** O que a confirmação explica antes de bloquear (sem jargão, com o caminho de volta). */
-export const EXPLICACAO_DO_BLOQUEIO =
-  'Você deixa de ver os pedidos de oração e as sugestões desta pessoa, só nesta comunidade. Ela não é avisada, continua na comunidade e nada muda no papel de ninguém. Avisos e encontros continuam aparecendo. Para desfazer: Perfil, Privacidade e dados, Pessoas bloqueadas.'
+export const EXPLICACAO_DO_BLOQUEIO = paraTraduzir(
+  'Você deixa de ver os pedidos de oração e as sugestões desta pessoa, só nesta comunidade. Ela não é avisada, continua na comunidade e nada muda no papel de ninguém. Avisos e encontros continuam aparecendo. Para desfazer: Perfil, Privacidade e dados, Pessoas bloqueadas.',
+)

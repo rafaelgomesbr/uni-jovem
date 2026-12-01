@@ -1,6 +1,7 @@
 import { router } from 'expo-router'
 
 import { useSessao } from '@/estado/sessao'
+import { useIdioma } from '@/i18n'
 import { Botao } from '@/ui/Botao'
 import { CartaoDeDestaque } from '@/ui/CartaoDeDestaque'
 import { EstadoVazio } from '@/ui/EstadoVazio'
@@ -10,14 +11,17 @@ import { EstadoVazio } from '@/ui/EstadoVazio'
  * coisa a fazer. "Criar comunidade" abre a criação.
  */
 export function PrimeirosPassosDoCriador() {
+  const { t } = useIdioma()
   return (
     <CartaoDeDestaque
-      sobrancelha="Para começar"
-      titulo="Crie sua primeira comunidade"
-      descricao="Você é o Criador da plataforma. Crie uma comunidade e mande o convite para quem vai administrá-la."
+      sobrancelha={t('Para começar')}
+      titulo={t('Crie sua primeira comunidade')}
+      descricao={t(
+        'Você é o Criador da plataforma. Crie uma comunidade e mande o convite para quem vai administrá-la.',
+      )}
       acoes={
         <Botao
-          titulo="Criar comunidade"
+          titulo={t('Criar comunidade')}
           icone="adicionar"
           aoPressionar={() => router.push('/plataforma/nova')}
         />
@@ -31,18 +35,21 @@ export function PrimeirosPassosDoCriador() {
  * comuns direto daqui; o Início ("Comece por aqui") mostra os três.
  */
 export function SemComunidadeParaMembro() {
+  const { t } = useIdioma()
   return (
     <EstadoVazio
       icone="pessoas"
-      titulo="Você ainda não participa de uma comunidade"
-      descricao="Entre com o código que a liderança passou ou procure a sua comunidade pelo nome."
+      titulo={t('Você ainda não participa de uma comunidade')}
+      descricao={t(
+        'Entre com o código que a liderança passou ou procure a sua comunidade pelo nome.',
+      )}
       acao={{
-        titulo: 'Tenho um código',
+        titulo: t('Tenho um código'),
         icone: 'qr',
         aoPressionar: () => router.push('/tenho-um-codigo'),
       }}
       acaoSecundaria={{
-        titulo: 'Procurar comunidade',
+        titulo: t('Procurar comunidade'),
         aoPressionar: () => router.push('/procurar-comunidade'),
       }}
     />

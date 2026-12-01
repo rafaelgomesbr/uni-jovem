@@ -3,8 +3,10 @@
  * `@uj/dominio`. A API confere tudo de novo: aqui só se evita oferecer o
  * impossível.
  */
-import { calcularHorarios, podeMudarStatus, type StatusDoEvento } from '@uj/dominio'
+import { calcularHorarios, podeMudarStatus, type Idioma, type StatusDoEvento } from '@uj/dominio'
 
+import { idiomaAtivo } from '@/i18n/idiomaAtivo'
+import { paraTraduzir, traduzirPara } from '@/i18n/traduzir'
 import type { DetalheDoEvento } from '@/servicos/contratoDosEventos'
 import { dataDoInstante, hojeNoFuso } from '@/utilidades/datas'
 
@@ -41,9 +43,9 @@ export function motivoSemInscricao(
 }
 
 export const EXPLICACAO_SEM_INSCRICAO: Readonly<Record<NonNullable<MotivoSemInscricao>, string>> = {
-  nao_publicado: 'As inscrições abrem quando o encontro for publicado.',
-  ja_comecou: 'O encontro já começou: as inscrições estão encerradas.',
-  prazo_encerrado: 'O prazo de inscrição terminou.',
+  nao_publicado: paraTraduzir('As inscrições abrem quando o encontro for publicado.'),
+  ja_comecou: paraTraduzir('O encontro já começou: as inscrições estão encerradas.'),
+  prazo_encerrado: paraTraduzir('O prazo de inscrição terminou.'),
 }
 
 /**
@@ -116,13 +118,14 @@ export function faseDoEncontro(
 export function etiquetaDoEncontro(
   evento: Pick<DetalheDoEvento, 'inicio' | 'fuso' | 'duracaoMin'>,
   agora: Date = new Date(),
+  idioma: Idioma = idiomaAtivo(),
 ): string {
   const fase = faseDoEncontro(evento, agora)
-  if (fase === 'terminou') return 'Terminou'
-  if (fase === 'acontecendo') return 'Acontecendo agora'
-  if (fase === 'checkin' || fase === 'no_dia') return 'Hoje'
-  if (fase === 'vespera') return 'Amanhã'
-  return `Em ${diasAteOEncontro(evento, agora)} dias`
+  if (fase === 'terminou') return traduzirPara(idioma, 'Terminou')
+  if (fase === 'acontecendo') return traduzirPara(idioma, 'Acontecendo agora')
+  if (fase === 'checkin' || fase === 'no_dia') return traduzirPara(idioma, 'Hoje')
+  if (fase === 'vespera') return traduzirPara(idioma, 'Amanhã')
+  return traduzirPara(idioma, 'Em {{n}} dias', { n: diasAteOEncontro(evento, agora) })
 }
 
 /** A luz de base e a pose do sol que acompanham a fase (os mesmos nomes da `Tela`). */

@@ -3,6 +3,7 @@ import { ESPACO } from '@uj/tokens'
 import { useEffect, useEffectEvent, useState } from 'react'
 import { View } from 'react-native'
 
+import { useIdioma } from '@/i18n'
 import type { Atribuicao, DetalheDoEvento, Etapa } from '@/servicos/contratoDosEventos'
 import { Aviso } from '@/ui/Aviso'
 import { BarraDeProgresso } from '@/ui/BarraDeProgresso'
@@ -36,10 +37,11 @@ export const EQUIPE_GERAL = 'geral'
 
 /** O chip da resposta da pessoa: palavra, ícone e cor juntos (a cor nunca é o único sinal). */
 export function ChipDaResposta({ estado }: { estado: Atribuicao['estado'] }) {
-  if (estado === 'confirmada') return <Chip situacao="aceitou" texto="Aceitou" />
-  if (estado === 'pendente') return <Chip situacao="aguardando" texto="Aguardando" />
-  if (estado === 'recusada') return <Chip situacao="naoPode" texto="Não pode ir" />
-  return <Chip texto="Pediu troca" tom="info" icone="trocar" />
+  const { t } = useIdioma()
+  if (estado === 'confirmada') return <Chip situacao="aceitou" texto={t('Aceitou')} />
+  if (estado === 'pendente') return <Chip situacao="aguardando" texto={t('Aguardando')} />
+  if (estado === 'recusada') return <Chip situacao="naoPode" texto={t('Não pode ir')} />
+  return <Chip texto={t('Pediu troca')} tom="info" icone="trocar" />
 }
 
 /**
@@ -54,26 +56,27 @@ export function LinhaDaPessoaNaEquipe({
   pessoa: PessoaNaLista
   aoTirar: (() => void) | undefined
 }) {
+  const { t, idioma } = useIdioma()
   return (
     <LinhaDeLista
       key={pessoa.vinculoId}
       avatar={{ nome: pessoa.nome }}
       titulo={pessoa.nome}
-      descricao={descricaoDosPapeis(pessoa)}
+      descricao={descricaoDosPapeis(pessoa, idioma)}
       linhasDaDescricao={0}
       extra={
         <View style={{ alignItems: 'flex-end', gap: ESPACO.e8 }}>
           {pessoa.emEspera ? (
-            <Chip texto="A enviar" tom="neutro" icone="relogio" />
+            <Chip texto={t('A enviar')} tom="neutro" icone="relogio" />
           ) : (
             <ChipDaResposta estado={pessoa.estado} />
           )}
           {aoTirar && !pessoa.emEspera ? (
             <Botao
-              titulo="Tirar"
+              titulo={t('Tirar')}
               tamanho="compacto"
               variante="secundario"
-              rotuloAcessivel={`Tirar ${pessoa.nome} da convocação`}
+              rotuloAcessivel={t('Tirar {{nome}} da convocação', { nome: pessoa.nome })}
               aoPressionar={aoTirar}
             />
           ) : null}
@@ -141,6 +144,7 @@ export function QuemVai({
   aoUsarPedido?: () => void
 }) {
   const { cores } = useTema()
+  const { t, idioma } = useIdioma()
   const pode = usePode()
   const online = useEstaOnline()
   const atribuir = pode('escala', 'atribuir')
@@ -182,8 +186,9 @@ export function QuemVai({
   const tituloDoLembrete =
     lembrete.estado.fase === 'esperando'
       ? lembrete.rotuloEnviando
-      : `Lembrar ${respostas.pendentes === 1 ? 'o 1' : `os ${respostas.pendentes}`}`
-  const { banda, equipe } = montarQuemVai(todas, evento.etapas)
+      : t('Lembrar o {{n}}', { n: respostas.pendentes, plural: 'Lembrar os {{n}}' })
+  const { banda, equipe } = montarQuemVai(todas, evento.etapas, idioma)
+  const nomeDaFuncao = (f: string) => t(f).toLocaleLowerCase()
   const faltaNaBanda = resumoDaBanda(
     banda.flatMap((p) => p.papeis.map((x) => ({ funcao: x.funcao, estado: x.estado }))),
   ).faltam
@@ -207,13 +212,13 @@ export function QuemVai({
   const acoesDeTirar = quemSai
     ? [
         ...quemSai.papeis.map((papel) => ({
-          titulo: `Tirar de ${papel.rotulo}`,
+          titulo: t('Tirar de {{papel}}', { papel: papel.rotulo }),
           icone: 'excluir' as const,
           destrutiva: true,
           aoPressionar: () => saida.tirar(quemSai, [papel]),
         })),
         {
-          titulo: `Tirar de tudo (${quemSai.papeis.length} papéis)`,
+          titulo: t('Tirar de tudo ({{n}} papéis)', { n: quemSai.papeis.length }),
           icone: 'excluir' as const,
           destrutiva: true,
           aoPressionar: () => saida.tirar(quemSai, quemSai.papeis),
@@ -224,24 +229,24 @@ export function QuemVai({
   return (
     <>
       {atribuir && evento.status === 'rascunho' ? (
-        <Aviso tipo="info">{AVISO_DE_RASCUNHO}</Aviso>
+        <Aviso tipo="info">{t(AVISO_DE_RASCUNHO)}</Aviso>
       ) : null}
 
       {semConvocados ? (
         atribuir ? (
           <EstadoVazio
             icone="escalas"
-            titulo="Ninguém vai ainda."
-            descricao="Convoque quem vai servir neste encontro."
+            titulo={t('Ninguém vai ainda.')}
+            descricao={t('Convoque quem vai servir neste encontro.')}
             acao={{
-              titulo: 'Convocar pessoas',
+              titulo: t('Convocar pessoas'),
               icone: 'adicionar',
               aoPressionar: () => abrirFolha(),
             }}
           />
         ) : (
           <Texto variante="corpo" cor="textoSuave">
-            Ninguém foi convocado ainda.
+            {t('Ninguém foi convocado ainda.')}
           </Texto>
         )
       ) : (
@@ -251,33 +256,41 @@ export function QuemVai({
             {respostas.pendentes === 0 ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e8 }}>
                 <Icone nome="confirmado" cor={cores.sucesso} tamanho={20} />
-                <Texto variante="tituloItem">Todos responderam</Texto>
+                <Texto variante="tituloItem">{t('Todos responderam')}</Texto>
               </View>
             ) : (
               <Texto variante="tituloItem">
-                {`${respostas.responderam} de ${respostas.convocados} responderam`}
+                {t('{{responderam}} de {{convocados}} responderam', {
+                  responderam: respostas.responderam,
+                  convocados: respostas.convocados,
+                })}
               </Texto>
             )}
             <BarraDeProgresso
               fracao={respostas.convocados ? respostas.responderam / respostas.convocados : 0}
-              rotulo={`${respostas.responderam} de ${respostas.convocados} responderam`}
+              rotulo={t('{{responderam}} de {{convocados}} responderam', {
+                responderam: respostas.responderam,
+                convocados: respostas.convocados,
+              })}
               trilho="tonal"
             />
             {respostas.pendentes > 0 ? (
               <Texto variante="meta" cor="textoSuave">
-                {`Faltam: ${juntarNomes(respostas.nomesPendentes)}`}
+                {t('Faltam: {{nomes}}', { nomes: juntarNomes(respostas.nomesPendentes, idioma) })}
               </Texto>
             ) : null}
             {faltaNaBanda.length > 0 ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e8 }}>
                 <Icone nome="avisoAlerta" cor={cores.alerta} tamanho={16} />
-                <Texto variante="meta">{`Falta: ${faltaNaBanda.map((f) => f.toLowerCase()).join(', ')}`}</Texto>
+                <Texto variante="meta">
+                  {t('Falta: {{funcoes}}', { funcoes: faltaNaBanda.map(nomeDaFuncao).join(', ') })}
+                </Texto>
               </View>
             ) : null}
             {atribuir && lembrete.disponivel ? (
               lembrete.estado.fase === 'enviado' ? (
                 <View style={{ gap: ESPACO.e8, alignItems: 'flex-start' }}>
-                  <Chip situacao="aceitou" texto="Lembrete enviado" />
+                  <Chip situacao="aceitou" texto={t('Lembrete enviado')} />
                   <Texto variante="meta" cor="textoSuave">
                     {lembrete.estado.texto}
                   </Texto>
@@ -289,13 +302,18 @@ export function QuemVai({
                   tamanho="medio"
                   variante="secundario"
                   desabilitado={lembrete.estado.fase === 'esperando' || !online}
-                  {...(!online ? { motivo: 'Precisa de internet para avisar as pessoas.' } : {})}
+                  {...(!online ? { motivo: t('Precisa de internet para avisar as pessoas.') } : {})}
                   // O nome falado começa pelo texto visível (WCAG 2.5.3): quem usa comando de voz
                   // diz o que lê. Agora este é o único "Lembrar" da aba (a barra não repete).
                   rotuloAcessivel={
                     lembrete.estado.fase === 'esperando'
                       ? tituloDoLembrete
-                      : `${tituloDoLembrete} que não ${respostas.pendentes === 1 ? 'respondeu' : 'responderam'}: ${juntarNomes(respostas.nomesPendentes)}`
+                      : t('{{acao}} que não respondeu: {{nomes}}', {
+                          n: respostas.pendentes,
+                          acao: tituloDoLembrete,
+                          nomes: juntarNomes(respostas.nomesPendentes, idioma),
+                          plural: '{{acao}} que não responderam: {{nomes}}',
+                        })
                   }
                   aoPressionar={lembrete.pedir}
                 />
@@ -303,7 +321,7 @@ export function QuemVai({
             ) : null}
             {atribuir && faltaNaBanda.length > 0 && respostas.pendentes === 0 ? (
               <Botao
-                titulo={`Convocar ${faltaNaBanda[0]!.toLowerCase()}`}
+                titulo={t('Convocar {{funcao}}', { funcao: nomeDaFuncao(faltaNaBanda[0]!) })}
                 tamanho="medio"
                 variante="secundario"
                 aoPressionar={() => abrirFolha(faltaNaBanda[0])}
@@ -315,12 +333,12 @@ export function QuemVai({
 
       {!semConvocados && (banda.length > 0 || atribuir) ? (
         <Secao
-          titulo="Banda"
+          titulo={t('Banda')}
           {...(atribuir
             ? {
                 acao: (
                   <Botao
-                    titulo="Convocar para a banda"
+                    titulo={t('Convocar para a banda')}
                     icone="adicionar"
                     variante="terciario"
                     alinhado
@@ -345,24 +363,24 @@ export function QuemVai({
           ) : (
             <CartaoDeVidro>
               <Texto variante="corpo" cor="textoSuave">
-                Ninguém na banda ainda.
+                {t('Ninguém na banda ainda.')}
               </Texto>
             </CartaoDeVidro>
           )}
           {atribuir && semNinguemNaBanda.length > 0 ? (
-            <CartaoDeVidro lista sobrancelha="Sem ninguém ainda">
+            <CartaoDeVidro lista sobrancelha={t('Sem ninguém ainda')}>
               <Lista>
                 {semNinguemNaBanda.map((f) => (
                   <LinhaDeLista
                     key={f}
-                    titulo={f}
-                    descricao="Ninguém"
+                    titulo={t(f)}
+                    descricao={t('Ninguém')}
                     extra={
                       <Botao
-                        titulo="Convocar"
+                        titulo={t('Convocar')}
                         tamanho="compacto"
                         variante="secundario"
-                        rotuloAcessivel={`Convocar para ${f}`}
+                        rotuloAcessivel={t('Convocar para {{funcao}}', { funcao: t(f) })}
                         aoPressionar={() => abrirFolha(f)}
                       />
                     }
@@ -384,7 +402,7 @@ export function QuemVai({
       ) : null}
 
       {equipe.length > 0 ? (
-        <Secao titulo="Equipe">
+        <Secao titulo={t('Equipe')}>
           <CartaoDeVidro lista>
             <Lista>
               {equipe.map((p) => (
@@ -401,12 +419,12 @@ export function QuemVai({
 
       {atribuir && !semConvocados ? (
         <Botao
-          titulo="Convocar pessoas"
+          titulo={t('Convocar pessoas')}
           icone="adicionar"
           tamanho="grande"
           larguraTotal
           desabilitado={!online}
-          {...(!online ? { motivo: 'Precisa de internet para avisar as pessoas.' } : {})}
+          {...(!online ? { motivo: t('Precisa de internet para avisar as pessoas.') } : {})}
           aoPressionar={() => abrirFolha()}
         />
       ) : null}
@@ -426,7 +444,9 @@ export function QuemVai({
           <MenuDeAcoes
             aberto={saida.escolhida !== null}
             titulo={
-              saida.escolhida ? `Tirar ${primeiroNome(saida.escolhida.nome)} de quê?` : 'Tirar'
+              saida.escolhida
+                ? t('Tirar {{nome}} de quê?', { nome: primeiroNome(saida.escolhida.nome) })
+                : t('Tirar')
             }
             aoFechar={saida.fechar}
             acoes={acoesDeTirar}

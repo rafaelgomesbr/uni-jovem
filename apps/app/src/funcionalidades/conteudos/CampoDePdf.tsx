@@ -2,6 +2,7 @@ import { ESPACO } from '@uj/tokens'
 import { useState } from 'react'
 import { View } from 'react-native'
 
+import { paraTraduzir, traduzirAgora, useIdioma, type Traduzir } from '@/i18n'
 import type { ResumoDoPdf } from '@/servicos/contratoDoPdf'
 import { Aviso } from '@/ui/Aviso'
 import { Botao } from '@/ui/Botao'
@@ -13,34 +14,45 @@ import { SeloDePdf } from '../pdf/CartaoDoPdf'
 import { descricaoDoPdf, formatarTamanho } from '../pdf/formatos'
 import { AVISO_DE_DIREITOS, TEXTO_DA_CONFIRMACAO_DE_DIREITOS } from './tipos'
 
-export const TEXTO_SEM_PDF =
-  'Anexe a cifra ou a partitura que você já tem em PDF. O PDF abre inteiro, do jeito que foi anexado: ele não muda de tom.'
+export const TEXTO_SEM_PDF = paraTraduzir(
+  'Anexe a cifra ou a partitura que você já tem em PDF. O PDF abre inteiro, do jeito que foi anexado: ele não muda de tom.',
+)
 
-export const MENSAGEM_DE_CONFIRMAR_O_PDF = 'Confirme os direitos de uso para anexar o PDF.'
+/** Em português (a chave): quem guarda o erro na tela guarda `t(MENSAGEM_DE_CONFIRMAR_O_PDF)`. */
+export const MENSAGEM_DE_CONFIRMAR_O_PDF = paraTraduzir(
+  'Confirme os direitos de uso para anexar o PDF.',
+)
 
 /**
  * A música nova foi salva e o PDF não foi junto: o caminho que existe para quem a cadastrou. Quem
  * gerencia a biblioteca anexa no "Editar"; o líder, no "Anexar PDF" da própria música (C1).
  */
-export function textoDoPdfQueNaoFoi({
-  gerencia,
-  jaNaMusica = false,
-  titulo,
-}: {
-  gerencia: boolean
-  /** A tela da música abre logo em seguida (Nova música); senão, a pessoa abre pela Biblioteca. */
-  jaNaMusica?: boolean
-  /** Cadastrada pelo repertório do encontro: o título entra na frase. */
-  titulo?: string
-}): string {
+export function textoDoPdfQueNaoFoi(
+  {
+    gerencia,
+    jaNaMusica = false,
+    titulo,
+  }: {
+    gerencia: boolean
+    /** A tela da música abre logo em seguida (Nova música); senão, a pessoa abre pela Biblioteca. */
+    jaNaMusica?: boolean
+    /** Cadastrada pelo repertório do encontro: o título entra na frase. */
+    titulo?: string
+  },
+  t: Traduzir = traduzirAgora,
+): string {
   const inicio = titulo
-    ? `“${titulo}” entrou no repertório, mas o PDF não foi anexado.`
-    : 'A música foi salva, mas o PDF não foi anexado.'
-  const abrir = jaNaMusica ? '' : 'Abra a música na Biblioteca e '
-  const caminho = gerencia
-    ? `${abrir}toque em Editar e depois em Anexar PDF.`
-    : `${abrir}toque em Anexar PDF.`
-  return `${inicio} ${caminho.charAt(0).toUpperCase()}${caminho.slice(1)}`
+    ? t('“{{titulo}}” entrou no repertório, mas o PDF não foi anexado.', { titulo })
+    : t('A música foi salva, mas o PDF não foi anexado.')
+  // Cada caminho é uma frase inteira (a ordem das palavras muda de um idioma para o outro).
+  const caminho = jaNaMusica
+    ? gerencia
+      ? t('Toque em Editar e depois em Anexar PDF.')
+      : t('Toque em Anexar PDF.')
+    : gerencia
+      ? t('Abra a música na Biblioteca e toque em Editar e depois em Anexar PDF.')
+      : t('Abra a música na Biblioteca e toque em Anexar PDF.')
+  return `${inicio} ${caminho}`
 }
 
 interface Props {
@@ -93,6 +105,7 @@ export function CampoDePdf({
   avisoJaNaTela = false,
   caixaJaNaTela = false,
 }: Props) {
+  const { t, idioma } = useIdioma()
   const [pediuAceite, setPediuAceite] = useState(false)
   const temAlgo = atual !== null || escolhido !== null
   const mostrarCaixa = (pediuAceite || confirmada) && !caixaJaNaTela
@@ -109,7 +122,7 @@ export function CampoDePdf({
   return (
     <CartaoDeVidro
       opaco
-      sobrancelha="PDF da música"
+      sobrancelha={t('PDF da música')}
       intervalo={ESPACO.e12}
       extra={temAlgo ? <SeloDePdf /> : undefined}
     >
@@ -117,42 +130,45 @@ export function CampoDePdf({
         <View
           style={{ gap: ESPACO.e4 }}
           accessible
-          accessibilityLabel={`PDF anexado: ${descricaoDoPdf(atual)}`}
+          accessibilityLabel={t('PDF anexado: {{pdf}}', { pdf: descricaoDoPdf(atual, idioma) })}
         >
-          <Texto variante="tituloItem">PDF anexado</Texto>
+          <Texto variante="tituloItem">{t('PDF anexado')}</Texto>
           <Texto variante="meta" cor="textoSuave">
-            {descricaoDoPdf(atual)}
+            {descricaoDoPdf(atual, idioma)}
           </Texto>
         </View>
       ) : escolhido ? (
         <View
           style={{ gap: ESPACO.e4 }}
           accessible
-          accessibilityLabel={`PDF escolhido: ${escolhido.nome}, ${formatarTamanho(escolhido.tamanho)}. Ele será anexado quando você salvar a música.`}
+          accessibilityLabel={t(
+            'PDF escolhido: {{nome}}, {{tamanho}}. Ele será anexado quando você salvar a música.',
+            { nome: escolhido.nome, tamanho: formatarTamanho(escolhido.tamanho, idioma) },
+          )}
         >
-          <Texto variante="tituloItem">PDF escolhido</Texto>
+          <Texto variante="tituloItem">{t('PDF escolhido')}</Texto>
           <Texto variante="meta" cor="textoSuave">
-            {`${escolhido.nome} · ${formatarTamanho(escolhido.tamanho)}`}
+            {`${escolhido.nome} · ${formatarTamanho(escolhido.tamanho, idioma)}`}
           </Texto>
           <Texto variante="corpo" cor="textoSuave">
-            Ele será anexado quando você salvar a música.
+            {t('Ele será anexado quando você salvar a música.')}
           </Texto>
         </View>
       ) : (
         <Texto variante="corpo" cor="textoSuave">
-          {TEXTO_SEM_PDF}
+          {t(TEXTO_SEM_PDF)}
         </Texto>
       )}
 
       {mostrarCaixa ? (
         <>
           {avisoJaNaTela ? null : (
-            <Aviso tipo="info" titulo="Direitos autorais">
-              {AVISO_DE_DIREITOS}
+            <Aviso tipo="info" titulo={t('Direitos autorais')}>
+              {t(AVISO_DE_DIREITOS)}
             </Aviso>
           )}
           <CaixaDeMarcar
-            rotulo={TEXTO_DA_CONFIRMACAO_DE_DIREITOS}
+            rotulo={t(TEXTO_DA_CONFIRMACAO_DE_DIREITOS)}
             marcada={confirmada}
             aoMudar={aoConfirmar}
             erro={erroDaConfirmacao}
@@ -161,26 +177,26 @@ export function CampoDePdf({
       ) : null}
 
       {erro ? (
-        <Aviso tipo="erro" titulo="Não deu para anexar o PDF" anunciar>
+        <Aviso tipo="erro" titulo={t('Não deu para anexar o PDF')} anunciar>
           {erro}
         </Aviso>
       ) : null}
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: ESPACO.e8 }}>
         <Botao
-          titulo={temAlgo ? 'Trocar o PDF' : 'Anexar PDF'}
+          titulo={temAlgo ? t('Trocar o PDF') : t('Anexar PDF')}
           icone={temAlgo ? 'sincronizar' : 'adicionar'}
           variante="secundario"
           tamanho="medio"
           carregando={ocupado === 'enviando'}
-          tituloCarregando="Enviando o PDF..."
+          tituloCarregando={t('Enviando o PDF...')}
           desabilitado={ocupado === 'removendo'}
-          motivo="Aguarde: o PDF está sendo removido."
+          motivo={t('Aguarde: o PDF está sendo removido.')}
           aoPressionar={anexar}
         />
         {atual && aoAbrir ? (
           <Botao
-            titulo="Abrir PDF"
+            titulo={t('Abrir PDF')}
             icone="externo"
             variante="secundario"
             tamanho="medio"
@@ -190,11 +206,11 @@ export function CampoDePdf({
         ) : null}
         {temAlgo && aoRemover ? (
           <Botao
-            titulo="Remover o PDF"
+            titulo={t('Remover o PDF')}
             variante="destrutivo"
             tamanho="medio"
             carregando={ocupado === 'removendo'}
-            tituloCarregando="Removendo..."
+            tituloCarregando={t('Removendo...')}
             desabilitado={ocupado === 'enviando'}
             aoPressionar={aoRemover}
           />

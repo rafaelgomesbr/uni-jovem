@@ -2,6 +2,7 @@ import { simbolosDeAcidente, type LinhaDaCifra, type Trecho } from '@uj/dominio'
 import { ESPACO, TIPO } from '@uj/tokens'
 import { View } from 'react-native'
 
+import { useIdioma } from '@/i18n'
 import { usePreferenciasDeAcessibilidade } from '@/ui/acessibilidade'
 import { Texto } from '@/ui/Texto'
 
@@ -64,6 +65,7 @@ export function CifraNaTela({
   tamanho?: number
   tetoDaEscala?: number
 }) {
+  const { t } = useIdioma()
   const { aumentarContraste } = usePreferenciasDeAcessibilidade()
   const corDoAcorde = aumentarContraste ? 'acordeContraste' : 'acorde'
   const altura = Math.round(tamanho * 1.45)
@@ -75,7 +77,7 @@ export function CifraNaTela({
   const tamanhoDoAcorde = Math.round(tamanho * 0.9)
   const teto = tetoDaEscala === undefined ? {} : { maxFontSizeMultiplier: tetoDaEscala }
   return (
-    <View accessibilityLabel="Cifra" style={{ gap: 0 }}>
+    <View accessibilityLabel={t('Cifra')} style={{ gap: 0 }}>
       {linhas.map((linha, i) => {
         if (linha.tipo === 'vazia') {
           return <View key={i} style={{ height: Math.round(tamanho * 0.9) }} />
@@ -99,14 +101,21 @@ export function CifraNaTela({
             </Texto>
           )
         }
-        const temAcorde = linha.trechos.some((t) => t.acorde)
-        const letra = linha.trechos.map((t) => t.letra).join('')
+        const temAcorde = linha.trechos.some((tr) => tr.acorde)
+        const letra = linha.trechos.map((tr) => tr.letra).join('')
         const acordes = acordesDaLinha(linha)
         return (
           <View
             key={i}
             accessible
-            accessibilityLabel={`${letra.trim() || 'Só acordes'}${acordes.length ? `. Acordes: ${acordes.join(', ')}` : ''}`}
+            accessibilityLabel={
+              acordes.length
+                ? t('{{letra}}. Acordes: {{acordes}}', {
+                    letra: letra.trim() || t('Só acordes'),
+                    acordes: acordes.join(', '),
+                  })
+                : letra.trim() || t('Só acordes')
+            }
             style={{
               flexDirection: 'row',
               flexWrap: 'wrap',

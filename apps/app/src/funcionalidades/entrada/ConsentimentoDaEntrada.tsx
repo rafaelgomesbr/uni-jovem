@@ -4,6 +4,7 @@ import { View } from 'react-native'
 
 import { NOME_DO_APP } from '@/constantes'
 import { useSessao } from '@/estado/sessao'
+import { paraTraduzir, useIdioma } from '@/i18n'
 import type { FaixaEtaria } from '@/servicos/contratoDosModulos'
 import { ehErroDaApi } from '@/servicos/erros'
 import { Botao } from '@/ui/Botao'
@@ -18,11 +19,13 @@ import { abrirDocumento } from '../privacidade/TelaPrivacidade'
 export type FormaDaEntrada = 'entrada' | 'criacao'
 
 /** TC-03.v4, recusa (texto do botão desabilitado). */
-export const MENSAGEM_SEM_CONSENTIMENTO =
-  'Sem essa concordância não conseguimos incluir você na comunidade, porque o app usa esses dados para funcionar. Se mudar de ideia, é só tentar de novo.'
+export const MENSAGEM_SEM_CONSENTIMENTO = paraTraduzir(
+  'Sem essa concordância não conseguimos incluir você na comunidade, porque o app usa esses dados para funcionar. Se mudar de ideia, é só tentar de novo.',
+)
 
-export const MENSAGEM_SEM_RESPONSAVEL =
-  'Para quem tem 16 ou 17 anos, confirme que seu responsável sabe e concorda.'
+export const MENSAGEM_SEM_RESPONSAVEL = paraTraduzir(
+  'Para quem tem 16 ou 17 anos, confirme que seu responsável sabe e concorda.',
+)
 
 /**
  * TC-03.v4 (docs/privacidade/textos-de-consentimento.md), palavra por palavra:
@@ -48,39 +51,56 @@ export function ConsentimentoDaEntrada({
   responsavel: boolean
   aoMudarResponsavel: (v: boolean) => void
 }) {
+  const { t } = useIdioma()
   const abertura =
     forma === 'criacao'
-      ? `Criar e participar da ${comunidade} no ${NOME_DO_APP} mostra que você tem ligação com uma comunidade de igreja. A lei considera isso um dado sensível.`
-      : `Pedir para entrar ou participar da ${comunidade} no ${NOME_DO_APP} mostra que você tem ligação com uma comunidade de igreja. A lei considera isso um dado sensível.`
+      ? t(
+          'Criar e participar da {{comunidade}} no {{app}} mostra que você tem ligação com uma comunidade de igreja. A lei considera isso um dado sensível.',
+          { comunidade, app: NOME_DO_APP },
+        )
+      : t(
+          'Pedir para entrar ou participar da {{comunidade}} no {{app}} mostra que você tem ligação com uma comunidade de igreja. A lei considera isso um dado sensível.',
+          { comunidade, app: NOME_DO_APP },
+        )
   const finalidade =
     forma === 'criacao'
-      ? 'para organizar a minha participação nesta comunidade'
-      : 'para analisar meu pedido de entrada, se eu fizer um, e para organizar a minha participação nesta comunidade'
+      ? t('para organizar a minha participação nesta comunidade')
+      : t(
+          'para analisar meu pedido de entrada, se eu fizer um, e para organizar a minha participação nesta comunidade',
+        )
   return (
     <View accessibilityRole="summary" style={{ gap: ESPACO.e8 }}>
       <Texto variante="tituloItem" accessibilityRole="header">
-        Sobre a sua fé
+        {t('Sobre a sua fé')}
       </Texto>
       <Texto variante="corpo">{abertura}</Texto>
       <CaixaDeMarcar
-        rotulo={`Concordo que a ${comunidade} e o ${NOME_DO_APP} tratem meus dados ${finalidade}: encontros, escalas, presença, avisos, sugestões e pedidos de oração. Sei que nome e papel ficam visíveis para os membros desta comunidade, e meu e-mail e WhatsApp só para organizadores e administradores.`}
+        rotulo={t(
+          'Concordo que a {{comunidade}} e o {{app}} tratem meus dados {{finalidade}}: encontros, escalas, presença, avisos, sugestões e pedidos de oração. Sei que nome e papel ficam visíveis para os membros desta comunidade, e meu e-mail e WhatsApp só para organizadores e administradores.',
+          { comunidade, app: NOME_DO_APP, finalidade },
+        )}
         marcada={marcada}
         aoMudar={aoMudar}
       />
       {pedirResponsavel ? (
         <CaixaDeMarcar
-          rotulo="Meu pai, minha mãe ou meu responsável legal sabe deste consentimento e concorda."
+          rotulo={t(
+            'Meu pai, minha mãe ou meu responsável legal sabe deste consentimento e concorda.',
+          )}
           marcada={responsavel}
           aoMudar={aoMudarResponsavel}
         />
       ) : null}
       <Texto variante="meta" cor="textoSuave">
-        {`Você pode desfazer isso quando quiser: cancelando o pedido, saindo da comunidade na aba Comunidade ("Sair de ${comunidade}") ou excluindo sua conta.`}
+        {t(
+          'Você pode desfazer isso quando quiser: cancelando o pedido, saindo da comunidade na aba Comunidade ("Sair de {{comunidade}}") ou excluindo sua conta.',
+          { comunidade },
+        )}
       </Texto>
       <View style={{ alignItems: 'flex-start' }}>
         <Botao
-          titulo="Saiba mais"
-          rotuloAcessivel="Saiba mais sobre a fé e seus dados"
+          titulo={t('Saiba mais')}
+          rotuloAcessivel={t('Saiba mais sobre a fé e seus dados')}
           variante="terciario"
           alinhado
           aoPressionar={() => void abrirDocumento('/privacidade#fe')}
@@ -90,7 +110,7 @@ export function ConsentimentoDaEntrada({
   )
 }
 
-/** O motivo escrito do botão desabilitado; `null` quando pode enviar. */
+/** O motivo escrito do botão desabilitado, em português (quem mostra traduz); `null` quando pode enviar. */
 export function motivoDaEntrada(
   marcada: boolean,
   pedirResponsavel: boolean,
@@ -108,6 +128,7 @@ export function motivoDaEntrada(
  * quando a API pedir (`responsavel_necessario`).
  */
 export function useConsentimentoDaEntrada() {
+  const { t } = useIdioma()
   const { conta } = useSessao()
   const [fe, setFe] = useState(false)
   const [responsavel, setResponsavel] = useState(false)
@@ -116,10 +137,11 @@ export function useConsentimentoDaEntrada() {
   const [precisaResponsavel, setPrecisaResponsavel] = useState(false)
   const pedirResponsavel = conta?.faixaEtaria === '16_17' || precisaResponsavel || faixa === '16_17'
   const menor = precisaIdade && faixa === 'menos_16'
+  const motivoDoAceite = motivoDaEntrada(fe, pedirResponsavel, responsavel)
   const motivo =
     precisaIdade && faixa === null
-      ? 'Responda quantos anos você tem.'
-      : motivoDaEntrada(fe, pedirResponsavel, responsavel)
+      ? t('Responda quantos anos você tem.')
+      : motivoDoAceite && t(motivoDoAceite)
   return {
     fe,
     setFe,
@@ -158,12 +180,13 @@ export function CamposDoConsentimento({
   comunidade: string
   forma?: FormaDaEntrada
 }) {
+  const { t } = useIdioma()
   return (
     <>
       {c.precisaIdade ? (
         <View style={{ gap: ESPACO.e8 }}>
           <Texto variante="corpo">
-            Antes de entrar na comunidade, informe a sua faixa de idade.
+            {t('Antes de entrar na comunidade, informe a sua faixa de idade.')}
           </Texto>
           <PerguntaDeIdade valor={c.faixa} aoMudar={c.setFaixa} />
         </View>

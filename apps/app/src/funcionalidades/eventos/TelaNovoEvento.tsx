@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { duracaoTotal, MODELO_SABADO_PADRAO, rotuloCurtoDoDia } from '@uj/dominio'
+import { duracaoTotal, MODELO_SABADO_PADRAO } from '@uj/dominio'
 import { ESPACO } from '@uj/tokens'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
@@ -7,6 +7,7 @@ import { View } from 'react-native'
 
 import { CHAVES } from '@/estado/clienteDeConsulta'
 import { useSessao } from '@/estado/sessao'
+import { useIdioma } from '@/i18n'
 import { api } from '@/servicos/api'
 import type { Visibilidade } from '@/servicos/contratoDosEventos'
 import { Acordeao } from '@/ui/Acordeao'
@@ -76,6 +77,7 @@ import {
   alternarDia,
   emOrdem,
   horaDoDia,
+  listaCurtaDosDias,
   quantosComHoraDiferente,
   resumoDosDias,
   sugestaoDeTitulo,
@@ -98,6 +100,7 @@ const DURACAO_PADRAO = '60'
  */
 export function TelaNovoEvento() {
   const { comunidadeAtiva } = useSessao()
+  const { t } = useIdioma()
   const podeEmAlgum = usePodeEmAlgumMinisterio()
   const params = useLocalSearchParams<{ modelo?: string; data?: string; ministerio?: string }>()
   const modelo = parametro(params.modelo)
@@ -113,10 +116,14 @@ export function TelaNovoEvento() {
   }
   if (!podeEmAlgum('evento', 'criar')) {
     return (
-      <Tela pilha titulo="Novo encontro">
-        <Aviso tipo="info" titulo="Só a organização e os líderes de ministério criam encontros">
-          Fale com quem organiza a sua comunidade ou com o líder do seu ministério para montar um
-          encontro.
+      <Tela pilha titulo={t('Novo encontro')}>
+        <Aviso
+          tipo="info"
+          titulo={t('Só a organização e os líderes de ministério criam encontros')}
+        >
+          {t(
+            'Fale com quem organiza a sua comunidade ou com o líder do seu ministério para montar um encontro.',
+          )}
         </Aviso>
       </Tela>
     )
@@ -172,6 +179,7 @@ function NovoEvento({
   const escolha = useEscolhaDoMinisterio({ comunidadeId, inicial: ministerioInicial })
   const [erroDoMinisterio, setErroDoMinisterio] = useState<string | null>(null)
   const { cores } = useTema()
+  const { t, idioma } = useIdioma()
   const fuso = useFusoDaComunidade()
   const invalidar = useInvalidarEventos(comunidadeId)
   const consultas = useQueryClient()
@@ -340,7 +348,10 @@ function NovoEvento({
       liberar()
       if (r.tipo === 'lote') {
         mostrarToast({
-          texto: `${r.quantos} encontros criados: ${dias.map(rotuloCurtoDoDia).join(', ')}.`,
+          texto: t('{{n}} encontros criados: {{dias}}.', {
+            n: r.quantos,
+            dias: listaCurtaDosDias(dias, idioma),
+          }),
         })
         router.replace({ pathname: '/agenda', params: { vista: 'lista' } })
       } else if (r.tipo === 'serie')
@@ -354,31 +365,34 @@ function NovoEvento({
     // O título nunca vai vazio: sem o da pessoa, o nome do dia (D78).
     const { erros: novos, dados } = validarRascunho(
       { ...rascunho, titulo: tituloEfetivo ?? sugestao, data: primeira ?? '' },
-      { fuso, duracaoOpcional: !!modelo },
+      { fuso, duracaoOpcional: !!modelo, idioma },
     )
     const fimInvalido = regra.repeticao !== 'nao' && regra.fim.trim() && !lerDataDigitada(regra.fim)
-    setErroDoFim(fimInvalido ? 'Escolha o dia em que a repetição acaba.' : null)
-    setErroDoMinisterio(escolha.falta ? 'Escolha o ministério do encontro.' : null)
+    setErroDoFim(fimInvalido ? t('Escolha o dia em que a repetição acaba.') : null)
+    setErroDoMinisterio(escolha.falta ? t('Escolha o ministério do encontro.') : null)
     setErros(novos)
     focarPrimeiroErro(novos, refs)
     if (!dados || fimInvalido || escolha.falta) return
     const horas = dias.map((d) => ({ data: d, hora: horaDoDia(d, horasDiferentes, dados.hora) }))
     if (publicar && horas.some((h) => dataJaPassou(instanteDeDataEHora(h.data, h.hora, fuso)))) {
       const ok = await confirmar({
-        titulo: 'Esta data já passou',
-        mensagem:
+        titulo: t('Esta data já passou'),
+        mensagem: t(
           'O início marcado é anterior a agora: confira o dia e o ano. Publicado, o encontro aparece para todos da comunidade.',
-        confirmar: 'Publicar mesmo assim',
+        ),
+        confirmar: t('Publicar mesmo assim'),
       })
       if (!ok) return
     }
     if (ocupados.length > 0) {
       const ok = await confirmar({
-        titulo: varios ? 'Já existe encontro nesses dias' : 'Já existe um encontro neste dia',
+        titulo: varios ? t('Já existe encontro nesses dias') : t('Já existe um encontro neste dia'),
         mensagem: varios
-          ? `${avisoDeDiasOcupados(ocupados)} Criar outros mesmo assim?`
-          : perguntaDeDataOcupada(ocupados),
-        confirmar: varios ? 'Criar outros mesmo assim' : 'Criar outro mesmo assim',
+          ? t('{{aviso}} Criar outros mesmo assim?', {
+              aviso: avisoDeDiasOcupados(ocupados, idioma),
+            })
+          : perguntaDeDataOcupada(ocupados, idioma),
+        confirmar: varios ? t('Criar outros mesmo assim') : t('Criar outro mesmo assim'),
       })
       if (!ok) return
     }
@@ -389,12 +403,13 @@ function NovoEvento({
 
   const resumo = resumoDosErros(
     Object.keys(erros).length + (erroDoFim ? 1 : 0) + (erroDoMinisterio ? 1 : 0),
+    t,
   )
   const diferentes = quantosComHoraDiferente(dias, horasDiferentes, rascunho.hora)
   // O rascunho do ministério também aparece para os líderes dele; o do Geral, só para a organização.
   const quemVeRascunhos = escolha.ministerioId
-    ? 'Só a organização e os líderes do ministério veem rascunhos.'
-    : 'Só a organização vê rascunhos.'
+    ? t('Só a organização e os líderes do ministério veem rascunhos.')
+    : t('Só a organização vê rascunhos.')
 
   const quando = (
     <>
@@ -405,29 +420,37 @@ function NovoEvento({
         hoje={hojeNoFuso(fuso)}
       />
       <TextoAnunciado soMudancas variante="corpo" peso="medio">
-        {resumoDosDias(dias)}
+        {resumoDosDias(dias, idioma)}
       </TextoAnunciado>
       {erros.data ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e8 }}>
           <Icone nome="erroDeCampo" cor={cores.erro} tamanho={16} />
           <Texto variante="legenda" style={{ flex: 1 }}>
-            Escolha pelo menos um dia no calendário.
+            {t('Escolha pelo menos um dia no calendário.')}
           </Texto>
         </View>
       ) : null}
       <CampoDeHora
-        rotulo={varios ? 'Hora (a mesma em todos)' : 'Hora'}
+        rotulo={varios ? t('Hora (a mesma em todos)') : t('Hora')}
         valor={rascunho.hora || null}
         aoMudar={(v) => mudar('hora', v)}
         erro={erros.hora ?? null}
       />
       {varios ? (
         <Acordeao
-          rotuloRecolhido={`Horários diferentes${diferentes ? `, ${diferentes} com hora própria` : ''}. Recolhido, toque para ajustar.`}
-          rotuloAberto="Horários diferentes. Aberto, toque para recolher."
+          rotuloRecolhido={
+            diferentes
+              ? t('Horários diferentes, {{n}} com hora própria. Recolhido, toque para ajustar.', {
+                  n: diferentes,
+                })
+              : t('Horários diferentes. Recolhido, toque para ajustar.')
+          }
+          rotuloAberto={t('Horários diferentes. Aberto, toque para recolher.')}
           cabecalho={() => (
             <Texto variante="tituloItem">
-              {diferentes ? `Horários diferentes (${diferentes})` : 'Horários diferentes'}
+              {diferentes
+                ? t('Horários diferentes ({{n}})', { n: diferentes })
+                : t('Horários diferentes')}
             </Texto>
           )}
         >
@@ -435,7 +458,7 @@ function NovoEvento({
             {dias.map((d) => (
               <CampoDeHora
                 key={d}
-                rotulo={resumoDosDias([d])}
+                rotulo={resumoDosDias([d], idioma)}
                 valor={horaDoDia(d, horasDiferentes, rascunho.hora) || null}
                 aoMudar={(v) => setHorasDiferentes((h) => ({ ...h, [d]: v }))}
               />
@@ -449,16 +472,16 @@ function NovoEvento({
   return (
     <Tela
       pilha
-      titulo="Novo encontro"
+      titulo={t('Novo encontro')}
       acao={
         <BotaoDoCabecalho
-          titulo="Publicar"
+          titulo={t('Publicar')}
           dica={
             ehSerie
-              ? 'Cria a repetição e publica as datas. Todos da comunidade passam a ver.'
+              ? t('Cria a repetição e publica as datas. Todos da comunidade passam a ver.')
               : varios
-                ? 'Cria os encontros e publica. Todos da comunidade passam a ver.'
-                : 'Todos da comunidade passam a ver.'
+                ? t('Cria os encontros e publica. Todos da comunidade passam a ver.')
+                : t('Todos da comunidade passam a ver.')
           }
           carregando={salvar.isPending && !!salvar.variables?.publicar}
           desabilitado={salvar.isPending}
@@ -469,26 +492,32 @@ function NovoEvento({
       {/* Recusa do servidor depois de tocar no "Publicar" do cabeçalho compacto: a tela sobe até o aviso. */}
       <RolarAoTopoQuando pedido={salvar.isError ? salvar.submittedAt : 0} />
       {resumo ? (
-        <AvisoDeFalha titulo={resumo} mensagem="As mensagens estão junto de cada campo." />
+        <AvisoDeFalha titulo={resumo} mensagem={t('As mensagens estão junto de cada campo.')} />
       ) : null}
-      {salvar.error ? <AvisoDeFalha erro={salvar.error} titulo="O encontro não foi salvo" /> : null}
+      {salvar.error ? (
+        <AvisoDeFalha erro={salvar.error} titulo={t('O encontro não foi salvo')} />
+      ) : null}
       {ocupados.length > 0 ? (
         <Aviso
           tipo="alerta"
-          titulo={varios ? 'Já existe encontro nesses dias' : 'Já existe encontro neste dia'}
+          titulo={varios ? t('Já existe encontro nesses dias') : t('Já existe encontro neste dia')}
         >
           {varios
-            ? `${avisoDeDiasOcupados(ocupados)} Se criar estes também, a Agenda terá os dois.`
-            : `${avisoDeDataOcupada(ocupados)} Se criar este também, a Agenda terá os dois.`}
+            ? t('{{aviso}} Se criar estes também, a Agenda terá os dois.', {
+                aviso: avisoDeDiasOcupados(ocupados, idioma),
+              })
+            : t('{{aviso}} Se criar este também, a Agenda terá os dois.', {
+                aviso: avisoDeDataOcupada(ocupados, idioma),
+              })}
         </Aviso>
       ) : null}
 
       {oferecerAtalhos && (podeCopiar || podeUsarModelo) ? (
         <CartaoDeVidro opaco intervalo={ESPACO.e12}>
-          <Texto variante="tituloItem">Começar de outro jeito?</Texto>
+          <Texto variante="tituloItem">{t('Começar de outro jeito?')}</Texto>
           {podeCopiar ? (
             <Botao
-              titulo="Copiar o último encontro"
+              titulo={t('Copiar o último encontro')}
               variante="secundario"
               tamanho="medio"
               icone="copiar"
@@ -500,7 +529,7 @@ function NovoEvento({
           ) : null}
           {podeUsarModelo ? (
             <Botao
-              titulo="Usar um modelo de roteiro"
+              titulo={t('Usar um modelo de roteiro')}
               variante="secundario"
               tamanho="medio"
               icone="duplicar"
@@ -517,34 +546,46 @@ function NovoEvento({
       ) : null}
 
       {escolherModelo ? (
-        <Secao titulo="Começar de">
+        <Secao titulo={t('Começar de')}>
           {modelos.isPending ? (
-            <Esqueleto rotulo="Carregando os modelos">
+            <Esqueleto rotulo={t('Carregando os modelos')}>
               <CartaoDeEsqueleto />
             </Esqueleto>
           ) : modelos.error ? (
             <AvisoDeFalha
               erro={modelos.error}
-              titulo="Os modelos não carregaram"
+              titulo={t('Os modelos não carregaram')}
               aoTentarDeNovo={() => void modelos.refetch()}
             />
           ) : (
             <CartaoDeVidro opaco>
               <ListaDeOpcoes
-                rotulo="Modelo"
+                rotulo={t('Modelo')}
                 valor={modelo}
                 aoMudar={trocarModelo}
                 opcoes={[
-                  { valor: '', rotulo: 'Em branco', descricao: 'Você monta as etapas depois.' },
+                  {
+                    valor: '',
+                    rotulo: t('Em branco'),
+                    descricao: t('Você monta as etapas depois.'),
+                  },
                   ...embutidos.map((m) => ({
                     valor: m.chave,
-                    rotulo: m.nome,
-                    descricao: `${m.etapas.length} ${m.etapas.length === 1 ? 'etapa' : 'etapas'}, ${formatarDuracao(duracaoTotal(m.etapas))}.`,
+                    rotulo: t(m.nome),
+                    descricao: t('{{n}} etapa, {{duracao}}.', {
+                      n: m.etapas.length,
+                      duracao: formatarDuracao(duracaoTotal(m.etapas)),
+                      plural: '{{n}} etapas, {{duracao}}.',
+                    }),
                   })),
                   ...daComunidade.map((m) => ({
                     valor: m.id,
                     rotulo: m.nome,
-                    descricao: `Da comunidade. ${m.etapas.length} ${m.etapas.length === 1 ? 'etapa' : 'etapas'}, ${formatarDuracao(duracaoTotal(m.etapas))}.`,
+                    descricao: t('Da comunidade. {{n}} etapa, {{duracao}}.', {
+                      n: m.etapas.length,
+                      duracao: formatarDuracao(duracaoTotal(m.etapas)),
+                      plural: 'Da comunidade. {{n}} etapas, {{duracao}}.',
+                    }),
                   })),
                 ]}
               />
@@ -579,19 +620,20 @@ function NovoEvento({
             setTituloEscrito(true)
           },
           exemplo: sugestao,
-          ajuda: ajudaDoTituloEmBranco(dias),
+          ajuda: ajudaDoTituloEmBranco(dias, idioma),
         }}
         abrirOpcoes={!!erroDoFim}
         visiveis={{ data: true, inscricoes: true, prazoEEspera: !ehSerie && !varios }}
         extraNasOpcoes={
           <>
             {/* Quem cria também repete: a organização e o líder, no ministério dele (D92). */}
-            <Secao titulo="Repetição">
+            <Secao titulo={t('Repetição')}>
               <CartaoDeVidro opaco intervalo={ESPACO.e16}>
                 {varios ? (
                   <Texto variante="corpo" cor="textoSuave">
-                    A repetição vale para um dia só. Deixe só um dia marcado para repetir toda
-                    semana.
+                    {t(
+                      'A repetição vale para um dia só. Deixe só um dia marcado para repetir toda semana.',
+                    )}
                   </Texto>
                 ) : (
                   <EditorDeRegra
@@ -605,34 +647,40 @@ function NovoEvento({
               </CartaoDeVidro>
             </Secao>
             {ehSerie ? (
-              <Aviso tipo="info" titulo="Encontros que se repetem">
-                Cada data vira um encontro próprio, que você pode editar sozinho depois. Prazo e
-                lista de espera valem por data e são ajustados em cada uma.
+              <Aviso tipo="info" titulo={t('Encontros que se repetem')}>
+                {t(
+                  'Cada data vira um encontro próprio, que você pode editar sozinho depois. Prazo e lista de espera valem por data e são ajustados em cada uma.',
+                )}
               </Aviso>
             ) : null}
             {varios ? (
-              <Aviso tipo="info" titulo="Encontros independentes">
-                Cada dia vira um encontro próprio, que você edita sozinho depois. Prazo de inscrição
-                e lista de espera são ajustados em cada um.
+              <Aviso tipo="info" titulo={t('Encontros independentes')}>
+                {t(
+                  'Cada dia vira um encontro próprio, que você edita sozinho depois. Prazo de inscrição e lista de espera são ajustados em cada um.',
+                )}
               </Aviso>
             ) : null}
           </>
         }
         {...(etapasDoModelo
           ? {
-              ajudaDaDuracao: `Em branco, usa a soma das etapas do modelo (${formatarDuracao(duracaoTotal(etapasDoModelo))}).`,
+              ajudaDaDuracao: t('Em branco, usa a soma das etapas do modelo ({{duracao}}).', {
+                duracao: formatarDuracao(duracaoTotal(etapasDoModelo)),
+              }),
             }
           : {})}
       />
       {/* O rascunho é a saída menos comum: fica no fim do formulário, o "Publicar" no cabeçalho. */}
       <Botao
-        titulo="Salvar rascunho"
+        titulo={t('Salvar rascunho')}
         variante="secundario"
         tamanho="grande"
         larguraTotal
         dica={
           ehSerie
-            ? `Cria a repetição com as datas em rascunho. ${quemVeRascunhos}`
+            ? t('Cria a repetição com as datas em rascunho. {{quemVe}}', {
+                quemVe: quemVeRascunhos,
+              })
             : quemVeRascunhos
         }
         carregando={salvar.isPending && !salvar.variables?.publicar}

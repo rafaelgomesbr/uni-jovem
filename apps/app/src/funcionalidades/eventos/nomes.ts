@@ -1,20 +1,27 @@
-import type { DiaDaSemana, RegraDeRecorrencia, StatusDoEvento } from '@uj/dominio'
+import type { DiaDaSemana, Idioma, RegraDeRecorrencia, StatusDoEvento } from '@uj/dominio'
 import type { Paleta } from '@uj/tokens'
 
+import { idiomaAtivo } from '@/i18n/idiomaAtivo'
+import { paraTraduzir, traduzirPara } from '@/i18n/traduzir'
 import type {
   EstadoDaAtribuicao,
   TipoDeChecklist,
   Visibilidade,
 } from '@/servicos/contratoDosEventos'
 import type { TomDoChip } from '@/ui/Chip'
-import { NOMES_DOS_DIAS } from '@/utilidades/datas'
+import { nomesDosDias } from '@/utilidades/datas'
+
+/*
+ * Os nomes abaixo estão em português e marcados com `paraTraduzir`: a tela mostra com
+ * `t(NOME_DO_STATUS[status])` (D102).
+ */
 
 export const NOME_DO_STATUS: Readonly<Record<StatusDoEvento, string>> = {
-  rascunho: 'Rascunho',
-  publicado: 'Publicado',
-  cancelado: 'Cancelado',
-  adiado: 'Adiado',
-  encerrado: 'Encerrado',
+  rascunho: paraTraduzir('Rascunho'),
+  publicado: paraTraduzir('Publicado'),
+  cancelado: paraTraduzir('Cancelado'),
+  adiado: paraTraduzir('Adiado'),
+  encerrado: paraTraduzir('Encerrado'),
 }
 
 export const COR_DO_STATUS: Readonly<Record<StatusDoEvento, keyof Paleta>> = {
@@ -41,20 +48,20 @@ export const TOM_DO_STATUS: Readonly<Record<StatusDoEvento, TomDoChip | null>> =
 export const CHIP_DO_ESTADO_DA_ATRIBUICAO: Readonly<
   Record<EstadoDaAtribuicao, { texto: string; tom: TomDoChip }>
 > = {
-  pendente: { texto: 'Aguardando resposta', tom: 'alerta' },
-  confirmada: { texto: 'Aceitou', tom: 'sucesso' },
-  recusada: { texto: 'Não pode ir', tom: 'erro' },
-  substituicao_pedida: { texto: 'Pediu troca', tom: 'info' },
+  pendente: { texto: paraTraduzir('Aguardando resposta'), tom: 'alerta' },
+  confirmada: { texto: paraTraduzir('Aceitou'), tom: 'sucesso' },
+  recusada: { texto: paraTraduzir('Não pode ir'), tom: 'erro' },
+  substituicao_pedida: { texto: paraTraduzir('Pediu troca'), tom: 'info' },
 }
 
 export const NOME_DA_VISIBILIDADE: Readonly<Record<Visibilidade, string>> = {
-  interna: 'Interna',
-  publica: 'Pública',
+  interna: paraTraduzir('Interna'),
+  publica: paraTraduzir('Pública'),
 }
 
 export const DESCRICAO_DA_VISIBILIDADE: Readonly<Record<Visibilidade, string>> = {
-  interna: 'Só quem participa da comunidade vê.',
-  publica: 'Ganha uma página aberta com inscrição, para compartilhar no WhatsApp.',
+  interna: paraTraduzir('Só quem participa da comunidade vê.'),
+  publica: paraTraduzir('Ganha uma página aberta com inscrição, para compartilhar no WhatsApp.'),
 }
 
 export const NOME_DO_ESTADO_DA_ATRIBUICAO: Readonly<Record<EstadoDaAtribuicao, string>> = {
@@ -72,19 +79,22 @@ export const COR_DO_ESTADO_DA_ATRIBUICAO: Readonly<Record<EstadoDaAtribuicao, ke
 }
 
 export const NOME_DO_CHECKLIST: Readonly<Record<TipoDeChecklist, string>> = {
-  preparacao: 'Preparação',
-  encerramento: 'Encerramento',
+  preparacao: paraTraduzir('Preparação'),
+  encerramento: paraTraduzir('Encerramento'),
 }
 
-const PLURAL_DOS_DIAS = [
-  'domingos',
-  'segundas',
-  'terças',
-  'quartas',
-  'quintas',
-  'sextas',
-  'sábados',
-] as const
+// ------------------------------------------------------------ a regra da série, por extenso
+
+/*
+ * A frase da regra muda de forma entre os idiomas (gênero do dia e do ordinal em português,
+ * "on" em inglês, "los" em espanhol): os pedaços de gramática ficam aqui, por idioma, como em
+ * `utilidades/datas`; as frases fixas passam pelo catálogo.
+ */
+const PLURAL_DOS_DIAS: Readonly<Record<Idioma, readonly string[]>> = {
+  'pt-BR': ['domingos', 'segundas', 'terças', 'quartas', 'quintas', 'sextas', 'sábados'],
+  en: ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'],
+  es: ['domingos', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábados'],
+}
 
 type Semana = 1 | 2 | 3 | 4 | -1
 const ORDINAL_MASCULINO: Readonly<Record<Semana, string>> = {
@@ -101,29 +111,77 @@ const ORDINAL_FEMININO: Readonly<Record<Semana, string>> = {
   4: 'quarta',
   [-1]: 'última',
 }
+const ORDINAL_EN: Readonly<Record<Semana, string>> = {
+  1: 'first',
+  2: 'second',
+  3: 'third',
+  4: 'fourth',
+  [-1]: 'last',
+}
+const ORDINAL_ES: Readonly<Record<Semana, string>> = {
+  1: 'primer',
+  2: 'segundo',
+  3: 'tercer',
+  4: 'cuarto',
+  [-1]: 'último',
+}
 
-function juntar(itens: string[]): string {
+function juntar(itens: string[], idioma: Idioma): string {
   if (itens.length <= 1) return itens.join('')
-  return `${itens.slice(0, -1).join(', ')} e ${itens.at(-1)}`
+  return traduzirPara(idioma, '{{a}} e {{b}}', {
+    a: itens.slice(0, -1).join(', '),
+    b: itens.at(-1)!,
+  })
+}
+
+function diasDaSemanaNaRegra(dias: readonly DiaDaSemana[], idioma: Idioma): string {
+  const plural = PLURAL_DOS_DIAS[idioma]
+  if (idioma === 'en')
+    return `on ${juntar(
+      dias.map((d) => plural[d]!),
+      idioma,
+    )}`
+  if (idioma === 'es')
+    return juntar(
+      dias.map((d) => `los ${plural[d]!}`),
+      idioma,
+    )
+  return juntar(
+    dias.map((d) => `${d === 0 || d === 6 ? 'aos' : 'às'} ${plural[d]!}`),
+    idioma,
+  )
+}
+
+function diaDaSemanaDoMes(semana: Semana, dia: DiaDaSemana, idioma: Idioma): string {
+  const nome = nomesDosDias(idioma)[dia]!
+  if (idioma === 'en') return `on the ${ORDINAL_EN[semana]} ${nome}`
+  if (idioma === 'es') return `el ${ORDINAL_ES[semana]} ${nome}`
+  // Sábado e domingo são masculinos; os demais dias, femininos.
+  const masculino = dia === 0 || dia === 6
+  const ordinal = (masculino ? ORDINAL_MASCULINO : ORDINAL_FEMININO)[semana]
+  return `${masculino ? 'no' : 'na'} ${ordinal} ${nome}`
 }
 
 /** "Toda semana, aos sábados, às 16:00" e parecidos. */
-export function descreverRegra(regra: RegraDeRecorrencia, hora?: string): string {
+export function descreverRegra(
+  regra: RegraDeRecorrencia,
+  hora?: string,
+  idioma: Idioma = idiomaAtivo(),
+): string {
   let texto: string
   if (regra.frequencia === 'semanal') {
-    const dias = [...regra.diasDaSemana]
-      .sort()
-      .map((d: DiaDaSemana) => `${d === 0 || d === 6 ? 'aos' : 'às'} ${PLURAL_DOS_DIAS[d]}`)
+    const dias = diasDaSemanaNaRegra([...regra.diasDaSemana].sort(), idioma)
     const cada =
-      regra.intervaloSemanas === 1 ? 'Toda semana' : `A cada ${regra.intervaloSemanas} semanas`
-    texto = `${cada}, ${juntar(dias)}`
+      regra.intervaloSemanas === 1
+        ? traduzirPara(idioma, 'Toda semana')
+        : traduzirPara(idioma, 'A cada {{n}} semanas', { n: regra.intervaloSemanas })
+    texto = `${cada}, ${dias}`
   } else if (regra.modo === 'dia_do_mes') {
-    texto = `Todo mês, no dia ${regra.dia}`
+    texto = traduzirPara(idioma, 'Todo mês, no dia {{dia}}', { dia: regra.dia })
   } else {
-    // Sábado e domingo são masculinos; os demais dias, femininos.
-    const masculino = regra.diaDaSemana === 0 || regra.diaDaSemana === 6
-    const ordinal = (masculino ? ORDINAL_MASCULINO : ORDINAL_FEMININO)[regra.semana]
-    texto = `Todo mês, ${masculino ? 'no' : 'na'} ${ordinal} ${NOMES_DOS_DIAS[regra.diaDaSemana]}`
+    texto = traduzirPara(idioma, 'Todo mês, {{quando}}', {
+      quando: diaDaSemanaDoMes(regra.semana, regra.diaDaSemana, idioma),
+    })
   }
-  return hora ? `${texto}, às ${hora}` : texto
+  return hora ? traduzirPara(idioma, '{{regra}}, às {{hora}}', { regra: texto, hora }) : texto
 }

@@ -1,8 +1,11 @@
 import { ESPACO } from '@uj/tokens'
 import { useState } from 'react'
 
+import type { Idioma } from '@uj/dominio'
+
+import { idiomaAtivo, paraTraduzir, traduzirAgora, useIdioma, type Traduzir } from '@/i18n'
 import type { AniversarioDaConta } from '@/servicos/contratoDaFrequencia'
-import { NOMES_DOS_MESES } from '@/utilidades/datas'
+import { nomesDosMeses } from '@/utilidades/datas'
 import { Botao } from '@/ui/Botao'
 import { CampoDeEscolha } from '@/ui/CampoDeEscolha'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
@@ -30,7 +33,9 @@ export function rascunhoDe(salvo: AniversarioDaConta | null | undefined): Rascun
 }
 
 /** O que o interruptor diz, ao lado dele (o estado em texto, não só na cor). */
-export const EXPLICACAO_DO_MOSTRAR = 'Ligado, as pessoas das suas comunidades veem o dia e o mês.'
+export const EXPLICACAO_DO_MOSTRAR = paraTraduzir(
+  'Ligado, as pessoas das suas comunidades veem o dia e o mês.',
+)
 
 /** O rascunho completo, pronto para o PATCH; `null` se falta o dia ou o mês. */
 export function aniversarioCompleto(r: RascunhoDoAniversario): AniversarioDaConta | null {
@@ -47,10 +52,15 @@ export function aniversarioMudou(
   return r.dia !== salvo.dia || r.mes !== salvo.mes || r.mostrar !== salvo.mostrar
 }
 
-const MESES = NOMES_DOS_MESES.map((nome, i) => ({
-  valor: String(i + 1),
-  rotulo: nome.charAt(0).toUpperCase() + nome.slice(1),
-}))
+const comMaiuscula = (nome: string) => nome.charAt(0).toUpperCase() + nome.slice(1)
+
+/** Os doze meses para a escolha, no idioma (o valor é o número do mês). */
+function mesesNoIdioma(idioma: Idioma) {
+  return nomesDosMeses(idioma).map((nome, i) => ({
+    valor: String(i + 1),
+    rotulo: comMaiuscula(nome),
+  }))
+}
 
 /**
  * O mês novo não tem o dia escolhido (31 de março para abril): o dia vai para o último do mês e a
@@ -59,13 +69,19 @@ const MESES = NOMES_DOS_MESES.map((nome, i) => ({
 export function ajusteDoDia(
   dia: number | null,
   mes: number,
+  t: Traduzir = traduzirAgora,
+  idioma: Idioma = idiomaAtivo(),
 ): { dia: number | null; aviso: string | null } {
   const ultimo = diasNoMes(mes)
   if (dia === null || dia <= ultimo) return { dia, aviso: null }
-  const nome = NOMES_DOS_MESES[mes - 1] ?? ''
+  const nome = comMaiuscula(nomesDosMeses(idioma)[mes - 1] ?? '')
   return {
     dia: ultimo,
-    aviso: `${nome.charAt(0).toUpperCase() + nome.slice(1)} não tem dia ${dia}. O dia mudou para ${ultimo}.`,
+    aviso: t('{{mes}} não tem dia {{dia}}. O dia mudou para {{ultimo}}.', {
+      mes: nome,
+      dia,
+      ultimo,
+    }),
   }
 }
 
@@ -89,6 +105,7 @@ export function SecaoDoAniversario({
   erro: string | null
   aoTirar: () => void
 }) {
+  const { t, idioma } = useIdioma()
   const completo = aniversarioCompleto(rascunho)
   // O dia que o app trocou sozinho, escrito embaixo do campo até a pessoa mexer de novo.
   const [aviso, setAviso] = useState<string | null>(null)
@@ -102,29 +119,29 @@ export function SecaoDoAniversario({
         }))
 
   function escolherMes(mes: number) {
-    const ajuste = ajusteDoDia(rascunho.dia, mes)
+    const ajuste = ajusteDoDia(rascunho.dia, mes, t, idioma)
     setAviso(ajuste.aviso)
     aoMudar({ ...rascunho, mes, dia: ajuste.dia })
   }
 
   return (
-    <CartaoDeVidro sobrancelha="Seu aniversário" opaco intervalo={ESPACO.e16}>
+    <CartaoDeVidro sobrancelha={t('Seu aniversário')} opaco intervalo={ESPACO.e16}>
       <Texto variante="apoio" cor="textoSuave">
-        Só o dia e o mês. Ninguém vê sua idade.
+        {t('Só o dia e o mês. Ninguém vê sua idade.')}
       </Texto>
       <CampoDeEscolha
-        rotulo="Mês"
-        tituloDaFolha="Mês do aniversário"
-        rotuloDaLista="Escolha o mês"
-        opcoes={MESES}
+        rotulo={t('Mês')}
+        tituloDaFolha={t('Mês do aniversário')}
+        rotuloDaLista={t('Escolha o mês')}
+        opcoes={mesesNoIdioma(idioma)}
         valor={rascunho.mes === null ? null : String(rascunho.mes)}
         aoMudar={(v) => escolherMes(Number(v))}
       />
       {rascunho.mes !== null ? (
         <CampoDeEscolha
-          rotulo="Dia"
-          tituloDaFolha="Dia do aniversário"
-          rotuloDaLista="Escolha o dia"
+          rotulo={t('Dia')}
+          tituloDaFolha={t('Dia do aniversário')}
+          rotuloDaLista={t('Escolha o dia')}
           opcoes={dias}
           valor={rascunho.dia === null ? null : String(rascunho.dia)}
           apoio={aviso}
@@ -142,14 +159,18 @@ export function SecaoDoAniversario({
       {completo ? (
         <>
           <Texto variante="corpo" peso="medio" accessibilityLiveRegion="polite">
-            {`Seu aniversário: ${textoDoAniversario(completo)}.`}
+            {t('Seu aniversário: {{data}}.', { data: textoDoAniversario(completo, idioma) })}
           </Texto>
           <Interruptor
-            rotulo="Mostrar para as minhas comunidades"
+            rotulo={t('Mostrar para as minhas comunidades')}
             descricao={
               rascunho.mostrar
-                ? `${EXPLICACAO_DO_MOSTRAR} Aparece em Aniversariantes da semana, no Início.`
-                : `Desligado, só você vê. ${EXPLICACAO_DO_MOSTRAR}`
+                ? t(
+                    'Ligado, as pessoas das suas comunidades veem o dia e o mês. Aparece em Aniversariantes da semana, no Início.',
+                  )
+                : t(
+                    'Desligado, só você vê. Ligado, as pessoas das suas comunidades veem o dia e o mês.',
+                  )
             }
             ligado={rascunho.mostrar}
             aoMudar={(mostrar) => aoMudar({ ...rascunho, mostrar })}
@@ -158,10 +179,10 @@ export function SecaoDoAniversario({
       ) : null}
       {salvo ? (
         <Botao
-          titulo="Tirar meu aniversário"
+          titulo={t('Tirar meu aniversário')}
           icone="excluir"
           variante="terciario"
-          dica="Apaga o dia e o mês. Ninguém mais vê. Dá para desfazer logo depois."
+          dica={t('Apaga o dia e o mês. Ninguém mais vê. Dá para desfazer logo depois.')}
           aoPressionar={aoTirar}
         />
       ) : null}

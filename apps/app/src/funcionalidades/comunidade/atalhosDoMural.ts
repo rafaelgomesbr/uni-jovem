@@ -1,5 +1,6 @@
 import type { Href } from 'expo-router'
 
+import { useIdioma } from '@/i18n'
 import type { NomeDoIcone } from '@/ui/Icone'
 
 import { usePermissoesDaFrequencia } from '../frequencia/permissoes'
@@ -35,6 +36,7 @@ export interface AcaoRapida {
  *   (suspensa) não convida nem muda configuração.
  */
 export function useAtalhosDoMural(ativa: boolean) {
+  const { t } = useIdioma()
   const pode = usePode()
   const podeEmAlgum = usePodeEmAlgumMinisterio()
   // ADR 0011: só para consulta, nenhuma ação rápida grava (a faixa explica o porquê).
@@ -45,27 +47,27 @@ export function useAtalhosDoMural(ativa: boolean) {
 
   const pedirOracao: AcaoRapida = {
     id: 'pedir_oracao',
-    titulo: 'Pedir oração',
+    titulo: t('Pedir oração'),
     icone: 'oracao',
     href: '/oracao/novo',
-    motivoSemInternet: 'Precisa de internet para publicar. O texto não é guardado no aparelho.',
+    motivoSemInternet: t('Precisa de internet para publicar. O texto não é guardado no aparelho.'),
   }
   const sugerir: AcaoRapida = {
     id: 'sugerir',
-    titulo: 'Sugerir uma ideia',
+    titulo: t('Sugerir uma ideia'),
     icone: 'sugestao',
     href: '/sugestoes/nova',
-    motivoSemInternet: 'Precisa de internet para enviar a ideia.',
+    motivoSemInternet: t('Precisa de internet para enviar a ideia.'),
   }
   const daOrganizacao: AcaoRapida[] = [
     ...(pode('aviso', 'publicar')
       ? [
           {
             id: 'novo_aviso' as const,
-            titulo: 'Novo aviso',
+            titulo: t('Novo aviso'),
             icone: 'aviso' as const,
             href: '/avisos/novo' as const,
-            motivoSemInternet: 'Precisa de internet para avisar as pessoas.',
+            motivoSemInternet: t('Precisa de internet para avisar as pessoas.'),
           },
         ]
       : []),
@@ -73,10 +75,10 @@ export function useAtalhosDoMural(ativa: boolean) {
       ? [
           {
             id: 'convidar' as const,
-            titulo: 'Convidar',
+            titulo: t('Convidar'),
             icone: 'convidar' as const,
             href: '/convidar' as const,
-            motivoSemInternet: 'Precisa de internet para criar o convite.',
+            motivoSemInternet: t('Precisa de internet para criar o convite.'),
           },
         ]
       : []),
@@ -94,16 +96,16 @@ export function useAtalhosDoMural(ativa: boolean) {
       ? [
           {
             href: '/ministerios' as const,
-            rotulo: 'Ministérios',
-            descricao: 'Os grupos da igreja, quem lidera e quem participa.',
+            rotulo: t('Ministérios'),
+            descricao: t('Os grupos da igreja, quem lidera e quem participa.'),
             icone: 'comunidade' as const,
           },
         ]
       : []),
     {
       href: '/tenho-interesse',
-      rotulo: 'Tenho interesse',
-      descricao: 'Diga em que área da igreja você gostaria de servir.',
+      rotulo: t('Tenho interesse'),
+      descricao: t('Diga em que área da igreja você gostaria de servir.'),
       icone: 'tenhoInteresse',
     },
     // O líder de um ministério também vê (só quem marcou as áreas do ministério dele).
@@ -111,8 +113,8 @@ export function useAtalhosDoMural(ativa: boolean) {
       ? [
           {
             href: '/quem-quer-ajudar' as const,
-            rotulo: 'Quem quer ajudar',
-            descricao: 'As áreas em que cada pessoa gostaria de servir.',
+            rotulo: t('Quem quer ajudar'),
+            descricao: t('As áreas em que cada pessoa gostaria de servir.'),
             icone: 'pessoas' as const,
           },
         ]
@@ -121,30 +123,30 @@ export function useAtalhosDoMural(ativa: boolean) {
       ? [
           {
             href: '/quem-esta-sumido' as const,
-            rotulo: 'Quem está sumido',
-            descricao: 'Quem faltou aos últimos encontros. Vale uma mensagem.',
+            rotulo: t('Quem está sumido'),
+            descricao: t('Quem faltou aos últimos encontros. Vale uma mensagem.'),
             icone: 'pessoa' as const,
           },
         ]
       : []),
     {
       href: '/conteudos',
-      rotulo: 'Biblioteca',
-      descricao: 'Músicas, músicos e palestrantes da comunidade.',
+      rotulo: t('Biblioteca'),
+      descricao: t('Músicas, músicos e palestrantes da comunidade.'),
       icone: 'conteudo',
     },
     {
       href: '/louvor',
-      rotulo: 'Louvor',
-      descricao: 'Repertório do encontro e quem toca.',
+      rotulo: t('Louvor'),
+      descricao: t('Repertório do encontro e quem toca.'),
       icone: 'musica',
     },
     {
       href: '/sugestoes',
-      rotulo: 'Sugestões',
+      rotulo: t('Sugestões'),
       descricao: modera
-        ? 'Ideias da comunidade para analisar e responder.'
-        : 'Mande uma ideia, se quiser sem mostrar seu nome.',
+        ? t('Ideias da comunidade para analisar e responder.')
+        : t('Mande uma ideia, se quiser sem mostrar seu nome.'),
       icone: 'sugestao',
     },
   ]
@@ -154,8 +156,8 @@ export function useAtalhosDoMural(ativa: boolean) {
       ? [
           {
             href: '/relatorios' as const,
-            rotulo: 'Relatórios',
-            descricao: 'Presença, inscrições, convocações e atividade.',
+            rotulo: t('Relatórios'),
+            descricao: t('Presença, inscrições, convocações e atividade.'),
             icone: 'relatorio' as const,
           },
         ]
@@ -164,8 +166,8 @@ export function useAtalhosDoMural(ativa: boolean) {
       ? [
           {
             href: '/locais' as const,
-            rotulo: 'Locais',
-            descricao: 'Editar e arquivar os locais dos encontros.',
+            rotulo: t('Locais'),
+            descricao: t('Editar e arquivar os locais dos encontros.'),
             icone: 'local' as const,
           },
         ]
@@ -174,8 +176,8 @@ export function useAtalhosDoMural(ativa: boolean) {
       ? [
           {
             href: '/limpar-proximos-encontros' as const,
-            rotulo: 'Limpar próximos encontros',
-            descricao: 'Apaga ou cancela de uma vez os encontros que ainda não começaram.',
+            rotulo: t('Limpar próximos encontros'),
+            descricao: t('Apaga ou cancela de uma vez os encontros que ainda não começaram.'),
             icone: 'excluir' as const,
           },
         ]
@@ -184,8 +186,8 @@ export function useAtalhosDoMural(ativa: boolean) {
       ? [
           {
             href: '/modelos' as const,
-            rotulo: 'Modelos',
-            descricao: 'Modelos de encontro da comunidade.',
+            rotulo: t('Modelos'),
+            descricao: t('Modelos de encontro da comunidade.'),
             icone: 'modelo' as const,
           },
         ]
@@ -194,8 +196,8 @@ export function useAtalhosDoMural(ativa: boolean) {
       ? [
           {
             href: '/denuncias' as const,
-            rotulo: 'Denúncias',
-            descricao: 'Conteúdos apontados como problema.',
+            rotulo: t('Denúncias'),
+            descricao: t('Conteúdos apontados como problema.'),
             icone: 'denuncia' as const,
           },
         ]
@@ -204,14 +206,14 @@ export function useAtalhosDoMural(ativa: boolean) {
       ? [
           {
             href: '/configurar-comunidade' as const,
-            rotulo: 'Configurações',
-            descricao: 'Nome, cor, logotipo, cidade e quem pode entrar.',
+            rotulo: t('Configurações'),
+            descricao: t('Nome, cor, logotipo, cidade e quem pode entrar.'),
             icone: 'ajustes' as const,
           },
           {
             href: '/codigo-da-comunidade' as const,
-            rotulo: 'Código da comunidade',
-            descricao: 'Código, QR e envio pelo WhatsApp.',
+            rotulo: t('Código da comunidade'),
+            descricao: t('Código, QR e envio pelo WhatsApp.'),
             icone: 'qr' as const,
           },
         ]
@@ -222,8 +224,8 @@ export function useAtalhosDoMural(ativa: boolean) {
       ? [
           {
             href: '/excluir-comunidade' as const,
-            rotulo: 'Excluir a comunidade',
-            descricao: 'Apaga a comunidade depois de 30 dias. Dá para desfazer até lá.',
+            rotulo: t('Excluir a comunidade'),
+            descricao: t('Apaga a comunidade depois de 30 dias. Dá para desfazer até lá.'),
             icone: 'excluir' as const,
           },
         ]

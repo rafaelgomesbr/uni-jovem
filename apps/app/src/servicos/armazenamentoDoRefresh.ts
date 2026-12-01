@@ -9,6 +9,7 @@ import * as SecureStore from 'expo-secure-store'
 import { Platform } from 'react-native'
 
 import { NOME_DO_APP } from '@/constantes'
+import { traduzirAgora } from '@/i18n/idiomaAtivo'
 
 import type { ArmazenamentoDoRefresh } from './api'
 import { confirmarComBiometria } from './biometria'
@@ -49,7 +50,7 @@ const OPCOES_DA_CHAVE: SecureStore.SecureStoreOptions = {
 /** A pessoa cancelou ou não passou na biometria: a sessão continua trancada. */
 export class BiometriaRecusada extends Error {
   constructor() {
-    super('Não foi possível confirmar a biometria.')
+    super(traduzirAgora('Não foi possível confirmar a biometria.'))
     this.name = 'BiometriaRecusada'
   }
 }
@@ -109,7 +110,7 @@ async function abrirChave(): Promise<AESEncryptionKey | null> {
   try {
     bruta = await SecureStore.getItemAsync(CHAVE_DA_BIOMETRIA, {
       ...OPCOES_DA_CHAVE,
-      authenticationPrompt: `Desbloquear o ${NOME_DO_APP}`,
+      authenticationPrompt: traduzirAgora('Desbloquear o {{app}}', { app: NOME_DO_APP }),
     })
   } catch {
     throw new BiometriaRecusada()
@@ -124,15 +125,18 @@ async function abrirChave(): Promise<AESEncryptionKey | null> {
  */
 export async function ligarBiometria(): Promise<void> {
   const refresh = await SecureStore.getItemAsync(CHAVE, OPCOES)
-  if (!refresh) throw new Error('Não há sessão neste aparelho para proteger.')
-  if (Platform.OS === 'ios' && !(await confirmarComBiometria('Confirme para usar o Face ID'))) {
+  if (!refresh) throw new Error(traduzirAgora('Não há sessão neste aparelho para proteger.'))
+  if (
+    Platform.OS === 'ios' &&
+    !(await confirmarComBiometria(traduzirAgora('Confirme para usar o Face ID')))
+  ) {
     throw new BiometriaRecusada()
   }
   const chave = await AESEncryptionKey.generate(AESKeySize.AES256)
   try {
     await SecureStore.setItemAsync(CHAVE_DA_BIOMETRIA, await chave.encoded('base64'), {
       ...OPCOES_DA_CHAVE,
-      authenticationPrompt: 'Confirme para usar a biometria',
+      authenticationPrompt: traduzirAgora('Confirme para usar a biometria'),
     })
   } catch {
     throw new BiometriaRecusada()

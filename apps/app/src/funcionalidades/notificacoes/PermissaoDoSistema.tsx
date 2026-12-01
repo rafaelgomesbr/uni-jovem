@@ -2,6 +2,7 @@ import { ALTURA, RAIO } from '@uj/tokens'
 import { useState } from 'react'
 
 import { NOME_DO_APP } from '@/constantes'
+import { paraTraduzir, useIdioma } from '@/i18n'
 import { abrirAjustes, NOTIFICACOES_DISPONIVEIS } from '@/servicos/notificacoesDoSistema'
 import { Aviso } from '@/ui/Aviso'
 import { Botao } from '@/ui/Botao'
@@ -15,9 +16,13 @@ import { pedirPermissaoEmContexto, usePermissaoDoSistema } from './permissao'
 
 /** TC-09.v1: explicação antes do diálogo do sistema. */
 export const EXPLICACAO_DAS_NOTIFICACOES = [
-  'Avisamos quando você for convocado, quando um encontro mudar ou for cancelado, quando pedirem ajuda e quando sair um aviso da sua comunidade. Com o versículo do dia ligado, ele chega no horário que você escolher.',
-  'Na tela bloqueada, assuntos pessoais aparecem com texto genérico. Pedidos de oração nunca viram notificação.',
-  'Você escolhe os tipos e as comunidades em Perfil, Ajustes de notificação.',
+  paraTraduzir(
+    'Avisamos quando você for convocado, quando um encontro mudar ou for cancelado, quando pedirem ajuda e quando sair um aviso da sua comunidade. Com o versículo do dia ligado, ele chega no horário que você escolher.',
+  ),
+  paraTraduzir(
+    'Na tela bloqueada, assuntos pessoais aparecem com texto genérico. Pedidos de oração nunca viram notificação.',
+  ),
+  paraTraduzir('Você escolhe os tipos e as comunidades em Perfil, Ajustes de notificação.'),
 ]
 
 /**
@@ -32,20 +37,22 @@ export const EXPLICACAO_DAS_NOTIFICACOES = [
  * `ligadoNoApp` mostra a diferença "ligado no app, bloqueado no sistema".
  */
 export function PermissaoDoSistema({ ligadoNoApp }: { ligadoNoApp: boolean }) {
+  const { t } = useIdioma()
   const estado = usePermissaoDoSistema()
   const [pedindo, setPedindo] = useState(false)
 
   if (!NOTIFICACOES_DISPONIVEIS || estado === 'indisponivel') {
     return (
-      <Aviso tipo="info" titulo="Sem notificações aqui">
-        Na web não há notificações. Avisos, convocações e o versículo do dia aparecem no Início; no
-        celular, o app avisa você.
+      <Aviso tipo="info" titulo={t('Sem notificações aqui')}>
+        {t(
+          'Na web não há notificações. Avisos, convocações e o versículo do dia aparecem no Início; no celular, o app avisa você.',
+        )}
       </Aviso>
     )
   }
   if (estado === null) {
     return (
-      <Esqueleto rotulo="Conferindo as notificações do aparelho">
+      <Esqueleto rotulo={t('Conferindo as notificações do aparelho')}>
         <BlocoDeEsqueleto altura={ALTURA.linha} raio={RAIO.cartao} />
       </Esqueleto>
     )
@@ -56,13 +63,13 @@ export function PermissaoDoSistema({ ligadoNoApp }: { ligadoNoApp: boolean }) {
       <CartaoDeVidro lista>
         <LinhaDeLista
           icone="sino"
-          titulo="Permitidas no sistema"
+          titulo={t('Permitidas no sistema')}
           descricao={
             ligadoNoApp
-              ? 'Ligado no app e permitido no aparelho: as notificações chegam.'
-              : 'O aparelho permite, mas você desligou no app.'
+              ? t('Ligado no app e permitido no aparelho: as notificações chegam.')
+              : t('O aparelho permite, mas você desligou no app.')
           }
-          extra={<Chip texto="Permitidas" tom="sucesso" icone="check" />}
+          extra={<Chip texto={t('Permitidas')} tom="sucesso" icone="check" />}
         />
       </CartaoDeVidro>
     )
@@ -74,17 +81,20 @@ export function PermissaoDoSistema({ ligadoNoApp }: { ligadoNoApp: boolean }) {
         tipo="alerta"
         titulo={
           ligadoNoApp
-            ? 'Ligado no app, bloqueado no sistema'
-            : 'As notificações estão bloqueadas nos ajustes do aparelho'
+            ? t('Ligado no app, bloqueado no sistema')
+            : t('As notificações estão bloqueadas nos ajustes do aparelho')
         }
         acao={{
-          titulo: 'Abrir os ajustes',
-          rotuloAcessivel: 'Abrir os Ajustes do aparelho',
+          titulo: t('Abrir os ajustes'),
+          rotuloAcessivel: t('Abrir os Ajustes do aparelho'),
           aoPressionar: () => void abrirAjustes(),
         }}
       >
         <Texto variante="legenda">
-          {`O aparelho não deixa o ${NOME_DO_APP} notificar. Para receber, permita nos ajustes do aparelho. Enquanto isso, tudo aparece no Início.`}
+          {t(
+            'O aparelho não deixa o {{app}} notificar. Para receber, permita nos ajustes do aparelho. Enquanto isso, tudo aparece no Início.',
+            { app: NOME_DO_APP },
+          )}
         </Texto>
       </Aviso>
     )
@@ -95,9 +105,9 @@ export function PermissaoDoSistema({ ligadoNoApp }: { ligadoNoApp: boolean }) {
     <CartaoDeVidro
       acoes={
         <Botao
-          titulo="Ativar"
+          titulo={t('Ativar')}
           carregando={pedindo}
-          dica="Abre o pedido de permissão do aparelho."
+          dica={t('Abre o pedido de permissão do aparelho.')}
           aoPressionar={() => {
             setPedindo(true)
             void pedirPermissaoEmContexto().finally(() => setPedindo(false))
@@ -105,10 +115,10 @@ export function PermissaoDoSistema({ ligadoNoApp }: { ligadoNoApp: boolean }) {
         />
       }
     >
-      <Texto variante="tituloItem">Quer ser avisado?</Texto>
-      {EXPLICACAO_DAS_NOTIFICACOES.map((t) => (
-        <Texto key={t} variante="corpo" cor="textoSuave">
-          {t}
+      <Texto variante="tituloItem">{t('Quer ser avisado?')}</Texto>
+      {EXPLICACAO_DAS_NOTIFICACOES.map((frase) => (
+        <Texto key={frase} variante="corpo" cor="textoSuave">
+          {t(frase)}
         </Texto>
       ))}
     </CartaoDeVidro>

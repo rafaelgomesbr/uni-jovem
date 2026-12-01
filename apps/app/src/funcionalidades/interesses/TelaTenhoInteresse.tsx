@@ -1,11 +1,11 @@
 import {
   AREAS_DE_INTERESSE,
   areaDeInteresse,
-  areasEmFrase,
   areasEmOrdem,
   GRUPOS_DE_INTERESSE,
   LIMITE_DO_RECADO_DE_INTERESSE,
   type GrupoDeInteresse,
+  type Idioma,
 } from '@uj/dominio'
 import { ESPACO, RAIO } from '@uj/tokens'
 import { router, useLocalSearchParams } from 'expo-router'
@@ -13,6 +13,9 @@ import { useState } from 'react'
 import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
+import { useIdioma } from '@/i18n'
+import { idiomaAtivo } from '@/i18n/idiomaAtivo'
+import { tradutorPara } from '@/i18n/traduzir'
 import { mensagemDoErro } from '@/servicos/erros'
 import { Aviso } from '@/ui/Aviso'
 import { Botao } from '@/ui/Botao'
@@ -34,6 +37,7 @@ import { parametro } from '@/utilidades/parametros'
 
 import { useTravaDeGravacao } from '../comunidade/permissoes'
 import { SemComunidade } from '../navegacao/SemComunidade'
+import { areasEmFraseNoIdioma } from './ConviteDoInteresse'
 import {
   useLembrarLideres,
   useMeusInteresses,
@@ -52,9 +56,10 @@ export const ICONE_DO_GRUPO: Record<GrupoDeInteresse, NomeDoIcone> = {
 }
 
 /** "1 área marcada", "3 áreas marcadas". */
-export function textoDasMarcadas(n: number): string {
-  if (n === 0) return 'Nenhuma área marcada ainda'
-  return n === 1 ? '1 área marcada' : `${n} áreas marcadas`
+export function textoDasMarcadas(n: number, idioma: Idioma = idiomaAtivo()): string {
+  const t = tradutorPara(idioma)
+  if (n === 0) return t('Nenhuma área marcada ainda')
+  return t('{{n}} área marcada', { n, plural: '{{n}} áreas marcadas' })
 }
 
 /**
@@ -81,10 +86,11 @@ export function areasDoParametro(valor: string | string[] | undefined): string[]
  */
 export function TelaTenhoInteresse() {
   const { comunidadeAtiva } = useSessao()
+  const { t } = useIdioma()
   if (!comunidadeAtiva) {
     return (
-      <Tela pilha titulo="Tenho interesse">
-        <SemComunidade oQue="o Tenho interesse" />
+      <Tela pilha titulo={t('Tenho interesse')}>
+        <SemComunidade oQue={t('o Tenho interesse')} />
       </Tela>
     )
   }
@@ -98,12 +104,13 @@ function Carregar({
   comunidadeId: string
   nomeDaComunidade: string
 }) {
+  const { t } = useIdioma()
   const meus = useMeusInteresses(comunidadeId)
   const sugeridas = areasDoParametro(useLocalSearchParams<{ areas?: string }>().areas)
   if (meus.isPending) {
     return (
-      <Tela pilha titulo="Tenho interesse">
-        <Esqueleto rotulo="Carregando as áreas">
+      <Tela pilha titulo={t('Tenho interesse')}>
+        <Esqueleto rotulo={t('Carregando as áreas')}>
           <View style={{ gap: ESPACO.e16 }}>
             <LinhaDeEsqueleto altura={88} />
             <LinhaDeEsqueleto altura={88} />
@@ -115,11 +122,11 @@ function Carregar({
   }
   if (!meus.data) {
     return (
-      <Tela pilha titulo="Tenho interesse">
+      <Tela pilha titulo={t('Tenho interesse')}>
         <AvisoDeFalha
           erro={meus.error}
-          titulo="Não deu para abrir as áreas."
-          mensagem="Confira a internet e tente de novo."
+          titulo={t('Não deu para abrir as áreas.')}
+          mensagem={t('Confira a internet e tente de novo.')}
           aoTentarDeNovo={() => void meus.refetch()}
         />
       </Tela>
@@ -147,6 +154,7 @@ function Formulario({
   /** As áreas que vieram pela rota: entram marcadas, sem salvar. */
   sugeridas: readonly string[]
 }) {
+  const { t, idioma } = useIdioma()
   // Só as que ela ainda não tinha: são essas que o aviso do alto cita.
   const [novasSugeridas] = useState(() => sugeridas.filter((a) => !inicial.areas.includes(a)))
   // Veio pelo "Quero participar" com tudo já marcado: Salvar não teria o que mudar, então a tela
@@ -186,8 +194,8 @@ function Formulario({
           mostrarToast({
             texto:
               areas.length > 0
-                ? 'Pronto! A liderança já sabe onde você quer ajudar.'
-                : 'Seus interesses foram apagados.',
+                ? t('Pronto! A liderança já sabe onde você quer ajudar.')
+                : t('Seus interesses foram apagados.'),
           })
           liberar()
           voltarOu('/comunidade')
@@ -200,13 +208,13 @@ function Formulario({
   return (
     <Tela
       pilha
-      titulo="Tenho interesse"
+      titulo={t('Tenho interesse')}
       acao={
         <BotaoDoCabecalho
-          titulo="Salvar"
+          titulo={t('Salvar')}
           carregando={salvar.isPending}
           desabilitado={consulta.travado || !mudou}
-          motivo={consulta.motivo ?? 'Marque ou desmarque uma área para salvar.'}
+          motivo={consulta.motivo ?? t('Marque ou desmarque uma área para salvar.')}
           aoPressionar={enviar}
         />
       }
@@ -215,7 +223,7 @@ function Formulario({
       {/* O "Salvar" fica no topo: o erro aparece logo abaixo dele, e a tela sobe até lá. */}
       <RolarAoTopoQuando pedido={salvar.isError ? salvar.submittedAt : 0} />
       {salvar.error ? (
-        <Aviso tipo="erro" titulo="Não deu para salvar" anunciar>
+        <Aviso tipo="erro" titulo={t('Não deu para salvar')} anunciar>
           {mensagemDoErro(salvar.error)}
         </Aviso>
       ) : null}
@@ -224,25 +232,30 @@ function Formulario({
           <Sol pose="pleno" lado={64} />
           <View style={{ flex: 1, minWidth: 0, gap: ESPACO.e4 }}>
             <Texto variante="tituloCartao" accessibilityRole="header">
-              Onde você quer servir?
+              {t('Onde você quer servir?')}
             </Texto>
             <Texto variante="corpo" cor="textoSuave">
-              Marque as áreas em que você gostaria de ajudar em {nomeDaComunidade}. A liderança vê e
-              pode chamar você. Dá para mudar quando quiser.
+              {t(
+                'Marque as áreas em que você gostaria de ajudar em {{comunidade}}. A liderança vê e pode chamar você. Dá para mudar quando quiser.',
+                { comunidade: nomeDaComunidade },
+              )}
             </Texto>
           </View>
         </View>
         <ContagemDeMarcadas n={areas.length} />
         {areas.length > 0 ? (
           <Texto variante="apoio" cor="textoSuave">
-            {textoDeQuemVe(!!conta?.whatsapp)}
+            {textoDeQuemVe(!!conta?.whatsapp, idioma)}
           </Texto>
         ) : null}
       </CartaoDeVidro>
       {jaMarcadas ? <AvisarDeNovo comunidadeId={comunidadeId} areas={sugeridas} /> : null}
       {novasSugeridas.length > 0 ? (
-        <Aviso tipo="info" titulo="Já marcamos para você" anunciar>
-          {`${areasEmFrase(novasSugeridas, 99)}. Confira e toque em Salvar para a liderança saber. Se não quiser, desmarque.`}
+        <Aviso tipo="info" titulo={t('Já marcamos para você')} anunciar>
+          {t(
+            '{{areas}}. Confira e toque em Salvar para a liderança saber. Se não quiser, desmarque.',
+            { areas: areasEmFraseNoIdioma(novasSugeridas, 99, idioma) },
+          )}
         </Aviso>
       ) : null}
       <RetornoDaLideranca
@@ -256,7 +269,7 @@ function Formulario({
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e8 }}>
             <Icone nome={ICONE_DO_GRUPO[grupo.id]} cor={cores.destaque} tamanho={22} />
             <Texto variante="secao" accessibilityRole="header">
-              {grupo.nome}
+              {t(grupo.nome)}
             </Texto>
           </View>
           <Cartao>
@@ -264,8 +277,8 @@ function Formulario({
               {AREAS_DE_INTERESSE.filter((a) => a.grupo === grupo.id).map((a) => (
                 <CaixaDeMarcar
                   key={a.id}
-                  rotulo={a.nome}
-                  descricao={a.descricao}
+                  rotulo={t(a.nome)}
+                  descricao={t(a.descricao)}
                   marcada={marcadas.has(a.id)}
                   aoMudar={(m) => alternar(a.id, m)}
                 />
@@ -275,16 +288,16 @@ function Formulario({
         </View>
       ))}
 
-      <CartaoDeVidro sobrancelha="Mais alguma coisa?" opaco>
+      <CartaoDeVidro sobrancelha={t('Mais alguma coisa?')} opaco>
         <Campo
-          rotulo="Outra área ou um recado"
+          rotulo={t('Outra área ou um recado')}
           opcional
           value={recado}
           onChangeText={setRecado}
           multiline
           maxLength={LIMITE_DO_RECADO_DE_INTERESSE}
           mostrarContador
-          ajuda="Por exemplo: toco flauta, posso ajudar aos domingos."
+          ajuda={t('Por exemplo: toco flauta, posso ajudar aos domingos.')}
         />
       </CartaoDeVidro>
     </Tela>
@@ -295,10 +308,13 @@ function Formulario({
  * Antes de salvar, quem vai ver o quê (D92: o líder vê o WhatsApp de quem marcou área do
  * ministério dele). Sem WhatsApp no perfil, só o nome.
  */
-export function textoDeQuemVe(temWhatsapp: boolean): string {
+export function textoDeQuemVe(temWhatsapp: boolean, idioma: Idioma = idiomaAtivo()): string {
+  const t = tradutorPara(idioma)
   return temWhatsapp
-    ? 'Os líderes dos ministérios destas áreas vão ver seu nome e seu WhatsApp para falar com você.'
-    : 'Os líderes dos ministérios destas áreas vão ver seu nome para falar com você.'
+    ? t(
+        'Os líderes dos ministérios destas áreas vão ver seu nome e seu WhatsApp para falar com você.',
+      )
+    : t('Os líderes dos ministérios destas áreas vão ver seu nome para falar com você.')
 }
 
 /**
@@ -306,37 +322,40 @@ export function textoDeQuemVe(temWhatsapp: boolean): string {
  * líderes recebem o aviso, no máximo um por área a cada 24 h. A resposta diz qual dos dois.
  */
 function AvisarDeNovo({ comunidadeId, areas }: { comunidadeId: string; areas: readonly string[] }) {
+  const { t, idioma } = useIdioma()
   const lembrar = useLembrarLideres(comunidadeId)
   const trava = useTravaDeEnvio()
   const consulta = useTravaDeGravacao()
   const resultado = lembrar.data
   return (
     <View style={{ gap: ESPACO.e8 }}>
-      <Aviso tipo="info" titulo="Você já marcou estas áreas." anunciar>
-        {`${areasEmFrase([...areas], 99)}. Se ninguém falou com você ainda, dá para avisar os líderes de novo.`}
+      <Aviso tipo="info" titulo={t('Você já marcou estas áreas.')} anunciar>
+        {t('{{areas}}. Se ninguém falou com você ainda, dá para avisar os líderes de novo.', {
+          areas: areasEmFraseNoIdioma([...areas], 99, idioma),
+        })}
       </Aviso>
       {resultado === true ? (
-        <Aviso tipo="sucesso" titulo="Pronto! Avisamos os líderes de novo." anunciar>
-          Eles vão ver que você quer participar.
+        <Aviso tipo="sucesso" titulo={t('Pronto! Avisamos os líderes de novo.')} anunciar>
+          {t('Eles vão ver que você quer participar.')}
         </Aviso>
       ) : resultado === false ? (
-        <Aviso tipo="info" titulo="Já avisamos os líderes hoje." anunciar>
-          Eles já receberam o aviso nas últimas 24 horas. Amanhã dá para avisar de novo.
+        <Aviso tipo="info" titulo={t('Já avisamos os líderes hoje.')} anunciar>
+          {t('Eles já receberam o aviso nas últimas 24 horas. Amanhã dá para avisar de novo.')}
         </Aviso>
       ) : (
         <>
           {lembrar.error ? (
-            <Aviso tipo="erro" titulo="Não deu para avisar os líderes">
+            <Aviso tipo="erro" titulo={t('Não deu para avisar os líderes')}>
               {mensagemDoErro(lembrar.error)}
             </Aviso>
           ) : null}
           <Botao
-            titulo="Avisar os líderes de novo"
+            titulo={t('Avisar os líderes de novo')}
             icone="sino"
             variante="secundario"
             larguraTotal
             carregando={lembrar.isPending}
-            tituloCarregando="Avisando..."
+            tituloCarregando={t('Avisando...')}
             desabilitado={consulta.travado}
             {...(consulta.motivo ? { motivo: consulta.motivo } : {})}
             aoPressionar={() => {
@@ -353,6 +372,7 @@ function AvisarDeNovo({ comunidadeId, areas }: { comunidadeId: string; areas: re
 /** A contagem em pílula, com o check quando há alguma: forma e texto, não só cor. */
 function ContagemDeMarcadas({ n }: { n: number }) {
   const { cores } = useTema()
+  const { idioma } = useIdioma()
   return (
     <View
       accessibilityLiveRegion="polite"
@@ -369,7 +389,7 @@ function ContagemDeMarcadas({ n }: { n: number }) {
     >
       {n > 0 ? <Icone nome="check" cor={cores.destaque} tamanho={16} peso="forte" /> : null}
       <Texto variante="apoio" peso="medio">
-        {textoDasMarcadas(n)}
+        {textoDasMarcadas(n, idioma)}
       </Texto>
     </View>
   )
@@ -388,28 +408,31 @@ export function RetornoDaLideranca({
   temAreas: boolean
   semWhatsapp: boolean
 }) {
+  const { t } = useIdioma()
   if (!temAreas) return null
   const estado = acompanhamento?.estado ?? 'novo'
   return (
     <>
       {estado === 'vou_falar' ? (
-        <Aviso tipo="sucesso" titulo="A liderança viu o seu interesse">
-          {`${acompanhamento?.quemVaiFalar ?? 'Alguém da liderança'} vai falar com você.`}
+        <Aviso tipo="sucesso" titulo={t('A liderança viu o seu interesse')}>
+          {acompanhamento?.quemVaiFalar
+            ? t('{{quem}} vai falar com você.', { quem: acompanhamento.quemVaiFalar })
+            : t('Alguém da liderança vai falar com você.')}
         </Aviso>
       ) : estado === 'conversamos' ? (
-        <Aviso tipo="sucesso" titulo="Vocês já conversaram">
-          Se quiser ajudar em outra área, é só marcar e salvar.
+        <Aviso tipo="sucesso" titulo={t('Vocês já conversaram')}>
+          {t('Se quiser ajudar em outra área, é só marcar e salvar.')}
         </Aviso>
       ) : null}
       {semWhatsapp ? (
         <Aviso
-          titulo="Quer que falem com você pelo WhatsApp?"
+          titulo={t('Quer que falem com você pelo WhatsApp?')}
           acao={{
-            titulo: 'Colocar meu WhatsApp',
+            titulo: t('Colocar meu WhatsApp'),
             aoPressionar: () => router.push('/editar-perfil'),
           }}
         >
-          Coloque o seu número no perfil. Só a liderança da comunidade vê.
+          {t('Coloque o seu número no perfil. Só a liderança da comunidade vê.')}
         </Aviso>
       ) : null}
     </>

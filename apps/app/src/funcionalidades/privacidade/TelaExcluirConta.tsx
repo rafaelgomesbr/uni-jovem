@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
+import { paraTraduzir, useIdioma } from '@/i18n'
 import { api } from '@/servicos/api'
 import { ehErroDaApi, mensagemDoErro } from '@/servicos/erros'
 import { confirmar } from '@/utilidades/confirmar'
@@ -26,10 +27,12 @@ import { useTemProvedor } from '../autenticacao/provedores/EntradaComProvedores'
 
 /** TC-13.v1. */
 export const CONSEQUENCIAS_DA_EXCLUSAO = [
-  'Você sai de todas as comunidades e é desconectado de todos os aparelhos.',
-  'Seus pedidos de oração e sua disponibilidade são apagados.',
-  'Seu nome, e-mail, WhatsApp e senha são apagados. Onde você aparecia (escalas passadas, presenças, sugestões, avisos), passa a aparecer "Pessoa removida". Os números da comunidade continuam.',
-  'Cópias de segurança com seus dados se apagam sozinhas em até cerca de 100 dias.',
+  paraTraduzir('Você sai de todas as comunidades e é desconectado de todos os aparelhos.'),
+  paraTraduzir('Seus pedidos de oração e sua disponibilidade são apagados.'),
+  paraTraduzir(
+    'Seu nome, e-mail, WhatsApp e senha são apagados. Onde você aparecia (escalas passadas, presenças, sugestões, avisos), passa a aparecer "Pessoa removida". Os números da comunidade continuam.',
+  ),
+  paraTraduzir('Cópias de segurança com seus dados se apagam sozinhas em até cerca de 100 dias.'),
 ]
 
 interface ComunidadeSemAdmin {
@@ -69,6 +72,7 @@ function corpoDaProva(prova: Prova, senha: string): Record<string, string> {
  */
 export function TelaExcluirConta() {
   const { conta, sair, trocarComunidade } = useSessao()
+  const { t } = useIdioma()
   const [senha, setSenha] = useState('')
   const [codigo, setCodigo] = useState('')
   // Um erro por campo: a falta da senha aparece na senha; a do código, no código.
@@ -98,11 +102,11 @@ export function TelaExcluirConta() {
     const novos: { senha?: string; codigo?: string } = {}
     if (prova.tipo === 'senha' && !senha) {
       novos.senha = semSenha
-        ? 'Sua conta não tem senha: confirme com o Google ou a Apple, logo abaixo.'
-        : 'Digite sua senha para confirmar que é você.'
+        ? t('Sua conta não tem senha: confirme com o Google ou a Apple, logo abaixo.')
+        : t('Digite sua senha para confirmar que é você.')
     }
     if (conta?.doisFatores && !codigo.trim()) {
-      novos.codigo = 'Digite também o código do app autenticador.'
+      novos.codigo = t('Digite também o código do app autenticador.')
     }
     setErros(novos)
     if (novos.senha || novos.codigo) return
@@ -111,9 +115,9 @@ export function TelaExcluirConta() {
     // Apple o toque foi em "Confirmar com...", que não diz excluir: ali fica uma pergunta curta.
     if (prova.tipo !== 'senha') {
       const ok = await confirmar({
-        titulo: 'Excluir sua conta?',
-        mensagem: 'Isso não pode ser desfeito.',
-        confirmar: 'Excluir minha conta',
+        titulo: t('Excluir sua conta?'),
+        mensagem: t('Isso não pode ser desfeito.'),
+        confirmar: t('Excluir minha conta'),
         destrutivo: true,
       })
       if (!ok) return
@@ -127,60 +131,61 @@ export function TelaExcluirConta() {
       const credencial = await pedirCredencialDaApple()
       if (credencial) await pedir({ tipo: 'apple', ...credencial })
     } catch {
-      setFalhaDoProvedor('Não foi possível falar com a Apple. Tente de novo em instantes.')
+      setFalhaDoProvedor(t('Não foi possível falar com a Apple. Tente de novo em instantes.'))
     }
   }
 
   return (
     <Tela
       pilha
-      titulo="Excluir sua conta?"
-      descricao="Isso não pode ser desfeito."
+      titulo={t('Excluir sua conta?')}
+      descricao={t('Isso não pode ser desfeito.')}
       barraDeAcao={
         <BarraDeAcao>
           <Botao
-            titulo="Cancelar"
+            titulo={t('Cancelar')}
             variante="secundario"
             tamanho="grande"
             desabilitado={excluir.isPending}
             aoPressionar={() => voltarOu('/privacidade')}
           />
           <Botao
-            titulo="Excluir minha conta"
+            titulo={t('Excluir minha conta')}
             variante="destrutivoCheio"
             tamanho="grande"
             carregando={excluir.isPending && excluir.variables.tipo === 'senha'}
             desabilitado={semSenha}
-            {...(semSenha ? { motivo: 'Confirme com o Google ou a Apple, acima.' } : {})}
+            {...(semSenha ? { motivo: t('Confirme com o Google ou a Apple, acima.') } : {})}
             aoPressionar={() => void pedir()}
           />
         </BarraDeAcao>
       }
     >
-      <Secao titulo="O que acontece">
+      <Secao titulo={t('O que acontece')}>
         <CartaoDeVidro opaco>
-          {CONSEQUENCIAS_DA_EXCLUSAO.map((t) => (
-            <Consequencia key={t} texto={t} />
+          {CONSEQUENCIAS_DA_EXCLUSAO.map((frase) => (
+            <Consequencia key={frase} texto={t(frase)} />
           ))}
         </CartaoDeVidro>
       </Secao>
       <Botao
-        titulo="Antes, baixe uma cópia dos seus dados"
+        titulo={t('Antes, baixe uma cópia dos seus dados')}
         icone="baixar"
         variante="terciario"
         alinhado
         aoPressionar={() => router.push('/privacidade')}
       />
 
-      <CartaoDeVidro sobrancelha="Confirme que é você" opaco intervalo={ESPACO.e16}>
+      <CartaoDeVidro sobrancelha={t('Confirme que é você')} opaco intervalo={ESPACO.e16}>
         {semSenha ? (
           <Texto variante="corpo">
-            Sua conta entra com o Google ou com a Apple. Para confirmar que é você, entre de novo
-            com o mesmo botão que você usa para entrar.
+            {t(
+              'Sua conta entra com o Google ou com a Apple. Para confirmar que é você, entre de novo com o mesmo botão que você usa para entrar.',
+            )}
           </Texto>
         ) : (
           <Campo
-            rotulo="Senha"
+            rotulo={t('Senha')}
             senha
             value={senha}
             onChangeText={setSenha}
@@ -192,8 +197,8 @@ export function TelaExcluirConta() {
         )}
         {conta?.doisFatores ? (
           <Campo
-            rotulo="Código do app autenticador"
-            ajuda="Ou um dos seus códigos de recuperação."
+            rotulo={t('Código do app autenticador')}
+            ajuda={t('Ou um dos seus códigos de recuperação.')}
             value={codigo}
             onChangeText={setCodigo}
             autoCapitalize="none"
@@ -207,11 +212,11 @@ export function TelaExcluirConta() {
           <View style={{ gap: ESPACO.e8 }}>
             {semSenha ? null : (
               <Texto variante="meta" cor="textoSuave">
-                Entrou com o Google ou com a Apple? Confirme por ali, sem senha:
+                {t('Entrou com o Google ou com a Apple? Confirme por ali, sem senha:')}
               </Texto>
             )}
             <BotaoGoogle
-              titulo="Confirmar com o Google"
+              titulo={t('Confirmar com o Google')}
               carregando={excluir.isPending && excluir.variables.tipo === 'google'}
               desabilitado={excluir.isPending}
               aoObterToken={(idToken) => void pedir({ tipo: 'google', idToken })}
@@ -223,7 +228,7 @@ export function TelaExcluirConta() {
               aoPressionar={() => void comApple()}
             />
             {falhaDoProvedor ? (
-              <Aviso tipo="erro" titulo="Não deu para confirmar" anunciar>
+              <Aviso tipo="erro" titulo={t('Não deu para confirmar')} anunciar>
                 {falhaDoProvedor}
               </Aviso>
             ) : null}
@@ -232,13 +237,13 @@ export function TelaExcluirConta() {
       </CartaoDeVidro>
 
       {unicoAdmin ? (
-        <Aviso tipo="alerta" titulo="Antes, nomeie outra pessoa administradora" anunciar>
+        <Aviso tipo="alerta" titulo={t('Antes, nomeie outra pessoa administradora')} anunciar>
           <View style={{ gap: ESPACO.e8 }}>
             <Texto variante="legenda">{mensagemDoErro(excluir.error)}</Texto>
             {unicoAdmin.map((c) => (
               <Botao
                 key={c.id}
-                titulo={`Abrir os membros de ${c.nome}`}
+                titulo={t('Abrir os membros de {{comunidade}}', { comunidade: c.nome })}
                 variante="terciario"
                 alinhado
                 aoPressionar={() => {
@@ -249,7 +254,7 @@ export function TelaExcluirConta() {
           </View>
         </Aviso>
       ) : excluir.error ? (
-        <Aviso tipo="erro" titulo="Não deu para excluir a conta" anunciar>
+        <Aviso tipo="erro" titulo={t('Não deu para excluir a conta')} anunciar>
           {mensagemDoErro(excluir.error)}
         </Aviso>
       ) : null}

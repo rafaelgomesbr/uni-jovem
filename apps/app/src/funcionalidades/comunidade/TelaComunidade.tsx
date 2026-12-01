@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react'
 import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
+import { traduzirAgora, useIdioma, type Traduzir } from '@/i18n'
 import type { ComunidadeDoVinculo } from '@/servicos/contrato'
 import type { MuralDaComunidade } from '@/servicos/contratoV3'
 import { Acordeao } from '@/ui/Acordeao'
@@ -39,7 +40,8 @@ function segmentoDosPedidos(valor: string | null): 'pedidos' | 'convites' | null
   return valor === 'pedidos' || valor === 'convites' ? valor : null
 }
 
-const pessoas = (n: number) => `${n} ${n === 1 ? 'pessoa' : 'pessoas'}`
+const pessoas = (n: number, t: Traduzir = traduzirAgora) =>
+  t('{{n}} pessoa', { n, plural: '{{n}} pessoas' })
 
 /**
  * Aba Comunidade (rota `/comunidade`, D70): um mural curto, não um menu de links (UX 3.6).
@@ -50,10 +52,11 @@ const pessoas = (n: number) => `${n} ${n === 1 ? 'pessoa' : 'pessoas'}`
  * para quem pode usá-lo; quem decide de verdade é a API.
  */
 export function TelaComunidade() {
+  const { t } = useIdioma()
   const { comunidadeAtiva } = useSessao()
   if (!comunidadeAtiva) {
     return (
-      <TelaDoApp titulo="Comunidade">
+      <TelaDoApp titulo={t('Comunidade')}>
         <SemComunidade />
       </TelaDoApp>
     )
@@ -62,6 +65,7 @@ export function TelaComunidade() {
 }
 
 function Mural({ comunidade }: { comunidade: ComunidadeDoVinculo }) {
+  const { t } = useIdioma()
   const ativa = comunidade.estado === 'ativa'
   const pode = usePode()
   const online = useEstaOnline()
@@ -90,33 +94,37 @@ function Mural({ comunidade }: { comunidade: ComunidadeDoVinculo }) {
 
   const dados = mural.data
   const total = dados?.pessoas.total
-  const descricao = total === undefined ? undefined : pessoas(total)
+  const descricao = total === undefined ? undefined : pessoas(total, t)
 
   return (
-    <TelaDoApp titulo="Comunidade" {...(descricao ? { descricao } : {})}>
+    <TelaDoApp titulo={t('Comunidade')} {...(descricao ? { descricao } : {})}>
       {!ativa || equipeDeOracao ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: ESPACO.e8 }}>
           {!ativa ? (
             <Chip
-              texto={NOME_CURTO_DO_ESTADO_DA_COMUNIDADE[comunidade.estado]}
+              texto={t(NOME_CURTO_DO_ESTADO_DA_COMUNIDADE[comunidade.estado])}
               tom={CHIP_DO_ESTADO_DA_COMUNIDADE[comunidade.estado].tom}
             />
           ) : null}
-          {equipeDeOracao ? <Chip texto="Equipe de oração" tom="quente" /> : null}
+          {equipeDeOracao ? <Chip texto={t('Equipe de oração')} tom="quente" /> : null}
         </View>
       ) : null}
 
       {!ativa ? (
-        <Aviso tipo="alerta" titulo="Comunidade sem alterações por enquanto">
+        <Aviso tipo="alerta" titulo={t('Comunidade sem alterações por enquanto')}>
           {comunidade.estado === 'suspensa'
-            ? 'Esta comunidade está suspensa: dá para consultar, mas não convidar nem mudar papéis.'
-            : 'Esta comunidade não está ativa. Fale com o Criador da plataforma se precisar reativá-la.'}
+            ? t(
+                'Esta comunidade está suspensa: dá para consultar, mas não convidar nem mudar papéis.',
+              )
+            : t(
+                'Esta comunidade não está ativa. Fale com o Criador da plataforma se precisar reativá-la.',
+              )}
         </Aviso>
       ) : null}
 
       {dados && !online ? (
-        <Aviso tipo="alerta" titulo="Sem internet">
-          Você vê a última versão. As ações que avisam pessoas esperam a conexão.
+        <Aviso tipo="alerta" titulo={t('Sem internet')}>
+          {t('Você vê a última versão. As ações que avisam pessoas esperam a conexão.')}
         </Aviso>
       ) : null}
 
@@ -131,7 +139,7 @@ function Mural({ comunidade }: { comunidade: ComunidadeDoVinculo }) {
       ) : mural.isError && !dados ? (
         <ErroDaTela
           erro={mural.error}
-          oQue="a comunidade"
+          oQue={t('a comunidade')}
           aoTentarDeNovo={() => void mural.refetch()}
         />
       ) : dados ? (
@@ -151,7 +159,7 @@ function Mural({ comunidade }: { comunidade: ComunidadeDoVinculo }) {
 
       <EntradaEmCascata ordem={3}>
         <View style={{ gap: ESPACO.e8 }}>
-          <TituloDaSecao>Mais</TituloDaSecao>
+          <TituloDaSecao>{t('Mais')}</TituloDaSecao>
           <Cartao lista>
             <Lista>
               {mais.map((a) => (
@@ -245,10 +253,11 @@ function BlocoDeAvisos({
   /** "Novo aviso" já é uma ação rápida do topo: o vazio não repete o botão (sem duplicação). */
   acaoJaNoTopo: boolean
 }) {
+  const { t, idioma } = useIdioma()
   const destaque = avisos.destaque
   return (
     <View style={{ gap: ESPACO.e8 }}>
-      <TituloDaSecao>Avisos</TituloDaSecao>
+      <TituloDaSecao>{t('Avisos')}</TituloDaSecao>
       {destaque ? (
         <>
           <Cartao lista>
@@ -256,9 +265,23 @@ function BlocoDeAvisos({
               <LinhaDeLista
                 variante="checkin"
                 icone={destaque.fixado ? 'fixar' : 'aviso'}
-                titulo={destaque.fixado ? `Fixado: ${destaque.titulo}` : destaque.titulo}
-                descricao={dataRelativa(destaque.publicadoEm)}
-                rotuloAcessivel={`${destaque.fixado ? 'Aviso fixado' : 'Último aviso'}: ${destaque.titulo}, ${dataRelativa(destaque.publicadoEm)}`}
+                titulo={
+                  destaque.fixado
+                    ? t('Fixado: {{titulo}}', { titulo: destaque.titulo })
+                    : destaque.titulo
+                }
+                descricao={dataRelativa(destaque.publicadoEm, undefined, t, idioma)}
+                rotuloAcessivel={
+                  destaque.fixado
+                    ? t('Aviso fixado: {{titulo}}, {{quando}}', {
+                        titulo: destaque.titulo,
+                        quando: dataRelativa(destaque.publicadoEm, undefined, t, idioma),
+                      })
+                    : t('Último aviso: {{titulo}}, {{quando}}', {
+                        titulo: destaque.titulo,
+                        quando: dataRelativa(destaque.publicadoEm, undefined, t, idioma),
+                      })
+                }
                 aoPressionar={() =>
                   router.push({
                     pathname: '/avisos/[avisoId]',
@@ -270,9 +293,9 @@ function BlocoDeAvisos({
                   ficava fora do eixo (D79). */}
               <LinhaDeLista
                 icone="mais"
-                titulo="Ver todos os avisos"
+                titulo={t('Ver todos os avisos')}
                 valor={String(avisos.total)}
-                rotuloAcessivel={`Ver todos os avisos, ${avisos.total}`}
+                rotuloAcessivel={t('Ver todos os avisos, {{total}}', { total: avisos.total })}
                 aoPressionar={() => router.push('/avisos')}
               />
             </Lista>
@@ -280,14 +303,16 @@ function BlocoDeAvisos({
         </>
       ) : (
         <VazioComSol
-          titulo="Nenhum aviso por enquanto."
+          titulo={t('Nenhum aviso por enquanto.')}
           descricao={
-            podePublicar ? 'Escreva o primeiro aviso.' : 'Os avisos da liderança aparecem aqui.'
+            podePublicar
+              ? t('Escreva o primeiro aviso.')
+              : t('Os avisos da liderança aparecem aqui.')
           }
           {...(podePublicar && !acaoJaNoTopo
             ? {
                 acao: {
-                  titulo: 'Novo aviso',
+                  titulo: t('Novo aviso'),
                   icone: 'aviso' as const,
                   aoPressionar: () => router.push('/avisos/novo'),
                 },
@@ -311,6 +336,7 @@ function PedidosEPessoas({
   comunidadeId: string
   dados: MuralDaComunidade
 }) {
+  const { t } = useIdioma()
   const { cores } = useTema()
   const membros = useMembros(comunidadeId)
   const novos = dados.oracao.novos
@@ -320,12 +346,22 @@ function PedidosEPessoas({
       <Lista>
         <LinhaDeLista
           icone="coracao"
-          titulo="Pedidos de oração"
-          rotuloAcessivel={`Pedidos de oração${novos > 0 ? `. ${novos} ${novos === 1 ? 'novo' : 'novos'}` : ''}`}
+          titulo={t('Pedidos de oração')}
+          rotuloAcessivel={
+            novos > 0
+              ? t('Pedidos de oração. {{n}} novo', {
+                  n: novos,
+                  plural: 'Pedidos de oração. {{n}} novos',
+                })
+              : t('Pedidos de oração')
+          }
           {...(novos > 0
             ? {
                 extra: (
-                  <Chip situacao="novo" texto={`${novos} ${novos === 1 ? 'novo' : 'novos'}`} />
+                  <Chip
+                    situacao="novo"
+                    texto={t('{{n}} novo', { n: novos, plural: '{{n}} novos' })}
+                  />
                 ),
               }
             : {})}
@@ -333,8 +369,8 @@ function PedidosEPessoas({
         />
         <LinhaDeLista
           icone="pessoas"
-          titulo="Pessoas"
-          rotuloAcessivel={`Pessoas. ${pessoas(dados.pessoas.total)}`}
+          titulo={t('Pessoas')}
+          rotuloAcessivel={t('Pessoas. {{pessoas}}', { pessoas: pessoas(dados.pessoas.total, t) })}
           extra={
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e8 }}>
               <View style={{ flexDirection: 'row' }}>
@@ -384,18 +420,26 @@ function Organizacao({
   mostrarPedidos: boolean
   pedidosDeEntrada: number
 }) {
-  const textoDosPedidos = `${pedidosDeEntrada} ${pedidosDeEntrada === 1 ? 'pedido' : 'pedidos'}`
+  const { t } = useIdioma()
+  const textoDosPedidos = t('{{n}} pedido', { n: pedidosDeEntrada, plural: '{{n}} pedidos' })
   return (
     <Cartao lista>
       <Acordeao
         chave="organizacao-da-comunidade"
         recuo={RECUO_DA_LISTA.texto}
-        rotuloRecolhido={`Organização${pedidosDeEntrada ? `, ${textoDosPedidos} de entrada` : ''}. Recolhido, toque para ver.`}
-        rotuloAberto="Organização. Aberto, toque para recolher."
+        rotuloRecolhido={
+          pedidosDeEntrada
+            ? t('Organização, {{n}} pedido de entrada. Recolhido, toque para ver.', {
+                n: pedidosDeEntrada,
+                plural: 'Organização, {{n}} pedidos de entrada. Recolhido, toque para ver.',
+              })
+            : t('Organização. Recolhido, toque para ver.')
+        }
+        rotuloAberto={t('Organização. Aberto, toque para recolher.')}
         cabecalho={() => (
           <CabecalhoDeAcordeao
             icone="ajustes"
-            titulo="Organização"
+            titulo={t('Organização')}
             {...(pedidosDeEntrada > 0
               ? { extra: <Chip situacao="novo" texto={textoDosPedidos} /> }
               : {})}
@@ -409,9 +453,16 @@ function Organizacao({
                   <LinhaDeLista
                     key="pedidos"
                     icone="convidar"
-                    titulo="Pedidos de entrada e convites"
-                    descricao="Quem pediu para entrar e os convites criados."
-                    rotuloAcessivel={`Pedidos de entrada e convites${pedidosDeEntrada ? `. ${textoDosPedidos} esperando` : ''}`}
+                    titulo={t('Pedidos de entrada e convites')}
+                    descricao={t('Quem pediu para entrar e os convites criados.')}
+                    rotuloAcessivel={
+                      pedidosDeEntrada
+                        ? t('Pedidos de entrada e convites. {{n}} pedido esperando', {
+                            n: pedidosDeEntrada,
+                            plural: 'Pedidos de entrada e convites. {{n}} pedidos esperando',
+                          })
+                        : t('Pedidos de entrada e convites')
+                    }
                     {...(pedidosDeEntrada > 0
                       ? { extra: <Chip situacao="novo" texto={textoDosPedidos} /> }
                       : {})}
@@ -438,8 +489,9 @@ function Organizacao({
 
 /** Três blocos de esqueleto com a altura do conteúdo final: avisos, pedidos e pessoas. */
 function EsqueletoDoMural() {
+  const { t } = useIdioma()
   return (
-    <Esqueleto rotulo="Carregando a comunidade">
+    <Esqueleto rotulo={t('Carregando a comunidade')}>
       <BlocoDeEsqueleto largura="24%" altura={18} />
       <LinhaDeEsqueleto altura={72} />
       <LinhaDeEsqueleto altura={64} />

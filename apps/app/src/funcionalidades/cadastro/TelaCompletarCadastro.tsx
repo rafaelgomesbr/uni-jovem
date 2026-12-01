@@ -3,6 +3,7 @@ import { router } from 'expo-router'
 import { useState } from 'react'
 
 import { useSessao } from '@/estado/sessao'
+import { useIdioma } from '@/i18n'
 import type { FaixaEtaria } from '@/servicos/contratoDosModulos'
 import { anunciar } from '@/ui/anunciar'
 import { EstadoVazio } from '@/ui/EstadoVazio'
@@ -23,6 +24,7 @@ import { FaltaPouco } from './FaltaPouco'
  * reaberto), a tela manda começar de novo.
  */
 export function TelaCompletarCadastro() {
+  const { t } = useIdioma()
   const sessao = useSessao()
   const pendente = sessao.cadastroPendente
   const [faixa, setFaixa] = useState<FaixaEtaria | null>(null)
@@ -37,7 +39,7 @@ export function TelaCompletarCadastro() {
         // A opção de 16 ou 17 anos já declara que o responsável sabe e concorda (TC-01.v2).
         aceites: { termos, ...(faixaEtaria === '16_17' ? { responsavelCiente: true } : {}) },
       })
-      anunciar('Conta criada.')
+      anunciar(t('Conta criada.'))
     },
     onSuccess: () => {
       if (pendente) guardarUltimoMetodo(pendente.provedor)
@@ -47,7 +49,7 @@ export function TelaCompletarCadastro() {
 
   if (travado) {
     return (
-      <Tela pilha aurora={1} titulo="Criar conta">
+      <Tela pilha aurora={1} titulo={t('Criar conta')}>
         <CadastroTravado
           aoVoltar={() => {
             sessao.descartarCadastroPendente()
@@ -60,12 +62,14 @@ export function TelaCompletarCadastro() {
 
   if (!pendente) {
     return (
-      <Tela pilha titulo="Criar conta">
+      <Tela pilha titulo={t('Criar conta')}>
         <EstadoVazio
           icone="perfil"
-          titulo="Comece de novo"
-          descricao="O cadastro pelo Google ou pela Apple vale por alguns minutos. Toque em Entrar e escolha o botão de novo."
-          acao={{ titulo: 'Voltar para Entrar', aoPressionar: () => router.replace('/entrar') }}
+          titulo={t('Comece de novo')}
+          descricao={t(
+            'O cadastro pelo Google ou pela Apple vale por alguns minutos. Toque em Entrar e escolha o botão de novo.',
+          )}
+          acao={{ titulo: t('Voltar para Entrar'), aoPressionar: () => router.replace('/entrar') }}
         />
       </Tela>
     )
@@ -79,7 +83,14 @@ export function TelaCompletarCadastro() {
 
   return (
     <FaltaPouco
-      apoio={`Olá, ${pendente.nome || 'tudo bem'}. Vamos criar sua conta com ${pendente.email}.`}
+      apoio={
+        pendente.nome
+          ? t('Olá, {{nome}}. Vamos criar sua conta com {{email}}.', {
+              nome: pendente.nome,
+              email: pendente.email,
+            })
+          : t('Olá, tudo bem. Vamos criar sua conta com {{email}}.', { email: pendente.email })
+      }
       faixa={faixa}
       aoMudarFaixa={(v) => {
         setFaixa(v)
@@ -97,7 +108,7 @@ export function TelaCompletarCadastro() {
       chaveDoPasso="provedor"
       aviso={
         concluir.error ? (
-          <AvisoDeFalha erro={concluir.error} titulo="A conta não foi criada" />
+          <AvisoDeFalha erro={concluir.error} titulo={t('A conta não foi criada')} />
         ) : null
       }
     />

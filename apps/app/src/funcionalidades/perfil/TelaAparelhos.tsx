@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { CHAVES } from '@/estado/clienteDeConsulta'
+import { paraTraduzir, useIdioma, type Traduzir } from '@/i18n'
 import { api } from '@/servicos/api'
 import type { Aparelho } from '@/servicos/contrato'
 import { mensagemDoErro, SemConexao } from '@/servicos/erros'
@@ -16,10 +17,14 @@ import { LinhaDeLista, Lista } from '@/ui/LinhaDeLista'
 import { Tela } from '@/ui/Tela'
 import { mostrarToast } from '@/ui/Toast'
 
-const NOME_DA_PLATAFORMA = { ios: 'iPhone ou iPad', android: 'Android', web: 'Navegador' } as const
+const NOME_DA_PLATAFORMA = {
+  ios: paraTraduzir('iPhone ou iPad'),
+  android: 'Android',
+  web: paraTraduzir('Navegador'),
+} as const
 
-function nome(aparelho: Aparelho): string {
-  return aparelho.aparelho ?? NOME_DA_PLATAFORMA[aparelho.plataforma]
+function nome(aparelho: Aparelho, t: Traduzir): string {
+  return aparelho.aparelho ?? t(NOME_DA_PLATAFORMA[aparelho.plataforma])
 }
 
 /**
@@ -28,6 +33,7 @@ function nome(aparelho: Aparelho): string {
  * o destrutivo "Desconectar" (com confirmação nativa).
  */
 export function TelaAparelhos() {
+  const { t, idioma } = useIdioma()
   const consultas = useQueryClient()
   const aparelhos = useQuery({
     queryKey: CHAVES.aparelhos,
@@ -37,16 +43,18 @@ export function TelaAparelhos() {
   const revogar = useMutation({
     mutationFn: (aparelho: Aparelho) => api.delete(`/api/v1/eu/aparelhos/${aparelho.id}`),
     onSuccess: (_r, aparelho) => {
-      mostrarToast({ texto: `${nome(aparelho)} desconectado` })
+      mostrarToast({ texto: t('{{aparelho}} desconectado', { aparelho: nome(aparelho, t) }) })
       return consultas.invalidateQueries({ queryKey: CHAVES.aparelhos })
     },
   })
 
   async function pedirRevogacao(aparelho: Aparelho) {
     const ok = await confirmar({
-      titulo: `Desconectar ${nome(aparelho)}?`,
-      mensagem: 'A conta sai desse aparelho. Para voltar, será preciso entrar de novo com a senha.',
-      confirmar: 'Desconectar',
+      titulo: t('Desconectar {{aparelho}}?', { aparelho: nome(aparelho, t) }),
+      mensagem: t(
+        'A conta sai desse aparelho. Para voltar, será preciso entrar de novo com a senha.',
+      ),
+      confirmar: t('Desconectar'),
       destrutivo: true,
     })
     if (ok) revogar.mutate(aparelho)
@@ -55,27 +63,27 @@ export function TelaAparelhos() {
   return (
     <Tela
       pilha
-      titulo="Aparelhos conectados"
-      descricao="Se algum aparelho não for seu, desconecte e troque a senha."
+      titulo={t('Aparelhos conectados')}
+      descricao={t('Se algum aparelho não for seu, desconecte e troque a senha.')}
     >
       {aparelhos.isPending ? (
-        <Esqueleto rotulo="Carregando os aparelhos">
+        <Esqueleto rotulo={t('Carregando os aparelhos')}>
           <CartaoDeEsqueleto />
         </Esqueleto>
       ) : aparelhos.error ? (
         <EstadoVazio
           icone={aparelhos.error instanceof SemConexao ? 'semConexao' : 'erro'}
-          titulo="Não deu para carregar os aparelhos"
+          titulo={t('Não deu para carregar os aparelhos')}
           descricao={mensagemDoErro(aparelhos.error)}
-          acao={{ titulo: 'Tentar de novo', aoPressionar: () => void aparelhos.refetch() }}
+          acao={{ titulo: t('Tentar de novo'), aoPressionar: () => void aparelhos.refetch() }}
         />
       ) : aparelhos.data.length === 0 ? (
         <EstadoVazio
           icone="aparelho"
-          titulo="Nenhum aparelho"
-          descricao="Nenhuma sessão aberta além desta."
+          titulo={t('Nenhum aparelho')}
+          descricao={t('Nenhuma sessão aberta além desta.')}
           acao={{
-            titulo: 'Verificar de novo',
+            titulo: t('Verificar de novo'),
             icone: 'sincronizar',
             variante: 'secundario',
             aoPressionar: () => void aparelhos.refetch(),
@@ -84,7 +92,7 @@ export function TelaAparelhos() {
       ) : (
         <>
           {revogar.error ? (
-            <Aviso tipo="erro" titulo="Não deu para desconectar" anunciar>
+            <Aviso tipo="erro" titulo={t('Não deu para desconectar')} anunciar>
               {mensagemDoErro(revogar.error)}
             </Aviso>
           ) : null}
@@ -94,16 +102,20 @@ export function TelaAparelhos() {
                 <LinhaDeLista
                   key={aparelho.id}
                   icone={aparelho.plataforma === 'web' ? 'computador' : 'aparelho'}
-                  titulo={nome(aparelho)}
-                  descricao={`Visto em ${formatarDataEHora(aparelho.ultimoUso)}`}
+                  titulo={nome(aparelho, t)}
+                  descricao={t('Visto em {{quando}}', {
+                    quando: formatarDataEHora(aparelho.ultimoUso, idioma),
+                  })}
                   extra={
                     aparelho.atual ? (
-                      <Chip texto="Este aparelho" tom="quente" />
+                      <Chip texto={t('Este aparelho')} tom="quente" />
                     ) : (
                       <Botao
-                        titulo="Desconectar"
+                        titulo={t('Desconectar')}
                         variante="destrutivo"
-                        rotuloAcessivel={`Desconectar ${nome(aparelho)}`}
+                        rotuloAcessivel={t('Desconectar {{aparelho}}', {
+                          aparelho: nome(aparelho, t),
+                        })}
                         carregando={revogar.isPending && revogar.variables?.id === aparelho.id}
                         aoPressionar={() => void pedirRevogacao(aparelho)}
                       />

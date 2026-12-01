@@ -3,6 +3,7 @@ import { router } from 'expo-router'
 import { useEffect, useRef, type ReactNode } from 'react'
 
 import { useSessao } from '@/estado/sessao'
+import { paraTraduzir, traduzirAgora, useIdioma } from '@/i18n'
 import { api } from '@/servicos/api'
 import { ehErroDaApi } from '@/servicos/erros'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
@@ -12,13 +13,18 @@ import { mostrarToast } from '@/ui/Toast'
 
 import { naComunidade, useEvento } from './consultas'
 
-export const TITULO_DE_ENCONTRO_DE_FORA = 'Não encontramos este encontro nas suas comunidades'
-export const TEXTO_DE_ENCONTRO_DE_FORA =
-  'Este encontro é de uma comunidade da qual você não faz parte, ou foi removido. Peça um convite a quem mandou o link.'
+export const TITULO_DE_ENCONTRO_DE_FORA = paraTraduzir(
+  'Não encontramos este encontro nas suas comunidades',
+)
+export const TEXTO_DE_ENCONTRO_DE_FORA = paraTraduzir(
+  'Este encontro é de uma comunidade da qual você não faz parte, ou foi removido. Peça um convite a quem mandou o link.',
+)
 
 /** A frase depois da troca: a pessoa precisa saber que o app mudou de comunidade sozinho. */
 export function fraseDaTroca(comunidade: string): string {
-  return `Este encontro é da ${comunidade}. O app passou para essa comunidade.`
+  return traduzirAgora('Este encontro é da {{comunidade}}. O app passou para essa comunidade.', {
+    comunidade,
+  })
 }
 
 /** "Não achou" nesta comunidade: o encontro é de outra (ou não existe). */
@@ -42,6 +48,7 @@ export function EncontroPorLink({
   children: ReactNode
 }) {
   const { comunidades, trocarComunidade } = useSessao()
+  const { t } = useIdioma()
   const naAtiva = useEvento(comunidadeId, eventoId)
   const procurar = naAtiva.isError && naoAchou(naAtiva.error)
   const outras = comunidades.map((c) => c.id).filter((id) => id !== comunidadeId)
@@ -83,7 +90,7 @@ export function EncontroPorLink({
   if (busca.isPending || achada) {
     return (
       <Tela pilha>
-        <Esqueleto rotulo="Procurando o encontro">
+        <Esqueleto rotulo={t('Procurando o encontro')}>
           <CartaoDeEsqueleto titulo />
         </Esqueleto>
       </Tela>
@@ -95,10 +102,10 @@ export function EncontroPorLink({
     <Tela pilha>
       <EstadoVazio
         icone="agenda"
-        titulo={TITULO_DE_ENCONTRO_DE_FORA}
-        descricao={TEXTO_DE_ENCONTRO_DE_FORA}
+        titulo={t(TITULO_DE_ENCONTRO_DE_FORA)}
+        descricao={t(TEXTO_DE_ENCONTRO_DE_FORA)}
         telaInteira
-        acao={{ titulo: 'Ir para o Início', aoPressionar: () => router.replace('/') }}
+        acao={{ titulo: t('Ir para o Início'), aoPressionar: () => router.replace('/') }}
       />
     </Tela>
   )

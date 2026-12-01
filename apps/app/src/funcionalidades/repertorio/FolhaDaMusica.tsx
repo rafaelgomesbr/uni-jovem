@@ -3,6 +3,7 @@ import { ESPACO } from '@uj/tokens'
 import { useState } from 'react'
 import { View } from 'react-native'
 
+import { useIdioma } from '@/i18n'
 import type { ItemDoRepertorio } from '@/servicos/contratoDoRepertorio'
 import { Botao } from '@/ui/Botao'
 import { Campo } from '@/ui/Campo'
@@ -45,11 +46,12 @@ export function FolhaDaMusica({
   aoTirar,
   fraseDoDesfazer,
 }: Props) {
+  const { t } = useIdioma()
   return (
-    <FolhaNaTela aberta={item !== null} titulo={item?.titulo ?? 'Música'} aoFechar={aoFechar}>
+    <FolhaNaTela aberta={item !== null} titulo={item?.titulo ?? t('Música')} aoFechar={aoFechar}>
       {item ? (
         <>
-          <Texto variante="apoio">{descricaoDoItem(item)}</Texto>
+          <Texto variante="apoio">{descricaoDoItem(item, t)}</Texto>
           <CampoDoTom
             key={item.id}
             item={item}
@@ -60,14 +62,14 @@ export function FolhaDaMusica({
           {item.links && item.links.length > 0 ? (
             <View style={{ gap: ESPACO.e8 }}>
               <Texto variante="sobrancelha" accessibilityRole="header" nivel={3}>
-                Links
+                {t('Links')}
               </Texto>
               <LinksDaMusica links={item.links} musica={item.titulo} />
             </View>
           ) : null}
           <View style={{ gap: ESPACO.e12 }}>
             <Botao
-              titulo={item.temPdf ? 'Abrir a cifra e o PDF' : 'Abrir a cifra'}
+              titulo={item.temPdf ? t('Abrir a cifra e o PDF') : t('Abrir a cifra')}
               icone="conteudo"
               variante="secundario"
               tamanho="grande"
@@ -78,7 +80,7 @@ export function FolhaDaMusica({
               }}
             />
             <Botao
-              titulo="Tirar do repertório"
+              titulo={t('Tirar do repertório')}
               icone="excluir"
               variante="destrutivo"
               tamanho="grande"
@@ -88,7 +90,9 @@ export function FolhaDaMusica({
                 depoisDeFechar(() => aoTirar(item))
               }}
             />
-            <Texto variante="apoio">{`A música continua na biblioteca. ${fraseDoDesfazer}`}</Texto>
+            <Texto variante="apoio">
+              {t('A música continua na biblioteca. {{desfazer}}', { desfazer: fraseDoDesfazer })}
+            </Texto>
           </View>
         </>
       ) : null}
@@ -108,6 +112,7 @@ function CampoDoTom({
   comunidadeId: string
   eventoId: string
 }) {
+  const { t } = useIdioma()
   const mudar = useMudarItemDoRepertorio(comunidadeId, eventoId)
   const [texto, setTexto] = useState(item.tomDoDia ?? item.tomOriginal ?? '')
   const [erro, setErro] = useState<string | null>(null)
@@ -125,7 +130,7 @@ function CampoDoTom({
   function salvar() {
     const vazio = texto.trim() === ''
     if (!vazio && atual === null) {
-      setErro('Use um tom como G, Am, F#m ou Bb.')
+      setErro(t('Use um tom como G, Am, F#m ou Bb.'))
       return
     }
     // Tom igual ao original (ou vazio) volta ao tom original: nada a guardar.
@@ -134,7 +139,7 @@ function CampoDoTom({
       { itemId: item.id, versao: item.versao, tomDoDia },
       {
         onSuccess: () => {
-          mostrarToast({ texto: `Tom do dia de ${item.titulo} salvo.` })
+          mostrarToast({ texto: t('Tom do dia de {{musica}} salvo.', { musica: item.titulo }) })
           aoFechar()
         },
       },
@@ -144,12 +149,14 @@ function CampoDoTom({
   return (
     <View style={{ gap: ESPACO.e12 }}>
       <Texto variante="sobrancelha" accessibilityRole="header" nivel={3}>
-        Tom do dia
+        {t('Tom do dia')}
       </Texto>
       <Texto variante="corpo" cor="textoSuave">
         {item.tomOriginal
-          ? `O tom original é ${item.tomOriginal}. O tom do dia vale só neste encontro.`
-          : 'Esta música não tem tom original cadastrado. O tom do dia vale só neste encontro.'}
+          ? t('O tom original é {{tom}}. O tom do dia vale só neste encontro.', {
+              tom: item.tomOriginal,
+            })
+          : t('Esta música não tem tom original cadastrado. O tom do dia vale só neste encontro.')}
       </Texto>
       <BotoesDoTom
         desabilitado={!atual && !item.tomOriginal}
@@ -158,7 +165,7 @@ function CampoDoTom({
       />
       {item.tomOriginal ? (
         <Botao
-          titulo="Voltar ao tom original"
+          titulo={t('Voltar ao tom original')}
           variante="terciario"
           alinhado
           aoPressionar={() => {
@@ -170,21 +177,21 @@ function CampoDoTom({
       {/* "Tom", não "Tom do dia": o cabeçalho logo acima já diz (pedido do dono, 30/11/2026,
           sem redundância). */}
       <Campo
-        rotulo="Tom"
+        rotulo={t('Tom')}
         opcional
         value={texto}
-        onChangeText={(t) => {
-          setTexto(t)
+        onChangeText={(novo) => {
+          setTexto(novo)
           setErro(null)
         }}
         erro={erro}
-        ajuda="Por exemplo: A, Bb, F#m. Vazio vale o tom original."
+        ajuda={t('Por exemplo: A, Bb, F#m. Vazio vale o tom original.')}
         maxLength={12}
         autoCapitalize="characters"
       />
-      {mudar.error ? <AvisoDeFalha erro={mudar.error} titulo="O tom não foi salvo" /> : null}
+      {mudar.error ? <AvisoDeFalha erro={mudar.error} titulo={t('O tom não foi salvo')} /> : null}
       <Botao
-        titulo="Salvar tom do dia"
+        titulo={t('Salvar tom do dia')}
         tamanho="grande"
         larguraTotal
         carregando={mudar.isPending}

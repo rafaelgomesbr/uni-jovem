@@ -8,6 +8,7 @@ import {
 
 import { CHAVES } from '@/estado/clienteDeConsulta'
 import { useSessao } from '@/estado/sessao'
+import { paraTraduzir, useIdioma } from '@/i18n'
 import { api } from '@/servicos/api'
 import { chamadasV3 } from '@/servicos/contratoV3'
 import { ErroDaApi } from '@/servicos/erros'
@@ -49,7 +50,7 @@ export function formatarCodigoDaComunidade(codigo: string): string {
   return codigo.length === 8 ? `${codigo.slice(0, 4)} ${codigo.slice(4)}` : codigo
 }
 
-/** Uma linha que explica cada modo de entrada (Configurações e código da comunidade). */
+/** Uma linha que explica cada modo de entrada (Configurações e código da comunidade); quem mostra traduz. */
 export const MODOS_DE_ENTRADA: readonly {
   valor: ModoDeEntrada
   rotulo: string
@@ -57,18 +58,18 @@ export const MODOS_DE_ENTRADA: readonly {
 }[] = [
   {
     valor: 'convite',
-    rotulo: 'Só por convite',
-    descricao: 'Entra só quem recebe um link de convite. O código não funciona.',
+    rotulo: paraTraduzir('Só por convite'),
+    descricao: paraTraduzir('Entra só quem recebe um link de convite. O código não funciona.'),
   },
   {
     valor: 'codigo_com_aprovacao',
-    rotulo: 'Código com aprovação',
-    descricao: 'Quem usa o código manda um pedido, e a liderança aceita ou recusa.',
+    rotulo: paraTraduzir('Código com aprovação'),
+    descricao: paraTraduzir('Quem usa o código manda um pedido, e a liderança aceita ou recusa.'),
   },
   {
     valor: 'codigo_direto',
-    rotulo: 'Código com entrada direta',
-    descricao: 'Quem tem o código entra na hora, como membro.',
+    rotulo: paraTraduzir('Código com entrada direta'),
+    descricao: paraTraduzir('Quem tem o código entra na hora, como membro.'),
   },
 ]
 
@@ -82,11 +83,12 @@ export function useMeusPedidos(ligado = true) {
 }
 
 export function useCancelarPedido() {
+  const { t } = useIdioma()
   const consultas = useQueryClient()
   return useMutation({
     mutationFn: (pedidoId: string) => api.delete(`/api/v1/eu/pedidos/${pedidoId}`),
     onSuccess: () => {
-      mostrarToast({ texto: 'Pedido cancelado.' })
+      mostrarToast({ texto: t('Pedido cancelado.') })
       return consultas.invalidateQueries({ queryKey: CHAVES.meusPedidos })
     },
   })
@@ -97,13 +99,14 @@ export function useCancelarPedido() {
  * `/eu` e vira a ativa; pedido pendente aparece em "Meus pedidos".
  */
 export function useDepoisDaEntrada() {
+  const { t } = useIdioma()
   const consultas = useQueryClient()
   const { trocarComunidade } = useSessao()
   return async (r: ResultadoDaEntrada) => {
     if (r.resultado === 'membro') {
       await consultas.invalidateQueries({ queryKey: CHAVES.eu })
       if (r.comunidade.id) await trocarComunidade(r.comunidade.id)
-      mostrarToast({ texto: `Você entrou em ${r.comunidade.nome}.` })
+      mostrarToast({ texto: t('Você entrou em {{nome}}.', { nome: r.comunidade.nome }) })
     }
     await consultas.invalidateQueries({ queryKey: CHAVES.meusPedidos })
   }
@@ -170,8 +173,9 @@ export function tipoDoErroDaPrevia(erro: unknown): 'nao_encontrado' | 'limite' |
  * A explicação do código que não entra (a mesma para tudo que não entra: sem enumeração). Não repete
  * o título "Código não encontrado": quem mostra a frase já tem o título na tela, uma vez só.
  */
-export const CODIGO_NAO_ENCONTRADO =
-  'Não achamos uma comunidade com este código. Confira as letras e os números, ou peça outro à liderança.'
+export const CODIGO_NAO_ENCONTRADO = paraTraduzir(
+  'Não achamos uma comunidade com este código. Confira as letras e os números, ou peça outro à liderança.',
+)
 
 /** Logotipo de uma comunidade achada na busca (público só para quem escolheu aparecer). */
 export function caminhoDoLogotipoPublico(idPublico: string): string {

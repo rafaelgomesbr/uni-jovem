@@ -1,9 +1,18 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { NOME_DO_APP } from '@uj/dominio'
+import { NOME_DO_APP, type Idioma } from '@uj/dominio'
 import type { FastifyInstance, FastifyReply } from 'fastify'
 import type { Ambiente, Config } from '../config.ts'
-import { CSP_PUBLICA, html, pagina, Seguro } from './html.ts'
+import { idiomaDoPedido } from '../idiomas/traducao.ts'
+import {
+  cabecalhosDoIdioma,
+  comTrechos,
+  CSP_PUBLICA,
+  html,
+  pagina,
+  Seguro,
+  tradutoresDaPagina,
+} from './html.ts'
 import { registrarPaginaDoCodigo } from './paginaDoCodigo.ts'
 import { registrarPaginasDeInstalacao } from './paginaDoConvite.ts'
 import { markdownParaHtml, semAnexos, semNotasInternas } from './markdown.ts'
@@ -47,12 +56,25 @@ export function pacotesAndroid(ambiente: Ambiente): string[] {
   return [PACOTE_DO_AMBIENTE[ambiente]]
 }
 
-const AVISO_DE_RASCUNHO = html`<div class="cartao aviso" role="note">
-  <p>
-    <strong>Rascunho em revisão jurídica.</strong> Este texto ainda pode mudar e não substitui a
-    versão final.
-  </p>
-</div>`
+function avisoDeRascunho(idioma: Idioma): Seguro {
+  const { tx } = tradutoresDaPagina(idioma)
+  return html`<div class="cartao aviso" role="note">
+    <p>
+      <strong>${tx('Rascunho em revisão jurídica.')}</strong>
+      ${tx('Este texto ainda pode mudar e não substitui a versão final.')}
+    </p>
+  </div>`
+}
+
+/**
+ * Os documentos legais só existem em português (`docs/privacidade/`): em inglês e espanhol, a
+ * página avisa, e o trecho do documento leva `lang="pt-BR"` (o leitor de tela lê com a voz certa).
+ */
+function soEmPortugues(idioma: Idioma): Seguro | '' {
+  if (idioma === 'pt-BR') return ''
+  const { tx } = tradutoresDaPagina(idioma)
+  return html`<p class="suave">${tx('Este documento está disponível só em português.')}</p>`
+}
 
 /**
  * Marcador de dado que só o dono pode informar (PH-11, contato de suporte).
@@ -152,73 +174,86 @@ export function registrarDocumentosPublicos(
   registrarPaginaDoCodigo(app, { config: o.config })
   registrarPaginasDeInstalacao(app, { config: o.config })
 
-  function responder(r: FastifyReply, status: number, conteudo: string) {
+  function responder(r: FastifyReply, idioma: Idioma, status: number, conteudo: string) {
     // Estas páginas podem ser indexadas: o Google Play precisa alcançar /excluir-conta.
     return r
       .code(status)
       .header('Content-Type', 'text/html; charset=utf-8')
       .header('Content-Security-Policy', CSP_PUBLICA)
+      .headers(cabecalhosDoIdioma(idioma))
       .send(conteudo)
   }
 
-  function indisponivel(r: FastifyReply, titulo: string) {
+  function indisponivel(r: FastifyReply, idioma: Idioma, titulo: string) {
+    const { tx } = tradutoresDaPagina(idioma)
     return responder(
       r,
+      idioma,
       503,
       pagina(
         html`<h1>${titulo}</h1>
-          <p>Esta página está temporariamente indisponível. Tente de novo em alguns minutos.</p>`,
-        { titulo, indexavel: false },
+          <p>
+            ${tx('Esta página está temporariamente indisponível. Tente de novo em alguns minutos.')}
+          </p>`,
+        { titulo, indexavel: false, idioma },
       ),
     )
   }
 
   // Página inicial do domínio: quem chega pelo navegador (ou pela revisão das
   // lojas) vê o que é o app, como entrar (ADR 0007: conta aberta) e os links legais.
-  app.get('/', async (_pedido, resposta) =>
-    responder(
+  app.get('/', async (pedido, resposta) => {
+    const idioma = idiomaDoPedido(pedido)
+    const { t, tx } = tradutoresDaPagina(idioma)
+    return responder(
       resposta,
+      idioma,
       200,
       pagina(
         html`<h1>${NOME_DO_APP}</h1>
           <p>
-            Organização da liderança jovem da sua comunidade: eventos, escalas, inscrições, avisos e
-            pedidos de oração num só lugar.
+            ${tx(
+              'Organização da liderança jovem da sua comunidade: eventos, escalas, inscrições, avisos e pedidos de oração num só lugar.',
+            )}
           </p>
           <div class="cartao">
-            <h2>Como entrar</h2>
+            <h2>${tx('Como entrar')}</h2>
             <p>
-              Crie sua conta com e-mail, Google ou Apple (16 anos ou mais). Depois, entre na sua
-              comunidade com o código que a liderança passar, peça para entrar pela busca ou crie
-              uma comunidade nova.
+              ${tx(
+                'Crie sua conta com e-mail, Google ou Apple (16 anos ou mais). Depois, entre na sua comunidade com o código que a liderança passar, peça para entrar pela busca ou crie uma comunidade nova.',
+              )}
             </p>
-            <p><a class="botao" href="/app">Abrir o ${NOME_DO_APP} na web</a></p>
+            <p><a class="botao" href="/app">${tx('Abrir o {{app}} na web')}</a></p>
           </div>
-          <h2>Informações</h2>
+          <h2>${tx('Informações')}</h2>
           <ul>
-            <li><a href="/privacidade">Política de Privacidade</a></li>
-            <li><a href="/termos">Termos de Uso</a></li>
-            <li><a href="/suporte">Suporte</a></li>
-            <li><a href="/excluir-conta">Como excluir sua conta</a></li>
+            <li><a href="/privacidade">${tx('Política de Privacidade')}</a></li>
+            <li><a href="/termos">${tx('Termos de Uso')}</a></li>
+            <li><a href="/suporte">${tx('Suporte')}</a></li>
+            <li><a href="/excluir-conta">${tx('Como excluir sua conta')}</a></li>
           </ul>`,
         {
           titulo: NOME_DO_APP,
-          descricao: `${NOME_DO_APP}: organização da liderança jovem da sua comunidade.`,
+          descricao: t('{{app}}: organização da liderança jovem da sua comunidade.'),
           urlCanonica: new URL('/', o.config.URL_PUBLICA).toString(),
           indexavel: true,
+          idioma,
         },
       ),
-    ),
-  )
+    )
+  })
 
-  const documentos: [string, string, string][] = [
+  const documentos = [
     ['/privacidade', 'politica-de-privacidade.md', 'Política de Privacidade'],
     ['/termos', 'termos-de-uso.md', 'Termos de Uso'],
-  ]
-  for (const [caminho, arquivo, padrao] of documentos) {
-    app.get(caminho, async (_pedido, resposta) => {
+  ] as const
+  for (const [caminho, arquivo, chaveDoTitulo] of documentos) {
+    app.get(caminho, async (pedido, resposta) => {
+      const idioma = idiomaDoPedido(pedido)
+      const { t } = tradutoresDaPagina(idioma)
+      const padrao = t(chaveDoTitulo)
       const md = lerDocumento(pasta, arquivo)
-      if (!md) return indisponivel(resposta, padrao)
+      if (!md) return indisponivel(resposta, idioma, padrao)
       const { titulo, corpo } = corpoDoDocumento(md)
       // `/termos#administrador`: o Termo do Administrador da Comunidade (TC-16,
       // ADR 0007) vem logo depois dos Termos de Uso. Opcional: sem o arquivo, a
@@ -228,105 +263,126 @@ export function registrarDocumentosPublicos(
       const anexo = termoDoAdmin ? corpoDoDocumento(termoDoAdmin) : null
       return responder(
         resposta,
+        idioma,
         200,
         pagina(
-          html`<h1>${titulo || padrao}</h1>
-            ${AVISO_DE_RASCUNHO}
-            <div class="documento">${new Seguro(markdownParaHtml(corpo))}</div>
+          html`<h1 lang="pt-BR">${titulo || padrao}</h1>
+            ${avisoDeRascunho(idioma)} ${soEmPortugues(idioma)}
+            <div class="documento" lang="pt-BR">${new Seguro(markdownParaHtml(corpo))}</div>
             ${
               anexo
-                ? html`<h2 id="administrador">${anexo.titulo || 'Termo do Administrador'}</h2>
-                    <div class="documento">${new Seguro(markdownParaHtml(anexo.corpo))}</div>`
+                ? html`<h2 id="administrador" lang="pt-BR">
+                      ${anexo.titulo || 'Termo do Administrador'}
+                    </h2>
+                    <div class="documento" lang="pt-BR">
+                      ${new Seguro(markdownParaHtml(anexo.corpo))}
+                    </div>`
                 : ''
             }`,
           {
             titulo: `${titulo || padrao}`,
-            descricao: `${padrao} do ${NOME_DO_APP} (rascunho em revisão).`,
+            descricao: t('{{documento}} do {{app}} (rascunho em revisão).', { documento: padrao }),
             urlCanonica: new URL(caminho, o.config.URL_PUBLICA).toString(),
             indexavel: true,
+            idioma,
           },
         ),
       )
     })
   }
 
-  app.get('/excluir-conta', async (_pedido, resposta) => {
+  app.get('/excluir-conta', async (pedido, resposta) => {
+    const idioma = idiomaDoPedido(pedido)
+    const { t, tx } = tradutoresDaPagina(idioma)
     const md = lerDocumento(pasta, 'exclusao-de-conta.md')
     const conteudo = md ? conteudoDaPaginaDeExclusao(md) : ''
-    if (!conteudo) return indisponivel(resposta, 'Excluir sua conta')
+    if (!conteudo) return indisponivel(resposta, idioma, t('Excluir sua conta'))
     return responder(
       resposta,
+      idioma,
       200,
       pagina(
-        html`${AVISO_DE_RASCUNHO}
-          <div class="documento">${new Seguro(markdownParaHtml(conteudo))}</div>
-          <p><a href="/suporte">Precisa de ajuda? Fale com o suporte</a>.</p>`,
+        html`${avisoDeRascunho(idioma)} ${soEmPortugues(idioma)}
+          <div class="documento" lang="pt-BR">${new Seguro(markdownParaHtml(conteudo))}</div>
+          <p><a href="/suporte">${tx('Precisa de ajuda? Fale com o suporte')}</a>.</p>`,
         {
-          titulo: `Excluir sua conta do ${NOME_DO_APP}`,
-          descricao: `Como excluir sua conta do ${NOME_DO_APP} e o que acontece com seus dados.`,
+          titulo: t('Excluir sua conta do {{app}}'),
+          descricao: t('Como excluir sua conta do {{app}} e o que acontece com seus dados.'),
           urlCanonica: new URL('/excluir-conta', o.config.URL_PUBLICA).toString(),
           indexavel: true,
+          idioma,
         },
       ),
     )
   })
 
-  app.get('/suporte', async (_pedido, resposta) => {
+  app.get('/suporte', async (pedido, resposta) => {
+    const idioma = idiomaDoPedido(pedido)
+    const { t, tx } = tradutoresDaPagina(idioma)
     const email = o.config.SUPORTE_EMAIL
     const contato = email
       ? html`<a href="mailto:${email}">${email}</a>`
       : html`[PREENCHER: e-mail de suporte]`
+    const termo = html`<a href="/termos#administrador">${tx('Termo do Administrador')}</a>`
     return responder(
       resposta,
+      idioma,
       200,
       pagina(
-        html`<h1>Suporte do ${NOME_DO_APP}</h1>
-          ${AVISO_DE_RASCUNHO}
-          <h2>Como pedir ajuda</h2>
+        html`<h1>${tx('Suporte do {{app}}')}</h1>
+          ${avisoDeRascunho(idioma)}
+          <h2>${tx('Como pedir ajuda')}</h2>
           <p>
-            Para dúvidas sobre eventos, escalas ou convites, fale primeiro com a liderança da sua
-            comunidade: ela administra os convites, os papéis e a programação.
+            ${tx(
+              'Para dúvidas sobre eventos, escalas ou convites, fale primeiro com a liderança da sua comunidade: ela administra os convites, os papéis e a programação.',
+            )}
           </p>
           <p>
-            Para problemas no aplicativo, na sua conta ou nos seus dados, escreva para ${contato}.
-            Conte o que aconteceu, em qual aparelho e, se puder, o horário. Nunca envie a sua senha
-            nem o código do autenticador: a equipe do ${NOME_DO_APP} não pede essas informações.
+            ${comTrechos(
+              t(
+                'Para problemas no aplicativo, na sua conta ou nos seus dados, escreva para {{contato}}. Conte o que aconteceu, em qual aparelho e, se puder, o horário. Nunca envie a sua senha nem o código do autenticador: a equipe do {{app}} não pede essas informações.',
+              ),
+              { contato },
+            )}
           </p>
-          <h2>Como criar uma comunidade</h2>
+          <h2>${tx('Como criar uma comunidade')}</h2>
           <p>
-            Qualquer pessoa com 18 anos ou mais e com o e-mail confirmado cria uma comunidade no
-            app, em "Criar comunidade", e passa a administrá-la depois de aceitar o
-            <a href="/termos#administrador">Termo do Administrador</a>. A comunidade nova tem até 30
-            pessoas e não publica página aberta de evento até ser verificada pela equipe do
-            ${NOME_DO_APP}.
+            ${comTrechos(
+              t(
+                'Qualquer pessoa com 18 anos ou mais e com o e-mail confirmado cria uma comunidade no app, em "Criar comunidade", e passa a administrá-la depois de aceitar o {{termo}}. A comunidade nova tem até 30 pessoas e não publica página aberta de evento até ser verificada pela equipe do {{app}}.',
+              ),
+              { termo },
+            )}
           </p>
-          <h2>Como denunciar uma comunidade</h2>
+          <h2>${tx('Como denunciar uma comunidade')}</h2>
           <p>
-            Viu uma comunidade falsa, um golpe, conteúdo ofensivo, alguém com menos de 16 anos ou
-            risco a um menor? No app, abra a comunidade pela busca ou, se você participa dela, vá em
-            Perfil, Mais opções, e toque em "Denunciar comunidade". A denúncia vai para a equipe do
-            ${NOME_DO_APP}, não para a liderança da comunidade. Em caso de risco imediato, procure
-            também as autoridades.
+            ${tx(
+              'Viu uma comunidade falsa, um golpe, conteúdo ofensivo, alguém com menos de 16 anos ou risco a um menor? No app, abra a comunidade pela busca ou, se você participa dela, vá em Perfil, Mais opções, e toque em "Denunciar comunidade". A denúncia vai para a equipe do {{app}}, não para a liderança da comunidade. Em caso de risco imediato, procure também as autoridades.',
+            )}
           </p>
-          <h2>Esqueceu a senha?</h2>
+          <h2>${tx('Esqueceu a senha?')}</h2>
           <p>
-            Na tela de entrada do app, toque em "Esqueci a senha" e siga o link enviado ao seu
-            e-mail.
+            ${tx(
+              'Na tela de entrada do app, toque em "Esqueci a senha" e siga o link enviado ao seu e-mail.',
+            )}
           </p>
-          <h2>Seus dados</h2>
+          <h2>${tx('Seus dados')}</h2>
           <ul>
-            <li><a href="/privacidade">Política de Privacidade</a></li>
-            <li><a href="/termos">Termos de Uso</a></li>
-            <li><a href="/excluir-conta">Como excluir sua conta</a></li>
+            <li><a href="/privacidade">${tx('Política de Privacidade')}</a></li>
+            <li><a href="/termos">${tx('Termos de Uso')}</a></li>
+            <li><a href="/excluir-conta">${tx('Como excluir sua conta')}</a></li>
           </ul>
           <p>
-            No app, em Perfil, você também pode exportar uma cópia dos seus dados e excluir a conta.
+            ${tx(
+              'No app, em Perfil, você também pode exportar uma cópia dos seus dados e excluir a conta.',
+            )}
           </p>`,
         {
-          titulo: `Suporte do ${NOME_DO_APP}`,
-          descricao: `Como pedir ajuda no ${NOME_DO_APP}.`,
+          titulo: t('Suporte do {{app}}'),
+          descricao: t('Como pedir ajuda no {{app}}.'),
           urlCanonica: new URL('/suporte', o.config.URL_PUBLICA).toString(),
           indexavel: true,
+          idioma,
         },
       ),
     )

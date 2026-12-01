@@ -1,6 +1,7 @@
 import { ALTURA, ESPACO } from '@uj/tokens'
 import { Pressable, View } from 'react-native'
 
+import { useIdioma } from '@/i18n'
 import type { MinhaEscala, ResumoDoEvento } from '@/servicos/contratoDosEventos'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { Chip } from '@/ui/Chip'
@@ -56,7 +57,8 @@ export function LinhaDoEncontro({
   aoAceitar,
   aoRecusar,
 }: PropsDaLinhaDoEncontro) {
-  const trava = useTravaDeGravacao(semInternet, 'Precisa de internet para responder.')
+  const { t, idioma } = useIdioma()
+  const trava = useTravaDeGravacao(semInternet, t('Precisa de internet para responder.'))
   const efetivas = partes.map((p) => ({ ...p, estado: estadoEfetivo(p.id, p.estado, otimistas) }))
   // Em rascunho a convocação ainda não saiu: não há o que responder.
   const pendente =
@@ -66,7 +68,7 @@ export function LinhaDoEncontro({
     etapaTitulo: p.etapaTitulo,
     estado: p.estado,
   }))
-  const voce = textoDaSuaParte(daPessoa)
+  const voce = textoDaSuaParte(daPessoa, idioma)
   const confirmada = efetivas.some((p) => p.estado === 'confirmada')
 
   if (pendente) {
@@ -78,9 +80,11 @@ export function LinhaDoEncontro({
         inicio={<ColunaDaHora evento={evento} />}
         extra={
           <View style={{ gap: ESPACO.e8, alignItems: 'flex-start' }}>
-            <Chip situacao="aguardando" texto="Aguardando sua resposta" />
+            <Chip situacao="aguardando" texto={t('Aguardando sua resposta')} />
             <EtiquetaDoMinisterio ministerio={evento.ministerio} />
-            <Texto variante="apoio">{`Você: ${nomeDaParte(pendente)}`}</Texto>
+            <Texto variante="apoio">
+              {t('Você: {{partes}}', { partes: nomeDaParte(pendente) })}
+            </Texto>
             {aviso ? <AvisoDeHorario texto={aviso} /> : null}
           </View>
         }
@@ -135,21 +139,22 @@ function LinhaSimples({
   aoSegurar: () => void
 }) {
   const { cores } = useTema()
+  const { t, idioma } = useIdioma()
   const situacao =
     evento.status === 'rascunho' ? (
       <Chip situacao="rascunho" />
     ) : evento.status === 'cancelado' ? (
-      <Chip texto={NOME_DO_STATUS.cancelado} tom="erro" icone="fechar" />
+      <Chip texto={t(NOME_DO_STATUS.cancelado)} tom="erro" icone="fechar" />
     ) : evento.status === 'adiado' ? (
-      <Chip texto={NOME_DO_STATUS.adiado} tom="alerta" icone="relogio" />
+      <Chip texto={t(NOME_DO_STATUS.adiado)} tom="alerta" icone="relogio" />
     ) : null
   const falado = [
     evento.titulo,
-    falarQuando(evento.inicio, evento.fuso),
-    evento.localNome ? `local: ${evento.localNome}` : null,
+    falarQuando(evento.inicio, evento.fuso, idioma),
+    evento.localNome ? t('local: {{local}}', { local: evento.localNome }) : null,
     falaDoMinisterio(evento.ministerio),
-    voce ?? (inscrito ? 'Você está inscrito' : null),
-    evento.status === 'publicado' ? null : NOME_DO_STATUS[evento.status],
+    voce ?? (inscrito ? t('Você está inscrito') : null),
+    evento.status === 'publicado' ? null : t(NOME_DO_STATUS[evento.status]),
     aviso,
   ]
     .filter(Boolean)
@@ -160,7 +165,7 @@ function LinhaSimples({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={falado}
-        accessibilityActions={[{ name: 'maisAcoes', label: 'Mais ações do encontro' }]}
+        accessibilityActions={[{ name: 'maisAcoes', label: t('Mais ações do encontro') }]}
         onAccessibilityAction={(e) => {
           if (e.nativeEvent.actionName === 'maisAcoes') aoSegurar()
         }}
@@ -193,10 +198,10 @@ function LinhaSimples({
               {voce ? (
                 <Texto variante="apoio">{voce}</Texto>
               ) : inscrito ? (
-                <Texto variante="apoio">Inscrito</Texto>
+                <Texto variante="apoio">{t('Inscrito')}</Texto>
               ) : null}
               {confirmada ? <Chip situacao="aceitou" /> : null}
-              {!voce && inscrito ? <Chip situacao="aceitou" texto="Inscrição feita" /> : null}
+              {!voce && inscrito ? <Chip situacao="aceitou" texto={t('Inscrição feita')} /> : null}
               {situacao}
               <EtiquetaDoMinisterio ministerio={evento.ministerio} />
             </View>

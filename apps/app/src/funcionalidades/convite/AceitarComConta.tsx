@@ -4,10 +4,11 @@ import { useRef, useState, type ReactNode } from 'react'
 
 import { CHAVES } from '@/estado/clienteDeConsulta'
 import { useSessao } from '@/estado/sessao'
+import { paraTraduzir, useIdioma, type Traduzir } from '@/i18n'
 import { api } from '@/servicos/api'
 import {
   ENTENDE_MINISTERIO,
-  ERROS_QUE_ENCERRAM_O_CONVITE,
+  fimDoConviteTraduzido,
   type ConvocacaoDoConvite,
   type MinisterioDoConvite,
   type RespostaDoAceite,
@@ -71,18 +72,18 @@ const JA_PARTICIPA = 'ja_participa'
  * A tela troca o formulário por um estado claro, com a mensagem da API.
  */
 const TITULO_DO_FIM: Readonly<Record<string, string>> = {
-  convite_indisponivel: 'Este convite não vale mais',
-  convite_de_outro_email: 'Este convite é para outro e-mail',
-  conta_inativa: 'Sua conta não está ativa',
+  convite_indisponivel: paraTraduzir('Este convite não vale mais'),
+  convite_de_outro_email: paraTraduzir('Este convite é para outro e-mail'),
+  conta_inativa: paraTraduzir('Sua conta não está ativa'),
 }
 
 /** O fim do convite em título e texto: os do convite de ministério têm texto próprio. */
-function fimDoConvite(erro: unknown): [string, string] | null {
+function fimDoConvite(erro: unknown, t: Traduzir): [string, string] | null {
   if (!ehErroDaApi(erro)) return null
-  const proprio = ERROS_QUE_ENCERRAM_O_CONVITE[erro.codigo]
-  if (proprio) return [proprio[0], proprio[1]]
+  const proprio = fimDoConviteTraduzido(erro.codigo, t)
+  if (proprio) return proprio
   const titulo = TITULO_DO_FIM[erro.codigo]
-  return titulo ? [titulo, mensagemDoErro(erro)] : null
+  return titulo ? [t(titulo), mensagemDoErro(erro)] : null
 }
 
 /**
@@ -104,6 +105,7 @@ export function AceitarComConta({
   convocacao = null,
   aoNaoPoder,
 }: Props) {
+  const { t } = useIdioma()
   const { conta, trocarComunidade } = useSessao()
   const consultas = useQueryClient()
   const [fe, setFe] = useState(false)
@@ -161,7 +163,7 @@ export function AceitarComConta({
     if (convocacao && resposta?.eventoId && ficouDentro(resposta)) {
       return (
         <Tela pilha aurora={1}>
-          <Esqueleto rotulo={`Abrindo ${convocacao.titulo}`}>
+          <Esqueleto rotulo={t('Abrindo {{titulo}}', { titulo: convocacao.titulo })}>
             <CartaoDeEsqueleto titulo />
           </Esqueleto>
         </Tela>
@@ -171,7 +173,7 @@ export function AceitarComConta({
       // A página do ministério já está abrindo.
       return (
         <Tela pilha aurora={1}>
-          <Esqueleto rotulo={`Abrindo o ministério ${ministerio.nome}`}>
+          <Esqueleto rotulo={t('Abrindo o ministério {{nome}}', { nome: ministerio.nome })}>
             <CartaoDeEsqueleto titulo />
           </Esqueleto>
         </Tela>
@@ -185,7 +187,7 @@ export function AceitarComConta({
     return <JaParticipa comunidade={comunidade} />
   }
 
-  const fim = fimDoConvite(aceitar.error)
+  const fim = fimDoConvite(aceitar.error, t)
   if (fim) {
     return (
       <Tela pilha aurora={1}>
@@ -194,7 +196,7 @@ export function AceitarComConta({
           titulo={fim[0]}
           descricao={fim[1]}
           telaInteira
-          acao={{ titulo: 'Ir para o Início', aoPressionar: () => sair() }}
+          acao={{ titulo: t('Ir para o Início'), aoPressionar: () => sair() }}
         />
       </Tela>
     )
@@ -203,14 +205,14 @@ export function AceitarComConta({
   const menor = precisaIdade && faixa === 'menos_16'
   const faltaIdade = precisaIdade && faixa === null
   const motivo = faltaIdade
-    ? 'Responda quantos anos você tem.'
+    ? t('Responda quantos anos você tem.')
     : jaDaIgreja
       ? null
-      : motivoDoConsentimento(fe, pedirResponsavel, responsavel)
+      : motivoDoConsentimento(fe, pedirResponsavel, responsavel, t)
   // Cada caixa mostra só o que falta nela (a idade tem o aviso próprio).
-  const erroDaFe = tentou && !fe ? motivoDoConsentimento(false, false, false) : null
+  const erroDaFe = tentou && !fe ? motivoDoConsentimento(false, false, false, t) : null
   const erroDoResponsavel =
-    tentou && pedirResponsavel && !responsavel ? motivoDoConsentimento(true, true, false) : null
+    tentou && pedirResponsavel && !responsavel ? motivoDoConsentimento(true, true, false, t) : null
   // O pedido do que falta já aparece junto do campo; o erro da API, só quando for outro.
   const erroParaMostrar =
     aceitar.error &&
@@ -232,8 +234,10 @@ export function AceitarComConta({
     <Tela
       pilha
       aurora={1}
-      titulo={convocacao ? 'Você foi convocado' : 'Você recebeu um convite'}
-      {...(conta ? { descricao: `Você está conectado como ${conta.email}.` } : {})}
+      titulo={convocacao ? t('Você foi convocado') : t('Você recebeu um convite')}
+      {...(conta
+        ? { descricao: t('Você está conectado como {{email}}.', { email: conta.email }) }
+        : {})}
       {...(menor
         ? {}
         : {
@@ -245,10 +249,10 @@ export function AceitarComConta({
                       tipo="erro"
                       titulo={
                         convocacao
-                          ? 'Não deu para aceitar a convocação'
+                          ? t('Não deu para aceitar a convocação')
                           : ministerio
-                            ? 'Não deu para entrar no ministério'
-                            : 'Não deu para entrar na comunidade'
+                            ? t('Não deu para entrar no ministério')
+                            : t('Não deu para entrar na comunidade')
                       }
                       anunciar
                     >
@@ -258,7 +262,7 @@ export function AceitarComConta({
                 }
               >
                 <Botao
-                  titulo={convocacao ? 'Não posso ir' : 'Agora não'}
+                  titulo={convocacao ? t('Não posso ir') : t('Agora não')}
                   variante="secundario"
                   tamanho="grande"
                   aoPressionar={() => (convocacao && aoNaoPoder ? aoNaoPoder() : sair())}
@@ -266,18 +270,21 @@ export function AceitarComConta({
                 <Botao
                   titulo={
                     convocacao
-                      ? 'Aceitar'
+                      ? t('Aceitar')
                       : ministerio
-                        ? 'Entrar no ministério'
-                        : 'Entrar na comunidade'
+                        ? t('Entrar no ministério')
+                        : t('Entrar na comunidade')
                   }
                   tamanho="grande"
                   rotuloAcessivel={
                     convocacao
-                      ? `Aceitar a convocação para ${convocacao.titulo}`
+                      ? t('Aceitar a convocação para {{titulo}}', { titulo: convocacao.titulo })
                       : ministerio
-                        ? `Entrar no ministério ${ministerio.nome} da ${comunidade}`
-                        : `Entrar em ${comunidade} como ${papel}`
+                        ? t('Entrar no ministério {{nome}} da {{comunidade}}', {
+                            nome: ministerio.nome,
+                            comunidade,
+                          })
+                        : t('Entrar em {{comunidade}} como {{papel}}', { comunidade, papel })
                   }
                   aoPressionar={entrar}
                   carregando={aceitar.isPending}
@@ -291,15 +298,15 @@ export function AceitarComConta({
         <>
           <Texto variante="corpo">
             {jaDaIgreja
-              ? 'Antes de continuar, informe a sua faixa de idade.'
-              : 'Antes de entrar na comunidade, informe a sua faixa de idade.'}
+              ? t('Antes de continuar, informe a sua faixa de idade.')
+              : t('Antes de entrar na comunidade, informe a sua faixa de idade.')}
           </Texto>
           <PerguntaDeIdade valor={faixa} aoMudar={setFaixa} />
           {tentou && faltaIdade ? (
-            <Aviso tipo="erro" titulo="Falta a sua idade" anunciar>
+            <Aviso tipo="erro" titulo={t('Falta a sua idade')} anunciar>
               {jaDaIgreja
-                ? 'Escolha uma das opções acima para continuar.'
-                : 'Escolha uma das opções acima para entrar na comunidade.'}
+                ? t('Escolha uma das opções acima para continuar.')
+                : t('Escolha uma das opções acima para entrar na comunidade.')}
             </Aviso>
           ) : null}
         </>
@@ -309,8 +316,13 @@ export function AceitarComConta({
       ) : jaDaIgreja ? (
         <Texto variante="corpo">
           {convocacao
-            ? `Tocando em Aceitar, você fica confirmado em ${convocacao.titulo}.`
-            : `Você já é da ${comunidade}. Tocando em Entrar no ministério, você passa a participar dele.`}
+            ? t('Tocando em Aceitar, você fica confirmado em {{titulo}}.', {
+                titulo: convocacao.titulo,
+              })
+            : t(
+                'Você já é da {{comunidade}}. Tocando em Entrar no ministério, você passa a participar dele.',
+                { comunidade },
+              )}
         </Texto>
       ) : (
         <CartaoDeVidro>
@@ -349,6 +361,7 @@ export function JaParticipa({
   comunidade: string
   comunidadeId?: string | null
 }) {
+  const { t } = useIdioma()
   const { comunidades, trocarComunidade } = useSessao()
   const id = comunidadeId ?? unicaComNome(comunidades, comunidade)?.id ?? null
 
@@ -361,13 +374,18 @@ export function JaParticipa({
     <Tela pilha aurora={1}>
       <EstadoVazio
         icone="confirmado"
-        titulo={`Você já faz parte de ${comunidade}`}
-        descricao="Este convite não precisa ser usado: a sua conta já participa desta comunidade."
+        titulo={t('Você já faz parte de {{comunidade}}', { comunidade })}
+        descricao={t(
+          'Este convite não precisa ser usado: a sua conta já participa desta comunidade.',
+        )}
         telaInteira
         acao={
           id
-            ? { titulo: `Abrir ${comunidade}`, aoPressionar: () => void abrir() }
-            : { titulo: 'Ir para o Início', aoPressionar: () => sair() }
+            ? {
+                titulo: t('Abrir {{comunidade}}', { comunidade }),
+                aoPressionar: () => void abrir(),
+              }
+            : { titulo: t('Ir para o Início'), aoPressionar: () => sair() }
         }
       />
     </Tela>

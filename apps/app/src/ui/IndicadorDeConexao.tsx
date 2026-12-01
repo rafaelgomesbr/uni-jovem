@@ -1,5 +1,7 @@
 import { useNetInfo } from '@react-native-community/netinfo'
 
+import { useIdioma } from '@/i18n'
+
 import { StatusDoCabecalho } from './StatusDoCabecalho'
 import { useAnunciar } from './useAnunciar'
 
@@ -7,17 +9,18 @@ import { useAnunciar } from './useAnunciar'
 export function IndicadorDeConexao() {
   const { isConnected } = useNetInfo()
   const semConexao = isConnected === false
+  const { t } = useIdioma()
 
   // Avisa o leitor de tela na mudança: o status visual sozinho não é anunciado.
-  useAnunciar(semConexao ? 'Sem conexão com a internet' : null)
+  useAnunciar(semConexao ? t('Sem conexão com a internet') : null)
 
   if (!semConexao) return null
   return (
     <StatusDoCabecalho
       icone="semConexao"
       cor="alerta"
-      texto="Sem conexão"
-      rotulo="Sem conexão com a internet. O que depende da rede fica indisponível."
+      texto={t('Sem conexão')}
+      rotulo={t('Sem conexão com a internet. O que depende da rede fica indisponível.')}
     />
   )
 }

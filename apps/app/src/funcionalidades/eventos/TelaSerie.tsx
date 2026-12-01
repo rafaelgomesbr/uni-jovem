@@ -4,6 +4,7 @@ import { useState } from 'react'
 
 import { CHAVES } from '@/estado/clienteDeConsulta'
 import { useSessao } from '@/estado/sessao'
+import { paraTraduzir, useIdioma, type Traduzir } from '@/i18n'
 import { api } from '@/servicos/api'
 import type { DetalheDaSerie } from '@/servicos/contratoDosEventos'
 import { ehErroDaApi } from '@/servicos/erros'
@@ -24,8 +25,8 @@ import { mostrarToast } from '@/ui/Toast'
 import { confirmar } from '@/utilidades/confirmar'
 import {
   dataDoInstante,
-  DIAS_CURTOS,
   diaDaSemana,
+  diasCurtos,
   formatarDataLocal,
   formatarDataPorExtenso,
   formatarDuracao,
@@ -54,6 +55,7 @@ import { descreverRegra } from './nomes'
  */
 export function TelaSerie() {
   const { comunidadeAtiva } = useSessao()
+  const { t } = useIdioma()
   const podeEmAlgum = usePodeEmAlgumMinisterio()
   const serieId = parametro(useLocalSearchParams<{ serieId: string }>().serieId)
   const talvez = podeEmAlgum('evento', 'editar')
@@ -76,8 +78,8 @@ export function TelaSerie() {
   }
   if (serie.isPending) {
     return (
-      <Tela pilha titulo="Repetição">
-        <Esqueleto rotulo="Carregando a repetição">
+      <Tela pilha titulo={t('Repetição')}>
+        <Esqueleto rotulo={t('Carregando a repetição')}>
           <CartaoDeEsqueleto titulo />
           <CartaoDeEsqueleto />
         </Esqueleto>
@@ -86,7 +88,7 @@ export function TelaSerie() {
   }
   if (serie.error) {
     return (
-      <Tela pilha titulo="Repetição">
+      <Tela pilha titulo={t('Repetição')}>
         <ErroDaTela erro={serie.error} aoTentarDeNovo={() => void serie.refetch()} />
       </Tela>
     )
@@ -101,19 +103,21 @@ export function TelaSerie() {
   )
 }
 
-export const TITULO_DE_SO_QUEM_CUIDA = 'Só quem cuida desta repetição pode ver'
+export const TITULO_DE_SO_QUEM_CUIDA = paraTraduzir('Só quem cuida desta repetição pode ver')
 
 function SoQuemCuida() {
+  const { t } = useIdioma()
   return (
-    <Tela pilha titulo="Repetição">
+    <Tela pilha titulo={t('Repetição')}>
       <Aviso
         tipo="info"
-        titulo={TITULO_DE_SO_QUEM_CUIDA}
+        titulo={t(TITULO_DE_SO_QUEM_CUIDA)}
         // O "Voltar" do cabeçalho volta de onde a pessoa veio; aqui, o lugar onde as datas estão.
-        acao={{ titulo: 'Ir para a Agenda', aoPressionar: () => router.replace('/agenda') }}
+        acao={{ titulo: t('Ir para a Agenda'), aoPressionar: () => router.replace('/agenda') }}
       >
-        Quem cuida é a organização ou quem lidera o ministério dela. Cada data da repetição aparece
-        na Agenda como um encontro.
+        {t(
+          'Quem cuida é a organização ou quem lidera o ministério dela. Cada data da repetição aparece na Agenda como um encontro.',
+        )}
       </Aviso>
     </Tela>
   )
@@ -135,6 +139,7 @@ function primeiraMaiuscula(texto: string): string {
 }
 
 function Serie({ serie, comunidadeId }: { serie: DetalheDaSerie; comunidadeId: string }) {
+  const { t, idioma } = useIdioma()
   const pode = usePode()
   const invalidar = useInvalidarEventos(comunidadeId)
   const [menu, setMenu] = useState(false)
@@ -155,8 +160,8 @@ function Serie({ serie, comunidadeId }: { serie: DetalheDaSerie; comunidadeId: s
       mostrarToast({
         texto:
           r.apagados === 1
-            ? 'Repetição excluída com o rascunho dela.'
-            : `Repetição excluída com os ${r.apagados} rascunhos dela.`,
+            ? t('Repetição excluída com o rascunho dela.')
+            : t('Repetição excluída com os {{n}} rascunhos dela.', { n: r.apagados }),
       })
       voltarOu('/agenda')
     },
@@ -164,10 +169,11 @@ function Serie({ serie, comunidadeId }: { serie: DetalheDaSerie; comunidadeId: s
 
   async function pedirExclusao() {
     const ok = await confirmar({
-      titulo: 'Excluir esta repetição?',
-      mensagem:
+      titulo: t('Excluir esta repetição?'),
+      mensagem: t(
         'Nenhuma data foi publicada: a repetição e todas as datas em rascunho somem, sem avisar ninguém. Não dá para desfazer.',
-      confirmar: 'Excluir repetição',
+      ),
+      confirmar: t('Excluir repetição'),
       destrutivo: true,
     })
     if (ok) excluir.mutate()
@@ -177,13 +183,13 @@ function Serie({ serie, comunidadeId }: { serie: DetalheDaSerie; comunidadeId: s
     <Tela
       pilha
       titulo={serie.titulo}
-      descricao="Encontros que se repetem"
+      descricao={t('Encontros que se repetem')}
       {...(podeEncerrar || podeExcluir
         ? {
             acoes: (
               <BotaoIcone
                 icone="maisAcoes"
-                rotulo="Mais ações"
+                rotulo={t('Mais ações')}
                 circular
                 aoPressionar={() => setMenu(true)}
               />
@@ -192,25 +198,30 @@ function Serie({ serie, comunidadeId }: { serie: DetalheDaSerie; comunidadeId: s
         : {})}
     >
       {excluir.error ? (
-        <AvisoDeFalha erro={excluir.error} titulo="A repetição não foi excluída" />
+        <AvisoDeFalha erro={excluir.error} titulo={t('A repetição não foi excluída')} />
       ) : null}
       {!ativa ? (
-        <Aviso tipo="info" titulo="Repetição encerrada">
+        <Aviso tipo="info" titulo={t('Repetição encerrada')}>
           {serie.encerrada_em
-            ? `Encerrada em ${formatarDataLocal(dataDoInstante(serie.encerrada_em, serie.fuso))}. Ela não recebe mais alterações; para continuar os encontros, crie uma repetição nova.`
-            : 'Ela não recebe mais alterações; para continuar os encontros, crie uma repetição nova.'}
+            ? t(
+                'Encerrada em {{data}}. Ela não recebe mais alterações; para continuar os encontros, crie uma repetição nova.',
+                { data: formatarDataLocal(dataDoInstante(serie.encerrada_em, serie.fuso)) },
+              )
+            : t(
+                'Ela não recebe mais alterações; para continuar os encontros, crie uma repetição nova.',
+              )}
         </Aviso>
       ) : null}
 
       <CartaoDeVidro
-        sobrancelha="Regra"
+        sobrancelha={t('Regra')}
         comecaComTitulo
-        titulo={descreverRegra(serie.regra, hora)}
+        titulo={descreverRegra(serie.regra, hora, idioma)}
         {...(ativa
           ? {
               acoes: (
                 <Botao
-                  titulo="Editar regra"
+                  titulo={t('Editar regra')}
                   variante="terciario"
                   alinhado
                   aoPressionar={() => setEditandoRegra(true)}
@@ -220,34 +231,44 @@ function Serie({ serie, comunidadeId }: { serie: DetalheDaSerie; comunidadeId: s
           : {})}
       >
         <Texto variante="meta" cor="textoSuave">
-          {`Desde ${formatarDataLocal(serie.inicio_em)}${serie.fim_em ? ` até ${formatarDataLocal(serie.fim_em)}` : ', sem data para acabar'}. As datas são criadas com 6 meses de antecedência.`}
+          {serie.fim_em
+            ? t('Desde {{inicio}} até {{fim}}. As datas são criadas com 6 meses de antecedência.', {
+                inicio: formatarDataLocal(serie.inicio_em),
+                fim: formatarDataLocal(serie.fim_em),
+              })
+            : t(
+                'Desde {{inicio}}, sem data para acabar. As datas são criadas com 6 meses de antecedência.',
+                { inicio: formatarDataLocal(serie.inicio_em) },
+              )}
         </Texto>
       </CartaoDeVidro>
 
       {serie.ocorrencias.length === 0 ? (
         <EstadoVazio
           icone="agenda"
-          titulo="Nenhuma data futura"
-          descricao="A repetição não tem datas pela frente. Mude a regra para criar as próximas."
+          titulo={t('Nenhuma data futura')}
+          descricao={t(
+            'A repetição não tem datas pela frente. Mude a regra para criar as próximas.',
+          )}
           acao={
             ativa
-              ? { titulo: 'Editar regra', aoPressionar: () => setEditandoRegra(true) }
+              ? { titulo: t('Editar regra'), aoPressionar: () => setEditandoRegra(true) }
               : {
-                  titulo: 'Ver a agenda',
+                  titulo: t('Ver a agenda'),
                   aoPressionar: () =>
                     router.push({ pathname: '/agenda', params: { vista: 'lista' } }),
                 }
           }
         />
       ) : (
-        <CartaoDeVidro sobrancelha="Próximas datas" lista>
+        <CartaoDeVidro sobrancelha={t('Próximas datas')} lista>
           <Lista>
             {serie.ocorrencias.slice(0, 12).map((o) => {
               const dia = dataDoInstante(o.inicio, serie.fuso)
               const descricao = [
                 formatarHora(o.inicio, serie.fuso),
                 formatarDuracao(serie.duracao_min),
-                o.editadoIndividualmente ? 'editada à parte' : null,
+                o.editadoIndividualmente ? t('editada à parte') : null,
               ]
                 .filter(Boolean)
                 .join(' · ')
@@ -256,12 +277,12 @@ function Serie({ serie, comunidadeId }: { serie: DetalheDaSerie; comunidadeId: s
                   key={o.id}
                   data={{
                     dia: String(Number(dia.slice(8, 10))),
-                    mes: DIAS_CURTOS[diaDaSemana(dia)] ?? '',
+                    mes: diasCurtos(idioma)[diaDaSemana(dia)] ?? '',
                   }}
-                  titulo={primeiraMaiuscula(formatarDataPorExtenso(dia, false))}
+                  titulo={primeiraMaiuscula(formatarDataPorExtenso(dia, false, idioma))}
                   descricao={descricao}
                   extra={<ChipDoStatus status={o.status} />}
-                  rotuloAcessivel={`${formatarQuando(o.inicio, serie.fuso)}. ${descricao}`}
+                  rotuloAcessivel={`${formatarQuando(o.inicio, serie.fuso, idioma)}. ${descricao}`}
                   aoPressionar={() =>
                     router.push({ pathname: '/evento/[eventoId]', params: { eventoId: o.id } })
                   }
@@ -290,20 +311,20 @@ function Serie({ serie, comunidadeId }: { serie: DetalheDaSerie; comunidadeId: s
       ) : null}
       <MenuDeAcoes
         aberto={menu}
-        titulo="Mais ações"
+        titulo={t('Mais ações')}
         aoFechar={() => setMenu(false)}
         acoes={[
           podeEncerrar && {
-            titulo: 'Encerrar a repetição',
+            titulo: t('Encerrar a repetição'),
             icone: 'cancelar',
-            descricao: 'Rascunhos somem e as datas publicadas são canceladas',
+            descricao: t('Rascunhos somem e as datas publicadas são canceladas'),
             destrutiva: true,
             aoPressionar: () => setEncerrando(true),
           },
           podeExcluir && {
-            titulo: 'Excluir repetição',
+            titulo: t('Excluir repetição'),
             icone: 'excluir',
-            descricao: 'Nenhuma data foi publicada ainda',
+            descricao: t('Nenhuma data foi publicada ainda'),
             destrutiva: true,
             aoPressionar: () => void pedirExclusao(),
           },
@@ -325,6 +346,7 @@ function EditarRegra({
   aberta: boolean
   aoFechar: () => void
 }) {
+  const { t, idioma } = useIdioma()
   const consultas = useQueryClient()
   const invalidar = useInvalidarEventos(comunidadeId)
   const [regra, setRegra] = useState<RascunhoDaRegra>(() =>
@@ -361,10 +383,10 @@ function EditarRegra({
     },
     onSuccess: async (r) => {
       mostrarToast({
-        texto:
-          r.recriadas === 1
-            ? 'Repetição atualizada: 1 data recriada.'
-            : `Repetição atualizada: ${r.recriadas} datas recriadas.`,
+        texto: t('Repetição atualizada: {{n}} data recriada.', {
+          n: r.recriadas,
+          plural: 'Repetição atualizada: {{n}} datas recriadas.',
+        }),
       })
       aoFechar()
       await invalidar()
@@ -373,9 +395,9 @@ function EditarRegra({
     onError: async (e) => {
       if (!ehErroDaApi(e, 'confirmar_recriacao')) return
       const ok = await confirmar({
-        titulo: 'Recriar as próximas datas?',
+        titulo: t('Recriar as próximas datas?'),
         mensagem: e.mensagem,
-        confirmar: 'Recriar e perder as convocações',
+        confirmar: t('Recriar e perder as convocações'),
         destrutivo: true,
       })
       if (ok) salvar.mutate(true)
@@ -383,9 +405,9 @@ function EditarRegra({
   })
 
   return (
-    <FolhaNaTela aberta={aberta} titulo="Editar regra" aoFechar={aoFechar}>
+    <FolhaNaTela aberta={aberta} titulo={t('Editar regra')} aoFechar={aoFechar}>
       <Texto variante="corpo" cor="textoSuave">
-        As próximas datas que não foram editadas à parte são recriadas com a regra nova.
+        {t('As próximas datas que não foram editadas à parte são recriadas com a regra nova.')}
       </Texto>
       <EditorDeRegra
         regra={regra}
@@ -394,34 +416,36 @@ function EditarRegra({
         hora={hora ? lerHoraDigitada(hora) : null}
         semNaoRepete
       />
-      <CampoDeHora rotulo="Hora de início" valor={hora} aoMudar={setHora} erro={erro} />
+      <CampoDeHora rotulo={t('Hora de início')} valor={hora} aoMudar={setHora} erro={erro} />
       <ListaDeOpcoes
-        rotulo="A partir de quando"
+        rotulo={t('A partir de quando')}
         valor={aPartirDe}
         aoMudar={setAPartirDe}
         opcoes={[
           {
             valor: 'agora',
-            rotulo: 'Toda a repetição, de agora em diante',
-            descricao: 'Vale para todas as próximas datas.',
+            rotulo: t('Toda a repetição, de agora em diante'),
+            descricao: t('Vale para todas as próximas datas.'),
           },
           ...futuras.slice(0, 8).map((o) => ({
             valor: o.id,
-            rotulo: `A partir de ${formatarQuando(o.inicio, serie.fuso)}`,
-            descricao: 'A repetição se divide nesta data; as anteriores ficam como estão.',
+            rotulo: t('A partir de {{quando}}', {
+              quando: formatarQuando(o.inicio, serie.fuso, idioma),
+            }),
+            descricao: t('A repetição se divide nesta data; as anteriores ficam como estão.'),
           })),
         ]}
       />
       {salvar.error && !ehErroDaApi(salvar.error, 'confirmar_recriacao') ? (
-        <AvisoDeFalha erro={salvar.error} titulo="A regra não mudou" />
+        <AvisoDeFalha erro={salvar.error} titulo={t('A regra não mudou')} />
       ) : null}
       <Botao
-        titulo="Salvar a regra"
+        titulo={t('Salvar a regra')}
         tamanho="grande"
         larguraTotal
         carregando={salvar.isPending}
         aoPressionar={() => {
-          if (!hora || !lerHoraDigitada(hora)) return setErro('Escolha a hora de início.')
+          if (!hora || !lerHoraDigitada(hora)) return setErro(t('Escolha a hora de início.'))
           setErro(null)
           salvar.mutate(false)
         }}
@@ -442,16 +466,20 @@ function proximaOcorrencia(serie: DetalheDaSerie): DataLocal {
 }
 
 /** "2 datas canceladas e 1 rascunho apagado", para a confirmação depois de encerrar. */
-function resumoDoEncerramento(r: { apagados: number; cancelados: number }): string {
+function resumoDoEncerramento(r: { apagados: number; cancelados: number }, t: Traduzir): string {
   const partes = [
     r.cancelados
-      ? `${r.cancelados} ${r.cancelados === 1 ? 'data cancelada' : 'datas canceladas'}`
+      ? t('{{n}} data cancelada', { n: r.cancelados, plural: '{{n}} datas canceladas' })
       : null,
     r.apagados
-      ? `${r.apagados} ${r.apagados === 1 ? 'rascunho apagado' : 'rascunhos apagados'}`
+      ? t('{{n}} rascunho apagado', { n: r.apagados, plural: '{{n}} rascunhos apagados' })
       : null,
-  ].filter(Boolean)
-  return partes.length ? `Repetição encerrada: ${partes.join(' e ')}.` : 'Repetição encerrada.'
+  ].filter((p): p is string => p !== null)
+  return partes.length
+    ? t('Repetição encerrada: {{partes}}.', {
+        partes: partes.reduce((a, b) => t('{{a}} e {{b}}', { a, b })),
+      })
+    : t('Repetição encerrada.')
 }
 
 /** Folha "Encerrar a série": a partir de que dia, o motivo e o destrutivo cheio. */
@@ -466,6 +494,7 @@ function EncerrarSerie({
   aberta: boolean
   aoFechar: () => void
 }) {
+  const { t } = useIdioma()
   const invalidar = useInvalidarEventos(comunidadeId)
   const [data, setData] = useState<string | null>(() => proximaOcorrencia(serie))
   const [motivo, setMotivo] = useState('')
@@ -478,7 +507,7 @@ function EncerrarSerie({
       ),
     onSuccess: async (r) => {
       await invalidar()
-      mostrarToast({ texto: resumoDoEncerramento(r) })
+      mostrarToast({ texto: resumoDoEncerramento(r, t) })
       aoFechar()
       voltarOu('/agenda')
     },
@@ -487,35 +516,38 @@ function EncerrarSerie({
   async function pedir() {
     const d = data ? lerDataDigitada(data) : null
     const novos = {
-      ...(d ? {} : { data: 'Escolha o dia a partir do qual a repetição acaba.' }),
-      ...(motivo.trim().length >= 3 ? {} : { motivo: 'Explique o motivo.' }),
+      ...(d ? {} : { data: t('Escolha o dia a partir do qual a repetição acaba.') }),
+      ...(motivo.trim().length >= 3 ? {} : { motivo: t('Explique o motivo.') }),
     }
     setErros(novos)
     if (!d || Object.keys(novos).length) return
     const ok = await confirmar({
-      titulo: 'Encerrar a repetição?',
-      mensagem: `Nenhuma data a partir de ${formatarDataLocal(d)} vai acontecer. Não dá para desfazer.`,
-      confirmar: 'Encerrar a repetição',
+      titulo: t('Encerrar a repetição?'),
+      mensagem: t('Nenhuma data a partir de {{data}} vai acontecer. Não dá para desfazer.', {
+        data: formatarDataLocal(d),
+      }),
+      confirmar: t('Encerrar a repetição'),
       destrutivo: true,
     })
     if (ok) encerrar.mutate({ aPartirDe: d, motivo: motivo.trim() })
   }
 
   return (
-    <FolhaNaTela aberta={aberta} titulo="Encerrar a repetição" aoFechar={aoFechar}>
-      <Aviso tipo="alerta" titulo="Quem participa é avisado">
-        A partir do dia escolhido, rascunhos somem e encontros publicados são cancelados com o
-        motivo, que vai para quem está convocado e inscrito.
+    <FolhaNaTela aberta={aberta} titulo={t('Encerrar a repetição')} aoFechar={aoFechar}>
+      <Aviso tipo="alerta" titulo={t('Quem participa é avisado')}>
+        {t(
+          'A partir do dia escolhido, rascunhos somem e encontros publicados são cancelados com o motivo, que vai para quem está convocado e inscrito.',
+        )}
       </Aviso>
       <CampoDeData
-        rotulo="A partir do dia"
+        rotulo={t('A partir do dia')}
         valor={data}
         aoMudar={setData}
         erro={erros.data ?? null}
-        ajuda="Começa pela próxima data da repetição."
+        ajuda={t('Começa pela próxima data da repetição.')}
       />
       <Campo
-        rotulo="Motivo"
+        rotulo={t('Motivo')}
         value={motivo}
         onChangeText={setMotivo}
         erro={erros.motivo ?? null}
@@ -523,10 +555,10 @@ function EncerrarSerie({
         maxLength={500}
       />
       {encerrar.error ? (
-        <AvisoDeFalha erro={encerrar.error} titulo="A repetição não foi encerrada" />
+        <AvisoDeFalha erro={encerrar.error} titulo={t('A repetição não foi encerrada')} />
       ) : null}
       <Botao
-        titulo="Encerrar e avisar"
+        titulo={t('Encerrar e avisar')}
         tamanho="grande"
         variante="destrutivoCheio"
         larguraTotal

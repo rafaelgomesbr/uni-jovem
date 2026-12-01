@@ -10,6 +10,7 @@ import type { TextInput } from 'react-native'
 import { ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { useIdioma } from '@/i18n'
 import { BotaoDeAcesso } from '@/ui/BotaoDeAcesso'
 import { CampoDeAcesso } from '@/ui/CampoDeAcesso'
 import type { NoDeTexto, NoDeView } from '@/ui/foco'
@@ -22,6 +23,7 @@ import { FaseDoPainel } from '@/ui/TrocaDePainel'
 import { useAnunciar } from '@/ui/useAnunciar'
 import { soNaWeb } from '@/ui/web'
 
+import { BotaoDeIdioma } from '../idioma/BotaoDeIdioma'
 import type { ErroDaEntrada } from './erroDaEntrada'
 
 export interface ErrosDoPainel {
@@ -62,6 +64,11 @@ interface PropsDoPainelDeEmail {
   refDoVoltar?: Ref<NoDeView>
   /** Aviso fixo de "Sem internet" no alto. */
   semConexao: boolean
+  /**
+   * D102: sem Google e sem Apple o painel é a primeira coisa da entrada, e o idioma, que mora no
+   * respiro de cima dos acessos, precisa aparecer aqui.
+   */
+  mostrarIdioma?: boolean
 }
 
 /**
@@ -97,7 +104,9 @@ export function PainelDeEmail({
   refDaSenha,
   refDoVoltar,
   semConexao,
+  mostrarIdioma = false,
 }: PropsDoPainelDeEmail) {
+  const { t } = useIdioma()
   const { cores } = useTema()
   const margens = useSafeAreaInsets()
   useAnunciar(erroGeral ? `${erroGeral.titulo} ${erroGeral.detalhe}`.trim() : null)
@@ -107,12 +116,12 @@ export function PainelDeEmail({
       ? RITMO_DE_ACESSO.tituloParaCampoConfortavel
       : RITMO_DE_ACESSO.tituloParaCampoCompacto
   const rotuloDoBotao = sucesso
-    ? 'Entrar'
+    ? t('Entrar')
     : carregando
       ? demorando
-        ? 'Ainda entrando...'
-        : 'Entrando...'
-      : 'Entrar'
+        ? t('Ainda entrando...')
+        : t('Entrando...')
+      : t('Entrar')
 
   return (
     <ScrollView
@@ -145,7 +154,7 @@ export function PainelDeEmail({
           >
             <Icone nome="semConexao" cor={cores.alerta} tamanho={18} />
             <Texto variante="meta" peso="forte" accessibilityRole="alert" style={{ flex: 1 }}>
-              Sem internet. Para entrar, o aparelho precisa estar conectado.
+              {t('Sem internet. Para entrar, o aparelho precisa estar conectado.')}
             </Texto>
           </View>
         ) : null}
@@ -155,13 +164,13 @@ export function PainelDeEmail({
         >
           <LinkDeAcesso
             ref={refDoVoltar}
-            rotulo="Outras formas de entrar"
+            rotulo={t('Outras formas de entrar')}
             aoPressionar={aoVoltar}
             tamanho="linha"
           >
             <Icone nome="voltar" cor={cores.destaque} tamanho={18} peso="forte" />
             <Texto variante="botao" cor="destaque">
-              Outras formas de entrar
+              {t('Outras formas de entrar')}
             </Texto>
           </LinkDeAcesso>
           <FaseDoPainel tipo="entra" de={0.6}>
@@ -171,14 +180,14 @@ export function PainelDeEmail({
 
         {tituloVisivel ? (
           <Texto variante="tituloTela" ref={refDoTitulo} {...soNaWeb({ tabIndex: -1 })}>
-            Entrar com e-mail
+            {t('Entrar com e-mail')}
           </Texto>
         ) : null}
 
         <View style={{ marginTop: intervalo }}>
           <CampoDeAcesso
             ref={refDoEmail}
-            rotulo="E-mail"
+            rotulo={t('E-mail')}
             value={email}
             onChangeText={aoMudarEmail}
             onBlur={aoSairDoEmail}
@@ -199,7 +208,7 @@ export function PainelDeEmail({
           />
           <CampoDeAcesso
             ref={refDaSenha}
-            rotulo="Senha"
+            rotulo={t('Senha')}
             senha
             value={senha}
             onChangeText={aoMudarSenha}
@@ -214,9 +223,13 @@ export function PainelDeEmail({
             returnKeyType="go"
             onSubmitEditing={aoEnviar}
             aoLado={
-              <LinkDeAcesso rotulo="Esqueci a senha" aoPressionar={aoEsquecerSenha} tamanho="linha">
+              <LinkDeAcesso
+                rotulo={t('Esqueci a senha')}
+                aoPressionar={aoEsquecerSenha}
+                tamanho="linha"
+              >
                 <Texto variante="botao" cor="destaque">
-                  Esqueci a senha
+                  {t('Esqueci a senha')}
                 </Texto>
               </LinkDeAcesso>
             }
@@ -246,24 +259,24 @@ export function PainelDeEmail({
               {erroGeral.tipo === 'rede' ? (
                 <View style={{ marginLeft: -ESPACO.e8 }}>
                   <LinkDeAcesso
-                    rotulo="Tentar de novo"
+                    rotulo={t('Tentar de novo')}
                     aoPressionar={aoTentarDeNovo}
                     tamanho="curto"
                   >
                     <Texto variante="botao" cor="destaque">
-                      Tentar de novo
+                      {t('Tentar de novo')}
                     </Texto>
                   </LinkDeAcesso>
                 </View>
               ) : erroGeral.tipo === 'credencial' && falhasDeSenha < 2 ? (
                 <View style={{ marginLeft: -ESPACO.e8 }}>
                   <LinkDeAcesso
-                    rotulo="Esqueci a senha"
+                    rotulo={t('Esqueci a senha')}
                     aoPressionar={aoEsquecerSenha}
                     tamanho="curto"
                   >
                     <Texto variante="botao" cor="destaque">
-                      Esqueci a senha
+                      {t('Esqueci a senha')}
                     </Texto>
                   </LinkDeAcesso>
                 </View>
@@ -286,7 +299,7 @@ export function PainelDeEmail({
             <BotaoDeAcesso
               marca="acao"
               nivel="secundario"
-              titulo="Esqueci a senha"
+              titulo={t('Esqueci a senha')}
               aoPressionar={aoEsquecerSenha}
             />
           </View>
@@ -295,18 +308,24 @@ export function PainelDeEmail({
         <View style={{ marginTop: ESPACO.e12 }}>
           <LinkDeAcesso
             tamanho="rodape"
-            rotulo="Não tem conta? Criar conta"
+            rotulo={t('Não tem conta? Criar conta')}
             aoPressionar={aoCriarConta}
             desabilitado={carregando}
           >
             <Texto variante="meta" cor="textoSuave">
-              Não tem conta?
+              {t('Não tem conta?')}
             </Texto>
             <Texto variante="botao" cor="destaque">
-              Criar conta
+              {t('Criar conta')}
             </Texto>
           </LinkDeAcesso>
         </View>
+
+        {mostrarIdioma ? (
+          <View style={{ marginTop: ESPACO.e8, alignItems: 'center' }}>
+            <BotaoDeIdioma />
+          </View>
+        ) : null}
       </View>
     </ScrollView>
   )

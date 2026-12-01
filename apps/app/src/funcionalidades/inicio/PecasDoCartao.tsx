@@ -1,8 +1,12 @@
+import type { Idioma } from '@uj/dominio'
 import { ESPACO, RAIO } from '@uj/tokens'
 import { router } from 'expo-router'
 import type { ReactElement, ReactNode } from 'react'
 import { View } from 'react-native'
 
+import { useIdioma, type Traduzir } from '@/i18n'
+import { idiomaAtivo } from '@/i18n/idiomaAtivo'
+import { tradutorPara } from '@/i18n/traduzir'
 import type { EventoDoMomento } from '@/servicos/contratoV3'
 import { Botao } from '@/ui/Botao'
 import { Chip } from '@/ui/Chip'
@@ -75,8 +79,15 @@ export function SeloDoCartao({ texto }: { texto: string }) {
 }
 
 /** "1 de 3 encontros hoje": a posição do cartão entre os encontros do mesmo dia, para o leitor de tela. */
-export function textoDaPosicao(p: { indice: number; total: number }): string {
-  return `Encontro ${p.indice} de ${p.total} do dia`
+export function textoDaPosicao(
+  p: { indice: number; total: number },
+  idioma: Idioma = idiomaAtivo(),
+): string {
+  const t = tradutorPara(idioma)
+  return t('Encontro {{indice}} de {{total}} do dia', {
+    indice: p.indice,
+    total: p.total,
+  })
 }
 
 /**
@@ -94,28 +105,45 @@ export function ChipsDoTopo({
   /** ADR 0010: o ministério do encontro do cartão, escrito (nunca só a cor). */
   ministerio?: { id: string; nome: string } | null
 }) {
+  const { t } = useIdioma()
   if (!posicao && !versaoSalva && !ministerio) return null
   return (
     <>
-      {posicao ? <Chip tom="neutro" texto={`${posicao.indice} de ${posicao.total}`} /> : null}
+      {posicao ? (
+        <Chip
+          tom="neutro"
+          texto={t('{{indice}} de {{total}}', { indice: posicao.indice, total: posicao.total })}
+        />
+      ) : null}
       <EtiquetaDoMinisterio ministerio={ministerio} />
-      {versaoSalva ? <Chip tom="neutro" texto={`Última versão: ${versaoSalva}`} /> : null}
+      {versaoSalva ? (
+        <Chip tom="neutro" texto={t('Última versão: {{quando}}', { quando: versaoSalva })} />
+      ) : null}
     </>
   )
 }
 
 /** "Bruno", "Bruno e Camila", "Bruno, Camila e Davi": a lista falada, com "e mais N" se cortou. */
-export function listarNomes(nomes: readonly string[], totalReal = nomes.length): string {
+export function listarNomes(
+  nomes: readonly string[],
+  totalReal = nomes.length,
+  idioma: Idioma = idiomaAtivo(),
+): string {
+  const t = tradutorPara(idioma)
   const primeiros = nomes.map((n) => n.split(' ')[0] ?? n)
   const resto = totalReal - primeiros.length
-  if (resto > 0) return `${primeiros.join(', ')} e mais ${resto}`
+  if (resto > 0) return t('{{nomes}} e mais {{n}}', { nomes: primeiros.join(', '), n: resto })
   if (primeiros.length <= 1) return primeiros[0] ?? ''
-  return `${primeiros.slice(0, -1).join(', ')} e ${primeiros.at(-1)}`
+  return t('{{nomes}} e {{ultimo}}', {
+    nomes: primeiros.slice(0, -1).join(', '),
+    ultimo: primeiros.at(-1) ?? '',
+  })
 }
 
 /** "1 pessoa", "11 pessoas". */
-export function pessoas(n: number): string {
-  return `${n} ${n === 1 ? 'pessoa' : 'pessoas'}`
+export function pessoas(n: number, idioma: Idioma = idiomaAtivo()): string {
+  const t = tradutorPara(idioma)
+  return t('{{n}} pessoa', { n, plural: '{{n}} pessoas' })
 }
 
 /**
@@ -123,10 +151,14 @@ export function pessoas(n: number): string {
  * Modo palco); quem não toca "Ver o repertório" (a lista e a banda, só leitura); a organização, sem
  * músicas ainda, "Montar o repertório".
  */
-export function rotuloDoRepertorio(o: { toco: boolean; musicas: number; organiza: boolean }) {
-  if (o.toco) return 'Abrir o repertório'
-  if (o.musicas === 0 && o.organiza) return 'Montar o repertório'
-  return 'Ver o repertório'
+export function rotuloDoRepertorio(
+  o: { toco: boolean; musicas: number; organiza: boolean },
+  idioma: Idioma = idiomaAtivo(),
+) {
+  const t = tradutorPara(idioma)
+  if (o.toco) return t('Abrir o repertório')
+  if (o.musicas === 0 && o.organiza) return t('Montar o repertório')
+  return t('Ver o repertório')
 }
 
 /** Para onde cada botão comum do cartão leva (o mesmo para o membro e para o líder). */
@@ -143,6 +175,7 @@ export function useDestinosDoEncontro(
     organiza: false,
   },
 ) {
+  const { idioma } = useIdioma()
   const alvo = { eventoId: evento.id }
   const abrirEncontro = () => router.push({ pathname: '/evento/[eventoId]', params: alvo })
   return {
@@ -180,7 +213,7 @@ export function useDestinosDoEncontro(
       repertorio.toco
         ? router.push('/meu-repertorio')
         : router.push({ pathname: '/evento/[eventoId]/repertorio', params: alvo }),
-    rotuloDoRepertorio: rotuloDoRepertorio(repertorio),
+    rotuloDoRepertorio: rotuloDoRepertorio(repertorio, idioma),
     /** O encontro novo do zero (sem roteiro): copiar o último é um atalho dentro dessa tela, nunca o padrão. */
     marcarProximo: () => router.push(noMinisterio('/evento/novo', evento.ministerio?.id)),
   }
@@ -192,13 +225,14 @@ export type DestinosDoEncontro = ReturnType<typeof useDestinosDoEncontro>
  * Os botões que não guardam estado (só levam a uma tela). Devolve `null` para as ações que a
  * tela do cartão trata por conta própria (aceitar, publicar, lembrar...). O caminho secundário do
  * cartão (D79) é um botão de verdade (`secundario`, com ícone quando ajuda a reconhecer), nunca
- * texto solto: o dono não via que "Ver quem vai" era botão.
+ * texto solto: o dono não via que "Ver quem vai" era botão. `t` é o do idioma da tela.
  */
 export function botaoComum(
   acao: AcaoDoMomento,
   principal: boolean,
   evento: { titulo: string },
   destinos: DestinosDoEncontro,
+  t: Traduzir = tradutorPara(idiomaAtivo()),
 ): ReactElement | null {
   const variante = principal ? 'primario' : 'secundario'
   switch (acao) {
@@ -206,7 +240,7 @@ export function botaoComum(
       return (
         <Botao
           key={acao}
-          titulo="Ver o encontro"
+          titulo={t('Ver o encontro')}
           variante={variante}
           icone="calendario"
           aoPressionar={destinos.abrirEncontro}
@@ -216,7 +250,7 @@ export function botaoComum(
       return (
         <Botao
           key={acao}
-          titulo="Ver o próximo encontro"
+          titulo={t('Ver o próximo encontro')}
           variante={variante}
           icone="calendario"
           aoPressionar={destinos.abrirEncontro}
@@ -227,7 +261,7 @@ export function botaoComum(
       return (
         <Botao
           key={acao}
-          titulo="Inscrever-me"
+          titulo={t('Inscrever-me')}
           variante={variante}
           aoPressionar={destinos.abrirEncontro}
         />
@@ -236,10 +270,10 @@ export function botaoComum(
       return (
         <Botao
           key={acao}
-          titulo="Como chegar"
+          titulo={t('Como chegar')}
           variante={variante}
           icone="local"
-          rotuloAcessivel={`Como chegar a ${evento.titulo}`}
+          rotuloAcessivel={t('Como chegar a {{encontro}}', { encontro: evento.titulo })}
           aoPressionar={destinos.comoChegar}
         />
       )
@@ -258,7 +292,7 @@ export function botaoComum(
       return (
         <Botao
           key={acao}
-          titulo={principal ? 'Acompanhar ao vivo' : 'Abrir ao vivo'}
+          titulo={principal ? t('Acompanhar ao vivo') : t('Abrir ao vivo')}
           variante={variante}
           aoPressionar={destinos.aoVivo}
         />
@@ -267,7 +301,7 @@ export function botaoComum(
       return (
         <Botao
           key={acao}
-          titulo="Conduzir ao vivo"
+          titulo={t('Conduzir ao vivo')}
           variante={variante}
           aoPressionar={destinos.aoVivo}
         />
@@ -276,7 +310,7 @@ export function botaoComum(
       return (
         <Botao
           key={acao}
-          titulo="Marcar quem chegou"
+          titulo={t('Marcar quem chegou')}
           variante={variante}
           icone="check"
           aoPressionar={destinos.checkin}
@@ -286,7 +320,7 @@ export function botaoComum(
       return (
         <Botao
           key={acao}
-          titulo="Ver quem vai"
+          titulo={t('Ver quem vai')}
           variante={variante}
           icone="pessoas"
           aoPressionar={destinos.verConvocados}
@@ -296,7 +330,7 @@ export function botaoComum(
       return (
         <Botao
           key={acao}
-          titulo="Marcar o próximo encontro"
+          titulo={t('Marcar o próximo encontro')}
           variante={variante}
           aoPressionar={destinos.marcarProximo}
         />

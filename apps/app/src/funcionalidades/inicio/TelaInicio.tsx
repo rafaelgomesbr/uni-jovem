@@ -4,6 +4,7 @@ import { useCallback, useEffect } from 'react'
 import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
+import { useIdioma, type Traduzir } from '@/i18n'
 import { participacoesAtivas } from '@/servicos/contratoDasPontas'
 import type { EscalaDoInicio } from '@/servicos/contratoDosEventos'
 import type { MomentoDoInicio, ParteDoMomento } from '@/servicos/contratoV3'
@@ -54,10 +55,11 @@ import { useAndamentoDoCartao, useInicio, type RespostaDoInicioComMomento } from
 import { FaixaDoEncanto, HaloDoEncanto, useEncantoDoInicio } from './EncantoDoSol'
 import { EncontrosDoDia } from './EncontrosDoDia'
 import {
-  emOnde,
   momentoDoDia,
   quandoFoiSalva,
+  textoDaCopiaSemInternet,
   textoDaDespedida,
+  textoDoAceite,
   textoDoObrigado,
   tituloDoBlocoDoDia,
 } from './momento'
@@ -68,11 +70,11 @@ import { SuaSemana } from './SuaSemana'
 
 export { useInicio } from './consultas'
 
-function saudacao(agora = new Date()): string {
+function saudacao(t: Traduzir, agora = new Date()): string {
   const hora = agora.getHours()
-  if (hora < 12) return 'Bom dia'
-  if (hora < 18) return 'Boa tarde'
-  return 'Boa noite'
+  if (hora < 12) return t('Bom dia')
+  if (hora < 18) return t('Boa tarde')
+  return t('Boa noite')
 }
 
 /**
@@ -83,14 +85,23 @@ function saudacao(agora = new Date()): string {
  */
 export function TelaInicio() {
   const { conta, comunidadeAtiva, comunidades } = useSessao()
+  const { t } = useIdioma()
   const inicio = useInicio(comunidadeAtiva?.id ?? null)
   const nome = primeiroNome(conta?.nome)
+  const ola = saudacao(t)
   // Conta sem comunidade (ADR 0007): "Comece por aqui", com os três caminhos.
   if (!comunidadeAtiva && comunidades.length === 0 && !conta?.criador) {
     return (
       <TelaDoApp
-        titulo="Comece por aqui"
-        descricao={`${nome ? `${saudacao()}, ${nome}. ` : ''}Para usar o app, entre numa comunidade ou crie a sua.`}
+        titulo={t('Comece por aqui')}
+        descricao={
+          nome
+            ? t('{{saudacao}}, {{nome}}. Para usar o app, entre numa comunidade ou crie a sua.', {
+                saudacao: ola,
+                nome,
+              })
+            : t('Para usar o app, entre numa comunidade ou crie a sua.')
+        }
       >
         <AvisoDosTermos />
         <ComecePorAqui />
@@ -100,7 +111,7 @@ export function TelaInicio() {
   const momento = inicio.data?.momento
   return (
     <TelaDoApp
-      titulo={nome ? `${saudacao()}, ${nome}` : saudacao()}
+      titulo={nome ? t('{{saudacao}}, {{nome}}', { saudacao: ola, nome }) : ola}
       momento={momento ? momentoDoDia(momento) : 'longe'}
     >
       <AvisoDosTermos />
@@ -143,6 +154,7 @@ function Inicio({
   nomeDaComunidade: string
   inicio: ConsultaDoInicio
 }) {
+  const { t } = useIdioma()
   // Antes do cartão chegar, "organiza" é o que a pessoa pode em algum encontro: a organização ou
   // quem lidera um ministério (ADR 0010). O cartão decide de novo com o encontro dele.
   const podeEmAlgum = usePodeEmAlgumMinisterio()
@@ -157,8 +169,8 @@ function Inicio({
     return (
       <>
         <CartaoDoVersiculo />
-        <Aviso tipo="alerta" titulo="Sem internet: o Início volta quando a internet voltar">
-          O que foi baixado neste aparelho continua aqui.
+        <Aviso tipo="alerta" titulo={t('Sem internet: o Início volta quando a internet voltar')}>
+          {t('O que foi baixado neste aparelho continua aqui.')}
         </Aviso>
         <EventosPreparados />
       </>
@@ -168,7 +180,7 @@ function Inicio({
     return (
       <>
         <CartaoDoVersiculo />
-        <Esqueleto rotulo={`Carregando ${nomeDaComunidade}`}>
+        <Esqueleto rotulo={t('Carregando {{comunidade}}', { comunidade: nomeDaComunidade })}>
           <View style={{ gap: ESPACO.e16 }}>
             <EsqueletoDoMomento />
             <LinhaDeEsqueleto altura={72} />
@@ -187,10 +199,10 @@ function Inicio({
           erro={inicio.error}
           titulo={
             organiza
-              ? 'Não deu para carregar o encontro.'
-              : 'Não deu para carregar o próximo encontro.'
+              ? t('Não deu para carregar o encontro.')
+              : t('Não deu para carregar o próximo encontro.')
           }
-          mensagem="Confira a internet e tente de novo."
+          mensagem={t('Confira a internet e tente de novo.')}
           aoTentarDeNovo={() => void inicio.refetch()}
         />
         <ConviteDoInteresse comunidadeId={comunidadeId} organiza={veQuemQuerAjudar} />
@@ -222,6 +234,7 @@ function ConteudoDoInicio({
   semInternet: boolean
   veQuemQuerAjudar: boolean
 }) {
+  const { t, idioma } = useIdioma()
   const momento = dados.momento as MomentoDoInicio
   const evento = momento.evento
   // O ministério vem no cartão (API nova) ou na lista dos próximos (ADR 0010).
@@ -270,7 +283,7 @@ function ConteudoDoInicio({
   const aniversariantes = useAniversariantesDaSemana(comunidadeId, hoje)
   const lembrete = useLembreteDoAniversario()
 
-  const versaoSalva = semInternet ? quandoFoiSalva(salvaEm) : null
+  const versaoSalva = semInternet ? quandoFoiSalva(salvaEm, new Date(), idioma) : null
 
   // As partes da pessoa neste encontro, com a resposta em espera (Desfazer) já aplicada.
   const partes: ParteDoMomento[] = momento.suaParte.map((p) => ({
@@ -288,8 +301,8 @@ function ConteudoDoInicio({
 
   // O encanto da banda completa: a primeira vez que o líder vê as funções todas confirmadas.
   useEffect(() => {
-    if (banda !== null) void mostrar('banda', `Banda completa: ${banda} de ${banda}.`)
-  }, [banda, mostrar])
+    if (banda !== null) void mostrar('banda', t('Banda completa: {{n}} de {{n}}.', { n: banda }))
+  }, [banda, mostrar, t])
 
   function aceitar(parte: ParteDoMomento) {
     if (!evento) return
@@ -300,7 +313,7 @@ function ConteudoDoInicio({
       funcao: parte.funcao,
       etapaTitulo: parte.etapaTitulo,
     })
-    void mostrar('aceitar', `Que bom ter você ${emOnde(parte)}.`)
+    void mostrar('aceitar', textoDoAceite(parte, idioma))
   }
   function recusar(parte: ParteDoMomento) {
     if (!evento) return
@@ -314,7 +327,7 @@ function ConteudoDoInicio({
   }
   function aceitarDeOutro(item: EscalaDoInicio) {
     responder.aceitar(parteParaResponder(item, fuso))
-    void mostrar('aceitar', `Que bom ter você ${emOnde(item)}.`)
+    void mostrar('aceitar', textoDoAceite(item, idioma))
   }
   function recusarDeOutro(item: EscalaDoInicio) {
     responder.recusar(parteParaResponder(item, fuso))
@@ -336,9 +349,9 @@ function ConteudoDoInicio({
   // Só com o cartão já no encontro seguinte: aí a faixa diz de qual encontro fala (o que acabou).
   const despedida =
     momento.recemTerminado && evento && organiza
-      ? textoDaDespedida(momento.recemTerminado, new Date(momento.agora))
+      ? textoDaDespedida(momento.recemTerminado, new Date(momento.agora), idioma)
       : momento.recemTerminado?.euServi && !organiza
-        ? textoDoObrigado(momento.recemTerminado, new Date(momento.agora))
+        ? textoDoObrigado(momento.recemTerminado, new Date(momento.agora), idioma)
         : null
 
   const cartao = organiza ? (
@@ -375,7 +388,7 @@ function ConteudoDoInicio({
   )
 
   // Dois ou mais encontros no mesmo dia: o cartão é o próximo e o bloco lista todos (D79).
-  const tituloDoBloco = tituloDoBlocoDoDia(momento)
+  const tituloDoBloco = tituloDoBlocoDoDia(momento, idioma)
 
   // No máximo 2 cartões da liderança de uma vez (F23), nesta ordem: sumidos, resumo do mês e os
   // "Primeiros passos" (do líder, só depois do primeiro encontro criado, D62). Os aniversários
@@ -402,9 +415,7 @@ function ConteudoDoInicio({
           {semInternet ? (
             <AvisoDeEspera
               icone="semConexao"
-              texto={`Sem internet. Você vê a última versão, salva ${
-                versaoSalva?.startsWith('hoje') ? 'às' : 'em'
-              } ${versaoSalva?.replace('hoje, ', '') ?? ''}.`}
+              texto={textoDaCopiaSemInternet(salvaEm, new Date(), idioma)}
             />
           ) : null}
           {despedida ? <LinhaDeDespedida texto={despedida} /> : null}
@@ -518,18 +529,19 @@ function LinhaDeDespedida({ texto }: { texto: string }) {
  * que vai acontecer. Se os avisos do aparelho estão desligados, o botão "Ligar os avisos".
  */
 function VazioDoMembro({ comLigarOsAvisos }: { comLigarOsAvisos: boolean }) {
+  const { t } = useIdioma()
   return (
     <Cartao>
       <View style={{ alignItems: 'center', gap: ESPACO.e12 }}>
         <Sol pose="escondido" lado={104} />
         <Texto variante="tituloItem" style={{ textAlign: 'center' }}>
-          Ainda não há encontro marcado.
+          {t('Ainda não há encontro marcado.')}
         </Texto>
         <Texto variante="corpo" cor="textoSuave" style={{ textAlign: 'center' }}>
-          Quando a liderança marcar o próximo, ele aparece aqui e você recebe um aviso.
+          {t('Quando a liderança marcar o próximo, ele aparece aqui e você recebe um aviso.')}
         </Texto>
         {comLigarOsAvisos ? (
-          <Botao titulo="Ligar os avisos" aoPressionar={() => router.push('/notificacoes')} />
+          <Botao titulo={t('Ligar os avisos')} aoPressionar={() => router.push('/notificacoes')} />
         ) : null}
       </View>
     </Cartao>

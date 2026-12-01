@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
+import { useIdioma } from '@/i18n'
 import { participacoesAtivas } from '@/servicos/contratoDasPontas'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { Esqueleto, LinhaDeEsqueleto } from '@/ui/Esqueleto'
@@ -50,6 +51,7 @@ export function useEscolhaDoMinisterio({
   atual?: { id: string; nome: string } | null
   inicial?: string | null
 }): EscolhaDoMinisterio {
+  const { t } = useIdioma()
   const { comunidadeAtiva } = useSessao()
   const organiza = useOrganizaAComunidade()
   const lidero = ministeriosQueLidera(comunidadeAtiva)
@@ -64,6 +66,7 @@ export function useEscolhaDoMinisterio({
     ministerios,
     lidero,
     ...(atual !== undefined ? { atual } : {}),
+    t,
   })
   const [escolhido, setEscolhido] = useState<string | null>(null)
   const pedido = inicial && opcoes.some((o) => o.valor === inicial) ? inicial : null
@@ -96,18 +99,19 @@ export function CampoDoMinisterio({
   erro?: string | null
   desabilitado?: boolean
 }) {
+  const { t } = useIdioma()
   const { cores } = useTema()
   if (!escolha.mostrar) return null
   // Um título só: o da lista, dentro do cartão (como o rótulo de um campo).
   return (
     <CartaoDeVidro opaco intervalo={ESPACO.e8}>
       {escolha.carregando ? (
-        <Esqueleto rotulo="Carregando os ministérios">
+        <Esqueleto rotulo={t('Carregando os ministérios')}>
           <LinhaDeEsqueleto altura={56} />
         </Esqueleto>
       ) : (
         <ListaDeOpcoes
-          rotulo="De qual ministério?"
+          rotulo={t('De qual ministério?')}
           valor={escolha.valor}
           aoMudar={(v) => {
             if (!desabilitado) escolha.mudar(v)
@@ -116,7 +120,9 @@ export function CampoDoMinisterio({
         />
       )}
       <Texto variante="apoio" cor="textoSuave">
-        Os líderes do ministério também cuidam deste encontro. Todos da igreja continuam vendo.
+        {t(
+          'Os líderes do ministério também cuidam deste encontro. Todos da igreja continuam vendo.',
+        )}
       </Texto>
       {erro ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e8 }}>

@@ -2,6 +2,7 @@ import { ESPACO } from '@uj/tokens'
 import { useState } from 'react'
 import { View } from 'react-native'
 
+import { traduzirAgora, useIdioma, type Traduzir } from '@/i18n'
 import { mensagemDoErro } from '@/servicos/erros'
 import { Aviso } from '@/ui/Aviso'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
@@ -46,6 +47,7 @@ export function Formulario({
   /** A cifra como está salva (nula na criação): só a que mudou pede a confirmação de direitos. */
   cifraSalva?: string | null
 }) {
+  const { t } = useIdioma()
   return (
     <>
       {def.campos
@@ -72,9 +74,9 @@ export function Formulario({
           ) : c.formato === 'cifra' ? (
             <CampoDeCifra
               key={c.campo}
-              rotulo={c.rotulo}
+              rotulo={t(c.rotulo)}
               valor={valores[c.campo] ?? ''}
-              aoMudar={(t) => aoMudar({ ...valores, [c.campo]: t })}
+              aoMudar={(texto) => aoMudar({ ...valores, [c.campo]: texto })}
               erro={erros[c.campo] ?? null}
               pedeConfirmacao={exigeConfirmarDireitos(def, valores, cifraSalva)}
               confirmada={valores[CAMPO_DA_CONFIRMACAO] === 'sim'}
@@ -86,7 +88,7 @@ export function Formulario({
           ) : c.formato === 'links' ? (
             <CampoDeLinks
               key={c.campo}
-              rotulo={c.rotulo}
+              rotulo={t(c.rotulo)}
               linhas={lerLinhas(valores[c.campo])}
               aoMudar={(linhas) => aoMudar({ ...valores, [c.campo]: escreverLinhas(linhas) })}
               erros={erros}
@@ -94,12 +96,12 @@ export function Formulario({
           ) : (
             <Campo
               key={c.campo}
-              rotulo={c.rotulo}
+              rotulo={t(c.rotulo)}
               opcional={!c.obrigatorio}
               value={valores[c.campo] ?? ''}
-              onChangeText={(t) => aoMudar({ ...valores, [c.campo]: t })}
+              onChangeText={(texto) => aoMudar({ ...valores, [c.campo]: texto })}
               erro={erros[c.campo] ?? null}
-              {...(c.ajuda ? { ajuda: c.ajuda } : {})}
+              {...(c.ajuda ? { ajuda: t(c.ajuda) } : {})}
               multiline={!!c.multilinha}
               {...(c.formato === 'numero'
                 ? { inputMode: 'numeric' as const, sufixo: c.unidade ?? 'min' }
@@ -125,12 +127,13 @@ export function conferirDireitos(
   def: DefinicaoDoTipo,
   valores: Valores,
   cifraSalva: string | null,
+  t: Traduzir = traduzirAgora,
 ): { erros: Record<string, string> } | { corpo: { direitosConfirmados?: true } } {
   if (!exigeConfirmarDireitos(def, valores, cifraSalva)) return { corpo: {} }
   if (valores[CAMPO_DA_CONFIRMACAO] !== 'sim') {
     return {
       erros: {
-        [CAMPO_DA_CONFIRMACAO]: 'Confirme os direitos de uso para salvar a letra e a cifra.',
+        [CAMPO_DA_CONFIRMACAO]: t('Confirme os direitos de uso para salvar a letra e a cifra.'),
       },
     }
   }
@@ -164,6 +167,7 @@ export async function escolherEConferirPdf(): Promise<
  * de a música existir) e o `preparar`, que valida tudo e devolve o corpo para a API.
  */
 export function useFormularioDeMusica(tituloInicial = '') {
+  const { t } = useIdioma()
   const def = TIPOS_DE_CONTEUDO.musicas
   const [valores, setValores] = useState<Valores>(tituloInicial ? { titulo: tituloInicial } : {})
   const [erros, setErros] = useState<Record<string, string>>({})
@@ -197,11 +201,11 @@ export function useFormularioDeMusica(tituloInicial = '') {
    * deixando os erros em palavras na tela. O PDF pede o mesmo aceite de direitos da cifra em texto.
    */
   function preparar(): Record<string, unknown> | null {
-    const r = montarCorpo(def, valores)
-    const direitos = conferirDireitos(def, valores, null)
+    const r = montarCorpo(def, valores, t)
+    const direitos = conferirDireitos(def, valores, null, t)
     const direitosDoPdf: Record<string, string> =
       pdf && valores[CAMPO_DA_CONFIRMACAO] !== 'sim'
-        ? { [CAMPO_DA_CONFIRMACAO]: MENSAGEM_DE_CONFIRMAR_O_PDF }
+        ? { [CAMPO_DA_CONFIRMACAO]: t(MENSAGEM_DE_CONFIRMAR_O_PDF) }
         : {}
     if ('erros' in r || 'erros' in direitos || Object.keys(direitosDoPdf).length) {
       setErros({
@@ -252,6 +256,7 @@ export function CamposDaMusicaNova({
   /** Na folha do repertório: só título, artista, tom, links e cifra, sem o cartão em volta. */
   resumido?: boolean
 }) {
+  const { t } = useIdioma()
   const { def, valores, setValores, erros, setErros, pdf, erroDoPdf } = form
   return (
     <>
@@ -281,7 +286,7 @@ export function CamposDaMusicaNova({
         }
         erroDaConfirmacao={erros[CAMPO_DA_CONFIRMACAO] ?? null}
         aoSemAceite={() =>
-          setErros({ ...erros, [CAMPO_DA_CONFIRMACAO]: MENSAGEM_DE_CONFIRMAR_O_PDF })
+          setErros({ ...erros, [CAMPO_DA_CONFIRMACAO]: t(MENSAGEM_DE_CONFIRMAR_O_PDF) })
         }
         avisoJaNaTela={(valores['cifra'] ?? '').trim() !== ''}
         caixaJaNaTela={exigeConfirmarDireitos(def, valores, null)}

@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { View } from 'react-native'
 
 import { CHAVES } from '@/estado/clienteDeConsulta'
+import { paraTraduzir, useIdioma, type Traduzir } from '@/i18n'
 import { api } from '@/servicos/api'
 import { podeGerenciarSerie } from '@/servicos/contratoDasPontas'
 import type { DetalheDaSerie, DetalheDoEvento } from '@/servicos/contratoDosEventos'
@@ -52,18 +53,20 @@ export type Escopo = 'esta' | 'a_partir_de' | 'serie'
 export const OPCOES_DE_ESCOPO: readonly { valor: Escopo; rotulo: string; descricao: string }[] = [
   {
     valor: 'esta',
-    rotulo: 'Só esta ocorrência',
-    descricao: 'As outras datas da repetição não mudam.',
+    rotulo: paraTraduzir('Só esta ocorrência'),
+    descricao: paraTraduzir('As outras datas da repetição não mudam.'),
   },
   {
     valor: 'a_partir_de',
-    rotulo: 'Esta e as próximas',
-    descricao: 'A repetição se divide nesta data; as anteriores continuam como estão.',
+    rotulo: paraTraduzir('Esta e as próximas'),
+    descricao: paraTraduzir(
+      'A repetição se divide nesta data; as anteriores continuam como estão.',
+    ),
   },
   {
     valor: 'serie',
-    rotulo: 'Toda a repetição',
-    descricao: 'Vale para as próximas ocorrências que não foram editadas à parte.',
+    rotulo: paraTraduzir('Toda a repetição'),
+    descricao: paraTraduzir('Vale para as próximas ocorrências que não foram editadas à parte.'),
   },
 ]
 
@@ -103,6 +106,7 @@ export function EditarDadosDoEncontro({
   aoCancelar,
   naSecao = false,
 }: Props) {
+  const { t, idioma } = useIdioma()
   const fuso = useFusoDaComunidade()
   const consultas = useQueryClient()
   const invalidar = useInvalidarEventos(comunidadeId)
@@ -182,7 +186,7 @@ export function EditarDadosDoEncontro({
         return
       }
       await invalidar(inicial.id)
-      mostrarToast({ texto: 'Alterações salvas.' })
+      mostrarToast({ texto: t('Alterações salvas.') })
       liberar()
       aoSalvar()
     },
@@ -252,7 +256,7 @@ export function EditarDadosDoEncontro({
       }
       await invalidar(inicial.id)
       await consultas.invalidateQueries({ queryKey: CHAVES.serie(comunidadeId, inicial.serieId!) })
-      mostrarToast({ texto: 'Alterações salvas na repetição.' })
+      mostrarToast({ texto: t('Alterações salvas na repetição.') })
       liberar()
       aoSalvar()
     },
@@ -260,9 +264,9 @@ export function EditarDadosDoEncontro({
     onError: async (erro, { dados }) => {
       if (!ehErroDaApi(erro, 'confirmar_recriacao')) return
       const ok = await confirmar({
-        titulo: 'Recriar as próximas ocorrências?',
+        titulo: t('Recriar as próximas ocorrências?'),
         mensagem: erro.mensagem,
-        confirmar: 'Recriar e perder as convocações',
+        confirmar: t('Recriar e perder as convocações'),
         destrutivo: true,
       })
       if (ok) salvarSerie.mutate({ dados, confirmarRecriacao: true })
@@ -275,6 +279,7 @@ export function EditarDadosDoEncontro({
       fuso,
       duracaoOpcional: false,
       ignorarData: daSerie,
+      idioma,
     })
     setErros(novos)
     focarPrimeiroErro(novos, refs)
@@ -285,14 +290,16 @@ export function EditarDadosDoEncontro({
     if (escolha.mudou && (inicial.atribuicoes.length > 0 || daSerie)) {
       const para = escolha.ministerioId ? escolha.nome : null
       const frases = [
-        fraseDaTrocaDeMinisterio(inicial.ministerio?.nome ?? null, para, { varios: daSerie }),
-        escopo === 'serie' || escopo === 'a_partir_de' ? fraseDasDatasDaTroca(escopo, para) : '',
-        'Quem já foi convocado continua convocado.',
+        fraseDaTrocaDeMinisterio(inicial.ministerio?.nome ?? null, para, { varios: daSerie }, t),
+        escopo === 'serie' || escopo === 'a_partir_de' ? fraseDasDatasDaTroca(escopo, para, t) : '',
+        t('Quem já foi convocado continua convocado.'),
       ]
       const ok = await confirmar({
-        titulo: daSerie ? 'Trocar o ministério da repetição?' : 'Trocar o ministério do encontro?',
+        titulo: daSerie
+          ? t('Trocar o ministério da repetição?')
+          : t('Trocar o ministério do encontro?'),
         mensagem: frases.filter(Boolean).join(' '),
-        confirmar: 'Trocar o ministério',
+        confirmar: t('Trocar o ministério'),
       })
       if (!ok) return
     }
@@ -311,52 +318,68 @@ export function EditarDadosDoEncontro({
     !(conflito && ehErroDaApi(erro, 'conflito'))
   const salvando = salvarOcorrencia.isPending || salvarSerie.isPending
 
-  const resumo = resumoDosErros(Object.keys(erros).length)
+  const resumo = resumoDosErros(Object.keys(erros).length, t)
   const motivo = conflito
-    ? 'Resolva o conflito acima primeiro.'
-    : 'Escolha acima se a mudança vale só para esta data ou para a repetição.'
+    ? t('Resolva o conflito acima primeiro.')
+    : t('Escolha acima se a mudança vale só para esta data ou para a repetição.')
 
   return (
     <View style={{ gap: RITMO.entreSecoes }}>
       {resumo ? (
-        <AvisoDeFalha titulo={resumo} mensagem="As mensagens estão junto de cada campo." />
+        <AvisoDeFalha titulo={resumo} mensagem={t('As mensagens estão junto de cada campo.')} />
       ) : null}
       {semMudancas ? (
         <Aviso tipo="info" anunciar>
-          {`Nada mudou${daSerie ? ' nos campos que valem para a repetição' : ''}. Altere algum campo antes de salvar.`}
+          {daSerie
+            ? t(
+                'Nada mudou nos campos que valem para a repetição. Altere algum campo antes de salvar.',
+              )
+            : t('Nada mudou. Altere algum campo antes de salvar.')}
         </Aviso>
       ) : null}
-      {erroVisivel ? <AvisoDeFalha erro={erro} titulo="As alterações não foram salvas" /> : null}
+      {erroVisivel ? (
+        <AvisoDeFalha erro={erro} titulo={t('As alterações não foram salvas')} />
+      ) : null}
       {naoEstaMaisComVoce ? (
         <Aviso
           tipo="erro"
-          titulo="Este encontro não está mais com você"
-          acao={{ titulo: 'Voltar para a Agenda', aoPressionar: () => router.replace('/agenda') }}
+          titulo={t('Este encontro não está mais com você')}
+          acao={{
+            titulo: t('Voltar para a Agenda'),
+            aoPressionar: () => router.replace('/agenda'),
+          }}
         >
-          As alterações não foram salvas. O encontro mudou de ministério, ou você deixou de liderar
-          o ministério dele, e agora outras pessoas cuidam dele.
+          {t(
+            'As alterações não foram salvas. O encontro mudou de ministério, ou você deixou de liderar o ministério dele, e agora outras pessoas cuidam dele.',
+          )}
         </Aviso>
       ) : null}
 
       {ehSerie && !gerenciaSerie ? (
         <Texto variante="legenda" cor="textoSuave">
-          Este encontro faz parte de uma repetição. O que você mudar aqui vale só para esta data.
+          {t(
+            'Este encontro faz parte de uma repetição. O que você mudar aqui vale só para esta data.',
+          )}
         </Texto>
       ) : null}
       {escolheEscopo ? (
-        <Secao titulo="O que você quer mudar?">
+        <Secao titulo={t('O que você quer mudar?')}>
           <CartaoDeVidro opaco intervalo={ESPACO.e16}>
             <ListaDeOpcoes
-              rotulo="Alcance da mudança"
+              rotulo={t('Alcance da mudança')}
               valor={escopo}
               aoMudar={setEscopo}
-              opcoes={OPCOES_DE_ESCOPO}
+              opcoes={OPCOES_DE_ESCOPO.map((o) => ({
+                ...o,
+                rotulo: t(o.rotulo),
+                descricao: t(o.descricao),
+              }))}
             />
             {daSerie ? (
               <Texto variante="legenda" cor="textoSuave">
-                Na repetição valem ministério, título, categoria, descrição, local, hora e duração.
-                O ministério muda também nas datas editadas à parte. Vagas, visibilidade, prazo e
-                informações úteis são de cada data: para mudá-los, escolha Só esta ocorrência.
+                {t(
+                  'Na repetição valem ministério, título, categoria, descrição, local, hora e duração. O ministério muda também nas datas editadas à parte. Vagas, visibilidade, prazo e informações úteis são de cada data: para mudá-los, escolha Só esta ocorrência.',
+                )}
               </Texto>
             ) : null}
           </CartaoDeVidro>
@@ -406,7 +429,7 @@ export function EditarDadosDoEncontro({
 
       <View style={{ gap: ESPACO.e8 }}>
         <Botao
-          titulo="Salvar alterações"
+          titulo={t('Salvar alterações')}
           tamanho="grande"
           larguraTotal
           carregando={salvando}
@@ -415,7 +438,7 @@ export function EditarDadosDoEncontro({
           aoPressionar={() => void enviar()}
         />
         <Botao
-          titulo="Cancelar"
+          titulo={t('Cancelar')}
           variante="secundario"
           tamanho="grande"
           larguraTotal
@@ -426,27 +449,30 @@ export function EditarDadosDoEncontro({
   )
 }
 
-function valorLegivel(campo: string, e: DetalheDoEvento, fuso: string): string {
+function valorLegivel(campo: string, e: DetalheDoEvento, fuso: string, t: Traduzir): string {
   switch (campo) {
     case 'inicio':
-      return `${formatarHora(e.inicio, fuso)} de ${formatarDataLocal(dataDoInstante(e.inicio, fuso))}`
+      return t('{{hora}} de {{data}}', {
+        hora: formatarHora(e.inicio, fuso),
+        data: formatarDataLocal(dataDoInstante(e.inicio, fuso)),
+      })
     case 'localId':
-      return e.local?.nome ?? 'A definir'
+      return e.local?.nome ?? t('A definir')
     case 'ministerioId':
-      return nomeDoMinisterioDoEncontro(e.ministerio)
+      return nomeDoMinisterioDoEncontro(e.ministerio, t)
     case 'duracaoMin':
       return `${e.duracaoMin} min`
     case 'capacidade':
-      return e.capacidade ? String(e.capacidade) : 'Sem limite'
+      return e.capacidade ? String(e.capacidade) : t('Sem limite')
     case 'listaDeEspera':
-      return e.listaDeEspera ? 'Sim' : 'Não'
+      return e.listaDeEspera ? t('Sim') : t('Não')
     case 'inscricaoAte':
       return e.inscricaoAte
         ? formatarDataLocal(dataDoInstante(e.inscricaoAte, fuso))
-        : 'Até o início'
+        : t('Até o início')
     default: {
       const v = (e as unknown as Record<string, unknown>)[campo]
-      return v === null || v === undefined || v === '' ? '(vazio)' : String(v)
+      return v === null || v === undefined || v === '' ? t('(vazio)') : String(v)
     }
   }
 }
@@ -463,24 +489,25 @@ function ConflitoDeEdicao({
   aoManterMinha: () => void
   aoUsarAtual: () => void
 }) {
+  const { t } = useIdioma()
   return (
     <>
-      <Aviso tipo="alerta" anunciar titulo="Conflito de edição">
-        O encontro mudou enquanto você editava. Compare e escolha o que fica.
+      <Aviso tipo="alerta" anunciar titulo={t('Conflito de edição')}>
+        {t('O encontro mudou enquanto você editava. Compare e escolha o que fica.')}
       </Aviso>
       <CartaoDeVidro
-        sobrancelha="Outra pessoa salvou antes de você"
+        sobrancelha={t('Outra pessoa salvou antes de você')}
         opaco
         acoes={
           <View style={{ gap: ESPACO.e8 }}>
             <Botao
-              titulo="Salvar a minha versão"
+              titulo={t('Salvar a minha versão')}
               variante="secundario"
               larguraTotal
               aoPressionar={aoManterMinha}
             />
             <Botao
-              titulo="Descartar a minha e usar a atual"
+              titulo={t('Descartar a minha e usar a atual')}
               variante="secundario"
               larguraTotal
               aoPressionar={aoUsarAtual}
@@ -491,13 +518,17 @@ function ConflitoDeEdicao({
         {conflito.campos.length ? (
           conflito.campos.map((c) => (
             <Texto key={c} variante="corpo">
-              {`${NOME_DO_CAMPO[c] ?? c}: na versão atual está "${valorLegivel(c, conflito.atual, fuso)}". A sua mudança substitui isso.`}
+              {t('{{campo}}: na versão atual está "{{valor}}". A sua mudança substitui isso.', {
+                campo: NOME_DO_CAMPO[c] ? t(NOME_DO_CAMPO[c]) : c,
+                valor: valorLegivel(c, conflito.atual, fuso, t),
+              })}
             </Texto>
           ))
         ) : (
           <Texto variante="corpo">
-            A outra pessoa mudou campos diferentes dos seus: salvar a sua versão mantém as duas
-            mudanças.
+            {t(
+              'A outra pessoa mudou campos diferentes dos seus: salvar a sua versão mantém as duas mudanças.',
+            )}
           </Texto>
         )}
       </CartaoDeVidro>

@@ -4,6 +4,7 @@ import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
 import { gravarPreferenciaLocal, lerPreferenciaLocal } from '@/estado/preferenciaLocal'
+import { useIdioma } from '@/i18n'
 import { Aviso } from '@/ui/Aviso'
 import { Botao } from '@/ui/Botao'
 import { Texto } from '@/ui/Texto'
@@ -23,6 +24,7 @@ const chave = (contaId: string) => `uj.aviso-dos-termos.${VERSAO_DOS_TERMOS}.${c
  */
 export function AvisoDosTermos() {
   const { conta } = useSessao()
+  const { t } = useIdioma()
   const contaId = conta?.id ?? null
   const jaAceitou = conta?.versaoDosTermosAceita === VERSAO_DOS_TERMOS
   // `null`: ainda lendo do aparelho (nada aparece, para não piscar).
@@ -48,27 +50,28 @@ export function AvisoDosTermos() {
   }
 
   return (
-    <Aviso tipo="info" titulo="Os Termos de Uso e a Política de Privacidade mudaram">
+    <Aviso tipo="info" titulo={t('Os Termos de Uso e a Política de Privacidade mudaram')}>
       <View style={{ gap: ESPACO.e8 }}>
         <Texto variante="corpo">
-          Agora qualquer pessoa cria conta e comunidades, e cada comunidade responde pelos dados de
-          quem participa dela. Leia o que mudou.
+          {t(
+            'Agora qualquer pessoa cria conta e comunidades, e cada comunidade responde pelos dados de quem participa dela. Leia o que mudou.',
+          )}
         </Texto>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: ESPACO.e16 }}>
           <Botao
-            titulo="Ler os Termos de Uso"
+            titulo={t('Ler os Termos de Uso')}
             variante="terciario"
             alinhado
             aoPressionar={() => void abrirDocumento('/termos')}
           />
           <Botao
-            titulo="Ler a Política de Privacidade"
+            titulo={t('Ler a Política de Privacidade')}
             variante="terciario"
             alinhado
             aoPressionar={() => void abrirDocumento('/privacidade')}
           />
         </View>
-        <Botao titulo="Entendi" variante="secundario" aoPressionar={entendi} />
+        <Botao titulo={t('Entendi')} variante="secundario" aoPressionar={entendi} />
       </View>
     </Aviso>
   )

@@ -5,6 +5,7 @@ import { AppState, Platform } from 'react-native'
 import { NOME_DO_APP } from '@/constantes'
 import { gravarPreferenciaLocal, lerPreferenciaLocal } from '@/estado/preferenciaLocal'
 import { useSessao } from '@/estado/sessao'
+import { paraTraduzir, useIdioma } from '@/i18n'
 import { abrirAjustes } from '@/servicos/notificacoesDoSistema'
 import { Botao } from '@/ui/Botao'
 import { FolhaNaTela } from '@/ui/FolhaNaTela'
@@ -24,11 +25,15 @@ export const ADIAR_POR_MS = UM_DIA_MS
 /** Quem negou no sistema só muda nos Ajustes; lembrar todo dia seria insistente. */
 export const ADIAR_DESLIGADOS_POR_MS = 7 * UM_DIA_MS
 
-export const TITULO_DO_PEDIDO = 'Quer ser avisado no celular?'
-export const TEXTO_DO_PEDIDO =
-  'Quando chamarem você para servir, marcarem um encontro ou publicarem um aviso, a gente avisa na hora. Sem isso, você só fica sabendo quando abrir o app.'
-export const TITULO_DESLIGADOS = 'Os avisos estão desligados'
-export const TEXTO_DESLIGADOS = `Neste celular, os avisos do ${NOME_DO_APP} estão desligados. Por isso você não fica sabendo quando chamam você para servir. Para ligar, toque em "Abrir os Ajustes" e permita as notificações.`
+export const TITULO_DO_PEDIDO = paraTraduzir('Quer ser avisado no celular?')
+export const TEXTO_DO_PEDIDO = paraTraduzir(
+  'Quando chamarem você para servir, marcarem um encontro ou publicarem um aviso, a gente avisa na hora. Sem isso, você só fica sabendo quando abrir o app.',
+)
+export const TITULO_DESLIGADOS = paraTraduzir('Os avisos estão desligados')
+/** Com `{{app}}`: mostre com `t(TEXTO_DESLIGADOS, { app: NOME_DO_APP })`. */
+export const TEXTO_DESLIGADOS = paraTraduzir(
+  'Neste celular, os avisos do {{app}} estão desligados. Por isso você não fica sabendo quando chamam você para servir. Para ligar, toque em "Abrir os Ajustes" e permita as notificações.',
+)
 
 type Adiamento = { nuncaRespondeu: boolean; desligados: boolean }
 
@@ -52,6 +57,7 @@ async function lerAdiamentos(): Promise<Adiamento> {
  */
 export function PedidoDeNotificacoes() {
   const { comunidadeAtiva } = useSessao()
+  const { t } = useIdioma()
   const permissao = usePermissaoDoSistema()
   const caminho = usePathname()
   const naBoasVindas = caminho.startsWith('/boas-vindas')
@@ -127,10 +133,11 @@ export function PedidoDeNotificacoes() {
       const resultado = await pedirPermissaoEmContexto()
       mostrarToast(
         resultado === 'concedida'
-          ? { texto: 'Avisos ligados.' }
+          ? { texto: t('Avisos ligados.') }
           : {
-              texto:
+              texto: t(
                 'Os avisos ficaram desligados. Dá para ligar em Perfil, Ajustes de notificação.',
+              ),
             },
       )
     } finally {
@@ -151,30 +158,30 @@ export function PedidoDeNotificacoes() {
     return (
       // Sem o "Fechar" do topo: "Agora não" faz o mesmo e diz o que acontece (pedido do dono,
       // 30/11/2026, sem redundância).
-      <FolhaNaTela aberta titulo={TITULO_DESLIGADOS} aoFechar={adiar} semFecharNoTopo>
-        <Texto variante="corpo">{TEXTO_DESLIGADOS}</Texto>
+      <FolhaNaTela aberta titulo={t(TITULO_DESLIGADOS)} aoFechar={adiar} semFecharNoTopo>
+        <Texto variante="corpo">{t(TEXTO_DESLIGADOS, { app: NOME_DO_APP })}</Texto>
         <Botao
-          titulo="Abrir os Ajustes"
+          titulo={t('Abrir os Ajustes')}
           tamanho="grande"
           larguraTotal
           aoPressionar={irAosAjustes}
         />
-        <Botao titulo="Agora não" variante="terciario" alinhado aoPressionar={adiar} />
+        <Botao titulo={t('Agora não')} variante="terciario" alinhado aoPressionar={adiar} />
       </FolhaNaTela>
     )
   }
 
   return (
-    <FolhaNaTela aberta titulo={TITULO_DO_PEDIDO} aoFechar={adiar} semFecharNoTopo>
-      <Texto variante="corpo">{TEXTO_DO_PEDIDO}</Texto>
+    <FolhaNaTela aberta titulo={t(TITULO_DO_PEDIDO)} aoFechar={adiar} semFecharNoTopo>
+      <Texto variante="corpo">{t(TEXTO_DO_PEDIDO)}</Texto>
       <Botao
-        titulo="Ligar os avisos"
+        titulo={t('Ligar os avisos')}
         tamanho="grande"
         larguraTotal
         carregando={pedindo}
         aoPressionar={() => void ligar()}
       />
-      <Botao titulo="Agora não" variante="terciario" alinhado aoPressionar={adiar} />
+      <Botao titulo={t('Agora não')} variante="terciario" alinhado aoPressionar={adiar} />
     </FolhaNaTela>
   )
 }

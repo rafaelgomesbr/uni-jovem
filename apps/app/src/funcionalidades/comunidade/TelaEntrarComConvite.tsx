@@ -2,6 +2,7 @@ import { ESPACO } from '@uj/tokens'
 import { router } from 'expo-router'
 import { useState } from 'react'
 
+import { useIdioma } from '@/i18n'
 import { lerParametroDoFragmento } from '@/utilidades/fragmento'
 import { BarraDeAcao } from '@/ui/BarraDeAcao'
 import { Botao } from '@/ui/Botao'
@@ -41,6 +42,7 @@ export function abrirConvite(token: string) {
  * A próxima tela mostra a comunidade e o papel; nada muda antes de confirmar.
  */
 export function TelaEntrarComConvite() {
+  const { t } = useIdioma()
   const [texto, setTexto] = useState('')
   const [erro, setErro] = useState<string | null>(null)
 
@@ -48,7 +50,7 @@ export function TelaEntrarComConvite() {
     const token = lerTokenDoConvite(texto)
     if (!token) {
       setErro(
-        'Não reconhecemos esse convite. Cole o link inteiro que você recebeu, do começo ao fim.',
+        t('Não reconhecemos esse convite. Cole o link inteiro que você recebeu, do começo ao fim.'),
       )
       return
     }
@@ -60,17 +62,19 @@ export function TelaEntrarComConvite() {
   return (
     <Tela
       pilha
-      titulo="Entrar com um convite"
-      descricao="Recebeu um link de convite? Cole aqui para entrar na comunidade com a conta que você já tem."
+      titulo={t('Entrar com um convite')}
+      descricao={t(
+        'Recebeu um link de convite? Cole aqui para entrar na comunidade com a conta que você já tem.',
+      )}
       barraDeAcao={
         <BarraDeAcao>
-          <Botao titulo="Continuar" tamanho="grande" aoPressionar={continuar} />
+          <Botao titulo={t('Continuar')} tamanho="grande" aoPressionar={continuar} />
         </BarraDeAcao>
       }
     >
       <CartaoDeVidro opaco intervalo={ESPACO.e8}>
         <Campo
-          rotulo="Link ou código do convite"
+          rotulo={t('Link ou código do convite')}
           value={texto}
           onChangeText={setTexto}
           erro={erro}
@@ -81,8 +85,9 @@ export function TelaEntrarComConvite() {
           onSubmitEditing={continuar}
         />
         <Texto variante="legenda" cor="textoSuave">
-          Na próxima tela aparecem a comunidade e o papel do convite. Nada muda antes de você
-          confirmar.
+          {t(
+            'Na próxima tela aparecem a comunidade e o papel do convite. Nada muda antes de você confirmar.',
+          )}
         </Texto>
       </CartaoDeVidro>
     </Tela>

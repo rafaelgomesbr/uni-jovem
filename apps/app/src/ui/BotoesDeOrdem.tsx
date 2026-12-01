@@ -1,6 +1,8 @@
 import { ESPACO } from '@uj/tokens'
 import { View } from 'react-native'
 
+import { useIdioma } from '@/i18n'
+
 import { BotaoIcone } from './Botao'
 
 interface PropsDosBotoesDeOrdem {
@@ -25,20 +27,29 @@ export function BotoesDeOrdem({
   aoDescer,
   desabilitado = false,
 }: PropsDosBotoesDeOrdem) {
-  const lugar = `Posição ${posicao + 1} de ${total}.`
+  const { t } = useIdioma()
+  const vars = { posicao: posicao + 1, total }
   return (
     <View style={{ flexDirection: 'row', gap: ESPACO.e8 }}>
       <BotaoIcone
         icone="subir"
-        rotulo={`Subir ${nome}`}
-        dica={posicao === 0 ? `${lugar} Já é o primeiro.` : lugar}
+        rotulo={t('Subir {{nome}}', { nome })}
+        dica={
+          posicao === 0
+            ? t('Posição {{posicao}} de {{total}}. Já é o primeiro.', vars)
+            : t('Posição {{posicao}} de {{total}}.', vars)
+        }
         desabilitado={desabilitado || posicao === 0}
         aoPressionar={aoSubir}
       />
       <BotaoIcone
         icone="descer"
-        rotulo={`Descer ${nome}`}
-        dica={posicao === total - 1 ? `${lugar} Já é o último.` : lugar}
+        rotulo={t('Descer {{nome}}', { nome })}
+        dica={
+          posicao === total - 1
+            ? t('Posição {{posicao}} de {{total}}. Já é o último.', vars)
+            : t('Posição {{posicao}} de {{total}}.', vars)
+        }
         desabilitado={desabilitado || posicao === total - 1}
         aoPressionar={aoDescer}
       />

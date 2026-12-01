@@ -1,7 +1,9 @@
+import type { Idioma } from '@uj/dominio'
 import { ESPACO, RITMO } from '@uj/tokens'
 import { useEffect, useRef, type ComponentRef } from 'react'
 import { AccessibilityInfo, Platform, View } from 'react-native'
 
+import { idiomaAtivo, traduzirPara, useIdioma } from '@/i18n'
 import type { DetalheDoEvento } from '@/servicos/contratoDosEventos'
 import { Acordeao } from '@/ui/Acordeao'
 import { Aparecer } from '@/ui/Aparecer'
@@ -26,8 +28,12 @@ export interface EdicaoNoResumo {
 }
 
 /** "Sáb., 28 nov. · 16:00 · Salão principal": a linha que o cabeçalho diz com a seção fechada. */
-export function resumoDosDadosDoEncontro(evento: DetalheDoEvento): string {
-  return `${dataEHoraDoCartao(evento.inicio, evento.fuso)} · ${evento.local?.nome ?? 'Local a definir'}`
+export function resumoDosDadosDoEncontro(
+  evento: DetalheDoEvento,
+  idioma: Idioma = idiomaAtivo(),
+): string {
+  const local = evento.local?.nome ?? traduzirPara(idioma, 'Local a definir')
+  return `${dataEHoraDoCartao(evento.inicio, evento.fuso, idioma)} · ${local}`
 }
 
 /**
@@ -45,7 +51,8 @@ export function SecaoDadosDoEncontro({
   comunidadeId: string
   edicao: EdicaoNoResumo
 }) {
-  const resumo = resumoDosDadosDoEncontro(evento)
+  const { t, idioma } = useIdioma()
+  const resumo = resumoDosDadosDoEncontro(evento, idioma)
   const cabecalho = useRef<ComponentRef<typeof View>>(null)
   const { aberta } = edicao
   // Ao abrir, o foco do leitor de tela vai para o cabeçalho da seção: sem isso ele ficava no botão
@@ -69,15 +76,17 @@ export function SecaoDadosDoEncontro({
           aberto={aberta}
           aoAlternar={edicao.aoAlternar}
           refDoBotao={cabecalho}
-          rotuloRecolhido={`Dados do encontro: ${resumo}. Recolhido, toque para editar.`}
-          rotuloAberto="Dados do encontro. Aberto, toque para recolher."
+          rotuloRecolhido={t('Dados do encontro: {{resumo}}. Recolhido, toque para editar.', {
+            resumo,
+          })}
+          rotuloAberto={t('Dados do encontro. Aberto, toque para recolher.')}
           cabecalho={(aberto) => (
             <CabecalhoDeAcordeao
               icone="calendario"
               // Só o nome da seção: dia, hora e local já aparecem no cartão "Quando e onde" logo
               // abaixo (visto em tela real em 23/11/2026: o resumo repetia e quebrava em 3 linhas).
               // O leitor de tela continua ouvindo o resumo, pelo rótulo do acordeão.
-              titulo="Dados do encontro"
+              titulo={t('Dados do encontro')}
               {...(aberto ? {} : { extra: <ChamadaEditar /> })}
             />
           )}
@@ -105,11 +114,12 @@ export function SecaoDadosDoEncontro({
 /** "Editar" com o lápis: texto e ícone juntos (cor nunca é o único sinal), na cor de destaque. */
 function ChamadaEditar() {
   const { cores } = useTema()
+  const { t } = useIdioma()
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e4 }}>
       <Icone nome="editar" cor={cores.destaque} tamanho={16} />
       <Texto variante="botao" cor="destaque">
-        Editar
+        {t('Editar')}
       </Texto>
     </View>
   )

@@ -1,10 +1,20 @@
-import { NOME_DO_APP } from '@uj/dominio'
+import { IDIOMA_PADRAO, IDIOMAS, type Idioma } from '@uj/dominio'
 import type { FastifyInstance, FastifyReply } from 'fastify'
 import type pg from 'pg'
 import { hmacDeToken } from '../autenticacao/cripto.ts'
 import { Limitador, truncarIp } from '../autenticacao/limitador.ts'
 import type { Ambiente, Config } from '../config.ts'
-import { CSP_PUBLICA, html, pagina, type Seguro } from './html.ts'
+import { idiomaDoPedido, LOCAL_DO_INTL } from '../idiomas/traducao.ts'
+import {
+  cabecalhosDoIdioma,
+  CSP_PUBLICA,
+  html,
+  pagina,
+  scriptNoIdioma,
+  tradutoresDaPagina,
+  type Seguro,
+} from './html.ts'
+import { textoDaPagina } from './textos.ts'
 
 /**
  * Páginas de instalação (ADR 0012, D101): `/convite` (o link do convite, quando o app não abre
@@ -48,17 +58,14 @@ export function linkDoGooglePlay(ambiente: Ambiente, referrer?: string): string 
   return referrer ? `${base}&referrer=${encodeURIComponent(referrer)}` : base
 }
 
-/** Texto de quando o link foi copiado ao tocar numa loja. */
-export const AVISO_DEPOIS_DE_INSTALAR =
-  'Copiamos o seu convite. Depois de instalar, abra o app e toque em "Usar o convite".'
-
-function responder(r: FastifyReply, status: number, conteudo: string) {
+function responder(r: FastifyReply, idioma: Idioma, status: number, conteudo: string) {
   return r
     .code(status)
     .header('Content-Type', 'text/html; charset=utf-8')
     .header('Content-Security-Policy', CSP_PUBLICA)
     .header('X-Robots-Tag', 'noindex, nofollow')
     .header('Cache-Control', 'no-store')
+    .headers(cabecalhosDoIdioma(idioma))
     .send(conteudo)
 }
 
@@ -69,9 +76,10 @@ function responder(r: FastifyReply, status: number, conteudo: string) {
  */
 export function botoesDasLojas(
   ambiente: Ambiente,
-  o: { copiar?: string; primario?: boolean } = {},
+  o: { copiar?: string; primario?: boolean; idioma?: Idioma } = {},
 ): Seguro {
   const classe = o.primario === false ? 'botao secundario' : 'botao'
+  const { tx } = tradutoresDaPagina(o.idioma ?? IDIOMA_PADRAO)
   return html`<a
       class="${classe}"
       id="loja-ios"
@@ -79,7 +87,7 @@ export function botoesDasLojas(
       ${o.copiar ? html`data-copiar="${o.copiar}"` : ''}
       href="${LINK_DA_APP_STORE}"
       rel="noopener noreferrer"
-      >Baixar na App Store</a
+      >${tx('Baixar na App Store')}</a
     >
     <a
       class="${classe}"
@@ -88,7 +96,7 @@ export function botoesDasLojas(
       ${o.copiar ? html`data-copiar="${o.copiar}"` : ''}
       href="${linkDoGooglePlay(ambiente)}"
       rel="noopener noreferrer"
-      >Baixar no Google Play</a
+      >${tx('Baixar no Google Play')}</a
     >`
 }
 
@@ -114,8 +122,35 @@ export const SCRIPT_LOJAS = `(function(){var ua=navigator.userAgent||'';var ios=
  *   link do WhatsApp, tocado de novo, que abre o app (passo 3).
  * - Convite que não vale: some tudo o que leva o convite adiante (abrir, navegador, os passos e a
  *   cópia nas lojas).
+ *
+ * Um arquivo por idioma (`/publico/convite.js`, `convite.en.js`, `convite.es.js`): os textos vão
+ * dentro do script (`T`), e o nome que vem da prévia entra por função, nunca como padrão de troca.
  */
-export const SCRIPT_CONVITE = `(function(){function el(i){return document.getElementById(i);}var m=(location.hash||'').match(/[#&]t=([\\w-]{20,200})/);var token=m?m[1]:null;if(m)history.replaceState(null,'',location.pathname);var ua=navigator.userAgent||'';var android=/Android/.test(ua);var ios=/iPhone|iPad|iPod/.test(ua);var titulo=el('convite-titulo');var detalhe=el('convite-detalhe');var abrir=el('abrir');var nav=el('navegador');var passos=el('passos');var naoPode=el('nao-pode-ir');var passoDaLoja=el('passo-loja');var play=el('loja-android');var ls=document.querySelectorAll('[data-loja]');if(passoDaLoja){if(android)passoDaLoja.textContent='Toque em "Baixar no Google Play" e instale.';else if(ios)passoDaLoja.textContent='Toque em "Baixar na App Store" e instale.';}function semAcesso(){if(abrir)abrir.hidden=true;if(nav)nav.hidden=true;if(passos)passos.hidden=true;if(naoPode)naoPode.hidden=true;for(var k=0;k<ls.length;k++){ls[k].removeAttribute('data-copiar');}}if(!token){titulo.textContent='Este link chegou incompleto';detalhe.textContent='Abra de novo o link inteiro que você recebeu, do começo ao fim. Ou baixe o app e peça um convite novo a quem mandou.';semAcesso();return;}var link=location.origin+'/convite#t='+token;if(abrir){var pacote=abrir.getAttribute('data-pacote');if(android&&pacote){abrir.setAttribute('href','intent://convite?t='+token+'#Intent;scheme='+abrir.getAttribute('data-esquema')+';package='+pacote+';S.browser_fallback_url='+encodeURIComponent(abrir.getAttribute('data-reserva')||'')+';end');}else{abrir.setAttribute('href',abrir.getAttribute('href')+'#t='+token);}}if(nav)nav.setAttribute('href','/app/convite#t='+token);for(var k=0;k<ls.length;k++){ls[k].setAttribute('data-copiar',link);}fetch('/api/auth/convite/previa',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:token}),credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(p){if(!p||!p.tipo){titulo.textContent='Este convite não vale mais';detalhe.textContent='Ele venceu, já foi usado ou foi cancelado. Peça um convite novo a quem mandou o link.';semAcesso();return;}if(p.podeIrNaLoja===true&&play)play.setAttribute('href',play.getAttribute('href')+'&referrer='+encodeURIComponent(link));if(p.tipo==='convocacao'&&p.encontro){titulo.textContent='Você foi convocado para '+p.encontro.titulo;detalhe.textContent=p.encontro.quando+', '+p.funcao+'. '+p.comunidade+'.';if(naoPode)naoPode.hidden=false;}else if(p.tipo==='ministerio'){titulo.textContent='Você foi convidado para o ministério '+p.ministerio;detalhe.textContent=p.comunidade+'.';}else{titulo.textContent='Você foi convidado para a comunidade '+p.comunidade;detalhe.textContent='';}}).catch(function(){detalhe.textContent='Não deu para carregar o convite agora. Você ainda pode baixar o app ou usar sem baixar.';});})();`
+export function scriptDoConvite(idioma: Idioma = IDIOMA_PADRAO): string {
+  const t = (chave: Parameters<typeof textoDaPagina>[1]) => textoDaPagina(idioma, chave)
+  const textos = JSON.stringify({
+    passoPlay: t('Toque em "Baixar no Google Play" e instale.'),
+    passoAppStore: t('Toque em "Baixar na App Store" e instale.'),
+    incompleto: t('Este link chegou incompleto'),
+    incompletoDetalhe: t(
+      'Abra de novo o link inteiro que você recebeu, do começo ao fim. Ou baixe o app e peça um convite novo a quem mandou.',
+    ),
+    naoVale: t('Este convite não vale mais'),
+    naoValeDetalhe: t(
+      'Ele venceu, já foi usado ou foi cancelado. Peça um convite novo a quem mandou o link.',
+    ),
+    convocado: t('Você foi convocado para {{encontro}}'),
+    ministerio: t('Você foi convidado para o ministério {{ministerio}}'),
+    comunidade: t('Você foi convidado para a comunidade {{comunidade}}'),
+    semRede: t(
+      'Não deu para carregar o convite agora. Você ainda pode baixar o app ou usar sem baixar.',
+    ),
+  })
+  return `(function(){var T=${textos};function f(m,n,v){return m.replace('{{'+n+'}}',function(){return v;});}function el(i){return document.getElementById(i);}var m=(location.hash||'').match(/[#&]t=([\\w-]{20,200})/);var token=m?m[1]:null;if(m)history.replaceState(null,'',location.pathname);var ua=navigator.userAgent||'';var android=/Android/.test(ua);var ios=/iPhone|iPad|iPod/.test(ua);var titulo=el('convite-titulo');var detalhe=el('convite-detalhe');var abrir=el('abrir');var nav=el('navegador');var passos=el('passos');var naoPode=el('nao-pode-ir');var passoDaLoja=el('passo-loja');var play=el('loja-android');var ls=document.querySelectorAll('[data-loja]');if(passoDaLoja){if(android)passoDaLoja.textContent=T.passoPlay;else if(ios)passoDaLoja.textContent=T.passoAppStore;}function semAcesso(){if(abrir)abrir.hidden=true;if(nav)nav.hidden=true;if(passos)passos.hidden=true;if(naoPode)naoPode.hidden=true;for(var k=0;k<ls.length;k++){ls[k].removeAttribute('data-copiar');}}if(!token){titulo.textContent=T.incompleto;detalhe.textContent=T.incompletoDetalhe;semAcesso();return;}var link=location.origin+'/convite#t='+token;if(abrir){var pacote=abrir.getAttribute('data-pacote');if(android&&pacote){abrir.setAttribute('href','intent://convite?t='+token+'#Intent;scheme='+abrir.getAttribute('data-esquema')+';package='+pacote+';S.browser_fallback_url='+encodeURIComponent(abrir.getAttribute('data-reserva')||'')+';end');}else{abrir.setAttribute('href',abrir.getAttribute('href')+'#t='+token);}}if(nav)nav.setAttribute('href','/app/convite#t='+token);for(var k=0;k<ls.length;k++){ls[k].setAttribute('data-copiar',link);}fetch('/api/auth/convite/previa',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:token}),credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(p){if(!p||!p.tipo){titulo.textContent=T.naoVale;detalhe.textContent=T.naoValeDetalhe;semAcesso();return;}if(p.podeIrNaLoja===true&&play)play.setAttribute('href',play.getAttribute('href')+'&referrer='+encodeURIComponent(link));if(p.tipo==='convocacao'&&p.encontro){titulo.textContent=f(T.convocado,'encontro',p.encontro.titulo);detalhe.textContent=p.encontro.quando+', '+p.funcao+'. '+p.comunidade+'.';if(naoPode)naoPode.hidden=false;}else if(p.tipo==='ministerio'){titulo.textContent=f(T.ministerio,'ministerio',p.ministerio);detalhe.textContent=p.comunidade+'.';}else{titulo.textContent=f(T.comunidade,'comunidade',p.comunidade);detalhe.textContent='';}}).catch(function(){detalhe.textContent=T.semRede;});})();`
+}
+
+/** O script do convite em português (o de sempre). */
+export const SCRIPT_CONVITE = scriptDoConvite()
 
 /** As páginas sem banco: `/convite`, `/baixar` e os scripts delas. */
 export function registrarPaginasDeInstalacao(app: FastifyInstance, o: { config: Config }): void {
@@ -129,38 +164,50 @@ export function registrarPaginasDeInstalacao(app: FastifyInstance, o: { config: 
       .send(corpo)
 
   app.get('/publico/lojas.js', script(SCRIPT_LOJAS))
-  app.get('/publico/convite.js', script(SCRIPT_CONVITE))
+  for (const idioma of IDIOMAS) {
+    app.get(scriptNoIdioma('convite', idioma), script(scriptDoConvite(idioma)))
+  }
 
-  // Uma página só, igual para todo convite: o servidor nunca vê o token (fica no fragmento).
-  app.get('/convite', async (_pedido, resposta) =>
-    responder(
+  // Uma página só, igual para todo convite: o servidor nunca vê o token (fica no fragmento). O
+  // idioma vem do navegador (`Accept-Language`, D102).
+  app.get('/convite', async (pedido, resposta) => {
+    const idioma = idiomaDoPedido(pedido)
+    const { t, tx } = tradutoresDaPagina(idioma)
+    const semBaixar = tx('Usar sem baixar o app')
+    return responder(
       resposta,
+      idioma,
       200,
       pagina(
-        html`<h1 id="convite-titulo">Você recebeu um convite para o ${NOME_DO_APP}</h1>
-          <p id="convite-detalhe" class="suave" aria-live="polite">Abrindo o convite.</p>
+        html`<h1 id="convite-titulo">${tx('Você recebeu um convite para o {{app}}')}</h1>
+          <p id="convite-detalhe" class="suave" aria-live="polite">${tx('Abrindo o convite.')}</p>
           <noscript
             ><p class="erro">
-              Para ver o convite, abra este link num navegador com JavaScript ativado. Se já tem o
-              app, abra o app e toque em "Usar o convite".
+              ${tx(
+                'Para ver o convite, abra este link num navegador com JavaScript ativado. Se já tem o app, abra o app e toque em "Usar o convite".',
+              )}
             </p></noscript
           >
           <p id="nao-pode-ir" hidden>
-            Não pode ir? É só avisar quem mandou o link. Não precisa baixar o app.
+            ${tx('Não pode ir? É só avisar quem mandou o link. Não precisa baixar o app.')}
           </p>
           <ol id="passos">
-            <li id="passo-loja">Toque em "Baixar na App Store" (ou Google Play) e instale.</li>
-            <li>
-              Abra o app e toque em "Usar o convite". Se o celular perguntar, toque em "Permitir
-              colar".
+            <li id="passo-loja">
+              ${tx('Toque em "Baixar na App Store" (ou Google Play) e instale.')}
             </li>
             <li>
-              Se não der certo, volte ao WhatsApp, toque no link de novo e escolha "Já tenho o app:
-              abrir".
+              ${tx(
+                'Abra o app e toque em "Usar o convite". Se o celular perguntar, toque em "Permitir colar".',
+              )}
+            </li>
+            <li>
+              ${tx(
+                'Se não der certo, volte ao WhatsApp, toque no link de novo e escolha "Já tenho o app: abrir".',
+              )}
             </li>
           </ol>
           <div class="acoes">
-            ${botoesDasLojas(ambiente)}
+            ${botoesDasLojas(ambiente, { idioma })}
             <a
               class="botao secundario"
               id="abrir"
@@ -168,42 +215,55 @@ export function registrarPaginasDeInstalacao(app: FastifyInstance, o: { config: 
               data-esquema="${esquema}"
               data-pacote="${pacote}"
               data-reserva="${linkDoGooglePlay(ambiente)}"
-              >Já tenho o app: abrir</a
+              >${tx('Já tenho o app: abrir')}</a
             >
-            <a class="botao secundario" id="navegador" href="/app/convite">Usar sem baixar o app</a>
+            <a class="botao secundario" id="navegador" href="/app/convite">${semBaixar}</a>
           </div>
-          <p id="copiado" class="ok" role="status" data-aviso="${AVISO_DEPOIS_DE_INSTALAR}"></p>`,
+          <p
+            id="copiado"
+            class="ok"
+            role="status"
+            data-aviso="${t(
+              'Copiamos o seu convite. Depois de instalar, abra o app e toque em "Usar o convite".',
+            )}"
+          ></p>`,
         {
           // Prévia do WhatsApp genérica: nada de nome de igreja, encontro ou pessoa.
-          titulo: `Convite para o ${NOME_DO_APP}`,
-          descricao: 'Toque para ver o convite e baixar o app.',
-          scripts: ['/publico/lojas.js', '/publico/convite.js'],
+          titulo: t('Convite para o {{app}}'),
+          descricao: t('Toque para ver o convite e baixar o app.'),
+          scripts: ['/publico/lojas.js', scriptNoIdioma('convite', idioma)],
+          idioma,
         },
       ),
-    ),
-  )
+    )
+  })
 
-  app.get('/baixar', async (_pedido, resposta) =>
-    responder(
+  app.get('/baixar', async (pedido, resposta) => {
+    const idioma = idiomaDoPedido(pedido)
+    const { t, tx } = tradutoresDaPagina(idioma)
+    return responder(
       resposta,
+      idioma,
       200,
       pagina(
-        html`<h1>Baixe o ${NOME_DO_APP}</h1>
-          <p>O app da sua comunidade: agenda, convocações e avisos.</p>
-          <div class="acoes">${botoesDasLojas(ambiente)}</div>
+        html`<h1>${tx('Baixe o {{app}}')}</h1>
+          <p>${tx('O app da sua comunidade: agenda, convocações e avisos.')}</p>
+          <div class="acoes">${botoesDasLojas(ambiente, { idioma })}</div>
           <p class="suave">
-            Depois de instalar, abra o app e entre com a sua conta. Para entrar numa comunidade,
-            você precisa de um convite da liderança. Se recebeu um, toque em "Usar o convite".
+            ${tx(
+              'Depois de instalar, abra o app e entre com a sua conta. Para entrar numa comunidade, você precisa de um convite da liderança. Se recebeu um, toque em "Usar o convite".',
+            )}
           </p>`,
         {
-          titulo: `Baixe o ${NOME_DO_APP}`,
-          descricao: `O ${NOME_DO_APP} na App Store e no Google Play.`,
+          titulo: t('Baixe o {{app}}'),
+          descricao: t('O {{app}} na App Store e no Google Play.'),
           urlCanonica: new URL('/baixar', o.config.URL_PUBLICA).toString(),
           scripts: ['/publico/lojas.js'],
+          idioma,
         },
       ),
-    ),
-  )
+    )
+  })
 }
 
 // ---------------------------------------------------------------- prévia (com banco)
@@ -241,9 +301,16 @@ export type PreviaPublica =
       podeIrNaLoja: boolean
     }
 
-/** "sábado, 5/12, às 19h" (ou "às 19h30"), no fuso do encontro. */
-export function quandoDoEncontro(instante: Date, fuso: string): string {
-  const partes = new Intl.DateTimeFormat('pt-BR', {
+/**
+ * "sábado, 5/12, às 19h" (ou "às 19h30"), no fuso do encontro. Em inglês e espanhol, a hora vai
+ * como no app ("Saturday, 5/12, at 19:00"; "sábado, 5/12, a las 19:00").
+ */
+export function quandoDoEncontro(
+  instante: Date,
+  fuso: string,
+  idioma: Idioma = IDIOMA_PADRAO,
+): string {
+  const partes = new Intl.DateTimeFormat(LOCAL_DO_INTL[idioma], {
     timeZone: fuso,
     weekday: 'long',
     day: 'numeric',
@@ -254,15 +321,22 @@ export function quandoDoEncontro(instante: Date, fuso: string): string {
   }).formatToParts(instante)
   const p = (tipo: string) => partes.find((x) => x.type === tipo)?.value ?? ''
   const minuto = p('minute')
-  const hora = `${Number(p('hour'))}h${minuto === '00' ? '' : minuto}`
-  return `${p('weekday')}, ${Number(p('day'))}/${Number(p('month'))}, às ${hora}`
+  const hora =
+    idioma === 'pt-BR'
+      ? `${Number(p('hour'))}h${minuto === '00' ? '' : minuto}`
+      : `${Number(p('hour'))}:${minuto}`
+  return textoDaPagina(idioma, '{{dia}}, {{data}}, às {{hora}}', {
+    dia: p('weekday'),
+    data: `${Number(p('day'))}/${Number(p('month'))}`,
+    hora,
+  })
 }
 
 /** As duas funções padrão viram verbo; as outras vão pelo nome (o mesmo do app). */
-export function frasesDaFuncao(funcao: string): string {
-  if (funcao === 'responsável') return 'para conduzir'
-  if (funcao === 'integrante') return 'para ajudar'
-  return `como ${funcao}`
+export function frasesDaFuncao(funcao: string, idioma: Idioma = IDIOMA_PADRAO): string {
+  if (funcao === 'responsável') return textoDaPagina(idioma, 'para conduzir')
+  if (funcao === 'integrante') return textoDaPagina(idioma, 'para ajudar')
+  return textoDaPagina(idioma, 'como {{funcao}}', { funcao })
 }
 
 const TOKEN_DE_CONVITE = /^[\w-]{20,200}$/
@@ -276,6 +350,7 @@ export async function previaPublica(
   auth: pg.Pool,
   config: Config,
   token: string,
+  idioma: Idioma = IDIOMA_PADRAO,
 ): Promise<PreviaPublica> {
   if (!TOKEN_DE_CONVITE.test(token)) return { tipo: null }
   const c = (
@@ -300,9 +375,9 @@ export async function previaPublica(
       comunidade: c.comunidade_nome,
       encontro: {
         titulo: c.evento_titulo,
-        quando: quandoDoEncontro(c.evento_inicio, c.evento_fuso),
+        quando: quandoDoEncontro(c.evento_inicio, c.evento_fuso, idioma),
       },
-      funcao: frasesDaFuncao(c.funcao),
+      funcao: frasesDaFuncao(c.funcao, idioma),
       podeIrNaLoja,
     }
   }
@@ -342,6 +417,7 @@ export function registrarPreviaDoConvite(
     const corpo = (pedido.body ?? {}) as { token?: unknown }
     const token = typeof corpo.token === 'string' ? corpo.token.trim() : ''
     resposta.header('Cache-Control', 'no-store')
-    return previaPublica(o.auth, o.config, token)
+    // "Quando" e a função do encontro no idioma do navegador (D102); os nomes ficam como são.
+    return previaPublica(o.auth, o.config, token, idiomaDoPedido(pedido))
   })
 }

@@ -2,6 +2,8 @@ import { ESPACO } from '@uj/tokens'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { View } from 'react-native'
 
+import { useIdioma } from '@/i18n'
+
 import { Aparecer } from './Aparecer'
 import { Botao } from './Botao'
 import { focar, type NoDeView } from './foco'
@@ -30,6 +32,7 @@ export function Expansivel({
   desabilitado,
   motivo,
 }: PropsDoExpansivel) {
+  const { t } = useIdioma()
   const [aberto, setAberto] = useState(false)
   // Conta os fechamentos pelo fim do formulário: cada um devolve o foco ao botão.
   const [fechamentos, setFechamentos] = useState(0)
@@ -57,7 +60,7 @@ export function Expansivel({
       {aberto ? (
         <Aparecer style={{ gap: ESPACO.e12 }}>
           {children(fechar)}
-          <Botao titulo="Fechar sem salvar" variante="terciario" aoPressionar={fechar} />
+          <Botao titulo={t('Fechar sem salvar')} variante="terciario" aoPressionar={fechar} />
         </Aparecer>
       ) : null}
     </View>

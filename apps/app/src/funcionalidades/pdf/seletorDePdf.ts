@@ -1,3 +1,4 @@
+import { paraTraduzir, traduzirAgora } from '@/i18n'
 import { LIMITE_DO_PDF_BYTES } from '@/servicos/contratoDoPdf'
 
 import { formatarTamanho } from './formatos'
@@ -91,11 +92,17 @@ export function trocarSeletorDePdf(novo?: SeletorDePdf): void {
   atual = novo ?? seletorDoSistema
 }
 
+/** As mensagens saem no idioma desta hora: a tela as mostra como chegam. */
 export const MENSAGEM_PDF_GRANDE = (bytes: number) =>
-  `Este PDF tem ${formatarTamanho(bytes)} e o limite é de ${formatarTamanho(LIMITE_DO_PDF_BYTES)}. Escolha um arquivo menor ou reduza o PDF antes de anexar.`
+  traduzirAgora(
+    'Este PDF tem {{tamanho}} e o limite é de {{limite}}. Escolha um arquivo menor ou reduza o PDF antes de anexar.',
+    { tamanho: formatarTamanho(bytes), limite: formatarTamanho(LIMITE_DO_PDF_BYTES) },
+  )
 
-export const MENSAGEM_NAO_E_PDF =
-  'Este arquivo não parece ser um PDF. Escolha um arquivo com final .pdf.'
+/** Em português (a chave): a função `conferirPdfEscolhido` a entrega já traduzida. */
+export const MENSAGEM_NAO_E_PDF = paraTraduzir(
+  'Este arquivo não parece ser um PDF. Escolha um arquivo com final .pdf.',
+)
 
 export interface PdfConferido {
   nome: string
@@ -119,7 +126,7 @@ export async function conferirPdfEscolhido(
   const nome = arquivo.nome.trim()
   const dizPdf =
     arquivo.tipo?.toLowerCase().startsWith('application/pdf') === true || /\.pdf$/i.test(nome)
-  if (!dizPdf) return { ok: false, mensagem: MENSAGEM_NAO_E_PDF }
+  if (!dizPdf) return { ok: false, mensagem: traduzirAgora(MENSAGEM_NAO_E_PDF) }
   if (arquivo.tamanho !== null && arquivo.tamanho > LIMITE_DO_PDF_BYTES) {
     return { ok: false, mensagem: MENSAGEM_PDF_GRANDE(arquivo.tamanho) }
   }
@@ -129,12 +136,14 @@ export async function conferirPdfEscolhido(
   } catch {
     return {
       ok: false,
-      mensagem: 'Não deu para ler este arquivo. Escolha de novo, ou escolha outro PDF.',
+      mensagem: traduzirAgora(
+        'Não deu para ler este arquivo. Escolha de novo, ou escolha outro PDF.',
+      ),
     }
   }
   if (bytes.length > LIMITE_DO_PDF_BYTES) {
     return { ok: false, mensagem: MENSAGEM_PDF_GRANDE(bytes.length) }
   }
-  if (!comecaComoPdf(bytes)) return { ok: false, mensagem: MENSAGEM_NAO_E_PDF }
+  if (!comecaComoPdf(bytes)) return { ok: false, mensagem: traduzirAgora(MENSAGEM_NAO_E_PDF) }
   return { ok: true, pdf: { nome: nome || 'cifra.pdf', bytes } }
 }

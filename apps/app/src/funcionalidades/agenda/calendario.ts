@@ -2,6 +2,10 @@
  * Contas do calendário, puras: intervalo de busca de cada modo e eventos
  * agrupados pela data local (no fuso do evento, que é o da comunidade).
  */
+import type { Idioma } from '@uj/dominio'
+
+import { idiomaAtivo } from '@/i18n/idiomaAtivo'
+import { paraTraduzir, traduzirPara } from '@/i18n/traduzir'
 import type { ResumoDoEvento } from '@/servicos/contratoDosEventos'
 import {
   dataDoInstante,
@@ -9,8 +13,8 @@ import {
   gradeDoMes,
   inicioDaSemana,
   instanteDeDataEHora,
-  NOMES_DOS_MESES,
   nomeDoMesEAno,
+  nomesDosMeses,
   somarDias,
   somarMeses,
   type DataLocal,
@@ -87,9 +91,9 @@ export function agruparPorDia(
   return mapa
 }
 
-export function contarEventos(n: number): string {
-  if (n === 0) return 'sem encontros'
-  return n === 1 ? '1 encontro' : `${n} encontros`
+export function contarEventos(n: number, idioma: Idioma = idiomaAtivo()): string {
+  if (n === 0) return traduzirPara(idioma, 'sem encontros')
+  return traduzirPara(idioma, '{{n}} encontro', { n, plural: '{{n}} encontros' })
 }
 
 /** O dia está dentro do intervalo (fim exclusivo)? */
@@ -101,8 +105,8 @@ function dia(data: DataLocal): number {
   return Number(data.slice(8, 10))
 }
 
-function mes(data: DataLocal): string {
-  return NOMES_DOS_MESES[Number(data.slice(5, 7)) - 1] ?? ''
+function mes(data: DataLocal, idioma: Idioma): string {
+  return nomesDosMeses(idioma)[Number(data.slice(5, 7)) - 1] ?? ''
 }
 
 /**
@@ -110,17 +114,34 @@ function mes(data: DataLocal): string {
  * "9 a 15 de novembro" na semana e na lista ("30 de novembro a 6 de
  * dezembro" quando cruza o mês; com o ano quando cruza o ano).
  */
-export function descreverPeriodo(modo: ModoDaAgenda, referencia: DataLocal): string {
-  if (modo === 'mes') return nomeDoMesEAno(referencia)
+export function descreverPeriodo(
+  modo: ModoDaAgenda,
+  referencia: DataLocal,
+  idioma: Idioma = idiomaAtivo(),
+): string {
+  if (modo === 'mes') return nomeDoMesEAno(referencia, idioma)
   const { inicio, fim } = intervaloDoModo(modo, referencia)
   const ultimo = somarDias(fim, -1)
+  // A ordem de dia, mês e ano muda entre os idiomas: a frase inteira é a chave.
+  const datas = {
+    dia1: dia(inicio),
+    mes1: mes(inicio, idioma),
+    ano1: inicio.slice(0, 4),
+    dia2: dia(ultimo),
+    mes2: mes(ultimo, idioma),
+    ano2: ultimo.slice(0, 4),
+  }
   if (inicio.slice(0, 4) !== ultimo.slice(0, 4)) {
-    return `${dia(inicio)} de ${mes(inicio)} de ${inicio.slice(0, 4)} a ${dia(ultimo)} de ${mes(ultimo)} de ${ultimo.slice(0, 4)}`
+    return traduzirPara(
+      idioma,
+      '{{dia1}} de {{mes1}} de {{ano1}} a {{dia2}} de {{mes2}} de {{ano2}}',
+      datas,
+    )
   }
   if (inicio.slice(0, 7) !== ultimo.slice(0, 7)) {
-    return `${dia(inicio)} de ${mes(inicio)} a ${dia(ultimo)} de ${mes(ultimo)}`
+    return traduzirPara(idioma, '{{dia1}} de {{mes1}} a {{dia2}} de {{mes2}}', datas)
   }
-  return `${dia(inicio)} a ${dia(ultimo)} de ${mes(ultimo)}`
+  return traduzirPara(idioma, '{{dia1}} a {{dia2}} de {{mes2}}', datas)
 }
 
 /** O período mostrado contém hoje? Fora dele, aparece o terciário "Hoje". */
@@ -133,7 +154,7 @@ export function periodoTemHoje(modo: ModoDaAgenda, referencia: DataLocal, hoje: 
 export const NOMES_DOS_PASSOS: Readonly<
   Record<ModoDaAgenda, { anterior: string; proximo: string }>
 > = {
-  mes: { anterior: 'Mês anterior', proximo: 'Próximo mês' },
-  semana: { anterior: 'Semana anterior', proximo: 'Próxima semana' },
-  lista: { anterior: 'Período anterior', proximo: 'Próximo período' },
+  mes: { anterior: paraTraduzir('Mês anterior'), proximo: paraTraduzir('Próximo mês') },
+  semana: { anterior: paraTraduzir('Semana anterior'), proximo: paraTraduzir('Próxima semana') },
+  lista: { anterior: paraTraduzir('Período anterior'), proximo: paraTraduzir('Próximo período') },
 }

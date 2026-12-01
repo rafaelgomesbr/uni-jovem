@@ -1,4 +1,5 @@
 import type { PdfBaixado, ResumoDoPdf } from '@/servicos/contratoDoPdf'
+import { paraTraduzir } from '@/i18n'
 import { ErroDaApi, ErroLocal, SemConexao } from '@/servicos/erros'
 
 /**
@@ -27,11 +28,13 @@ export interface PdfObtido {
   desatualizado: boolean
 }
 
-export const MENSAGEM_PDF_SEM_INTERNET =
-  'Sem internet, e este PDF não está guardado neste aparelho. Conecte-se para abri-lo, ou baixe o repertório com a internet ligada para tocar sem rede.'
+export const MENSAGEM_PDF_SEM_INTERNET = paraTraduzir(
+  'Sem internet, e este PDF não está guardado neste aparelho. Conecte-se para abri-lo, ou baixe o repertório com a internet ligada para tocar sem rede.',
+)
 
-export const MENSAGEM_PDF_REMOVIDO =
-  'Este PDF foi removido da música. Volte e atualize a lista para ver o que ficou.'
+export const MENSAGEM_PDF_REMOVIDO = paraTraduzir(
+  'Este PDF foi removido da música. Volte e atualize a lista para ver o que ficou.',
+)
 
 export async function obterPdf(
   musicaId: string,
@@ -51,7 +54,7 @@ export async function obterPdf(
     if (local) {
       return { bytes: local.bytes, versao: local.versao, origem: 'aparelho', desatualizado: false }
     }
-    throw new ErroLocal('O PDF não chegou. Tente de novo.')
+    throw new ErroLocal(paraTraduzir('O PDF não chegou. Tente de novo.'))
   } catch (e) {
     if (e instanceof SemConexao) {
       if (local) {

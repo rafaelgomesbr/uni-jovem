@@ -1,8 +1,9 @@
-import { resumoDosLinksDaMusica, type LinkDaMusica } from '@uj/dominio'
+import { FUNCOES_DA_BANDA, tipoDoLinkDeMusica, type LinkDaMusica } from '@uj/dominio'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 
 import { useSessao } from '@/estado/sessao'
+import { useIdioma, type Traduzir } from '@/i18n'
 import type { TipoDeConteudo } from '@/servicos/contratoDosModulos'
 import { parametro } from '@/utilidades/parametros'
 import { BotaoIcone } from '@/ui/Botao'
@@ -37,6 +38,7 @@ import {
 export function TelaConteudos() {
   const doParametro = parametro(useLocalSearchParams<{ tipo?: string }>().tipo)
   const tipo: TipoDeConteudo = ehTipoDeConteudo(doParametro) ? doParametro : 'musicas'
+  const { t } = useIdioma()
   const { comunidadeAtiva } = useSessao()
   const pode = usePode()
   const gerencia = pode('conteudo', 'gerenciar')
@@ -54,11 +56,11 @@ export function TelaConteudos() {
   return (
     <Tela
       pilha
-      titulo="Biblioteca"
+      titulo={t('Biblioteca')}
       descricao={
         gerencia
-          ? 'Músicas e cifras, músicos e palestrantes da comunidade.'
-          : 'Músicas, músicos e palestrantes da comunidade.'
+          ? t('Músicas e cifras, músicos e palestrantes da comunidade.')
+          : t('Músicas, músicos e palestrantes da comunidade.')
       }
       {...(adicionarNoTopo
         ? {
@@ -67,8 +69,8 @@ export function TelaConteudos() {
               // acessível começa pelo texto visível (WCAG 2.5.3).
               <BotaoIcone
                 icone="adicionar"
-                texto="Adicionar"
-                rotulo={`Adicionar ${def.singular}`}
+                texto={t('Adicionar')}
+                rotulo={t(def.frases.adicionar)}
                 circular
                 aoPressionar={novo}
               />
@@ -79,12 +81,12 @@ export function TelaConteudos() {
       {comunidadeAtiva ? (
         <>
           <Segmentos
-            rotulo="Tipo de conteúdo"
+            rotulo={t('Tipo de conteúdo')}
             valor={tipo}
-            aoMudar={(t) => router.setParams({ tipo: t })}
-            segmentos={(Object.keys(TIPOS_DE_CONTEUDO) as TipoDeConteudo[]).map((t) => ({
-              valor: t,
-              rotulo: TIPOS_DE_CONTEUDO[t].plural,
+            aoMudar={(novo) => router.setParams({ tipo: novo })}
+            segmentos={(Object.keys(TIPOS_DE_CONTEUDO) as TipoDeConteudo[]).map((cada) => ({
+              valor: cada,
+              rotulo: t(TIPOS_DE_CONTEUDO[cada].plural),
             }))}
           />
           <ListaDoTipo
@@ -102,25 +104,36 @@ export function TelaConteudos() {
   )
 }
 
-function descricaoDoItem(def: DefinicaoDoTipo, item: Record<string, unknown>): string {
+/** "Links: YouTube e Drive", no idioma (os nomes dos sites não se traduzem). */
+function textoDosLinks(links: readonly LinkDaMusica[] | undefined, t: Traduzir): string | null {
+  const tipos = new Set((links ?? []).map((l) => tipoDoLinkDeMusica(l.url)))
+  if (tipos.has('youtube') && tipos.has('drive')) return t('Links: YouTube e Drive')
+  if (tipos.has('youtube')) return t('Links: YouTube')
+  if (tipos.has('drive')) return t('Links: Drive')
+  return null
+}
+
+function descricaoDoItem(def: DefinicaoDoTipo, item: Record<string, unknown>, t: Traduzir): string {
   const partes: (string | null)[] = []
   switch (def.tipo) {
     case 'musicas': {
       const musicos = (item['musicos'] as { nome: string }[] | undefined) ?? []
-      const links = resumoDosLinksDaMusica(item['links'] as LinkDaMusica[] | undefined)
       partes.push(
-        item['tom'] ? `Tom ${String(item['tom'])}` : null,
+        item['tom'] ? t('Tom {{tom}}', { tom: String(item['tom']) }) : null,
         item['artista'] ? String(item['artista']) : null,
-        links ? `Links: ${links}` : null,
-        musicos.length ? musicos.map((m) => m.nome).join(', ') : 'Ninguém escalado para tocar',
+        textoDosLinks(item['links'] as LinkDaMusica[] | undefined, t),
+        musicos.length ? musicos.map((m) => m.nome).join(', ') : t('Ninguém escalado para tocar'),
       )
       break
     }
     case 'musicos':
       partes.push(
         Array.isArray(item['instrumentos']) && item['instrumentos'].length
-          ? (item['instrumentos'] as string[]).join(', ')
-          : 'Instrumentos não informados',
+          ? // Os da lista da banda se traduzem; o que a pessoa escreveu em "Outro" fica como está.
+            (item['instrumentos'] as string[])
+              .map((i) => ((FUNCOES_DA_BANDA as readonly string[]).includes(i) ? t(i) : i))
+              .join(', ')
+          : t('Instrumentos não informados'),
       )
       break
     case 'palestrantes':
@@ -152,13 +165,14 @@ function ListaDoTipo({
   gerencia: boolean
   aoAdicionar: () => void
 }) {
+  const { t } = useIdioma()
   const itens = useConteudos(comunidadeId, def.tipo)
   const [busca, setBusca] = useState('')
   const termo = normalizar(busca.trim())
 
   if (itens.isPending) {
     return (
-      <Esqueleto rotulo={`Carregando ${def.plural.toLowerCase()}`}>
+      <Esqueleto rotulo={t(def.frases.carregandoLista)}>
         <LinhaDeEsqueleto altura={56} />
         <LinhaDeEsqueleto altura={56} />
         <LinhaDeEsqueleto altura={56} />
@@ -170,7 +184,7 @@ function ListaDoTipo({
     return (
       <ErroDaTela
         erro={itens.error}
-        titulo={`Não deu para carregar ${def.artigo === 'a' ? 'as' : 'os'} ${def.plural.toLowerCase()}`}
+        titulo={t(def.frases.listaNaoCarregou)}
         aoTentarDeNovo={() => void itens.refetch()}
       />
     )
@@ -178,15 +192,15 @@ function ListaDoTipo({
   if (itens.data.length === 0) {
     return (
       <VazioComSol
-        titulo={`Nenhum${def.artigo === 'a' ? 'a' : ''} ${def.singular} cadastrad${def.artigo}`}
+        titulo={t(def.frases.nenhum)}
         descricao={
           gerencia
-            ? `Cadastre ${def.artigo} primeir${def.artigo} ${def.singular} para a equipe consultar antes dos encontros.`
-            : 'Quando a organização cadastrar, aparece aqui.'
+            ? t(def.frases.cadastreOPrimeiro)
+            : t('Quando a organização cadastrar, aparece aqui.')
         }
         acao={
           gerencia
-            ? { titulo: `Adicionar ${def.singular}`, icone: 'adicionar', aoPressionar: aoAdicionar }
+            ? { titulo: t(def.frases.adicionar), icone: 'adicionar', aoPressionar: aoAdicionar }
             : undefined
         }
       />
@@ -196,22 +210,18 @@ function ListaDoTipo({
   const registros = itens.data.map((item) => item as unknown as Record<string, unknown>)
   const visiveis = termo
     ? registros.filter((r) =>
-        normalizar(`${nomeDoItem(def, r)} ${descricaoDoItem(def, r)}`).includes(termo),
+        normalizar(`${nomeDoItem(def, r)} ${descricaoDoItem(def, r, t)}`).includes(termo),
       )
     : registros
 
   return (
     <>
-      <CampoDeBusca
-        rotulo={`Buscar em ${def.plural.toLowerCase()}`}
-        valor={busca}
-        aoMudar={setBusca}
-      />
+      <CampoDeBusca rotulo={t(def.frases.buscar)} valor={busca} aoMudar={setBusca} />
       {visiveis.length === 0 ? (
         <VazioComSol
-          titulo="Nada encontrado"
-          descricao={`Nenhum${def.artigo === 'a' ? 'a' : ''} ${def.singular} com "${busca.trim()}". Confira a grafia ou limpe a busca.`}
-          acao={{ titulo: 'Limpar a busca', aoPressionar: () => setBusca('') }}
+          titulo={t('Nada encontrado')}
+          descricao={t(def.frases.nadaNaBusca, { busca: busca.trim() })}
+          acao={{ titulo: t('Limpar a busca'), aoPressionar: () => setBusca('') }}
         />
       ) : (
         <EntradaEmCascata ordem={1}>
@@ -226,11 +236,11 @@ function ListaDoTipo({
                 const semCifra = def.tipo === 'musicas' && registro['temCifra'] === false && !temPdf
                 // O selo na frente do texto, não num chip à direita: o chip tomava 90 pt da linha
                 // e cortava "Ninguém escalado para tocar" (capturas de 22/11/2026).
-                const selo = temPdf ? 'PDF' : semCifra ? 'Sem cifra' : null
+                const selo = temPdf ? t('PDF') : semCifra ? t('Sem cifra') : null
                 const descricao =
                   selo && !arquivado
-                    ? `${selo} · ${descricaoDoItem(def, registro)}`
-                    : descricaoDoItem(def, registro)
+                    ? `${selo} · ${descricaoDoItem(def, registro, t)}`
+                    : descricaoDoItem(def, registro, t)
                 return (
                   <LinhaDeLista
                     key={String(registro['id'])}
@@ -241,13 +251,13 @@ function ListaDoTipo({
                     rotuloAcessivel={[
                       nome,
                       descricao,
-                      arquivado ? def.arquivo.selo : null,
-                      selo && arquivado ? (temPdf ? 'Tem PDF anexado' : selo) : null,
+                      arquivado ? t(def.arquivo.selo) : null,
+                      selo && arquivado ? (temPdf ? t('Tem PDF anexado') : selo) : null,
                     ]
                       .filter(Boolean)
                       .join('. ')}
                     {...(arquivado
-                      ? { extra: <Chip texto={def.arquivo.selo} tom="neutro" /> }
+                      ? { extra: <Chip texto={t(def.arquivo.selo)} tom="neutro" /> }
                       : {})}
                     aoPressionar={() =>
                       router.push({

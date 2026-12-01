@@ -1,7 +1,9 @@
+import type { Idioma } from '@uj/dominio'
 import { ALTURA, ESPACO, RAIO } from '@uj/tokens'
 import { useState } from 'react'
 import { Pressable, useWindowDimensions, View } from 'react-native'
 
+import { useIdioma } from '@/i18n'
 import { Botao, BotaoIcone } from '@/ui/Botao'
 import { Icone } from '@/ui/Icone'
 import { LinhaDeLista, Lista } from '@/ui/LinhaDeLista'
@@ -19,7 +21,11 @@ import {
 
 import { diasDoAtalho, MAXIMO_DE_ENCONTROS_EM_LOTE, type AtalhoDeDias } from './variosDias'
 
-const INICIAIS_DOS_DIAS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'] as const
+const INICIAIS_DOS_DIAS: Readonly<Record<Idioma, readonly string[]>> = {
+  'pt-BR': ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'],
+  en: ['S', 'M', 'T', 'W', 'T', 'F', 'S'],
+  es: ['D', 'L', 'M', 'M', 'J', 'V', 'S'],
+}
 /** A partir desta escala de fonte, sete colunas não cabem: o mês vira uma lista de dias. */
 const ESCALA_DA_LISTA = 1.35
 /** O círculo do número: cabe no alvo de 48 com folga. */
@@ -50,6 +56,7 @@ export function CalendarioDeVariosDias({
   maximo = MAXIMO_DE_ENCONTROS_EM_LOTE,
 }: Props) {
   const { fontScale } = useWindowDimensions()
+  const { t, idioma } = useIdioma()
   const [referencia, setReferencia] = useState<DataLocal>(inicioDoMes(selecionados[0] ?? hoje))
   const mes = referencia.slice(0, 7)
   const dias = gradeDoMes(referencia)
@@ -66,34 +73,34 @@ export function CalendarioDeVariosDias({
     <View style={{ gap: ESPACO.e12 }}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: ESPACO.e8 }}>
         <Botao
-          titulo="Esta semana"
+          titulo={t('Esta semana')}
           tamanho="compacto"
           variante="secundario"
-          dica="Marca os dias que faltam até o fim desta semana."
+          dica={t('Marca os dias que faltam até o fim desta semana.')}
           aoPressionar={() => atalho('semana')}
         />
         <Botao
-          titulo="Fim de semana"
+          titulo={t('Fim de semana')}
           tamanho="compacto"
           variante="secundario"
-          dica="Marca os dois dias do próximo fim de semana."
+          dica={t('Marca os dois dias do próximo fim de semana.')}
           aoPressionar={() => atalho('fim_de_semana')}
         />
       </View>
 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e8 }}>
         <TextoAnunciado soMudancas variante="tituloItem" style={{ flex: 1 }}>
-          {nomeDoMesEAno(referencia)}
+          {nomeDoMesEAno(referencia, idioma)}
         </TextoAnunciado>
         <BotaoIcone
           icone="voltar"
-          rotulo="Mês anterior"
+          rotulo={t('Mês anterior')}
           desabilitado={noMesDeHoje}
           aoPressionar={() => setReferencia((r) => somarMeses(r, -1))}
         />
         <BotaoIcone
           icone="avancar"
-          rotulo="Próximo mês"
+          rotulo={t('Próximo mês')}
           aoPressionar={() => setReferencia((r) => somarMeses(r, 1))}
         />
       </View>
@@ -106,7 +113,11 @@ export function CalendarioDeVariosDias({
               <LinhaDeLista
                 key={dia}
                 icone="agenda"
-                titulo={`${formatarDataPorExtenso(dia, false)}${dia === hoje ? ' (hoje)' : ''}`}
+                titulo={
+                  dia === hoje
+                    ? t('{{data}} (hoje)', { data: formatarDataPorExtenso(dia, false, idioma) })
+                    : formatarDataPorExtenso(dia, false, idioma)
+                }
                 semSeta
                 marcada={selecionados.includes(dia)}
                 desabilitada={cheio && !selecionados.includes(dia)}
@@ -121,7 +132,7 @@ export function CalendarioDeVariosDias({
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
           >
-            {INICIAIS_DOS_DIAS.map((d, i) => (
+            {INICIAIS_DOS_DIAS[idioma].map((d, i) => (
               <Texto
                 key={i}
                 variante="sobrancelha"
@@ -159,7 +170,7 @@ export function CalendarioDeVariosDias({
 
       {cheio ? (
         <Texto variante="legenda" cor="textoSuave">
-          {`Até ${maximo} dias de uma vez. Desmarque um dia para escolher outro.`}
+          {t('Até {{n}} dias de uma vez. Desmarque um dia para escolher outro.', { n: maximo })}
         </Texto>
       ) : null}
     </View>
@@ -182,9 +193,12 @@ function CelulaDoDia({
   aoTocar: (dia: DataLocal) => void
 }) {
   const { cores } = useTema()
+  const { t, idioma } = useIdioma()
   // O dia marcado sempre pode ser desmarcado, mesmo que já tenha passado (a data veio da Agenda).
   const bloqueado = !marcado && (passado || semVaga)
-  const rotulo = `${formatarDataPorExtenso(dia)}${ehHoje ? ', hoje' : ''}`
+  const rotulo = ehHoje
+    ? t('{{data}}, hoje', { data: formatarDataPorExtenso(dia, true, idioma) })
+    : formatarDataPorExtenso(dia, true, idioma)
   return (
     <Pressable
       accessibilityRole="checkbox"

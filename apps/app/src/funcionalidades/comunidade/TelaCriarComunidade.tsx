@@ -7,6 +7,7 @@ import { View } from 'react-native'
 import { NOME_DO_APP } from '@/constantes'
 import { CHAVES } from '@/estado/clienteDeConsulta'
 import { useSessao } from '@/estado/sessao'
+import { paraTraduzir, useIdioma, type Traduzir } from '@/i18n'
 import { api } from '@/servicos/api'
 import type { ComunidadeCriadaPorConta } from '@/servicos/contrato'
 import { ehErroDaApi } from '@/servicos/erros'
@@ -37,29 +38,31 @@ type Passo = 1 | 2 | 3
 
 /** "Você tem 18 anos ou mais?": grava a faixa (PUT /eu/faixa-etaria) e a tela segue. */
 function PerguntaDaIdade() {
+  const { t } = useIdioma()
   const consultas = useQueryClient()
   const declarar = useMutation({
     mutationFn: (faixa: '18_mais' | '16_17') => api.put('/api/v1/eu/faixa-etaria', { faixa }),
     onSuccess: () => consultas.invalidateQueries({ queryKey: CHAVES.eu }),
   })
   return (
-    <Tela pilha modal titulo="Criar comunidade">
+    <Tela pilha modal titulo={t('Criar comunidade')}>
       <CartaoDeVidro>
         <Texto variante="tituloCartao" accessibilityRole="header">
-          Você tem 18 anos ou mais?
+          {t('Você tem 18 anos ou mais?')}
         </Texto>
         <Texto variante="corpo" cor="textoSuave">
-          Quem cria uma comunidade responde pelos dados das pessoas que entram. Por isso, só quem
-          tem 18 anos ou mais pode criar. A partir dos 16 você já pode participar.
+          {t(
+            'Quem cria uma comunidade responde pelos dados das pessoas que entram. Por isso, só quem tem 18 anos ou mais pode criar. A partir dos 16 você já pode participar.',
+          )}
         </Texto>
         <View style={{ gap: ESPACO.e12 }}>
           <Botao
-            titulo="Sim, tenho 18 ou mais"
+            titulo={t('Sim, tenho 18 ou mais')}
             carregando={declarar.isPending && declarar.variables === '18_mais'}
             aoPressionar={() => declarar.mutate('18_mais')}
           />
           <Botao
-            titulo="Não, tenho 16 ou 17"
+            titulo={t('Não, tenho 16 ou 17')}
             variante="secundario"
             carregando={declarar.isPending && declarar.variables === '16_17'}
             aoPressionar={() => declarar.mutate('16_17')}
@@ -69,8 +72,8 @@ function PerguntaDaIdade() {
       {declarar.error ? (
         <AvisoDeFalha
           erro={declarar.error}
-          titulo="Não deu para guardar a sua idade."
-          mensagem="Confira a internet e tente de novo."
+          titulo={t('Não deu para guardar a sua idade.')}
+          mensagem={t('Confira a internet e tente de novo.')}
         />
       ) : null}
     </Tela>
@@ -78,18 +81,31 @@ function PerguntaDaIdade() {
 }
 
 const TITULO: Readonly<Record<Passo, string>> = {
-  1: 'Nome e cidade',
-  2: 'Cor e logotipo',
-  3: 'Antes de criar, leia com atenção',
+  1: paraTraduzir('Nome e cidade'),
+  2: paraTraduzir('Cor e logotipo'),
+  3: paraTraduzir('Antes de criar, leia com atenção'),
 }
 
-/** TC-16.v1 (docs/privacidade/textos-de-consentimento.md), palavra por palavra. */
-export const RESUMO_DO_TERMO_DO_ADMIN = `Ao criar esta comunidade, você passa a administrá-la e responde, em nome dela, pelos dados das pessoas que entram: a comunidade é a controladora desses dados, e o ${NOME_DO_APP} os guarda e trata em nome dela. Só aceite quem tem 16 anos ou mais, com cuidado redobrado com quem tem 16 ou 17, e use os dados só para organizar as atividades da comunidade, nunca para propaganda, política, venda ou outra finalidade. Participar revela a fé das pessoas: guarde sigilo, analise as denúncias e responda a quem pedir para ver, corrigir ou apagar os próprios dados. Até a verificação pelo ${NOME_DO_APP}, a comunidade tem no máximo 30 pessoas e não publica página aberta de evento, e o ${NOME_DO_APP} pode suspendê-la se este termo ou a lei forem descumpridos.`
+/**
+ * TC-16.v1 (docs/privacidade/textos-de-consentimento.md), palavra por palavra. A chave leva
+ * `{{app}}` no lugar do nome do app (D102); `RESUMO_DO_TERMO_DO_ADMIN` é o texto em português pronto.
+ */
+const CHAVE_DO_RESUMO_DO_TERMO_DO_ADMIN = paraTraduzir(
+  'Ao criar esta comunidade, você passa a administrá-la e responde, em nome dela, pelos dados das pessoas que entram: a comunidade é a controladora desses dados, e o {{app}} os guarda e trata em nome dela. Só aceite quem tem 16 anos ou mais, com cuidado redobrado com quem tem 16 ou 17, e use os dados só para organizar as atividades da comunidade, nunca para propaganda, política, venda ou outra finalidade. Participar revela a fé das pessoas: guarde sigilo, analise as denúncias e responda a quem pedir para ver, corrigir ou apagar os próprios dados. Até a verificação pelo {{app}}, a comunidade tem no máximo 30 pessoas e não publica página aberta de evento, e o {{app}} pode suspendê-la se este termo ou a lei forem descumpridos.',
+)
 
-export const ACEITE_DO_TERMO_DO_ADMIN = 'Li e aceito o Termo do Administrador da Comunidade.'
+export const RESUMO_DO_TERMO_DO_ADMIN = CHAVE_DO_RESUMO_DO_TERMO_DO_ADMIN.replaceAll(
+  '{{app}}',
+  NOME_DO_APP,
+)
 
-export const MENSAGEM_SEM_TERMO_DO_ADMIN =
-  'Para criar a comunidade, é preciso aceitar o Termo do Administrador.'
+export const ACEITE_DO_TERMO_DO_ADMIN = paraTraduzir(
+  'Li e aceito o Termo do Administrador da Comunidade.',
+)
+
+export const MENSAGEM_SEM_TERMO_DO_ADMIN = paraTraduzir(
+  'Para criar a comunidade, é preciso aceitar o Termo do Administrador.',
+)
 
 /** O resumo do TC-16, "Ler o termo completo" e a caixa; também na folha do termo pendente. */
 export function TermoDoAdministrador({
@@ -99,29 +115,30 @@ export function TermoDoAdministrador({
   aceite: boolean
   aoMudar: (v: boolean) => void
 }) {
+  const { t } = useIdioma()
   return (
     <View style={{ gap: ESPACO.e12 }}>
-      <Texto variante="corpo">{RESUMO_DO_TERMO_DO_ADMIN}</Texto>
+      <Texto variante="corpo">{t(CHAVE_DO_RESUMO_DO_TERMO_DO_ADMIN, { app: NOME_DO_APP })}</Texto>
       <View style={{ alignItems: 'flex-start' }}>
         <Botao
-          titulo="Ler o termo completo"
+          titulo={t('Ler o termo completo')}
           icone="externo"
           variante="terciario"
           alinhado
           aoPressionar={() => void abrirDocumento('/termos#administrador')}
         />
       </View>
-      <CaixaDeMarcar rotulo={ACEITE_DO_TERMO_DO_ADMIN} marcada={aceite} aoMudar={aoMudar} />
+      <CaixaDeMarcar rotulo={t(ACEITE_DO_TERMO_DO_ADMIN)} marcada={aceite} aoMudar={aoMudar} />
     </View>
   )
 }
 
 /** 403: idade ou e-mail ainda não confirmado; 409: acima dos limites (ADR 0007). */
-function tituloDoErro(erro: unknown): string {
-  if (ehErroDaApi(erro, 'idade_para_criar')) return 'É preciso ter 18 anos ou mais'
-  if (ehErroDaApi(erro) && erro.status === 403) return 'Confirme seu e-mail primeiro'
-  if (ehErroDaApi(erro) && erro.status === 409) return 'Não dá para criar outra agora'
-  return 'A comunidade não foi criada'
+function tituloDoErro(erro: unknown, t: Traduzir): string {
+  if (ehErroDaApi(erro, 'idade_para_criar')) return t('É preciso ter 18 anos ou mais')
+  if (ehErroDaApi(erro) && erro.status === 403) return t('Confirme seu e-mail primeiro')
+  if (ehErroDaApi(erro) && erro.status === 409) return t('Não dá para criar outra agora')
+  return t('A comunidade não foi criada')
 }
 
 /**
@@ -134,21 +151,24 @@ function tituloDoErro(erro: unknown): string {
  * Ao concluir, a comunidade vira a ativa e abre "Convide sua equipe".
  */
 export function TelaCriarComunidade() {
+  const { t } = useIdioma()
   const { conta } = useSessao()
   // Criar comunidade pede 18 anos ou mais (entrar continua a partir de 16).
   if (conta?.faixaEtaria === '16_17') {
     return (
-      <Tela pilha modal titulo="Criar comunidade">
+      <Tela pilha modal titulo={t('Criar comunidade')}>
         <EstadoVazio
           icone="pessoas"
-          titulo="Para criar, é preciso ter 18 anos"
-          descricao="Quem cria uma comunidade responde pelos dados de todas as pessoas que entram. Por isso, só quem tem 18 anos ou mais pode criar. Você pode entrar na comunidade do seu grupo: procure pelo nome ou use o código que a liderança passou."
+          titulo={t('Para criar, é preciso ter 18 anos')}
+          descricao={t(
+            'Quem cria uma comunidade responde pelos dados de todas as pessoas que entram. Por isso, só quem tem 18 anos ou mais pode criar. Você pode entrar na comunidade do seu grupo: procure pelo nome ou use o código que a liderança passou.',
+          )}
           acao={{
-            titulo: 'Procurar uma comunidade',
+            titulo: t('Procurar uma comunidade'),
             aoPressionar: () => router.replace('/procurar-comunidade'),
           }}
           acaoSecundaria={{
-            titulo: 'Tenho um código',
+            titulo: t('Tenho um código'),
             aoPressionar: () => router.replace('/tenho-um-codigo'),
           }}
         />
@@ -160,13 +180,15 @@ export function TelaCriarComunidade() {
   if (conta && !conta.criador && conta.faixaEtaria === null) return <PerguntaDaIdade />
   if (conta?.criador) {
     return (
-      <Tela pilha modal titulo="Criar comunidade">
+      <Tela pilha modal titulo={t('Criar comunidade')}>
         <EstadoVazio
           icone="plataforma"
-          titulo="Pela Plataforma"
-          descricao="Como Criador, você cria comunidades na Plataforma e manda o convite para quem vai administrar."
+          titulo={t('Pela Plataforma')}
+          descricao={t(
+            'Como Criador, você cria comunidades na Plataforma e manda o convite para quem vai administrar.',
+          )}
           acao={{
-            titulo: 'Abrir a Plataforma',
+            titulo: t('Abrir a Plataforma'),
             aoPressionar: () => router.replace('/plataforma/nova'),
           }}
         />
@@ -177,6 +199,7 @@ export function TelaCriarComunidade() {
 }
 
 function Assistente() {
+  const { t } = useIdioma()
   const consultas = useQueryClient()
   const { trocarComunidade } = useSessao()
   const [passo, setPassoAtual] = useState<Passo>(1)
@@ -260,32 +283,34 @@ function Assistente() {
 
   function avancarDoNome() {
     if (nome.trim().length < 2) {
-      setErroDoNome('O nome precisa ter pelo menos 2 letras.')
+      setErroDoNome(t('O nome precisa ter pelo menos 2 letras.'))
       return
     }
     setErroDoNome(null)
     irPara(2)
   }
 
-  const nomeDaPrevia = nome.trim() || 'Nova comunidade'
+  const nomeDaPrevia = nome.trim() || t('Nova comunidade')
 
   let barra: ReactNode
   let conteudo: ReactNode
   if (passo === 1) {
     barra = (
       <BarraDeAcao>
-        <Botao titulo="Continuar" tamanho="grande" aoPressionar={avancarDoNome} />
+        <Botao titulo={t('Continuar')} tamanho="grande" aoPressionar={avancarDoNome} />
       </BarraDeAcao>
     )
     conteudo = (
       <>
         <Texto variante="corpo" cor="textoSuave">
-          Você vira o administrador e convida a equipe depois. Dá para mudar tudo nas configurações.
+          {t(
+            'Você vira o administrador e convida a equipe depois. Dá para mudar tudo nas configurações.',
+          )}
         </Texto>
         <CartaoDeVidro opaco intervalo={ESPACO.e16}>
           <Campo
-            rotulo="Nome da comunidade"
-            exemplo="Jovens da Igreja Central"
+            rotulo={t('Nome da comunidade')}
+            exemplo={t('Jovens da Igreja Central')}
             value={nome}
             onChangeText={setNome}
             erro={erroDoNome}
@@ -293,10 +318,10 @@ function Assistente() {
             maxLength={80}
           />
           <Campo
-            rotulo="Cidade"
+            rotulo={t('Cidade')}
             opcional
             exemplo="Campinas"
-            ajuda="Ajuda quem procura a comunidade pelo nome."
+            ajuda={t('Ajuda quem procura a comunidade pelo nome.')}
             value={cidade}
             onChangeText={setCidade}
             autoCapitalize="words"
@@ -310,17 +335,17 @@ function Assistente() {
     barra = (
       <BarraDeAcao>
         <Botao
-          titulo="Voltar"
+          titulo={t('Voltar')}
           variante="secundario"
           tamanho="grande"
           aoPressionar={() => irPara(1)}
         />
-        <Botao titulo="Continuar" tamanho="grande" aoPressionar={() => irPara(3)} />
+        <Botao titulo={t('Continuar')} tamanho="grande" aoPressionar={() => irPara(3)} />
       </BarraDeAcao>
     )
     conteudo = (
       <>
-        <Secao titulo="Cor">
+        <Secao titulo={t('Cor')}>
           <CartaoDeVidro opaco>
             <SeletorDeCor valor={cor} aoMudar={setCor} />
           </CartaoDeVidro>
@@ -331,16 +356,18 @@ function Assistente() {
           foto={logo ? { caminho: `data:image/jpeg;base64,${logo}`, versao: 'local' } : null}
           mutacoes={{ enviar: escolherLogo, remover: removerLogo }}
           textos={{
-            titulo: 'Logotipo (opcional)',
-            descricao: 'Aparece no topo do app de quem participa. Sem logotipo, ficam as iniciais.',
-            remover: 'Remover logotipo',
-            perguntaDeRemover: 'Remover o logotipo?',
-            consequenciaDeRemover: 'No lugar dele voltam as iniciais na cor da comunidade.',
-            trocada: 'Logotipo escolhido',
-            removida: 'Logotipo removido',
+            titulo: t('Logotipo (opcional)'),
+            descricao: t(
+              'Aparece no topo do app de quem participa. Sem logotipo, ficam as iniciais.',
+            ),
+            remover: t('Remover logotipo'),
+            perguntaDeRemover: t('Remover o logotipo?'),
+            consequenciaDeRemover: t('No lugar dele voltam as iniciais na cor da comunidade.'),
+            trocada: t('Logotipo escolhido'),
+            removida: t('Logotipo removido'),
           }}
         />
-        <Secao titulo="Prévia" rodape="Assim a comunidade aparece para quem participa.">
+        <Secao titulo={t('Prévia')} rodape={t('Assim a comunidade aparece para quem participa.')}>
           <CartaoDeVidro>
             <IdentidadeDaComunidade
               nome={nomeDaPrevia}
@@ -353,19 +380,23 @@ function Assistente() {
       </>
     )
   } else {
-    const motivo = !aceite ? MENSAGEM_SEM_TERMO_DO_ADMIN : !fe ? MENSAGEM_SEM_CONSENTIMENTO : null
+    const motivo = !aceite
+      ? t(MENSAGEM_SEM_TERMO_DO_ADMIN)
+      : !fe
+        ? t(MENSAGEM_SEM_CONSENTIMENTO)
+        : null
     barra = (
       <BarraDeAcao>
         <Botao
-          titulo="Voltar"
+          titulo={t('Voltar')}
           variante="secundario"
           tamanho="grande"
           aoPressionar={() => irPara(2)}
         />
         <Botao
-          titulo="Criar comunidade"
+          titulo={t('Criar comunidade')}
           tamanho="grande"
-          rotuloAcessivel={`Criar a comunidade ${nomeDaPrevia}`}
+          rotuloAcessivel={t('Criar a comunidade {{nomeDaPrevia}}', { nomeDaPrevia })}
           carregando={criar.isPending}
           desabilitado={motivo !== null}
           {...(motivo ? { motivo } : {})}
@@ -390,7 +421,7 @@ function Assistente() {
           />
         </CartaoDeVidro>
         {criar.error ? (
-          <AvisoDeFalha erro={criar.error} titulo={tituloDoErro(criar.error)} />
+          <AvisoDeFalha erro={criar.error} titulo={tituloDoErro(criar.error, t)} />
         ) : null}
       </>
     )
@@ -401,7 +432,7 @@ function Assistente() {
       pilha
       modal
       passos={{ atual: passo, total: 3 }}
-      titulo={TITULO[passo]}
+      titulo={t(TITULO[passo])}
       refDoTitulo={titulo}
       barraDeAcao={barra}
     >

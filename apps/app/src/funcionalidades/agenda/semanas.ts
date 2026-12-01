@@ -1,13 +1,20 @@
 /**
  * Contas puras da Agenda v3 (D69): o texto da linha "Você: ..." e os formatos de data e horário da
  * linha. O agrupamento por dia (D79) mora em `dias.ts`. Sem tela, para testar sem renderizar nada.
+ *
+ * Idioma (D102): como em `utilidades/datas`, cada função que escreve texto aceita o `idioma` no
+ * fim; sem ele, vale o idioma ativo. Num componente, passe o `idioma` de `useIdioma()`.
  */
+import type { Idioma } from '@uj/dominio'
+
+import { idiomaAtivo } from '@/i18n/idiomaAtivo'
+import { traduzirPara } from '@/i18n/traduzir'
 import {
   dataDoInstante,
-  DIAS_CURTOS,
   diaDaSemana,
+  diasCurtos,
   formatarHora,
-  NOMES_DOS_DIAS,
+  nomesDosDias,
   type DataLocal,
 } from '@/utilidades/datas'
 
@@ -19,11 +26,15 @@ export function primeiraMaiuscula(texto: string): string {
 export function horarioELocal(
   e: { inicio: string; fuso: string; duracaoMin: number; localNome: string | null },
   comDia = true,
+  idioma: Idioma = idiomaAtivo(),
 ): string {
   const dia = dataDoInstante(e.inicio, e.fuso)
   const fim = new Date(Date.parse(e.inicio) + e.duracaoMin * 60_000).toISOString()
-  const horas = `${formatarHora(e.inicio, e.fuso)} às ${formatarHora(fim, e.fuso)}`
-  const diaCurto = (DIAS_CURTOS[diaDaSemana(dia)] ?? '').toLocaleUpperCase('pt-BR')
+  const horas = traduzirPara(idioma, '{{inicio}} às {{fim}}', {
+    inicio: formatarHora(e.inicio, e.fuso),
+    fim: formatarHora(fim, e.fuso),
+  })
+  const diaCurto = (diasCurtos(idioma)[diaDaSemana(dia)] ?? '').toLocaleUpperCase('pt-BR')
   return [comDia ? `${diaCurto} ${horas}` : horas, e.localNome].filter(Boolean).join(' · ')
 }
 
@@ -43,46 +54,81 @@ export function nomeDaParte(p: Pick<ParteDaPessoa, 'funcao' | 'etapaTitulo'>): s
  * O que a linha da Agenda diz de quem é a pessoa no encontro. Recusada não aparece como
  * parte (a linha diz "Você avisou que não pode."); sem nenhuma parte, o texto é nulo.
  */
-export function textoDaSuaParte(partes: readonly ParteDaPessoa[]): string | null {
+export function textoDaSuaParte(
+  partes: readonly ParteDaPessoa[],
+  idioma: Idioma = idiomaAtivo(),
+): string | null {
   const ativas = partes.filter((p) => p.estado !== 'recusada')
-  if (ativas.length > 0) return `Você: ${ativas.map(nomeDaParte).join(', ')}`
-  if (partes.length > 0) return 'Você avisou que não pode.'
+  if (ativas.length > 0) {
+    return traduzirPara(idioma, 'Você: {{partes}}', { partes: ativas.map(nomeDaParte).join(', ') })
+  }
+  if (partes.length > 0) return traduzirPara(idioma, 'Você avisou que não pode.')
   return null
 }
 
 /** "sábado 28": o dia da semana por extenso e o número, para o toast de quem aceitou. */
-export function diaDoToast(inicio: string, fuso: string): string {
+export function diaDoToast(inicio: string, fuso: string, idioma: Idioma = idiomaAtivo()): string {
   const dia = dataDoInstante(inicio, fuso)
-  return `${NOMES_DOS_DIAS[diaDaSemana(dia)]} ${Number(dia.slice(8, 10))}`
+  return `${nomesDosDias(idioma)[diaDaSemana(dia)]} ${Number(dia.slice(8, 10))}`
 }
 
-const MESES_CURTOS = [
-  'jan.',
-  'fev.',
-  'mar.',
-  'abr.',
-  'maio',
-  'jun.',
-  'jul.',
-  'ago.',
-  'set.',
-  'out.',
-  'nov.',
-  'dez.',
-] as const
-
-/** "5 de dez.": o dia e o mês abreviado (o ano nunca importa numa agenda de semanas). */
-export function diaEMesCurto(data: DataLocal): string {
-  return `${Number(data.slice(8, 10))} de ${MESES_CURTOS[Number(data.slice(5, 7)) - 1] ?? ''}`
+const MESES_CURTOS: Readonly<Record<Idioma, readonly string[]>> = {
+  'pt-BR': [
+    'jan.',
+    'fev.',
+    'mar.',
+    'abr.',
+    'maio',
+    'jun.',
+    'jul.',
+    'ago.',
+    'set.',
+    'out.',
+    'nov.',
+    'dez.',
+  ],
+  en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+  es: [
+    'ene.',
+    'feb.',
+    'mar.',
+    'abr.',
+    'may.',
+    'jun.',
+    'jul.',
+    'ago.',
+    'sept.',
+    'oct.',
+    'nov.',
+    'dic.',
+  ],
 }
 
-/** "Sáb., 28 de nov.": o dia da semana abreviado com a data (o formato da linha e do cartão). */
-export function dataCurtaDoDia(dia: DataLocal): string {
-  const semana = primeiraMaiuscula(DIAS_CURTOS[diaDaSemana(dia)] ?? '')
-  return `${semana}., ${diaEMesCurto(dia)}`
+/**
+ * "5 de dez.": o dia e o mês abreviado (o ano nunca importa numa agenda de semanas). Em inglês,
+ * "Dec 5"; em espanhol, "5 de dic.".
+ */
+export function diaEMesCurto(data: DataLocal, idioma: Idioma = idiomaAtivo()): string {
+  const dia = Number(data.slice(8, 10))
+  const mes = MESES_CURTOS[idioma][Number(data.slice(5, 7)) - 1] ?? ''
+  return idioma === 'en' ? `${mes} ${dia}` : `${dia} de ${mes}`
+}
+
+/**
+ * "Sáb., 28 de nov.": o dia da semana abreviado com a data (o formato da linha e do cartão).
+ * Em inglês, "Sat, Nov 28" (lá a abreviatura do dia não leva ponto).
+ */
+export function dataCurtaDoDia(dia: DataLocal, idioma: Idioma = idiomaAtivo()): string {
+  const semana = primeiraMaiuscula(diasCurtos(idioma)[diaDaSemana(dia)] ?? '')
+  const ponto = idioma === 'en' ? '' : '.'
+  return `${semana}${ponto}, ${diaEMesCurto(dia, idioma)}`
 }
 
 /** O mesmo, a partir do instante do encontro e do fuso dele. */
-export function dataCurtaDoEncontro(inicio: string, fuso: string): string {
-  return dataCurtaDoDia(dataDoInstante(inicio, fuso))
+export function dataCurtaDoEncontro(
+  inicio: string,
+  fuso: string,
+  idioma: Idioma = idiomaAtivo(),
+): string {
+  return dataCurtaDoDia(dataDoInstante(inicio, fuso), idioma)
 }

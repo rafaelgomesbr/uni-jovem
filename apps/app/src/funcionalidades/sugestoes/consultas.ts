@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { CHAVES } from '@/estado/clienteDeConsulta'
+import { paraTraduzir } from '@/i18n'
 import { api } from '@/servicos/api'
 import type { StatusDaSugestao, Sugestao } from '@/servicos/contratoDosModulos'
 import type { TomDoChip } from '@/ui/Chip'
@@ -8,10 +9,10 @@ import type { TomDoChip } from '@/ui/Chip'
 import { naComunidade, textoDeConsulta } from '../eventos/consultas'
 
 export const NOME_DO_STATUS: Readonly<Record<StatusDaSugestao, string>> = {
-  recebida: 'Recebida',
-  em_analise: 'Em análise',
-  aceita: 'Aceita',
-  recusada: 'Recusada',
+  recebida: paraTraduzir('Recebida'),
+  em_analise: paraTraduzir('Em análise'),
+  aceita: paraTraduzir('Aceita'),
+  recusada: paraTraduzir('Recusada'),
 }
 
 /** Chip de cada situação (3.7.2): o texto diz a situação; o tom só reforça. */

@@ -6,6 +6,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
+import { paraTraduzir, useIdioma } from '@/i18n'
 import { api } from '@/servicos/api'
 import { mensagemDoErro } from '@/servicos/erros'
 import type { DetalheDoEvento } from '@/servicos/contratoDosEventos'
@@ -71,7 +72,7 @@ import {
   registrarProvisorio,
 } from './rascunhosProvisorios'
 
-const TITULO = 'Igual ao último encontro'
+const TITULO = paraTraduzir('Igual ao último encontro')
 
 interface Escolhas {
   data?: string
@@ -97,6 +98,7 @@ interface Escolhas {
  */
 export function TelaIgualAoUltimo() {
   const { comunidadeAtiva } = useSessao()
+  const { t } = useIdioma()
   // Quem lidera um ministério também copia (só os encontros do ministério dele, ADR 0010).
   const podeEmAlgum = usePodeEmAlgumMinisterio()
   const params = useLocalSearchParams<{ origem?: string; ministerio?: string }>()
@@ -105,17 +107,21 @@ export function TelaIgualAoUltimo() {
   const ministerio = parametro(params.ministerio)
   if (!comunidadeAtiva) {
     return (
-      <Tela pilha titulo={TITULO}>
+      <Tela pilha titulo={t(TITULO)}>
         <SemComunidade oQue="os encontros" />
       </Tela>
     )
   }
   if (!podeEmAlgum('evento', 'criar')) {
     return (
-      <Tela pilha titulo={TITULO}>
-        <Aviso tipo="info" titulo="Só a organização e os líderes de ministério marcam encontros">
-          Fale com quem organiza a sua comunidade ou com o líder do seu ministério para marcar o
-          próximo encontro.
+      <Tela pilha titulo={t(TITULO)}>
+        <Aviso
+          tipo="info"
+          titulo={t('Só a organização e os líderes de ministério marcam encontros')}
+        >
+          {t(
+            'Fale com quem organiza a sua comunidade ou com o líder do seu ministério para marcar o próximo encontro.',
+          )}
         </Aviso>
       </Tela>
     )
@@ -138,6 +144,7 @@ function Conferencia({
   origemPedida: string | null
   ministerioPedido: string | null
 }) {
+  const { t, idioma } = useIdioma()
   const invalidar = useInvalidarEventos(comunidadeId)
   const anteriores = useAnterioresParaCopiar(comunidadeId, origemPedida === null)
   const copiar = useCopiarEncontro(comunidadeId)
@@ -296,7 +303,7 @@ function Conferencia({
   function salvarRascunho() {
     manter.current = true
     if (rascunho) void esquecerProvisorio(rascunho.id)
-    mostrarToast({ texto: 'Rascunho salvo. Ninguém foi avisado.' })
+    mostrarToast({ texto: t('Rascunho salvo. Ninguém foi avisado.') })
     irParaOEncontro()
   }
 
@@ -309,7 +316,7 @@ function Conferencia({
       await invalidar(id)
     },
     onSuccess: () => {
-      mostrarToast({ texto: textoDePublicado(pessoas) })
+      mostrarToast({ texto: textoDePublicado(pessoas, t) })
       irParaOEncontro(pessoas)
     },
   })
@@ -320,9 +327,9 @@ function Conferencia({
     // Já existe encontro nesse dia: a pergunta vem ANTES de publicar.
     if (noMesmoDia.length > 0) {
       const ok = await confirmar({
-        titulo: 'Já existe um encontro neste dia',
-        mensagem: perguntaDeDataOcupada(noMesmoDia),
-        confirmar: 'Criar outro mesmo assim',
+        titulo: t('Já existe um encontro neste dia'),
+        mensagem: perguntaDeDataOcupada(noMesmoDia, idioma),
+        confirmar: t('Criar outro mesmo assim'),
       })
       if (!ok) return
     }
@@ -337,8 +344,8 @@ function Conferencia({
   // ------------------------------------------------------------------ estados da tela
   if (!origemEfetiva && anteriores.isPending) {
     return (
-      <Tela pilha titulo={TITULO}>
-        <Esqueleto rotulo="Procurando o último encontro">
+      <Tela pilha titulo={t(TITULO)}>
+        <Esqueleto rotulo={t('Procurando o último encontro')}>
           <BlocoDeEsqueleto altura={160} />
           <BlocoDeEsqueleto altura={120} />
         </Esqueleto>
@@ -347,10 +354,10 @@ function Conferencia({
   }
   if (!origemEfetiva && anteriores.error) {
     return (
-      <Tela pilha titulo={TITULO}>
+      <Tela pilha titulo={t(TITULO)}>
         <ErroDaTela
           erro={anteriores.error}
-          titulo="Não deu para procurar o último encontro"
+          titulo={t('Não deu para procurar o último encontro')}
           aoTentarDeNovo={() => void anteriores.refetch()}
         />
       </Tela>
@@ -359,16 +366,18 @@ function Conferencia({
   if (!origemEfetiva) {
     // Primeira vez: nada para copiar. O roteiro é a pessoa que monta (D81): em branco ou por um modelo.
     return (
-      <Tela pilha titulo="Marcar o próximo encontro">
+      <Tela pilha titulo={t('Marcar o próximo encontro')}>
         <View style={{ alignItems: 'center' }}>
           <Sol pose="escondido" lado={96} />
         </View>
         <EstadoVazio
           icone="agenda"
-          titulo="Ainda não há um encontro para copiar."
-          descricao="Depois do primeiro encontro, o app copia o roteiro e a equipe para você. Por enquanto, crie um encontro e monte o roteiro do dia do seu jeito."
+          titulo={t('Ainda não há um encontro para copiar.')}
+          descricao={t(
+            'Depois do primeiro encontro, o app copia o roteiro e a equipe para você. Por enquanto, crie um encontro e monte o roteiro do dia do seu jeito.',
+          )}
           acao={{
-            titulo: 'Criar um encontro',
+            titulo: t('Criar um encontro'),
             aoPressionar: () => router.replace(noMinisterio('/evento/novo', ministerioPedido)),
           }}
         />
@@ -377,15 +386,15 @@ function Conferencia({
   }
   if (!rascunho) {
     return (
-      <Tela pilha titulo={TITULO}>
+      <Tela pilha titulo={t(TITULO)}>
         {copiar.error ? (
           <AvisoDeFalha
             erro={copiar.error}
-            titulo="Não deu para copiar o encontro"
+            titulo={t('Não deu para copiar o encontro')}
             aoTentarDeNovo={() => refazer({})}
           />
         ) : (
-          <Esqueleto rotulo="Copiando o último encontro">
+          <Esqueleto rotulo={t('Copiando o último encontro')}>
             <BlocoDeEsqueleto altura={190} />
             <BlocoDeEsqueleto altura={120} />
             <BlocoDeEsqueleto altura={96} />
@@ -399,27 +408,31 @@ function Conferencia({
   const hora = formatarHora(rascunho.inicio, rascunho.fuso)
   const titulo = tituloDaConferencia(detalhe, resumo.origem.titulo, dataAtual)
   // Estado único e honesto: enquanto a resposta não chega, o cabeçalho diz que ainda não saiu.
-  const etiquetaDoCabecalho = publicando ? 'Publicando...' : 'Rascunho'
+  const etiquetaDoCabecalho = publicando ? t('Publicando...') : t('Rascunho')
   // O roteiro da conferência acompanha o que a pessoa muda ali (adicionar, tirar, mudar a duração).
   const nEtapas = detalhe?.etapas.length ?? resumo.etapas
   const minutos = detalhe ? duracaoTotal(detalhe.etapas) : resumo.duracaoTotalMin
   const tituloDoRoteiro =
     nEtapas === 0
-      ? 'Roteiro: vazio, você monta'
-      : `Roteiro: ${nEtapas} ${nEtapas === 1 ? 'etapa' : 'etapas'}, ${formatarDuracao(minutos)}`
+      ? t('Roteiro: vazio, você monta')
+      : t('Roteiro: {{n}} etapa, {{duracao}}', {
+          n: nEtapas,
+          duracao: formatarDuracao(minutos),
+          plural: 'Roteiro: {{n}} etapas, {{duracao}}',
+        })
 
   // A cópia é do ministério do original: dentro dela, o líder do ministério monta o roteiro e a equipe.
   return (
     <NoEncontro evento={detalhe}>
       <Tela
         pilha
-        titulo={TITULO}
+        titulo={t(TITULO)}
         acao={
           <BotaoDoCabecalho
-            titulo="Publicar"
+            titulo={t('Publicar')}
             carregando={publicando}
             desabilitado={ocupada || publicando}
-            {...(ocupada ? { motivo: 'Espere a cópia terminar de atualizar.' } : {})}
+            {...(ocupada ? { motivo: t('Espere a cópia terminar de atualizar.') } : {})}
             aoPressionar={() => void publicar()}
           />
         }
@@ -428,21 +441,26 @@ function Conferencia({
         {copiar.error ? (
           <AvisoDeFalha
             erro={copiar.error}
-            titulo="Não deu para mudar a cópia"
+            titulo={t('Não deu para mudar a cópia')}
             aoTentarDeNovo={() => refazer({})}
           />
         ) : null}
         {publicarMutacao.error ? (
           <AvisoDeFalha
             erro={publicarMutacao.error}
-            titulo="Não deu para publicar"
-            mensagem={`${mensagemDoErro(publicarMutacao.error)} O rascunho continua salvo.`}
+            titulo={t('Não deu para publicar')}
+            mensagem={t('{{erro}} O rascunho continua salvo.', {
+              erro: mensagemDoErro(publicarMutacao.error),
+            })}
           />
         ) : null}
         {rascunho.ministerioArquivado && !detalhe?.ministerio ? (
           // A cópia não nasce num ministério arquivado: a API a pôs no Geral. Trocou, o aviso sai.
-          <Aviso tipo="alerta" titulo="A cópia ficou no Geral" anunciar>
-            {`O ministério ${rascunho.ministerioArquivado.nome} foi arquivado. A cópia ficou no Geral (toda a igreja). Se quiser, troque em "De qual ministério?", mais abaixo.`}
+          <Aviso tipo="alerta" titulo={t('A cópia ficou no Geral')} anunciar>
+            {t(
+              'O ministério {{nome}} foi arquivado. A cópia ficou no Geral (toda a igreja). Se quiser, troque em "De qual ministério?", mais abaixo.',
+              { nome: rascunho.ministerioArquivado.nome },
+            )}
           </Aviso>
         ) : null}
 
@@ -450,17 +468,17 @@ function Conferencia({
           momento="longe"
           etiqueta={etiquetaDoCabecalho}
           titulo={titulo}
-          meta={`${dataCurtaDoEncontro(rascunho.inicio, rascunho.fuso)} · ${hora}${detalhe?.local ? ` · ${detalhe.local.nome}` : ''}`}
+          meta={`${dataCurtaDoEncontro(rascunho.inicio, rascunho.fuso, idioma)} · ${hora}${detalhe?.local ? ` · ${detalhe.local.nome}` : ''}`}
         >
           <Texto variante="corpo" peso="medio" style={{ marginTop: ESPACO.e8 }}>
-            {publicando ? 'Ninguém foi avisado ainda.' : fraseDoRascunho(pessoas)}
+            {publicando ? t('Ninguém foi avisado ainda.') : fraseDoRascunho(pessoas, idioma)}
           </Texto>
         </CartaoDoMomento>
         {/* Logo abaixo do cartão que diz "Rascunho": sair pelo "Voltar" descarta a cópia, então a
           outra saída (guardar sem avisar ninguém) fica à vista desde a abertura, não no fim. */}
         {publicando ? null : (
           <Botao
-            titulo="Salvar rascunho"
+            titulo={t('Salvar rascunho')}
             variante="secundario"
             desabilitado={ocupada}
             aoPressionar={salvarRascunho}
@@ -468,26 +486,33 @@ function Conferencia({
         )}
 
         {noMesmoDia.length > 0 ? (
-          <Aviso tipo="alerta" titulo="Já existe encontro neste dia">
-            {`${avisoDeDataOcupada(noMesmoDia)} Se publicar este também, a Agenda terá os dois.`}
+          <Aviso tipo="alerta" titulo={t('Já existe encontro neste dia')}>
+            {t('{{aviso}} Se publicar este também, a Agenda terá os dois.', {
+              aviso: avisoDeDataOcupada(noMesmoDia, idioma),
+            })}
           </Aviso>
         ) : null}
 
         {opcoes.length > 1 && origemPedida === null ? (
           <ListaDeOpcoes
-            rotulo="Copiar de"
+            rotulo={t('Copiar de')}
             valor={origemEfetiva}
             aoMudar={(v) => refazer({ origem: v })}
             opcoes={opcoes.map((o) => ({
               valor: o.eventoId,
               rotulo: o.titulo,
-              descricao: `${dataCurtaDoEncontro(o.inicio, o.fuso)}${o.ministerio ? ` · Ministério ${o.ministerio.nome}` : ''}`,
+              descricao: o.ministerio
+                ? t('{{data}} · Ministério {{ministerio}}', {
+                    data: dataCurtaDoEncontro(o.inicio, o.fuso, idioma),
+                    ministerio: o.ministerio.nome,
+                  })
+                : dataCurtaDoEncontro(o.inicio, o.fuso, idioma),
             }))}
           />
         ) : null}
 
         <ListaDeOpcoes
-          rotulo="Quando?"
+          rotulo={t('Quando?')}
           valor={escolhida}
           aoMudar={(v) => {
             if (ocupada) return
@@ -502,15 +527,15 @@ function Conferencia({
           opcoes={[
             {
               valor: 'sugerida',
-              rotulo: sugerida ? dataCurtaDoDia(sugerida) : 'Data sugerida',
-              descricao: 'O próximo, no mesmo dia da semana',
+              rotulo: sugerida ? dataCurtaDoDia(sugerida, idioma) : t('Data sugerida'),
+              descricao: t('O próximo, no mesmo dia da semana'),
             },
             {
               valor: 'depois',
-              rotulo: depois ? dataCurtaDoDia(depois) : 'Uma semana depois',
-              descricao: 'Uma semana depois',
+              rotulo: depois ? dataCurtaDoDia(depois, idioma) : t('Uma semana depois'),
+              descricao: t('Uma semana depois'),
             },
-            { valor: 'outra', rotulo: 'Outra data', descricao: 'Escolher o dia e a hora' },
+            { valor: 'outra', rotulo: t('Outra data'), descricao: t('Escolher o dia e a hora') },
           ]}
         />
         {escolhida === 'outra' ? (
@@ -518,19 +543,25 @@ function Conferencia({
             <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: ESPACO.e12 }}>
               <View style={{ flex: 1.4 }}>
                 <CampoDeData
-                  rotulo="Data"
+                  rotulo={t('Data')}
                   valor={dataAtual}
                   aoMudar={(d) => refazer({ data: d })}
                   minimo={hojeNoFuso(rascunho.fuso)}
                 />
               </View>
               <View style={{ flex: 1 }}>
-                <CampoDeHora rotulo="Hora" valor={hora} aoMudar={(h) => refazer({ hora: h })} />
+                <CampoDeHora
+                  rotulo={t('Hora')}
+                  valor={hora}
+                  aoMudar={(h) => refazer({ hora: h })}
+                />
               </View>
             </View>
           </CartaoDeVidro>
         ) : null}
-        {ocupada ? <TextoAnunciado variante="apoio">Atualizando a cópia...</TextoAnunciado> : null}
+        {ocupada ? (
+          <TextoAnunciado variante="apoio">{t('Atualizando a cópia...')}</TextoAnunciado>
+        ) : null}
 
         {detalhe ? (
           <MinisterioDaCopia
@@ -544,15 +575,17 @@ function Conferencia({
         <CartaoDeVidro lista>
           <Acordeao
             recuo={RECUO_DA_LISTA.texto}
-            rotuloRecolhido={`${tituloDoRoteiro}. Recolhido, toque para ver e mudar as etapas.`}
-            rotuloAberto="Roteiro. Aberto, toque para recolher."
+            rotuloRecolhido={t('{{roteiro}}. Recolhido, toque para ver e mudar as etapas.', {
+              roteiro: tituloDoRoteiro,
+            })}
+            rotuloAberto={t('Roteiro. Aberto, toque para recolher.')}
             cabecalho={() => <CabecalhoDeAcordeao icone="etapas" titulo={tituloDoRoteiro} />}
           >
             {detalhe ? (
               // Sem etapas (o último não tinha), o roteiro mostra "Começar do zero" e "Usar um modelo".
               <RoteiroDoEncontro evento={detalhe} comunidadeId={comunidadeId} />
             ) : (
-              <TextoDoAcordeao>Carregando as etapas...</TextoDoAcordeao>
+              <TextoDoAcordeao>{t('Carregando as etapas...')}</TextoDoAcordeao>
             )}
           </Acordeao>
         </CartaoDeVidro>
@@ -561,18 +594,30 @@ function Conferencia({
           <CartaoDeVidro lista>
             <Acordeao
               recuo={RECUO_DA_LISTA.texto}
-              rotuloRecolhido={`Banda e equipe: ${quantasPessoas(pessoas)}${indisponiveis.length ? `, ${indisponiveis.length} avisou que não pode` : ''}. Recolhido, toque para ver quem volta.`}
-              rotuloAberto="Banda e equipe. Aberto, toque para recolher."
+              rotuloRecolhido={
+                indisponiveis.length
+                  ? t(
+                      'Banda e equipe: {{pessoas}}, {{n}} avisou que não pode. Recolhido, toque para ver quem volta.',
+                      { pessoas: quantasPessoas(pessoas, t), n: indisponiveis.length },
+                    )
+                  : t('Banda e equipe: {{pessoas}}. Recolhido, toque para ver quem volta.', {
+                      pessoas: quantasPessoas(pessoas, t),
+                    })
+              }
+              rotuloAberto={t('Banda e equipe. Aberto, toque para recolher.')}
               cabecalho={() => (
                 <CabecalhoDeAcordeao
                   icone="escalas"
-                  titulo={`Banda e equipe: ${quantasPessoas(pessoas)}`}
+                  titulo={t('Banda e equipe: {{pessoas}}', { pessoas: quantasPessoas(pessoas, t) })}
                   {...(indisponiveis.length > 0
                     ? {
                         extra: (
                           <Chip
                             situacao="naoPode"
-                            texto={`${indisponiveis.length} não ${indisponiveis.length === 1 ? 'pode' : 'podem'}`}
+                            texto={t('{{n}} não pode', {
+                              n: indisponiveis.length,
+                              plural: '{{n}} não podem',
+                            })}
                           />
                         ),
                       }
@@ -592,17 +637,24 @@ function Conferencia({
                         key={p.chave}
                         avatar={{ nome: p.nome }}
                         titulo={p.nome}
-                        descricao={naoPode ? `Avisou que não pode neste dia. ${funcao}` : funcao}
+                        descricao={
+                          naoPode
+                            ? t('Avisou que não pode neste dia. {{funcao}}', { funcao })
+                            : funcao
+                        }
                         linhasDaDescricao={0}
                         {...(naoPode
                           ? {
                               extra: (
                                 <Botao
-                                  titulo="Trocar"
+                                  titulo={t('Trocar')}
                                   tamanho="compacto"
                                   variante="secundario"
                                   desabilitado={!detalhe || ocupada}
-                                  rotuloAcessivel={`Trocar ${p.nome}: ${p.funcao}`}
+                                  rotuloAcessivel={t('Trocar {{nome}}: {{funcao}}', {
+                                    nome: p.nome,
+                                    funcao: p.funcao,
+                                  })}
                                   aoPressionar={() => void trocar(naoPode)}
                                 />
                               ),
@@ -614,19 +666,25 @@ function Conferencia({
                 </Lista>
               ) : naoCopiados === 0 ? (
                 <TextoDoAcordeao>
-                  Ninguém estava convocado no último encontro. Você escolhe quem vai depois de
-                  salvar.
+                  {t(
+                    'Ninguém estava convocado no último encontro. Você escolhe quem vai depois de salvar.',
+                  )}
                 </TextoDoAcordeao>
               ) : null}
               <TextoDoAcordeao>
                 {resumo.naoCopiados > 0
-                  ? `${resumo.naoCopiados} ${resumo.naoCopiados === 1 ? 'pessoa saiu' : 'pessoas saíram'} da comunidade e não ${resumo.naoCopiados === 1 ? 'foi copiada' : 'foram copiadas'}. `
+                  ? `${t('{{n}} pessoa saiu da comunidade e não foi copiada.', {
+                      n: resumo.naoCopiados,
+                      plural: '{{n}} pessoas saíram da comunidade e não foram copiadas.',
+                    })} `
                   : ''}
                 {equipe.length === 0
                   ? ''
                   : voceJaConfirmado
-                    ? 'Todos voltam como "aguardando resposta", menos você, que volta já confirmado.'
-                    : 'Todos voltam como "aguardando resposta".'}
+                    ? t(
+                        'Todos voltam como "aguardando resposta", menos você, que volta já confirmado.',
+                      )
+                    : t('Todos voltam como "aguardando resposta".')}
               </TextoDoAcordeao>
             </Acordeao>
           </CartaoDeVidro>
@@ -635,8 +693,15 @@ function Conferencia({
         {resumo.musicas.naOrigem > 0 ? (
           <CartaoDeVidro opaco>
             <CaixaDeMarcar
-              rotulo="Levar as músicas também"
-              descricao={`${resumo.musicas.naOrigem} ${resumo.musicas.naOrigem === 1 ? 'música' : 'músicas'} no último encontro. As músicas mudam toda semana: só vão se você pedir.`}
+              rotulo={t('Levar as músicas também')}
+              descricao={t(
+                '{{n}} música no último encontro. As músicas mudam toda semana: só vão se você pedir.',
+                {
+                  n: resumo.musicas.naOrigem,
+                  plural:
+                    '{{n}} músicas no último encontro. As músicas mudam toda semana: só vão se você pedir.',
+                },
+              )}
               marcada={escolhas.incluirMusicas}
               aoMudar={(v) => {
                 if (!ocupada) refazer({ incluirMusicas: v })
@@ -674,6 +739,7 @@ function MinisterioDaCopia({
   evento: DetalheDoEvento
   aoMudar: () => Promise<void>
 }) {
+  const { t } = useIdioma()
   const escolha = useEscolhaDoMinisterio({ comunidadeId, atual: evento.ministerio ?? null })
   const trocar = useMutation({
     mutationFn: async (ministerioId: string | null) => {
@@ -697,7 +763,7 @@ function MinisterioDaCopia({
         desabilitado={trocar.isPending}
       />
       {trocar.error ? (
-        <AvisoDeFalha erro={trocar.error} titulo="Não deu para mudar o ministério da cópia" />
+        <AvisoDeFalha erro={trocar.error} titulo={t('Não deu para mudar o ministério da cópia')} />
       ) : null}
     </>
   )

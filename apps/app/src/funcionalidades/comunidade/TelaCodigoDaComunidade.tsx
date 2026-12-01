@@ -4,6 +4,7 @@ import { View } from 'react-native'
 
 import { NOME_DO_APP } from '@/constantes'
 import { useSessao } from '@/estado/sessao'
+import { traduzirAgora, useIdioma, type Traduzir } from '@/i18n'
 import type { CodigoDaComunidade, ComunidadeDoVinculo } from '@/servicos/contrato'
 import { Aviso } from '@/ui/Aviso'
 import { Botao, ParDeBotoes } from '@/ui/Botao'
@@ -34,9 +35,14 @@ import { useCodigoDaComunidade, useDetalheDaComunidade, useTrocarCodigo } from '
 import { usePode } from './permissoes'
 
 /** TC-20.v1 (docs/privacidade/textos-de-consentimento.md), conforme o modo de entrada. */
-export function avisoDoCodigo(modo: string | undefined): string {
-  const acao = modo === 'codigo_direto' ? 'entrar na comunidade como membro' : 'pedir para entrar'
-  return `Quem tiver este código pode ${acao}, conforme a forma de entrada escolhida em Configurações. Mostre só a quem você quer na comunidade. Se o código se espalhar, toque em "Trocar código": o antigo deixa de valer na hora.`
+export function avisoDoCodigo(modo: string | undefined, t: Traduzir = traduzirAgora): string {
+  return modo === 'codigo_direto'
+    ? t(
+        'Quem tiver este código pode entrar na comunidade como membro, conforme a forma de entrada escolhida em Configurações. Mostre só a quem você quer na comunidade. Se o código se espalhar, toque em "Trocar código": o antigo deixa de valer na hora.',
+      )
+    : t(
+        'Quem tiver este código pode pedir para entrar, conforme a forma de entrada escolhida em Configurações. Mostre só a quem você quer na comunidade. Se o código se espalhar, toque em "Trocar código": o antigo deixa de valer na hora.',
+      )
 }
 
 /**
@@ -44,8 +50,18 @@ export function avisoDoCodigo(modo: string | undefined): string {
  * a comunidade, o código legível e o link por último, sem ponto depois dele
  * (o ponto entraria no link e o quebraria).
  */
-export function mensagemDoConvite(nomeDaComunidade: string, codigo: string, link: string): string {
-  return `Entre na comunidade ${nomeDaComunidade} no ${NOME_DO_APP}. Código: ${formatarCodigoDaComunidade(codigo)}. Link: ${link}`
+export function mensagemDoConvite(
+  nomeDaComunidade: string,
+  codigo: string,
+  link: string,
+  t: Traduzir = traduzirAgora,
+): string {
+  return t('Entre na comunidade {{nome}} no {{app}}. Código: {{codigo}}. Link: {{link}}', {
+    nome: nomeDaComunidade,
+    app: NOME_DO_APP,
+    codigo: formatarCodigoDaComunidade(codigo),
+    link,
+  })
 }
 
 /**
@@ -53,6 +69,7 @@ export function mensagemDoConvite(nomeDaComunidade: string, codigo: string, link
  * equipe" que aparece logo depois de criar a comunidade.
  */
 export function TelaCodigoDaComunidade() {
+  const { t } = useIdioma()
   const { comunidadeAtiva } = useSessao()
   const pode = usePode()
   const parametros = useLocalSearchParams<{ novo?: string; logo?: string }>()
@@ -60,12 +77,12 @@ export function TelaCodigoDaComunidade() {
   const logoFalhou = parametro(parametros.logo) === 'falhou'
   const admin = pode('comunidade', 'ver_codigo')
   const codigo = useCodigoDaComunidade(comunidadeAtiva?.id ?? null, admin)
-  const titulo = novo ? 'Convide sua equipe' : 'Código da comunidade'
+  const titulo = novo ? t('Convide sua equipe') : t('Código da comunidade')
 
   if (!comunidadeAtiva) {
     return (
       <Tela pilha titulo={titulo}>
-        <SemComunidade oQue="o código" />
+        <SemComunidade oQue={t('o código')} />
       </Tela>
     )
   }
@@ -74,9 +91,12 @@ export function TelaCodigoDaComunidade() {
       <Tela pilha titulo={titulo} descricao={comunidadeAtiva.nome}>
         <EstadoVazio
           icone="seguranca"
-          titulo="Só a administração vê o código"
-          descricao="Peça o código ou um convite a uma pessoa administradora."
-          acao={{ titulo: 'Voltar para a Comunidade', aoPressionar: () => voltarOu('/comunidade') }}
+          titulo={t('Só a administração vê o código')}
+          descricao={t('Peça o código ou um convite a uma pessoa administradora.')}
+          acao={{
+            titulo: t('Voltar para a Comunidade'),
+            aoPressionar: () => voltarOu('/comunidade'),
+          }}
         />
       </Tela>
     )
@@ -84,7 +104,7 @@ export function TelaCodigoDaComunidade() {
   if (codigo.isPending) {
     return (
       <Tela pilha titulo={titulo}>
-        <Esqueleto rotulo="Carregando o código">
+        <Esqueleto rotulo={t('Carregando o código')}>
           <CartaoDeEsqueleto titulo />
         </Esqueleto>
       </Tela>
@@ -95,7 +115,7 @@ export function TelaCodigoDaComunidade() {
       <Tela pilha titulo={titulo}>
         <ErroDaTela
           erro={codigo.error}
-          titulo="O código não abriu"
+          titulo={t('O código não abriu')}
           aoTentarDeNovo={() => void codigo.refetch()}
         />
       </Tela>
@@ -130,11 +150,12 @@ function Codigo({
   logoFalhou: boolean
   titulo: string
 }) {
+  const { t } = useIdioma()
   const detalhe = useDetalheDaComunidade(comunidade.id)
   const trocar = useTrocarCodigo(comunidade.id)
   const legivel = formatarCodigoDaComunidade(atual.codigo)
   const modo = atual.modoEntrada ?? detalhe.data?.modoEntrada
-  const mensagem = mensagemDoConvite(comunidade.nome, atual.codigo, atual.link)
+  const mensagem = mensagemDoConvite(comunidade.nome, atual.codigo, atual.link, t)
 
   async function noWhatsApp() {
     const ok = await abrirLink(linkDoWhatsApp(mensagem))
@@ -142,8 +163,8 @@ function Codigo({
       const copiou = await copiarTexto(mensagem)
       mostrarToast(
         copiou
-          ? { texto: 'O WhatsApp não abriu aqui; a mensagem foi copiada. Cole no WhatsApp.' }
-          : { texto: 'Não deu para abrir o WhatsApp agora.', tipo: 'erro' },
+          ? { texto: t('O WhatsApp não abriu aqui; a mensagem foi copiada. Cole no WhatsApp.') }
+          : { texto: t('Não deu para abrir o WhatsApp agora.'), tipo: 'erro' },
       )
     }
   }
@@ -151,28 +172,29 @@ function Codigo({
   async function copiar() {
     const ok = await copiarTexto(atual.codigo)
     mostrarToast(
-      ok ? { texto: 'Código copiado.' } : { texto: 'Não foi possível copiar.', tipo: 'erro' },
+      ok ? { texto: t('Código copiado.') } : { texto: t('Não foi possível copiar.'), tipo: 'erro' },
     )
   }
 
   async function outrosApps() {
     const r = await compartilharTexto(mensagem)
-    if (r === 'copiado') mostrarToast({ texto: 'A mensagem foi copiada. Cole onde quiser.' })
+    if (r === 'copiado') mostrarToast({ texto: t('A mensagem foi copiada. Cole onde quiser.') })
     if (r === 'falhou')
-      mostrarToast({ texto: 'Não foi possível compartilhar agora.', tipo: 'erro' })
+      mostrarToast({ texto: t('Não foi possível compartilhar agora.'), tipo: 'erro' })
   }
 
   async function pedirTroca() {
     // TC-20.v1, ao trocar.
     const ok = await confirmar({
-      titulo: 'Trocar o código?',
-      mensagem:
+      titulo: t('Trocar o código?'),
+      mensagem: t(
         'Quem tem o código antigo não vai mais conseguir usá-lo. Quem já entrou continua na comunidade.',
-      confirmar: 'Trocar',
+      ),
+      confirmar: t('Trocar'),
       destrutivo: true,
     })
     if (ok)
-      trocar.mutate(undefined, { onSuccess: () => mostrarToast({ texto: 'Código trocado.' }) })
+      trocar.mutate(undefined, { onSuccess: () => mostrarToast({ texto: t('Código trocado.') }) })
   }
 
   return (
@@ -181,34 +203,36 @@ function Codigo({
       titulo={titulo}
       descricao={
         novo
-          ? `${comunidade.nome} está pronta. Mande o código para quem vai servir com você.`
+          ? t('{{nome}} está pronta. Mande o código para quem vai servir com você.', {
+              nome: comunidade.nome,
+            })
           : comunidade.nome
       }
     >
       {logoFalhou ? (
-        <Aviso tipo="alerta" titulo="O logotipo não foi enviado">
-          A comunidade foi criada. Envie o logotipo de novo em Configurações da comunidade.
+        <Aviso tipo="alerta" titulo={t('O logotipo não foi enviado')}>
+          {t('A comunidade foi criada. Envie o logotipo de novo em Configurações da comunidade.')}
         </Aviso>
       ) : null}
       <Cartao
-        sobrancelha="Código da comunidade"
+        sobrancelha={t('Código da comunidade')}
         acoes={
           <View style={{ gap: ESPACO.e12 }}>
             <Botao
-              titulo="Compartilhar no WhatsApp"
+              titulo={t('Compartilhar no WhatsApp')}
               larguraTotal
               aoPressionar={() => void noWhatsApp()}
             />
             <ParDeBotoes>
               <Botao
-                titulo="Copiar código"
+                titulo={t('Copiar código')}
                 variante="secundario"
                 aoPressionar={() => void copiar()}
               />
               <Botao
-                titulo="Outros apps"
+                titulo={t('Outros apps')}
                 variante="secundario"
-                dica="Abre o compartilhamento do aparelho."
+                dica={t('Abre o compartilhamento do aparelho.')}
                 aoPressionar={() => void outrosApps()}
               />
             </ParDeBotoes>
@@ -220,34 +244,40 @@ function Codigo({
             variante="numero"
             centralizado
             selectable
-            accessibilityLabel={`Código: ${atual.codigo.split('').join(' ')}`}
+            accessibilityLabel={t('Código: {{codigo}}', {
+              codigo: atual.codigo.split('').join(' '),
+            })}
             style={{ letterSpacing: ESPACO.e4 }}
           >
             {legivel}
           </Texto>
-          <CodigoQR valor={atual.link} rotulo="QR para entrar na comunidade" />
+          <CodigoQR valor={atual.link} rotulo={t('QR para entrar na comunidade')} />
           <Texto variante="meta" cor="textoSuave" centralizado>
-            Quem estiver ao seu lado aponta a câmera para o QR. Quem estiver longe usa o código ou o
-            link.
+            {t(
+              'Quem estiver ao seu lado aponta a câmera para o QR. Quem estiver longe usa o código ou o link.',
+            )}
           </Texto>
         </View>
       </Cartao>
 
-      <Texto variante="corpo">{avisoDoCodigo(modo)}</Texto>
+      <Texto variante="corpo">{avisoDoCodigo(modo, t)}</Texto>
 
-      {trocar.error ? <AvisoDeFalha erro={trocar.error} titulo="O código não foi trocado" /> : null}
+      {trocar.error ? (
+        <AvisoDeFalha erro={trocar.error} titulo={t('O código não foi trocado')} />
+      ) : null}
 
       {modo === 'convite' ? (
         <Aviso
           tipo="alerta"
-          titulo="Hoje a entrada é só por convite"
+          titulo={t('Hoje a entrada é só por convite')}
           acao={{
-            titulo: 'Mudar em Configurações',
+            titulo: t('Mudar em Configurações'),
             aoPressionar: () => router.push('/configurar-comunidade'),
           }}
         >
-          Com o modo "Só por convite", o código não funciona. Escolha um modo com código para ele
-          valer.
+          {t(
+            'Com o modo "Só por convite", o código não funciona. Escolha um modo com código para ele valer.',
+          )}
         </Aviso>
       ) : null}
 
@@ -257,14 +287,14 @@ function Codigo({
         <Lista>
           <LinhaDeLista
             icone="link"
-            titulo="Convite com função"
-            descricao="Para chamar alguém já como organizador ou administrador"
+            titulo={t('Convite com função')}
+            descricao={t('Para chamar alguém já como organizador ou administrador')}
             aoPressionar={() => router.push('/convidar')}
           />
           <LinhaDeLista
             icone="ajustes"
-            titulo="Configurações da comunidade"
-            descricao="Modo de entrada, busca, nome, cor e logotipo"
+            titulo={t('Configurações da comunidade')}
+            descricao={t('Modo de entrada, busca, nome, cor e logotipo')}
             aoPressionar={() => router.push('/configurar-comunidade')}
           />
         </Lista>
@@ -272,20 +302,20 @@ function Codigo({
 
       <View style={{ alignItems: 'flex-start', gap: ESPACO.e4 }}>
         <Botao
-          titulo="Trocar código"
+          titulo={t('Trocar código')}
           icone="repetir"
           variante="destrutivo"
           carregando={trocar.isPending}
           aoPressionar={() => void pedirTroca()}
         />
         <Texto variante="meta" cor="textoSuave">
-          O antigo deixa de valer na hora.
+          {t('O antigo deixa de valer na hora.')}
         </Texto>
       </View>
 
       {novo ? (
         <Botao
-          titulo="Ir para o início"
+          titulo={t('Ir para o início')}
           variante="secundario"
           tamanho="grande"
           larguraTotal

@@ -1,6 +1,7 @@
 import { ALTURA, BORDA, CORES_DA_COMUNIDADE, corSobre, ESPACO, RAIO } from '@uj/tokens'
 import { Pressable, View } from 'react-native'
 
+import { useIdioma } from '@/i18n'
 import { Icone } from '@/ui/Icone'
 import { useSetasDoGrupo } from '@/ui/setasDoGrupo'
 import { Texto } from '@/ui/Texto'
@@ -26,12 +27,13 @@ export function SeletorDeCor({
   valor: CorDaComunidade
   aoMudar: (cor: CorDaComunidade) => void
 }) {
+  const { t } = useIdioma()
   const { cores } = useTema()
   const propsDaOpcao = useSetasDoGrupo(CORES_DA_COMUNIDADE, valor, aoMudar)
   return (
     <View
       accessibilityRole="radiogroup"
-      aria-label="Cor da comunidade"
+      aria-label={t('Cor da comunidade')}
       style={{ flexDirection: 'row', flexWrap: 'wrap', gap: ESPACO.e8 }}
     >
       {CORES_DA_COMUNIDADE.map((c) => {

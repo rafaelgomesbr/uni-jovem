@@ -27,6 +27,8 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated'
 
+import { useIdioma } from '@/i18n'
+
 import { usePreferenciasDeAcessibilidade } from './acessibilidade'
 import { Abalar } from './Abalar'
 import { ContextoDoBotaoEncaixado } from './Botao'
@@ -257,6 +259,7 @@ export function BlocoDoCampo({
   children,
 }: PropsDoBlocoDoCampo) {
   const { cores } = useTema()
+  const { t } = useIdioma()
   const nivel = contador ? nivelDoContador(contador) : 'normal'
   const temApoio = !!(erro || sucesso || apoio || ajuda || contador)
   return (
@@ -360,9 +363,11 @@ export function BlocoDoCampo({
                 cor={nivel === 'normal' ? 'textoSuave' : 'texto'}
                 peso={nivel === 'normal' ? 'regular' : 'forte'}
                 tabular
-                accessibilityLabel={`${contador.atual} de ${contador.limite} caracteres${
-                  nivel === 'limite' ? ', limite atingido' : ''
-                }`}
+                accessibilityLabel={
+                  nivel === 'limite'
+                    ? t('{{atual}} de {{limite}} caracteres, limite atingido', { ...contador })
+                    : t('{{atual}} de {{limite}} caracteres', { ...contador })
+                }
               >
                 {`${contador.atual}/${contador.limite}`}
               </Texto>
@@ -510,14 +515,19 @@ export function Campo({
   const nomeAcessivel = rotuloAcessivel ?? rotulo
   const [focado, setFocado] = useState(false)
   const [visivel, setVisivel] = useState(false)
+  const { t } = useIdioma()
   const ajudaDoFormato =
-    formato === 'data' ? 'Formato DD/MM/AAAA.' : formato === 'hora' ? 'Formato HH:MM.' : null
+    formato === 'data' ? t('Formato DD/MM/AAAA.') : formato === 'hora' ? t('Formato HH:MM.') : null
   const ajuda = [ajudaDoFormato, ajudaDoCampo].filter(Boolean).join(' ') || undefined
   const idDoRotulo = `rotulo-${id}`
   const idDaAjuda = `ajuda-${id}`
   const idDoErro = `erro-${id}`
   const comErro = !!erro || invalido
-  const descricao = erro ? `Erro: ${erro}` : invalido ? 'Valor inválido' : (ajuda ?? '')
+  const descricao = erro
+    ? t('Erro: {{erro}}', { erro })
+    : invalido
+      ? t('Valor inválido')
+      : (ajuda ?? '')
   const texto = resto.value ?? ''
   const contador: ContadorDoCampo | undefined =
     mostrarContador && resto.maxLength
@@ -679,7 +689,7 @@ export function Campo({
           {mostrarLimpar ? (
             <AcaoDoCampo
               icone="limpar"
-              rotulo={`Limpar ${rotulo}`}
+              rotulo={t('Limpar {{rotulo}}', { rotulo })}
               aoPressionar={() => resto.onChangeText?.('')}
             />
           ) : null}
@@ -742,10 +752,11 @@ export function Campo({
  */
 function BotaoDeSenha({ visivel, aoAlternar }: { visivel: boolean; aoAlternar: () => void }) {
   const { cores } = useTema()
+  const { t } = useIdioma()
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={visivel ? 'Ocultar senha' : 'Mostrar senha'}
+      accessibilityLabel={visivel ? t('Ocultar senha') : t('Mostrar senha')}
       onPress={aoAlternar}
       hitSlop={ESPACO.e4}
       style={({ pressed }) => ({
@@ -762,7 +773,7 @@ function BotaoDeSenha({ visivel, aoAlternar }: { visivel: boolean; aoAlternar: (
     >
       <Icone nome={visivel ? 'ocultar' : 'mostrar'} cor={cores.destaque} tamanho={18} />
       <Texto variante="rotulo" cor="destaque" importantForAccessibility="no">
-        {visivel ? 'Ocultar' : 'Mostrar'}
+        {visivel ? t('Ocultar') : t('Mostrar')}
       </Texto>
     </Pressable>
   )
@@ -832,6 +843,7 @@ export function CampoDeBusca({
   rotuloVisivel = false,
   ...resto
 }: PropsDoCampoDeBusca) {
+  const { t } = useIdioma()
   return (
     <Campo
       rotulo={rotulo}
@@ -843,7 +855,9 @@ export function CampoDeBusca({
       returnKeyType="search"
       autoCorrect={false}
       {...(valor
-        ? { acao: { icone: 'limpar', rotulo: 'Limpar a busca', aoPressionar: () => aoMudar('') } }
+        ? {
+            acao: { icone: 'limpar', rotulo: t('Limpar a busca'), aoPressionar: () => aoMudar('') },
+          }
         : {})}
       {...resto}
     />

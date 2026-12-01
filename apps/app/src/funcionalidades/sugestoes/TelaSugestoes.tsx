@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
+import { useIdioma } from '@/i18n'
 import { STATUS_DA_SUGESTAO, type StatusDaSugestao } from '@/servicos/contratoDosModulos'
 import { formatarData } from '@/utilidades/formatos'
 import { Chip } from '@/ui/Chip'
@@ -31,22 +32,25 @@ const novaSugestao = () => router.push('/sugestoes/nova')
  */
 export function TelaSugestoes() {
   const { comunidadeAtiva } = useSessao()
+  const { t } = useIdioma()
   const pode = usePode()
   const modera = pode('sugestao', 'moderar')
   return (
     <Tela
       pilha
-      titulo="Sugestões"
+      titulo={t('Sugestões')}
       descricao={
         modera
-          ? 'Ideias da comunidade. Mude a situação e responda para quem sugeriu saber o que aconteceu.'
-          : 'Suas ideias para a comunidade e as respostas da organização.'
+          ? t(
+              'Ideias da comunidade. Mude a situação e responda para quem sugeriu saber o que aconteceu.',
+            )
+          : t('Suas ideias para a comunidade e as respostas da organização.')
       }
       {...(comunidadeAtiva
         ? {
             acoes: (
               <Botao
-                titulo="Sugerir uma ideia"
+                titulo={t('Sugerir uma ideia')}
                 icone="sugestao"
                 variante="secundario"
                 aoPressionar={novaSugestao}
@@ -58,13 +62,14 @@ export function TelaSugestoes() {
       {comunidadeAtiva ? (
         <ListaDeSugestoes comunidadeId={comunidadeAtiva.id} modera={modera} />
       ) : (
-        <SemComunidade oQue="as sugestões" />
+        <SemComunidade oQue={t('as sugestões')} />
       )}
     </Tela>
   )
 }
 
 function ListaDeSugestoes({ comunidadeId, modera }: { comunidadeId: string; modera: boolean }) {
+  const { t, idioma } = useIdioma()
   const [filtro, setFiltro] = useState<Filtro>('todas')
   const sugestoes = useSugestoes(comunidadeId, filtro === 'todas' ? null : filtro)
 
@@ -72,17 +77,17 @@ function ListaDeSugestoes({ comunidadeId, modera }: { comunidadeId: string; mode
     <>
       {modera ? (
         <PilulasDeFiltro
-          rotulo="Filtrar por situação"
+          rotulo={t('Filtrar por situação')}
           selecionadas={[filtro]}
           aoMudar={(v) => setFiltro(v[0] ?? 'todas')}
           pilulas={[
-            { valor: 'todas', rotulo: 'Todas' },
-            ...STATUS_DA_SUGESTAO.map((s) => ({ valor: s, rotulo: NOME_DO_STATUS[s] })),
+            { valor: 'todas', rotulo: t('Todas') },
+            ...STATUS_DA_SUGESTAO.map((s) => ({ valor: s, rotulo: t(NOME_DO_STATUS[s]) })),
           ]}
         />
       ) : null}
       {sugestoes.isPending ? (
-        <Esqueleto rotulo="Carregando as sugestões">
+        <Esqueleto rotulo={t('Carregando as sugestões')}>
           <LinhaDeEsqueleto altura={72} />
           <LinhaDeEsqueleto altura={72} />
           <LinhaDeEsqueleto altura={72} />
@@ -90,29 +95,36 @@ function ListaDeSugestoes({ comunidadeId, modera }: { comunidadeId: string; mode
       ) : sugestoes.error ? (
         <ErroDaTela
           erro={sugestoes.error}
-          oQue="as sugestões"
+          oQue={t('as sugestões')}
           aoTentarDeNovo={() => void sugestoes.refetch()}
         />
       ) : sugestoes.data.length === 0 ? (
         <VazioComSol
-          titulo="Nenhuma sugestão por aqui."
+          titulo={t('Nenhuma sugestão por aqui.')}
           descricao={
             modera
-              ? 'Quando alguém da comunidade sugerir algo, aparece aqui para você analisar.'
-              : 'Tem uma ideia para os encontros? Mande para a organização; dá para enviar sem mostrar seu nome.'
+              ? t('Quando alguém da comunidade sugerir algo, aparece aqui para você analisar.')
+              : t(
+                  'Tem uma ideia para os encontros? Mande para a organização; dá para enviar sem mostrar seu nome.',
+                )
           }
-          acao={{ titulo: 'Sugerir uma ideia', icone: 'sugestao', aoPressionar: novaSugestao }}
+          acao={{ titulo: t('Sugerir uma ideia'), icone: 'sugestao', aoPressionar: novaSugestao }}
         />
       ) : (
         <Cartao lista>
           <Lista>
             {sugestoes.data.map((s) => {
               const quem = s.minha
-                ? 'Sua sugestão'
+                ? t('Sua sugestão')
                 : s.anonima
-                  ? 'Anônima'
-                  : (s.autorNome ?? 'Pessoa')
-              const descricao = [quem, formatarData(s.criadoEm), s.resposta ? 'Respondida' : null]
+                  ? t('Anônima')
+                  : (s.autorNome ?? t('Pessoa'))
+              const situacao = t(NOME_DO_STATUS[s.status])
+              const descricao = [
+                quem,
+                formatarData(s.criadoEm, idioma),
+                s.resposta ? t('Respondida') : null,
+              ]
                 .filter(Boolean)
                 .join(' · ')
               return (
@@ -124,15 +136,15 @@ function ListaDeSugestoes({ comunidadeId, modera }: { comunidadeId: string; mode
                   rotuloAcessivel={[
                     s.titulo,
                     descricao,
-                    NOME_DO_STATUS[s.status],
-                    s.anonima && s.minha ? 'Enviada sem nome' : null,
+                    situacao,
+                    s.anonima && s.minha ? t('Enviada sem nome') : null,
                   ]
                     .filter(Boolean)
                     .join('. ')}
                   extra={
                     <View style={{ alignItems: 'flex-end', gap: ESPACO.e4 }}>
-                      <Chip texto={NOME_DO_STATUS[s.status]} tom={TOM_DO_STATUS[s.status]} />
-                      {s.anonima && s.minha ? <Chip texto="Anônima" tom="neutro" /> : null}
+                      <Chip texto={situacao} tom={TOM_DO_STATUS[s.status]} />
+                      {s.anonima && s.minha ? <Chip texto={t('Anônima')} tom="neutro" /> : null}
                     </View>
                   }
                   aoPressionar={() =>

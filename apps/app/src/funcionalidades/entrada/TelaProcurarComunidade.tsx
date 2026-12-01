@@ -2,6 +2,7 @@ import { ESPACO } from '@uj/tokens'
 import { router } from 'expo-router'
 import { useState } from 'react'
 
+import { useIdioma, type Traduzir } from '@/i18n'
 import type { ComunidadeEncontrada } from '@/servicos/contrato'
 import { Botao } from '@/ui/Botao'
 import { Campo, CampoDeBusca } from '@/ui/Campo'
@@ -18,7 +19,8 @@ import { VazioComSol } from './VazioComSol'
 
 /** Selo "Verificada": ícone e texto, nunca só a cor. */
 export function SeloVerificada() {
-  return <Chip texto="Verificada" tom="sucesso" icone="confirmado" />
+  const { t } = useIdioma()
+  return <Chip texto={t('Verificada')} tom="sucesso" icone="confirmado" />
 }
 
 /**
@@ -28,6 +30,7 @@ export function SeloVerificada() {
  * nome, cidade e o selo "Verificada"; tocar abre a comunidade.
  */
 export function TelaProcurarComunidade() {
+  const { t } = useIdioma()
   const [nome, setNome] = useState('')
   const [cidade, setCidade] = useState('')
   const [pedida, setPedida] = useState<{ q: string; cidade: string } | null>(null)
@@ -37,7 +40,7 @@ export function TelaProcurarComunidade() {
   function procurar() {
     const q = nome.trim()
     if (q.length < MINIMO_DA_BUSCA) {
-      setErro(`Digite pelo menos ${MINIMO_DA_BUSCA} letras do nome.`)
+      setErro(t('Digite pelo menos {{n}} letras do nome.', { n: MINIMO_DA_BUSCA }))
       return
     }
     setErro(null)
@@ -47,12 +50,14 @@ export function TelaProcurarComunidade() {
   return (
     <Tela
       pilha
-      titulo="Procurar comunidade"
-      descricao="Busque pelo nome da igreja ou do grupo. A cidade ajuda quando há nomes parecidos."
+      titulo={t('Procurar comunidade')}
+      descricao={t(
+        'Busque pelo nome da igreja ou do grupo. A cidade ajuda quando há nomes parecidos.',
+      )}
     >
       <CartaoDeVidro opaco intervalo={ESPACO.e16}>
         <CampoDeBusca
-          rotulo="Nome da comunidade"
+          rotulo={t('Nome da comunidade')}
           rotuloVisivel
           valor={nome}
           aoMudar={(v) => {
@@ -64,7 +69,7 @@ export function TelaProcurarComunidade() {
           onSubmitEditing={procurar}
         />
         <Campo
-          rotulo="Cidade"
+          rotulo={t('Cidade')}
           opcional
           exemplo="Campinas"
           value={cidade}
@@ -74,7 +79,7 @@ export function TelaProcurarComunidade() {
           onSubmitEditing={procurar}
         />
         <Botao
-          titulo="Procurar"
+          titulo={t('Procurar')}
           icone="buscar"
           larguraTotal
           carregando={busca.isFetching}
@@ -99,17 +104,19 @@ function Resultados({
   busca: ReturnType<typeof useBuscaDeComunidades>
   aoTentarDeNovo: () => void
 }) {
+  const { t } = useIdioma()
   if (!pedida) {
     return (
       <Texto variante="corpo" cor="textoSuave">
-        Só aparecem as comunidades que escolheram aparecer na busca. Se a sua não aparecer, peça o
-        código para alguém da liderança.
+        {t(
+          'Só aparecem as comunidades que escolheram aparecer na busca. Se a sua não aparecer, peça o código para alguém da liderança.',
+        )}
       </Texto>
     )
   }
   if (busca.isPending) {
     return (
-      <Esqueleto rotulo="Procurando comunidades">
+      <Esqueleto rotulo={t('Procurando comunidades')}>
         <CartaoDeEsqueleto />
       </Esqueleto>
     )
@@ -118,7 +125,7 @@ function Resultados({
     return (
       <ErroDaTela
         erro={busca.error}
-        titulo="A busca não funcionou"
+        titulo={t('A busca não funcionou')}
         aoTentarDeNovo={aoTentarDeNovo}
       />
     )
@@ -127,10 +134,12 @@ function Resultados({
     return (
       <VazioComSol
         anunciar
-        titulo="Nenhuma comunidade com esse nome"
-        descricao="Confira a grafia ou tire a cidade. Algumas comunidades preferem não aparecer na busca: peça o código para a liderança."
+        titulo={t('Nenhuma comunidade com esse nome')}
+        descricao={t(
+          'Confira a grafia ou tire a cidade. Algumas comunidades preferem não aparecer na busca: peça o código para a liderança.',
+        )}
         acao={{
-          titulo: 'Tenho um código',
+          titulo: t('Tenho um código'),
           variante: 'secundario',
           aoPressionar: () => router.replace('/tenho-um-codigo'),
         }}
@@ -139,15 +148,15 @@ function Resultados({
   }
   return (
     <CartaoDeVidro
-      sobrancelha={busca.data.length === 1 ? '1 encontrada' : `${busca.data.length} encontradas`}
+      sobrancelha={t('1 encontrada', { n: busca.data.length, plural: '{{n}} encontradas' })}
       lista
     >
-      <Lista>{busca.data.map(linha)}</Lista>
+      <Lista>{busca.data.map((c) => linha(c, t))}</Lista>
     </CartaoDeVidro>
   )
 }
 
-function linha(c: ComunidadeEncontrada) {
+function linha(c: ComunidadeEncontrada, t: Traduzir) {
   const logo = logoDaEncontrada(c)
   return (
     <LinhaDeLista
@@ -156,7 +165,11 @@ function linha(c: ComunidadeEncontrada) {
       titulo={c.nome}
       {...(c.cidade ? { descricao: c.cidade } : {})}
       {...(c.verificada ? { extra: <SeloVerificada /> } : {})}
-      rotuloAcessivel={`${c.nome}${c.cidade ? `, ${c.cidade}` : ''}${c.verificada ? ', verificada' : ''}. Abrir`}
+      rotuloAcessivel={
+        c.verificada
+          ? t('{{nome}}, verificada. Abrir', { nome: c.cidade ? `${c.nome}, ${c.cidade}` : c.nome })
+          : t('{{nome}}. Abrir', { nome: c.cidade ? `${c.nome}, ${c.cidade}` : c.nome })
+      }
       aoPressionar={() =>
         router.push({
           pathname: '/comunidade-encontrada/[idPublico]',

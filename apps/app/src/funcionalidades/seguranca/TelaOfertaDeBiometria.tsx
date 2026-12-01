@@ -5,6 +5,7 @@ import { View } from 'react-native'
 
 import { NOME_DO_APP } from '@/constantes'
 import { useSessao } from '@/estado/sessao'
+import { useIdioma } from '@/i18n'
 import { Aviso } from '@/ui/Aviso'
 import { Botao, ParDeBotoes } from '@/ui/Botao'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
@@ -22,7 +23,9 @@ import { mensagemDaBiometria } from './mensagens'
  */
 export function TelaOfertaDeBiometria() {
   const sessao = useSessao()
+  const { t } = useIdioma()
   const { biometria } = sessao
+  const nome = t(biometria.nome)
   const ligar = useMutation({ mutationFn: () => sessao.ligarBiometria() })
   const dispensar = useMutation({ mutationFn: () => sessao.dispensarOfertaDeBiometria() })
 
@@ -39,20 +42,20 @@ export function TelaOfertaDeBiometria() {
         </Texto>
       </View>
       <CartaoDeVidro
-        sobrancelha="Entrar mais rápido"
+        sobrancelha={t('Entrar mais rápido')}
         comecaComTitulo
         acoes={
           <ParDeBotoes>
             <Botao
-              titulo="Agora não"
+              titulo={t('Agora não')}
               variante="secundario"
               carregando={dispensar.isPending}
               desabilitado={ligar.isPending}
               aoPressionar={() => dispensar.mutate()}
             />
             <Botao
-              titulo="Ligar"
-              rotuloAcessivel={`Usar ${biometria.nome}`}
+              titulo={t('Ligar')}
+              rotuloAcessivel={t('Usar {{biometria}}', { biometria: nome })}
               carregando={ligar.isPending}
               desabilitado={dispensar.isPending}
               aoPressionar={() => ligar.mutate()}
@@ -60,15 +63,18 @@ export function TelaOfertaDeBiometria() {
           </ParDeBotoes>
         }
       >
-        <Texto variante="tituloItem">Usar o {biometria.nome} neste aparelho</Texto>
+        <Texto variante="tituloItem">
+          {t('Usar o {{biometria}} neste aparelho', { biometria: nome })}
+        </Texto>
         <Texto variante="corpo" cor="textoSuave">
-          A sua sessão guardada aqui só abre com o seu rosto ou a sua digital. A senha continua
-          valendo como alternativa.
+          {t(
+            'A sua sessão guardada aqui só abre com o seu rosto ou a sua digital. A senha continua valendo como alternativa.',
+          )}
         </Texto>
       </CartaoDeVidro>
       {ligar.error ? (
-        <Aviso tipo="erro" titulo="Não deu certo" anunciar>
-          {mensagemDaBiometria(ligar.error, biometria.nome)}
+        <Aviso tipo="erro" titulo={t('Não deu certo')} anunciar>
+          {mensagemDaBiometria(ligar.error, nome, t)}
         </Aviso>
       ) : null}
     </Tela>

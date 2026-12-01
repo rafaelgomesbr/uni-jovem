@@ -1,5 +1,8 @@
+import type { Idioma } from '@uj/dominio'
+
+import { idiomaAtivo, paraTraduzir, traduzirAgora, type Traduzir } from '@/i18n'
 import type { ResumoDoMes } from '@/servicos/contratoDaFrequencia'
-import { NOMES_DOS_MESES, type DataLocal } from '@/utilidades/datas'
+import { nomesDosMeses, type DataLocal } from '@/utilidades/datas'
 
 /** "2026-11" de uma data local. */
 export function mesDaData(data: DataLocal): string {
@@ -20,14 +23,15 @@ export function somarMes(mes: string, quantos: number): string {
   return `${novoAno}-${String((indice % 12) + 1).padStart(2, '0')}`
 }
 
-/** "novembro de 2026" */
-export function nomeDoMes(mes: string): string {
-  return `${NOMES_DOS_MESES[Number(mes.slice(5, 7)) - 1] ?? ''} de ${mes.slice(0, 4)}`
+/** "novembro de 2026" · "November 2026" · "noviembre de 2026" */
+export function nomeDoMes(mes: string, idioma: Idioma = idiomaAtivo()): string {
+  const nome = nomeCurtoDoMes(mes, idioma)
+  return idioma === 'en' ? `${nome} ${mes.slice(0, 4)}` : `${nome} de ${mes.slice(0, 4)}`
 }
 
 /** "novembro" */
-export function nomeCurtoDoMes(mes: string): string {
-  return NOMES_DOS_MESES[Number(mes.slice(5, 7)) - 1] ?? ''
+export function nomeCurtoDoMes(mes: string, idioma: Idioma = idiomaAtivo()): string {
+  return nomesDosMeses(idioma)[Number(mes.slice(5, 7)) - 1] ?? ''
 }
 
 export function comMaiuscula(texto: string): string {
@@ -44,8 +48,6 @@ export function semEncontros(r: ResumoDoMes): boolean {
   return r.encontrosRealizados === 0 && r.encontrosCancelados === 0
 }
 
-const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
-
 /**
  * Os ministérios que entram na tela e no texto: o Geral sem encontro no mês não entra (a API nova
  * nem manda; a antiga mandava com 0).
@@ -61,22 +63,32 @@ export function ministeriosDoResumo(r: ResumoDoMes): ResumoDoMes['porMinisterio'
 export function numerosDoResumo(
   r: ResumoDoMes,
   noMesAtual: boolean,
+  t: Traduzir = traduzirAgora,
 ): { valor: number; rotulo: string }[] {
+  // O número fica fora do rótulo (a tela o mostra grande): o `n` só escolhe singular ou plural.
   const so = (n: number, um: string, varios: string) => ({
     valor: n,
-    rotulo: plural(n, um, varios).replace(/^\d+ /, ''),
+    rotulo: t(um, { n, plural: varios }),
   })
   return [
-    so(r.encontrosRealizados, 'encontro feito', 'encontros feitos'),
-    so(r.encontrosCancelados, 'encontro cancelado', 'encontros cancelados'),
-    so(r.presencasRegistradas, 'presença marcada', 'presenças marcadas'),
-    so(r.pessoasPresentes, 'pessoa veio', 'pessoas vieram'),
-    so(r.pessoasQueServiram, 'pessoa serviu', 'pessoas serviram'),
-    so(r.pessoasNovas, 'pessoa nova', 'pessoas novas'),
+    so(r.encontrosRealizados, paraTraduzir('encontro feito'), paraTraduzir('encontros feitos')),
+    so(
+      r.encontrosCancelados,
+      paraTraduzir('encontro cancelado'),
+      paraTraduzir('encontros cancelados'),
+    ),
+    so(
+      r.presencasRegistradas,
+      paraTraduzir('presença marcada'),
+      paraTraduzir('presenças marcadas'),
+    ),
+    so(r.pessoasPresentes, paraTraduzir('pessoa veio'), paraTraduzir('pessoas vieram')),
+    so(r.pessoasQueServiram, paraTraduzir('pessoa serviu'), paraTraduzir('pessoas serviram')),
+    so(r.pessoasNovas, paraTraduzir('pessoa nova'), paraTraduzir('pessoas novas')),
     ...(noMesAtual && typeof r.sumidas === 'number'
-      ? [so(r.sumidas, 'pessoa sumida hoje', 'pessoas sumidas hoje')]
+      ? [so(r.sumidas, paraTraduzir('pessoa sumida hoje'), paraTraduzir('pessoas sumidas hoje'))]
       : []),
-    so(r.aniversariantesDoMes, 'aniversariante', 'aniversariantes'),
+    so(r.aniversariantesDoMes, paraTraduzir('aniversariante'), paraTraduzir('aniversariantes')),
   ]
 }
 
@@ -87,14 +99,17 @@ export interface LinhaDaConvocacao {
 }
 
 /** As linhas das convocações; "Pediram troca" entra quando a API manda (as partes somam o total). */
-export function linhasDasConvocacoes(c: ResumoDoMes['convocacoes']): LinhaDaConvocacao[] {
+export function linhasDasConvocacoes(
+  c: ResumoDoMes['convocacoes'],
+  t: Traduzir = traduzirAgora,
+): LinhaDaConvocacao[] {
   return [
-    { chave: 'confirmadas', rotulo: 'Confirmadas', valor: c.confirmadas },
-    { chave: 'recusadas', rotulo: 'Recusadas', valor: c.recusadas },
+    { chave: 'confirmadas', rotulo: t('Confirmadas'), valor: c.confirmadas },
+    { chave: 'recusadas', rotulo: t('Recusadas'), valor: c.recusadas },
     ...(typeof c.pediramTroca === 'number'
-      ? [{ chave: 'pediramTroca' as const, rotulo: 'Pediram troca', valor: c.pediramTroca }]
+      ? [{ chave: 'pediramTroca' as const, rotulo: t('Pediram troca'), valor: c.pediramTroca }]
       : []),
-    { chave: 'semResposta', rotulo: 'Sem resposta', valor: c.semResposta },
+    { chave: 'semResposta', rotulo: t('Sem resposta'), valor: c.semResposta },
   ]
 }
 
@@ -106,24 +121,34 @@ export function textoParaCompartilhar(
   r: ResumoDoMes,
   nomeDaComunidade: string,
   noMesAtual: boolean,
+  t: Traduzir = traduzirAgora,
+  idioma: Idioma = idiomaAtivo(),
 ): string {
   const c = r.convocacoes
-  const partes = linhasDasConvocacoes(c).map((l) => `${l.valor} ${l.rotulo.toLowerCase()}`)
+  const partes = linhasDasConvocacoes(c, t).map(
+    (l) => `${l.valor} ${l.rotulo.toLocaleLowerCase('pt-BR')}`,
+  )
   const ministerios = ministeriosDoResumo(r)
+  const mes = nomeDoMes(r.mes, idioma)
   const linhas = [
-    `Resumo de ${nomeDoMes(r.mes)}${noMesAtual ? ' (até hoje)' : ''}: ${nomeDaComunidade}`,
+    noMesAtual
+      ? t('Resumo de {{mes}} (até hoje): {{comunidade}}', { mes, comunidade: nomeDaComunidade })
+      : t('Resumo de {{mes}}: {{comunidade}}', { mes, comunidade: nomeDaComunidade }),
     '',
-    ...numerosDoResumo(r, noMesAtual).map((n) => `${n.valor} ${n.rotulo}`),
+    ...numerosDoResumo(r, noMesAtual, t).map((n) => `${n.valor} ${n.rotulo}`),
     '',
-    `Convocações: ${c.total} no total, ${partes.join(', ')}`,
+    t('Convocações: {{total}} no total, {{partes}}', { total: c.total, partes: partes.join(', ') }),
   ]
   if (ministerios.length > 0) {
     linhas.push(
       '',
-      'Por ministério:',
-      ...ministerios.map(
-        (m) =>
-          `${m.ministerioId === null ? 'Geral' : m.nome}: ${plural(m.encontros, 'encontro', 'encontros')}, ${plural(m.presencas, 'presença', 'presenças')}`,
+      t('Por ministério:'),
+      ...ministerios.map((m) =>
+        t('{{ministerio}}: {{encontros}}, {{presencas}}', {
+          ministerio: m.ministerioId === null ? t('Geral') : m.nome,
+          encontros: t('{{n}} encontro', { n: m.encontros, plural: '{{n}} encontros' }),
+          presencas: t('{{n}} presença', { n: m.presencas, plural: '{{n}} presenças' }),
+        }),
       ),
     )
   }

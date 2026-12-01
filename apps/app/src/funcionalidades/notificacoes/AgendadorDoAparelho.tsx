@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { AppState } from 'react-native'
 
 import { registrarAoEncerrarSessao } from '@/estado/aoEncerrarSessao'
+import { useIdioma } from '@/i18n'
 import { api } from '@/servicos/api'
 import {
   agendarVersiculos,
@@ -32,6 +33,8 @@ function diaLocal(d = new Date()): string {
 export function AgendadorDoAparelho() {
   const preferencias = usePreferenciasDaConta()
   const permissao = usePermissaoDoSistema()
+  // O título da notificação segue o idioma: trocar o idioma reagenda os versículos.
+  const { idioma } = useIdioma()
   const [marca, setMarca] = useState(() => ({ fuso: fusoAtual(), dia: diaLocal() }))
   const enviando = useRef(false)
   const versiculo = preferencias.data?.versiculo
@@ -50,10 +53,12 @@ export function AgendadorDoAparelho() {
   useEffect(() => {
     if (ativo === undefined || hora === undefined || permissao === null) return
     configurarApresentacao()
-    agendarVersiculos(ativo ? planejarVersiculos(new Date(), hora) : []).catch(() => {
-      // Falha do sistema ao agendar: tenta de novo na próxima abertura.
-    })
-  }, [ativo, hora, permissao, marca])
+    agendarVersiculos(ativo ? planejarVersiculos(new Date(), hora, undefined, idioma) : []).catch(
+      () => {
+        // Falha do sistema ao agendar: tenta de novo na próxima abertura.
+      },
+    )
+  }, [ativo, hora, permissao, marca, idioma])
 
   // A cada abertura e a cada volta ao app (não só na primeira): se o envio falhou
   // sem rede, ou a API descartou o token, o aparelho volta a receber avisos sem

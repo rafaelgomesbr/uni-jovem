@@ -1,12 +1,13 @@
 import type { Paleta } from '@uj/tokens'
 
+import { paraTraduzir } from '@/i18n/traduzir'
 import type { EstadoDaInscricao } from '@/servicos/contratoDosEventos'
 import type { TomDoChip } from '@/ui/Chip'
 
 export const NOME_DO_ESTADO_DA_INSCRICAO: Readonly<Record<EstadoDaInscricao, string>> = {
-  confirmada: 'Confirmada',
-  espera: 'Lista de espera',
-  cancelada: 'Cancelada',
+  confirmada: paraTraduzir('Confirmada'),
+  espera: paraTraduzir('Lista de espera'),
+  cancelada: paraTraduzir('Cancelada'),
 }
 
 export const COR_DO_ESTADO_DA_INSCRICAO: Readonly<Record<EstadoDaInscricao, keyof Paleta>> = {

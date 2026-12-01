@@ -3,6 +3,7 @@ import { ESPACO } from '@uj/tokens'
 import { router } from 'expo-router'
 import { View } from 'react-native'
 
+import { traduzirAgora, useIdioma, type Traduzir } from '@/i18n'
 import type { DetalheDoEvento } from '@/servicos/contratoDosEventos'
 import { Botao } from '@/ui/Botao'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
@@ -11,6 +12,33 @@ import { Texto } from '@/ui/Texto'
 
 import { usePode } from '../comunidade/permissoes'
 import { useMeuRepertorio, useRepertorio } from './consultas'
+
+/**
+ * "4 músicas, cerca de 18 min de 20 previstos (1 sem duração cadastrada)", no idioma: os números
+ * vêm de `resumoDoRepertorio` (de `@uj/dominio`) e a frase se monta aqui. Vazio sem músicas.
+ */
+export function textoDoResumoDoRepertorio(
+  resumo: ReturnType<typeof resumoDoRepertorio>,
+  minutosPrevistos: number | null,
+  t: Traduzir = traduzirAgora,
+): string {
+  if (resumo.musicas === 0) return ''
+  const musicas = t('{{n}} música', { n: resumo.musicas, plural: '{{n}} músicas' })
+  if (resumo.segundos <= 0) return musicas
+  // O mesmo arredondamento de `resumoDoRepertorio` (minutos inteiros, ao menos 1).
+  const minutos = Math.max(1, Math.round(resumo.segundos / 60))
+  const tempo =
+    minutosPrevistos !== null
+      ? t('{{musicas}}, cerca de {{minutos}} min de {{previstos}} previstos', {
+          musicas,
+          minutos,
+          previstos: minutosPrevistos,
+        })
+      : t('{{musicas}}, cerca de {{minutos}} min', { musicas, minutos })
+  return resumo.semDuracao > 0
+    ? t('{{resumo}} ({{n}} sem duração cadastrada)', { resumo: tempo, n: resumo.semDuracao })
+    : tempo
+}
 
 /**
  * O repertório do louvor no Roteiro do encontro (D61): o resumo das músicas e
@@ -25,6 +53,7 @@ export function CartaoDoRepertorioNoEncontro({
   evento: DetalheDoEvento
   comunidadeId: string
 }) {
+  const { t } = useIdioma()
   const pode = usePode()
   const edita = pode('etapa', 'gerenciar')
   const itens = useRepertorio(comunidadeId, evento.id)
@@ -36,7 +65,7 @@ export function CartaoDoRepertorioNoEncontro({
     return (
       <AvisoDeFalha
         erro={itens.error}
-        titulo="O repertório não carregou"
+        titulo={t('O repertório não carregou')}
         aoTentarDeNovo={() => void itens.refetch()}
       />
     )
@@ -44,7 +73,8 @@ export function CartaoDoRepertorioNoEncontro({
   if (!itens.data) return null
 
   const total = itens.data.length
-  const resumo = resumoDoRepertorio(itens.data, etapaDoLouvor?.duracaoMin ?? null)
+  const previstos = etapaDoLouvor?.duracaoMin ?? null
+  const resumo = textoDoResumoDoRepertorio(resumoDoRepertorio(itens.data, previstos), previstos, t)
   const aparece = total > 0 || euToco || (edita && etapaDoLouvor !== null)
   if (!aparece) return null
 
@@ -53,20 +83,20 @@ export function CartaoDoRepertorioNoEncontro({
 
   return (
     <CartaoDeVidro
-      sobrancelha="Repertório do louvor"
+      sobrancelha={t('Repertório do louvor')}
       acoes={
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: ESPACO.e8 }}>
           <Botao
-            titulo={total === 0 && edita ? 'Montar repertório' : 'Ver repertório'}
+            titulo={total === 0 && edita ? t('Montar repertório') : t('Ver repertório')}
             variante={total === 0 && edita ? 'primario' : 'secundario'}
             icone="musica"
             aoPressionar={abrir}
           />
           {euToco ? (
             <Botao
-              titulo="Meu repertório"
+              titulo={t('Meu repertório')}
               variante="secundario"
-              rotuloAcessivel="Abrir o meu repertório, no tom do dia"
+              rotuloAcessivel={t('Abrir o meu repertório, no tom do dia')}
               aoPressionar={() => router.push('/meu-repertorio')}
             />
           ) : null}
@@ -74,10 +104,10 @@ export function CartaoDoRepertorioNoEncontro({
       }
     >
       <Texto variante="corpo" cor={total === 0 ? 'textoSuave' : 'texto'}>
-        {resumo.texto ||
+        {resumo ||
           (edita
-            ? 'Nenhuma música ainda. Escolha as músicas na biblioteca e defina o tom do dia.'
-            : 'A organização ainda não montou o repertório.')}
+            ? t('Nenhuma música ainda. Escolha as músicas na biblioteca e defina o tom do dia.')
+            : t('A organização ainda não montou o repertório.'))}
       </Texto>
     </CartaoDeVidro>
   )

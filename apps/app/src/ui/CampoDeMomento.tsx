@@ -1,7 +1,10 @@
 import DateTimePicker from '@expo/ui/community/datetime-picker'
+import type { Idioma } from '@uj/dominio'
 import { ESPACO, TIPO } from '@uj/tokens'
 import { useId, useState } from 'react'
 import { Platform, Pressable, View } from 'react-native'
+
+import { useIdioma } from '@/i18n'
 
 import { Botao } from './Botao'
 import { AnelDoCampo, BlocoDoCampo, useEstiloDaCaixa, type EstadoDaCaixa } from './Campo'
@@ -22,6 +25,13 @@ import { useAnunciar } from './useAnunciar'
 
 export { deDate, formatarMomento, paraDate }
 export type { PropsDoCampoDeMomento, TipoDeMomento }
+
+/** A língua do calendário nativo do iOS; inglês com dia antes do mês e relógio de 0 a 23. */
+const LOCAL_DO_SELETOR: Readonly<Record<Idioma, string>> = {
+  'pt-BR': 'pt_BR',
+  en: 'en_GB',
+  es: 'es',
+}
 
 /**
  * Campo de data ou hora (D64): a caixa do Campo, tocável, com o ícone de
@@ -45,9 +55,10 @@ export function CampoDeMomento({
   reservarApoio,
 }: PropsDoCampoDeMomento & { tipo: TipoDeMomento }) {
   const { cores, escuro } = useTema()
+  const { t, idioma } = useIdioma()
   const id = useId()
   const [aberto, setAberto] = useState(false)
-  const formatado = formatarMomento(tipo, valor)
+  const formatado = formatarMomento(tipo, valor, idioma)
   const ios = Platform.OS === 'ios'
   useAnunciar(erro ? `${rotulo}: ${erro}` : null)
 
@@ -84,13 +95,13 @@ export function CampoDeMomento({
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${rotulo}: ${formatado ?? (tipo === 'data' ? 'nenhuma data escolhida' : 'nenhum horário escolhido')}`}
+        accessibilityLabel={`${rotulo}: ${formatado ?? (tipo === 'data' ? t('nenhuma data escolhida') : t('nenhum horário escolhido'))}`}
         accessibilityHint={
           erro
-            ? `Erro: ${erro}`
+            ? t('Erro: {{erro}}', { erro })
             : tipo === 'data'
-              ? 'Abre o calendário para escolher a data.'
-              : 'Abre o seletor de horário.'
+              ? t('Abre o calendário para escolher a data.')
+              : t('Abre o seletor de horário.')
         }
         aria-disabled={desabilitado}
         {...(ios ? { 'aria-expanded': aberto } : {})}
@@ -120,7 +131,7 @@ export function CampoDeMomento({
           // Com fonte muito grande ainda pode quebrar em duas linhas; a caixa só tem altura mínima.
           numberOfLines={tipo === 'data' ? 2 : 1}
         >
-          {formatarMomentoCurto(tipo, valor) ?? 'Escolher'}
+          {formatarMomentoCurto(tipo, valor) ?? t('Escolher')}
         </Texto>
         {desabilitado ? null : (
           <AnelDoCampo ativo={aberto} comErro={!!erro} testID={`momento-${tipo}`} />
@@ -132,7 +143,7 @@ export function CampoDeMomento({
         // (largura 0, expo/expo#46904). Na folha, ele tem a largura da tela.
         <FolhaNaTela
           aberta={aberto}
-          titulo={tipo === 'data' ? 'Escolher a data' : 'Escolher o horário'}
+          titulo={tipo === 'data' ? t('Escolher a data') : t('Escolher o horário')}
           aoFechar={() => setAberto(false)}
           // A data já vale a cada toque no seletor: um "Fechar" ao lado de "Pronto" sugeria
           // descartar (pedido do dono, 30/11/2026, sem redundância).
@@ -142,14 +153,14 @@ export function CampoDeMomento({
             value={paraDate(tipo, valor)}
             mode={tipo === 'data' ? 'date' : 'time'}
             display={tipo === 'data' ? 'inline' : 'spinner'}
-            locale="pt_BR"
+            locale={LOCAL_DO_SELETOR[idioma]}
             accentColor={cores.primaria}
             themeVariant={escuro ? 'dark' : 'light'}
             onValueChange={(_, d) => escolher(d)}
             style={{ alignSelf: 'stretch' }}
             {...limites}
           />
-          <Botao titulo="Pronto" aoPressionar={() => setAberto(false)} />
+          <Botao titulo={t('Pronto')} aoPressionar={() => setAberto(false)} />
         </FolhaNaTela>
       ) : null}
       {aberto && Platform.OS === 'android' ? (
@@ -160,8 +171,8 @@ export function CampoDeMomento({
           is24Hour
           accentColor={cores.primaria}
           themeVariant={escuro ? 'dark' : 'light'}
-          positiveButton={{ label: 'Escolher' }}
-          negativeButton={{ label: 'Cancelar' }}
+          positiveButton={{ label: t('Escolher') }}
+          negativeButton={{ label: t('Cancelar') }}
           onValueChange={(_, d) => {
             setAberto(false)
             escolher(d)

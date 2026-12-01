@@ -2,6 +2,7 @@ import { ESPACO } from '@uj/tokens'
 import { useState } from 'react'
 import { View } from 'react-native'
 
+import { useIdioma } from '@/i18n'
 import type { Membro } from '@/servicos/contrato'
 import { CampoDeBusca } from '@/ui/Campo'
 import { BlocoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
@@ -51,12 +52,13 @@ export function SeletorDePessoa({
   observacao,
   motivoDesabilitada,
 }: PropsDoSeletor) {
+  const { t } = useIdioma()
   const [busca, setBusca] = useState('')
   const { pessoas, isPending, error, refetch } = usePessoasAtivas(comunidadeId)
 
   if (isPending) {
     return (
-      <Esqueleto rotulo="Carregando as pessoas">
+      <Esqueleto rotulo={t('Carregando as pessoas')}>
         <BlocoDeEsqueleto altura={ESPACO.e40} />
         <BlocoDeEsqueleto altura={ESPACO.e40} largura="72%" />
       </Esqueleto>
@@ -66,7 +68,7 @@ export function SeletorDePessoa({
     return (
       <AvisoDeFalha
         erro={error}
-        titulo="As pessoas não carregaram"
+        titulo={t('As pessoas não carregaram')}
         aoTentarDeNovo={() => void refetch()}
       />
     )
@@ -82,7 +84,7 @@ export function SeletorDePessoa({
   if (escolhida && !visiveis.includes(escolhida)) visiveis.unshift(escolhida)
 
   const opcoes = [
-    ...(permitirNinguem ? [{ valor: '', rotulo: 'Ninguém por enquanto' }] : []),
+    ...(permitirNinguem ? [{ valor: '', rotulo: t('Ninguém por enquanto') }] : []),
     ...visiveis.map((p) => {
       const motivo = motivoDesabilitada?.(p)
       const obs = motivo ?? observacao?.(p)
@@ -98,19 +100,19 @@ export function SeletorDePessoa({
   return (
     <View style={{ gap: ESPACO.e8 }}>
       <CampoDeBusca
-        rotulo="Buscar pelo nome"
+        rotulo={t('Buscar pelo nome')}
         valor={busca}
         aoMudar={setBusca}
         autoCapitalize="words"
       />
       {candidatas.length > MAXIMO_VISIVEL ? (
         <Texto variante="legenda" cor="textoSuave">
-          Há muitas pessoas: digite parte do nome para achar quem você procura.
+          {t('Há muitas pessoas: digite parte do nome para achar quem você procura.')}
         </Texto>
       ) : null}
       {opcoes.length === 0 ? (
         <Texto variante="corpo" cor="textoSuave">
-          Ninguém encontrado com esse nome.
+          {t('Ninguém encontrado com esse nome.')}
         </Texto>
       ) : (
         <ListaDeOpcoes

@@ -1,4 +1,6 @@
-import { NOME_DO_APP } from '@uj/dominio'
+import { IDIOMA_PADRAO, NOME_DO_APP, type Idioma } from '@uj/dominio'
+import { textoDaPagina, type ChaveDaPagina } from './textos.ts'
+import type { Variaveis } from '../idiomas/traducao.ts'
 
 /**
  * HTML das páginas públicas. Todo valor entra por `esc` (ou pelo marcador
@@ -22,6 +24,42 @@ export class Seguro {
   }
 }
 
+/**
+ * Texto para DENTRO de uma tag (nunca num atributo): escapa `&`, `<` e `>`; as aspas ficam como
+ * são ("Usar o convite" continua com aspas de verdade no HTML).
+ */
+export function noTexto(valor: string): Seguro {
+  return new Seguro(valor.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'))
+}
+
+/**
+ * Frase traduzida com trechos de HTML seguro nos marcadores (`{{contato}}`: um link no meio da
+ * frase, que muda de lugar em cada idioma). O resto da frase entra por `noTexto`.
+ */
+export function comTrechos(frase: string, trechos: Readonly<Record<string, Seguro>>): Seguro {
+  return new Seguro(
+    frase
+      .split(/\{\{(\w+)\}\}/)
+      .map((p, i) => (i % 2 === 0 ? noTexto(p).texto : (trechos[p]?.texto ?? noTexto(p).texto)))
+      .join(''),
+  )
+}
+
+/** Os dois tradutores de uma página: `t` (texto puro, para atributos) e `tx` (texto de tag). */
+export function tradutoresDaPagina(idioma: Idioma) {
+  const t = (chave: ChaveDaPagina, variaveis?: Variaveis) => textoDaPagina(idioma, chave, variaveis)
+  const tx = (chave: ChaveDaPagina, variaveis?: Variaveis) => noTexto(t(chave, variaveis))
+  return { t, tx }
+}
+
+/**
+ * Cabeçalhos de toda página pública traduzida: o idioma da resposta e o aviso a caches de que a
+ * página muda com o `Accept-Language`.
+ */
+export function cabecalhosDoIdioma(idioma: Idioma): Record<string, string> {
+  return { 'Content-Language': idioma, Vary: 'Accept-Language' }
+}
+
 export function html(partes: TemplateStringsArray, ...valores: unknown[]): Seguro {
   let saida = partes[0] ?? ''
   valores.forEach((v, i) => {
@@ -43,11 +81,15 @@ export interface OpcoesDaPagina {
   scripts?: string[]
   /** Páginas de política e suporte podem ser indexadas; as de evento, não. */
   indexavel?: boolean
+  /** O idioma da página (`<html lang>` e rodapé). Padrão: português. */
+  idioma?: Idioma
 }
 
 export function pagina(corpo: Seguro, o: OpcoesDaPagina): string {
+  const idioma = o.idioma ?? IDIOMA_PADRAO
+  const { tx } = tradutoresDaPagina(idioma)
   return html`<!doctype html>
-    <html lang="pt-BR">
+    <html lang="${idioma}">
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -66,8 +108,8 @@ export function pagina(corpo: Seguro, o: OpcoesDaPagina): string {
       <body>
         <main class="folha">${corpo}</main>
         <footer class="rodape">
-          <a href="/privacidade">Privacidade</a> · <a href="/termos">Termos</a> ·
-          <a href="/suporte">Suporte</a> · ${NOME_DO_APP}
+          <a href="/privacidade">${tx('Privacidade')}</a> · <a href="/termos">${tx('Termos')}</a> ·
+          <a href="/suporte">${tx('Suporte')}</a> · ${NOME_DO_APP}
         </footer>
       </body>
     </html>`.texto
@@ -117,5 +159,20 @@ export const SCRIPT_CANCELAR = `(function(){var m=location.hash.match(/t=([\\w-]
  * "Copiar código" da página do link do código: o botão nasce escondido (sem
  * JavaScript, o código aparece em texto selecionável) e só aparece se o
  * navegador deixa copiar. O código vem do atributo, nunca é montado de entrada.
+ * Um arquivo por idioma (`/publico/codigo.js`, `codigo.en.js`, `codigo.es.js`): os avisos vão
+ * dentro do script, como texto (`textContent`).
  */
-export const SCRIPT_COPIAR_CODIGO = `(function(){var b=document.getElementById('copiar');var s=document.getElementById('copiado');if(!b)return;function avisar(t){if(s)s.textContent=t;}function plano(c){var t=document.createElement('textarea');t.value=c;t.setAttribute('readonly','');t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.select();var ok=false;try{ok=document.execCommand('copy');}catch(e){}document.body.removeChild(t);return ok;}b.hidden=false;b.addEventListener('click',function(){var c=b.getAttribute('data-codigo')||'';if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(c).then(function(){avisar('Código copiado.');},function(){avisar(plano(c)?'Código copiado.':'Não deu para copiar. Selecione o código e copie.');});}else{avisar(plano(c)?'Código copiado.':'Não deu para copiar. Selecione o código e copie.');}});})();`
+export function scriptCopiarCodigo(idioma: Idioma = IDIOMA_PADRAO): string {
+  const { t } = tradutoresDaPagina(idioma)
+  const copiado = JSON.stringify(t('Código copiado.'))
+  const falhou = JSON.stringify(t('Não deu para copiar. Selecione o código e copie.'))
+  return `(function(){var OK=${copiado};var FALHA=${falhou};var b=document.getElementById('copiar');var s=document.getElementById('copiado');if(!b)return;function avisar(t){if(s)s.textContent=t;}function plano(c){var t=document.createElement('textarea');t.value=c;t.setAttribute('readonly','');t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.select();var ok=false;try{ok=document.execCommand('copy');}catch(e){}document.body.removeChild(t);return ok;}b.hidden=false;b.addEventListener('click',function(){var c=b.getAttribute('data-codigo')||'';if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(c).then(function(){avisar(OK);},function(){avisar(plano(c)?OK:FALHA);});}else{avisar(plano(c)?OK:FALHA);}});})();`
+}
+
+/** O script de copiar em português (o de sempre). */
+export const SCRIPT_COPIAR_CODIGO = scriptCopiarCodigo()
+
+/** O caminho de um script público no idioma: `/publico/convite.js` em português, `convite.en.js`. */
+export function scriptNoIdioma(nome: string, idioma: Idioma): string {
+  return idioma === IDIOMA_PADRAO ? `/publico/${nome}.js` : `/publico/${nome}.${idioma}.js`
+}

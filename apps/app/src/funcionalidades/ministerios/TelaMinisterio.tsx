@@ -6,6 +6,7 @@ import { useRef, useState } from 'react'
 import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
+import { paraTraduzir, useIdioma } from '@/i18n'
 import { guardadosDoMinisterio, type GuardadoNoMinisterio } from '@/servicos/contratoDasPontas'
 import type { DetalheDoMinisterio, PessoaDoMinisterio } from '@/servicos/contratoDosMinisterios'
 import { ehErroDaApi } from '@/servicos/erros'
@@ -49,16 +50,19 @@ import {
 } from './textos'
 
 /** Ninguém se nomeia líder (S1 na API): a frase que explica por que o próprio nome não aparece. */
-export const FRASE_DE_NAO_SE_NOMEAR = 'Outra pessoa da organização precisa nomear você.'
+export const FRASE_DE_NAO_SE_NOMEAR = paraTraduzir(
+  'Outra pessoa da organização precisa nomear você.',
+)
 
 /** Rota `/ministerios/[ministerioId]`: a página de um ministério (ADR 0010). */
 export function TelaMinisterio() {
+  const { t } = useIdioma()
   const { comunidadeAtiva } = useSessao()
   const ministerioId = parametro(useLocalSearchParams<{ ministerioId: string }>().ministerioId)
   if (!comunidadeAtiva || !ministerioId) {
     return (
-      <Tela pilha titulo="Ministério">
-        <SemComunidade oQue="o ministério" />
+      <Tela pilha titulo={t('Ministério')}>
+        <SemComunidade oQue={t('o ministério')} />
       </Tela>
     )
   }
@@ -66,11 +70,12 @@ export function TelaMinisterio() {
 }
 
 function Carregar({ comunidadeId, ministerioId }: { comunidadeId: string; ministerioId: string }) {
+  const { t } = useIdioma()
   const detalhe = useMinisterio(comunidadeId, ministerioId)
   if (detalhe.isPending) {
     return (
-      <Tela pilha titulo="Ministério">
-        <Esqueleto rotulo="Carregando o ministério">
+      <Tela pilha titulo={t('Ministério')}>
+        <Esqueleto rotulo={t('Carregando o ministério')}>
           <View style={{ gap: ESPACO.e16 }}>
             <LinhaDeEsqueleto altura={88} />
             <LinhaDeEsqueleto altura={72} />
@@ -84,22 +89,22 @@ function Carregar({ comunidadeId, ministerioId }: { comunidadeId: string; minist
     // Ministério de outra comunidade ou que a pessoa não vê: a mesma frase do 404, sem termo técnico.
     const sumiu = ehErroDaApi(detalhe.error) && detalhe.error.status === 404
     return (
-      <Tela pilha titulo="Ministério">
+      <Tela pilha titulo={t('Ministério')}>
         {sumiu ? (
           <EstadoVazio
             icone="comunidade"
-            titulo="Não deu para abrir este ministério."
-            descricao="Ele pode ter saído da igreja ou você mudou de comunidade."
+            titulo={t('Não deu para abrir este ministério.')}
+            descricao={t('Ele pode ter saído da igreja ou você mudou de comunidade.')}
             acao={{
-              titulo: 'Ver os ministérios',
+              titulo: t('Ver os ministérios'),
               aoPressionar: () => router.replace('/ministerios'),
             }}
           />
         ) : (
           <AvisoDeFalha
             erro={detalhe.error}
-            titulo="Não deu para abrir o ministério."
-            mensagem="Confira a internet e tente de novo."
+            titulo={t('Não deu para abrir o ministério.')}
+            mensagem={t('Confira a internet e tente de novo.')}
             aoTentarDeNovo={() => void detalhe.refetch()}
           />
         )}
@@ -129,6 +134,7 @@ interface Entrando {
  * Acrescentar, tirar e nomear têm Desfazer (D74); tirar a liderança pergunta antes.
  */
 function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMinisterio }) {
+  const { t, idioma } = useIdioma()
   const fuso = useFusoDaComunidade()
   const invalidar = useInvalidarMinisterios(comunidadeId)
   const [tiradas, setTiradas] = useState<ReadonlySet<string>>(new Set())
@@ -170,10 +176,14 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
       await invalidar()
       mostrarToast({
         texto: !arquivado
-          ? `Ministério ${m.nome} reativado.`
+          ? t('Ministério {{nome}} reativado.', { nome: m.nome })
           : futurosParaOGeral
-            ? `Ministério ${m.nome} arquivado. Os próximos encontros passaram para o Geral.`
-            : `Ministério ${m.nome} arquivado. Os encontros continuam com o nome dele.`,
+            ? t('Ministério {{nome}} arquivado. Os próximos encontros passaram para o Geral.', {
+                nome: m.nome,
+              })
+            : t('Ministério {{nome}} arquivado. Os encontros continuam com o nome dele.', {
+                nome: m.nome,
+              }),
       })
     },
   })
@@ -188,12 +198,12 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
       const guardado = guardados.find((p) => p.vinculoId === vinculoId)
       if (guardado) {
         mostrarToast({
-          texto: frasesDoMinisterio.tirandoLiderGuardado(primeiroNome(guardado.nome)),
+          texto: frasesDoMinisterio.tirandoLiderGuardado(primeiroNome(guardado.nome), t),
         })
         return
       }
-      const nome = [...m.lideres].find((p) => p.vinculoId === vinculoId)?.nome ?? 'A pessoa'
-      mostrarToast({ texto: frasesDoMinisterio.tirandoLider(primeiroNome(nome)) })
+      const nome = [...m.lideres].find((p) => p.vinculoId === vinculoId)?.nome ?? t('A pessoa')
+      mostrarToast({ texto: frasesDoMinisterio.tirandoLider(primeiroNome(nome), t) })
     },
   })
 
@@ -236,8 +246,8 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
     setEntrando((atual) => [...atual, { vinculoId, nome, vez: daVez }])
     const ela = primeiroNome(nome)
     mostrarDesfazer({
-      texto: frasesDoMinisterio.acrescentando(ela, m.nome),
-      textoDaFalha: `Não deu para acrescentar ${ela}. Toque em Tentar de novo.`,
+      texto: frasesDoMinisterio.acrescentando(ela, m.nome, t),
+      textoDaFalha: t('Não deu para acrescentar {{ela}}. Toque em Tentar de novo.', { ela }),
       aoDesfazer: () => esquecerEntrada(daVez),
       aoFalhar: () => esquecerEntrada(daVez),
       aoConfirmar: async () => {
@@ -253,8 +263,10 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
     setTiradas((atual) => new Set([...atual, p.vinculoId]))
     const ela = primeiroNome(p.nome)
     mostrarDesfazer({
-      texto: frasesDoMinisterio.tirando(ela, m.nome),
-      textoDaFalha: `Não deu para tirar ${ela} do ministério. Toque em Tentar de novo.`,
+      texto: frasesDoMinisterio.tirando(ela, m.nome, t),
+      textoDaFalha: t('Não deu para tirar {{ela}} do ministério. Toque em Tentar de novo.', {
+        ela,
+      }),
       aoDesfazer: () => devolver([p.vinculoId]),
       aoFalhar: () => devolver([p.vinculoId]),
       aoConfirmar: async () => {
@@ -269,9 +281,12 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
     // Tirar um líder do ministério tira também a liderança: pergunta antes, em frase inteira.
     if (p.funcao === 'lider') {
       const ok = await confirmar({
-        titulo: `Tirar ${primeiroNome(p.nome)} do ministério?`,
-        mensagem: `${primeiroNome(p.nome)} é líder do ministério ${m.nome}. Saindo, deixa de organizar os encontros dele.`,
-        confirmar: 'Tirar do ministério',
+        titulo: t('Tirar {{ela}} do ministério?', { ela: primeiroNome(p.nome) }),
+        mensagem: t(
+          '{{ela}} é líder do ministério {{nome}}. Saindo, deixa de organizar os encontros dele.',
+          { ela: primeiroNome(p.nome), nome: m.nome },
+        ),
+        confirmar: t('Tirar do ministério'),
         destrutivo: true,
       })
       if (!ok) return
@@ -284,8 +299,8 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
     setPromovidas((atual) => new Set([...atual, p.vinculoId]))
     const ela = primeiroNome(p.nome)
     mostrarDesfazer({
-      texto: frasesDoMinisterio.nomeando(ela, m.nome),
-      textoDaFalha: `Não deu para nomear ${ela} líder. Toque em Tentar de novo.`,
+      texto: frasesDoMinisterio.nomeando(ela, m.nome, t),
+      textoDaFalha: t('Não deu para nomear {{ela}} líder. Toque em Tentar de novo.', { ela }),
       aoDesfazer: () => esquecerPromocao(p.vinculoId),
       aoFalhar: () => esquecerPromocao(p.vinculoId),
       aoConfirmar: async () => {
@@ -305,8 +320,8 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
     const ela = primeiroNome(nome)
     const esquecer = () => setLideresNovos((atual) => atual.filter((e) => e.vez !== daVez))
     mostrarDesfazer({
-      texto: frasesDoMinisterio.nomeando(ela, m.nome),
-      textoDaFalha: `Não deu para nomear ${ela} líder. Toque em Tentar de novo.`,
+      texto: frasesDoMinisterio.nomeando(ela, m.nome, t),
+      textoDaFalha: t('Não deu para nomear {{ela}} líder. Toque em Tentar de novo.', { ela }),
       aoDesfazer: esquecer,
       aoFalhar: esquecer,
       aoConfirmar: async () => {
@@ -323,17 +338,17 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
     const lider = m.minhaFuncao === 'lider'
     const ultimoLider = lider && !m.lideres.some((p) => p.vinculoId !== meuVinculo)
     const ok = await confirmar({
-      titulo: `Sair do ministério ${m.nome}?`,
-      mensagem: mensagemDeSairDoMinisterio(m.nome, { lider, ultimoLider }),
-      confirmar: 'Sair do ministério',
+      titulo: t('Sair do ministério {{nome}}?', { nome: m.nome }),
+      mensagem: mensagemDeSairDoMinisterio(m.nome, { lider, ultimoLider }, t),
+      confirmar: t('Sair do ministério'),
       destrutivo: true,
     })
     if (!ok) return
     const eu = meuVinculo
     setSaindo(true)
     mostrarDesfazer({
-      texto: `Saindo do ministério ${m.nome}.`,
-      textoDaFalha: 'Não deu para sair do ministério. Toque em Tentar de novo.',
+      texto: t('Saindo do ministério {{nome}}.', { nome: m.nome }),
+      textoDaFalha: t('Não deu para sair do ministério. Toque em Tentar de novo.'),
       aoDesfazer: () => setSaindo(false),
       aoFalhar: () => setSaindo(false),
       aoConfirmar: async () => {
@@ -355,9 +370,12 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
   async function pedirParaTirarLideranca(p: PessoaDoMinisterio) {
     const ela = primeiroNome(p.nome)
     const ok = await confirmar({
-      titulo: `Tirar a liderança de ${ela}?`,
-      mensagem: `${ela} continua no ministério ${m.nome} como membro, mas deixa de organizar os encontros dele.`,
-      confirmar: 'Tirar a liderança',
+      titulo: t('Tirar a liderança de {{ela}}?', { ela }),
+      mensagem: t(
+        '{{ela}} continua no ministério {{nome}} como membro, mas deixa de organizar os encontros dele.',
+        { ela, nome: m.nome },
+      ),
+      confirmar: t('Tirar a liderança'),
       destrutivo: true,
     })
     if (!ok) return
@@ -369,9 +387,12 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
   async function pedirParaTirarLiderancaGuardada(p: GuardadoNoMinisterio) {
     const ela = primeiroNome(p.nome)
     const ok = await confirmar({
-      titulo: `Tirar a liderança de ${ela}?`,
-      mensagem: `${ela} está desativado na comunidade. Se voltar, volta ao ministério ${m.nome} como membro, sem organizar os encontros dele.`,
-      confirmar: 'Tirar a liderança',
+      titulo: t('Tirar a liderança de {{ela}}?', { ela }),
+      mensagem: t(
+        '{{ela}} está desativado na comunidade. Se voltar, volta ao ministério {{nome}} como membro, sem organizar os encontros dele.',
+        { ela, nome: m.nome },
+      ),
+      confirmar: t('Tirar a liderança'),
       destrutivo: true,
     })
     if (ok) tirarLider.mutate(p.vinculoId)
@@ -385,10 +406,11 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
       return
     }
     const ok = await confirmar({
-      titulo: `Arquivar o ministério ${m.nome}?`,
-      mensagem:
+      titulo: t('Arquivar o ministério {{nome}}?', { nome: m.nome }),
+      mensagem: t(
         'Ele sai da lista e os líderes deixam de organizar os encontros dele. Os encontros que já existem continuam com o nome. Dá para reativar depois.',
-      confirmar: 'Arquivar',
+      ),
+      confirmar: t('Arquivar'),
       destrutivo: true,
     })
     if (ok) arquivar.mutate({ arquivado: true })
@@ -415,15 +437,15 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
     <Tela
       pilha
       titulo={m.nome}
-      descricao={textoDasPessoas(total)}
+      descricao={textoDasPessoas(total, t)}
       {...(m.possoGerenciar
         ? {
             acoes: (
               <BotaoIcone
                 icone="editar"
-                texto="Editar"
-                rotulo="Editar o ministério"
-                dica="Muda o nome, a descrição e as áreas ligadas."
+                texto={t('Editar')}
+                rotulo={t('Editar o ministério')}
+                dica={t('Muda o nome, a descrição e as áreas ligadas.')}
                 circular
                 aoPressionar={() => editarMinisterio()}
               />
@@ -434,32 +456,40 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
       {m.arquivado ? (
         <Aviso
           tipo="alerta"
-          titulo="Ministério arquivado"
+          titulo={t('Ministério arquivado')}
           {...(m.possoGerenciar
             ? {
                 acao: {
-                  titulo: 'Reativar o ministério',
+                  titulo: t('Reativar o ministério'),
                   aoPressionar: () => arquivar.mutate({ arquivado: false }),
                 },
               }
             : {})}
         >
-          Ele não recebe encontros nem pessoas novas, e os líderes não organizam os encontros dele.
+          {t(
+            'Ele não recebe encontros nem pessoas novas, e os líderes não organizam os encontros dele.',
+          )}
         </Aviso>
       ) : null}
       {nomeRepetidoAoReativar ? (
         <Aviso
           tipo="erro"
-          titulo="Já existe um ministério com este nome"
-          acao={{ titulo: 'Mudar o nome e reativar', aoPressionar: () => editarMinisterio(true) }}
+          titulo={t('Já existe um ministério com este nome')}
+          acao={{
+            titulo: t('Mudar o nome e reativar'),
+            aoPressionar: () => editarMinisterio(true),
+          }}
         >
-          {`Outro ministério ativo já se chama ${m.nome}. Para reativar este, escolha um nome diferente.`}
+          {t(
+            'Outro ministério ativo já se chama {{nome}}. Para reativar este, escolha um nome diferente.',
+            { nome: m.nome },
+          )}
         </Aviso>
       ) : arquivar.error && !perguntandoArquivar ? (
-        <AvisoDeFalha erro={arquivar.error} titulo="Não deu para mudar o ministério" />
+        <AvisoDeFalha erro={arquivar.error} titulo={t('Não deu para mudar o ministério')} />
       ) : null}
       {tirarLider.error ? (
-        <AvisoDeFalha erro={tirarLider.error} titulo="Não deu para tirar a liderança" />
+        <AvisoDeFalha erro={tirarLider.error} titulo={t('Não deu para tirar a liderança')} />
       ) : null}
 
       {selo || m.descricao || areas.length > 0 ? (
@@ -472,7 +502,9 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
           {m.descricao ? <Texto variante="corpo">{m.descricao}</Texto> : null}
           {areas.length > 0 ? (
             <Texto variante="apoio" cor="textoSuave">
-              {`Ligado às áreas do Tenho interesse: ${nomesEmFrase(areas)}.`}
+              {t('Ligado às áreas do Tenho interesse: {{areas}}.', {
+                areas: nomesEmFrase(areas, t),
+              })}
             </Texto>
           ) : null}
         </View>
@@ -481,32 +513,34 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
       {!m.arquivado && minhaFuncao === null && !m.possoGerenciarMembros ? (
         <View style={{ gap: ESPACO.e8 }}>
           <Botao
-            titulo="Quero participar"
+            titulo={t('Quero participar')}
             icone="tenhoInteresse"
             larguraTotal
             dica={
               m.areas.length > 0
-                ? 'Abre o Tenho interesse com as áreas deste ministério já marcadas.'
-                : 'Abre o Tenho interesse para você marcar o que gosta de fazer.'
+                ? t('Abre o Tenho interesse com as áreas deste ministério já marcadas.')
+                : t('Abre o Tenho interesse para você marcar o que gosta de fazer.')
             }
             aoPressionar={quererParticipar}
           />
           <Texto variante="apoio" cor="textoSuave">
             {m.areas.length > 0
-              ? 'Você confirma no Tenho interesse e os líderes do ministério ficam sabendo.'
-              : 'Este ministério ainda não tem áreas ligadas: no Tenho interesse, marque o que você gosta de fazer e a liderança fala com você.'}
+              ? t('Você confirma no Tenho interesse e os líderes do ministério ficam sabendo.')
+              : t(
+                  'Este ministério ainda não tem áreas ligadas: no Tenho interesse, marque o que você gosta de fazer e a liderança fala com você.',
+                )}
           </Texto>
         </View>
       ) : null}
 
       <Secao
-        titulo="Próximos encontros"
+        titulo={t('Próximos encontros')}
         estilo="titulo"
         {...(m.possoCriarEncontro && m.proximosEncontros.length > 0
           ? {
               acao: (
                 <Botao
-                  titulo="Novo encontro"
+                  titulo={t('Novo encontro')}
                   icone="adicionar"
                   variante="terciario"
                   tamanho="compacto"
@@ -519,12 +553,12 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
         {m.proximosEncontros.length === 0 ? (
           <Cartao>
             <Texto variante="corpo" cor="textoSuave">
-              Nenhum encontro deste ministério marcado.
+              {t('Nenhum encontro deste ministério marcado.')}
             </Texto>
             {m.possoCriarEncontro ? (
               <View style={{ marginTop: ESPACO.e12, alignItems: 'flex-start' }}>
                 <Botao
-                  titulo="Novo encontro do ministério"
+                  titulo={t('Novo encontro do ministério')}
                   icone="adicionar"
                   variante="secundario"
                   aoPressionar={novoEncontro}
@@ -536,8 +570,8 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
           <Cartao lista>
             <Lista>
               {m.proximosEncontros.map((e) => {
-                const quando = `${dataCurtaDoEncontro(e.inicio, fuso)}, ${formatarHora(e.inicio, fuso)}`
-                const situacao = e.status === 'publicado' ? null : NOME_DO_STATUS[e.status]
+                const quando = `${dataCurtaDoEncontro(e.inicio, fuso, idioma)}, ${formatarHora(e.inicio, fuso)}`
+                const situacao = e.status === 'publicado' ? null : t(NOME_DO_STATUS[e.status])
                 return (
                   <LinhaDeLista
                     key={e.id}
@@ -546,7 +580,7 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
                     descricao={quando}
                     {...(situacao ? { extra: <Chip texto={situacao} tom="neutro" /> } : {})}
                     rotuloAcessivel={[e.titulo, quando, situacao].filter(Boolean).join('. ')}
-                    dica="Abre o encontro"
+                    dica={t('Abre o encontro')}
                     aoPressionar={() =>
                       router.push({ pathname: '/evento/[eventoId]', params: { eventoId: e.id } })
                     }
@@ -559,23 +593,23 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
       </Secao>
 
       <Secao
-        titulo={m.lideres.length === 1 ? 'Líder do ministério' : 'Líderes do ministério'}
+        titulo={m.lideres.length === 1 ? t('Líder do ministério') : t('Líderes do ministério')}
         estilo="titulo"
       >
         {lideres.length === 0 && lideresDeFora.length === 0 ? (
           <Cartao>
             <Texto variante="corpo" cor="textoSuave">
               {m.possoNomearLider && !m.arquivado
-                ? 'Ninguém lidera este ministério ainda. O líder organiza os encontros dele.'
-                : 'Ninguém lidera este ministério ainda.'}
+                ? t('Ninguém lidera este ministério ainda. O líder organiza os encontros dele.')
+                : t('Ninguém lidera este ministério ainda.')}
             </Texto>
             {m.possoNomearLider && !m.arquivado ? (
               <View style={{ marginTop: ESPACO.e12, alignItems: 'flex-start' }}>
                 <Botao
-                  titulo="Nomear líder"
+                  titulo={t('Nomear líder')}
                   icone="missao"
                   variante="secundario"
-                  dica="Abre a lista da igreja para escolher quem lidera."
+                  dica={t('Abre a lista da igreja para escolher quem lidera.')}
                   aoPressionar={() => setNomeandoLider(true)}
                 />
               </View>
@@ -598,7 +632,7 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
                     key={`lider-${e.vinculoId}`}
                     avatar={{ nome: e.nome }}
                     titulo={e.nome}
-                    descricao="Virando líder"
+                    descricao={t('Virando líder')}
                     semSeta
                   />
                 )),
@@ -613,9 +647,9 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
           <Lista>
             <LinhaDeLista
               icone="pessoa"
-              titulo="Quem está sumido no ministério"
-              descricao="Quem do ministério faltou aos últimos encontros"
-              dica="Abre a lista de quem está sumido, só deste ministério"
+              titulo={t('Quem está sumido no ministério')}
+              descricao={t('Quem do ministério faltou aos últimos encontros')}
+              dica={t('Abre a lista de quem está sumido, só deste ministério')}
               aoPressionar={() =>
                 router.push({ pathname: '/quem-esta-sumido', params: { ministerio: m.id } })
               }
@@ -624,13 +658,13 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
         </Cartao>
       ) : null}
 
-      <Secao titulo="Pessoas do ministério" estilo="titulo">
+      <Secao titulo={t('Pessoas do ministério')} estilo="titulo">
         {membros.length === 0 && novos.length === 0 ? (
           <Cartao>
             <Texto variante="corpo" cor="textoSuave">
               {m.possoGerenciarMembros
-                ? 'Ninguém além dos líderes ainda. Acrescente quem serve neste ministério.'
-                : 'Ninguém além dos líderes ainda.'}
+                ? t('Ninguém além dos líderes ainda. Acrescente quem serve neste ministério.')
+                : t('Ninguém além dos líderes ainda.')}
             </Texto>
           </Cartao>
         ) : (
@@ -649,7 +683,7 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
                     key={`novo-${e.vinculoId}`}
                     avatar={{ nome: e.nome }}
                     titulo={e.nome}
-                    descricao="Entrando no ministério"
+                    descricao={t('Entrando no ministério')}
                     semSeta
                   />
                 )),
@@ -659,19 +693,19 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
         )}
         {m.possoGerenciarMembros ? (
           <Botao
-            titulo="Acrescentar pessoa"
+            titulo={t('Acrescentar pessoa')}
             icone="adicionar"
             variante="secundario"
-            dica="Abre a lista da igreja para escolher quem entra."
+            dica={t('Abre a lista da igreja para escolher quem entra.')}
             aoPressionar={() => setAcrescentando(true)}
           />
         ) : null}
         {convida ? (
           <Botao
-            titulo="Convidar para o ministério"
+            titulo={t('Convidar para o ministério')}
             icone="convidar"
             variante="secundario"
-            dica="Cria um link para mandar pelo WhatsApp, a uma pessoa ou a um grupo."
+            dica={t('Cria um link para mandar pelo WhatsApp, a uma pessoa ou a um grupo.')}
             aoPressionar={() =>
               router.push({
                 pathname: '/ministerios/[ministerioId]/convidar',
@@ -691,9 +725,11 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
 
       {guardados.length > 0 ? (
         <Secao
-          titulo="Desativados, guardados aqui"
+          titulo={t('Desativados, guardados aqui')}
           estilo="titulo"
-          rodape="Estão desativados na comunidade. Se forem reativados, voltam a este ministério."
+          rodape={t(
+            'Estão desativados na comunidade. Se forem reativados, voltam a este ministério.',
+          )}
         >
           <Cartao lista>
             <Lista>
@@ -712,9 +748,11 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
 
       {paraTrazer.length > 0 ? (
         <Secao
-          titulo="Quem quer ajudar"
+          titulo={t('Quem quer ajudar')}
           estilo="titulo"
-          rodape="Marcaram uma área deste ministério em Tenho interesse e ainda não participam."
+          rodape={t(
+            'Marcaram uma área deste ministério em Tenho interesse e ainda não participam.',
+          )}
         >
           <Cartao lista>
             <Lista>
@@ -733,28 +771,28 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
 
       {minhaFuncao !== null && meuVinculo ? (
         <Botao
-          titulo="Sair do ministério"
+          titulo={t('Sair do ministério')}
           icone="sair"
           variante="secundario"
-          dica="Pergunta antes. Dá para desfazer logo depois."
+          dica={t('Pergunta antes. Dá para desfazer logo depois.')}
           aoPressionar={() => void pedirParaSair()}
         />
       ) : null}
 
       {m.possoGerenciar && !m.arquivado ? (
         <Botao
-          titulo="Arquivar o ministério"
+          titulo={t('Arquivar o ministério')}
           icone="documento"
           variante="destrutivo"
           carregando={arquivar.isPending}
-          dica="Ele sai da lista. Dá para reativar depois."
+          dica={t('Ele sai da lista. Dá para reativar depois.')}
           aoPressionar={() => void pedirParaArquivar()}
         />
       ) : null}
 
       <FolhaNaTela
         aberta={selecionada !== null}
-        titulo={selecionada?.nome ?? 'Pessoa'}
+        titulo={selecionada?.nome ?? t('Pessoa')}
         aoFechar={() => setAberta(null)}
       >
         {selecionada ? (
@@ -773,10 +811,10 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
       <FolhaDeAcrescentar
         aberta={acrescentando}
         comunidadeId={comunidadeId}
-        titulo={`Acrescentar ao ministério ${m.nome}`}
-        rotulo="Quem vai entrar"
-        verbo="Acrescentar"
-        legenda="A pessoa recebe um aviso depois da contagem. Dá para desfazer."
+        titulo={t('Acrescentar ao ministério {{nome}}', { nome: m.nome })}
+        rotulo={t('Quem vai entrar')}
+        verbo={t('Acrescentar')}
+        legenda={t('A pessoa recebe um aviso depois da contagem. Dá para desfazer.')}
         jaEstao={[...participantes, ...entrando.map((e) => e.vinculoId)]}
         aoFechar={() => setAcrescentando(false)}
         aoEscolher={(vinculoId, nome) => {
@@ -788,12 +826,19 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
       <FolhaDeAcrescentar
         aberta={nomeandoLider}
         comunidadeId={comunidadeId}
-        titulo={`Líder do ministério ${m.nome}`}
-        rotulo="Quem vai liderar"
-        verbo="Nomear"
-        legenda={`Quem ainda não está no ministério entra já como líder. A pessoa recebe um aviso depois da contagem. Dá para desfazer.${
-          meuVinculo ? ` Seu nome não aparece aqui: ${FRASE_DE_NAO_SE_NOMEAR.toLowerCase()}` : ''
-        }`}
+        titulo={t('Líder do ministério {{nome}}', { nome: m.nome })}
+        rotulo={t('Quem vai liderar')}
+        verbo={t('Nomear')}
+        legenda={
+          t(
+            'Quem ainda não está no ministério entra já como líder. A pessoa recebe um aviso depois da contagem. Dá para desfazer.',
+          ) +
+          (meuVinculo
+            ? ` ${t('Seu nome não aparece aqui: {{motivo}}', {
+                motivo: t(FRASE_DE_NAO_SE_NOMEAR).toLowerCase(),
+              })}`
+            : '')
+        }
         // Ninguém se nomeia líder (a API recusa sempre): o próprio nome nem aparece.
         jaEstao={[
           ...lideres.map((p) => p.vinculoId),
@@ -809,43 +854,44 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
 
       <FolhaNaTela
         aberta={perguntandoArquivar}
-        titulo={`Arquivar o ministério ${m.nome}?`}
+        titulo={t('Arquivar o ministério {{nome}}?', { nome: m.nome })}
         aoFechar={() => setPerguntandoArquivar(false)}
         // "Cancelar" embaixo é a saída (pedido do dono, 30/11/2026, sem redundância).
         semFecharNoTopo
       >
         <Texto variante="corpo" peso="medio">
-          {fraseDosEncontrosFuturos(futuros)}
+          {fraseDosEncontrosFuturos(futuros, t)}
         </Texto>
         <Texto variante="corpo">
-          O ministério sai da lista e os líderes deixam de organizar os encontros dele. Dá para
-          reativar depois. O que fazer com os encontros marcados?
+          {t(
+            'O ministério sai da lista e os líderes deixam de organizar os encontros dele. Dá para reativar depois. O que fazer com os encontros marcados?',
+          )}
         </Texto>
         {arquivar.error ? (
-          <AvisoDeFalha erro={arquivar.error} titulo="Não deu para arquivar" />
+          <AvisoDeFalha erro={arquivar.error} titulo={t('Não deu para arquivar')} />
         ) : null}
         <Botao
-          titulo="Arquivar e passar os encontros para o Geral"
+          titulo={t('Arquivar e passar os encontros para o Geral')}
           icone="documento"
           variante="destrutivo"
           larguraTotal
           carregando={arquivar.isPending && arquivar.variables?.futurosParaOGeral === true}
           desabilitado={arquivar.isPending}
-          dica="A organização passa a cuidar deles."
+          dica={t('A organização passa a cuidar deles.')}
           aoPressionar={() => arquivar.mutate({ arquivado: true, futurosParaOGeral: true })}
         />
         <Botao
-          titulo="Arquivar e manter no ministério"
+          titulo={t('Arquivar e manter no ministério')}
           icone="documento"
           variante="destrutivo"
           larguraTotal
           carregando={arquivar.isPending && arquivar.variables?.futurosParaOGeral === false}
           desabilitado={arquivar.isPending}
-          dica="Eles continuam com o nome do ministério, e a organização cuida deles."
+          dica={t('Eles continuam com o nome do ministério, e a organização cuida deles.')}
           aoPressionar={() => arquivar.mutate({ arquivado: true, futurosParaOGeral: false })}
         />
         <Botao
-          titulo="Cancelar"
+          titulo={t('Cancelar')}
           variante="secundario"
           larguraTotal
           aoPressionar={() => setPerguntandoArquivar(false)}
@@ -864,14 +910,16 @@ function LinhaDaPessoa({
   emEspera?: boolean
   aoAbrir: () => void
 }) {
-  const funcao = NOME_DA_FUNCAO_NO_MINISTERIO[p.funcao]
+  const { t } = useIdioma()
+  const funcao = t(NOME_DA_FUNCAO_NO_MINISTERIO[p.funcao])
+  const descricao = emEspera ? t('Virando líder') : funcao
   return (
     <LinhaDeLista
       avatar={{ nome: p.nome, dados: p.avatar }}
       titulo={p.nome}
-      descricao={emEspera ? 'Virando líder' : funcao}
-      rotuloAcessivel={`${p.nome}. ${emEspera ? 'Virando líder' : funcao}`}
-      dica="Abre o que dá para fazer com a pessoa"
+      descricao={descricao}
+      rotuloAcessivel={`${p.nome}. ${descricao}`}
+      dica={t('Abre o que dá para fazer com a pessoa')}
       aoPressionar={aoAbrir}
     />
   )
@@ -887,7 +935,10 @@ function LinhaDoGuardado({
   ocupado: boolean
   aoTirarLideranca: () => void
 }) {
-  const descricao = `${NOME_DA_FUNCAO_NO_MINISTERIO[p.funcao]}, desativado na comunidade`
+  const { t } = useIdioma()
+  const descricao = t('{{funcao}}, desativado na comunidade', {
+    funcao: t(NOME_DA_FUNCAO_NO_MINISTERIO[p.funcao]),
+  })
   return (
     <LinhaDeLista
       avatar={{ nome: p.nome }}
@@ -900,11 +951,11 @@ function LinhaDoGuardado({
         ? {
             extra: (
               <Botao
-                titulo="Tirar a liderança"
+                titulo={t('Tirar a liderança')}
                 tamanho="compacto"
                 variante="secundario"
                 carregando={ocupado}
-                rotuloAcessivel={`Tirar a liderança de ${p.nome}`}
+                rotuloAcessivel={t('Tirar a liderança de {{nome}}', { nome: p.nome })}
                 aoPressionar={aoTirarLideranca}
               />
             ),
@@ -924,21 +975,22 @@ function LinhaDeQuemQuerAjudar({
   aoTrazer: () => void
 }) {
   // Só as áreas deste ministério: o resto do que a pessoa marcou é assunto de outros.
+  const { t } = useIdioma()
   const daqui = p.areas.filter((a) => areasDoMinisterio.includes(a))
   const areas = (daqui.length > 0 ? daqui : p.areas).map((a) => areaDeInteresse(a)?.nome ?? a)
   return (
     <LinhaDeLista
       avatar={{ nome: p.nome, dados: p.avatar }}
       titulo={p.nome}
-      descricao={`Quer ajudar em ${nomesEmFrase(areas)}`}
+      descricao={t('Quer ajudar em {{areas}}', { areas: nomesEmFrase(areas, t) })}
       linhasDaDescricao={3}
       semSeta
       extra={
         <Botao
-          titulo="Trazer"
+          titulo={t('Trazer')}
           tamanho="compacto"
           variante="secundario"
-          rotuloAcessivel={`Trazer ${p.nome} para o ministério`}
+          rotuloAcessivel={t('Trazer {{nome}} para o ministério', { nome: p.nome })}
           aoPressionar={aoTrazer}
         />
       }
@@ -965,6 +1017,7 @@ function AcoesDaPessoa({
   aoTirar: () => void
   aoFechar: () => void
 }) {
+  const { t } = useIdioma()
   const ela = primeiroNome(p.nome)
   const ehLider = p.funcao === 'lider'
   // No arquivado, a organização ainda tira gente (a API devolve `possoGerenciarMembros` falso lá).
@@ -977,46 +1030,55 @@ function AcoesDaPessoa({
     <View style={{ gap: ESPACO.e12 }}>
       <Texto variante="corpo">
         {ehLider
-          ? `${ela} é líder do ministério ${m.nome}: organiza os encontros dele.`
-          : `${ela} participa do ministério ${m.nome}.`}
+          ? t('{{ela}} é líder do ministério {{nome}}: organiza os encontros dele.', {
+              ela,
+              nome: m.nome,
+            })
+          : t('{{ela}} participa do ministério {{nome}}.', { ela, nome: m.nome })}
       </Texto>
       {m.possoNomearLider && !m.arquivado && !ehLider ? (
         souEu ? (
           <Texto variante="apoio" cor="textoSuave">
-            {`Para você ser líder do ministério ${m.nome}: ${FRASE_DE_NAO_SE_NOMEAR.toLowerCase()}`}
+            {t('Para você ser líder do ministério {{nome}}: {{motivo}}', {
+              nome: m.nome,
+              motivo: t(FRASE_DE_NAO_SE_NOMEAR).toLowerCase(),
+            })}
           </Texto>
         ) : (
           <Botao
-            titulo={`Nomear ${ela} líder do ministério`}
+            titulo={t('Nomear {{ela}} líder do ministério', { ela })}
             icone="missao"
             larguraTotal
-            dica={`${ela} passa a organizar os encontros do ministério ${m.nome}.`}
+            dica={t('{{ela}} passa a organizar os encontros do ministério {{nome}}.', {
+              ela,
+              nome: m.nome,
+            })}
             aoPressionar={aoNomear}
           />
         )
       ) : null}
       {m.possoNomearLider && ehLider ? (
         <Botao
-          titulo="Tirar a liderança"
+          titulo={t('Tirar a liderança')}
           icone="cancelar"
           variante="secundario"
           larguraTotal
-          dica={`${ela} continua no ministério como membro.`}
+          dica={t('{{ela}} continua no ministério como membro.', { ela })}
           aoPressionar={aoTirarLideranca}
         />
       ) : null}
       {podeTirar ? (
         <Botao
-          titulo="Tirar do ministério"
+          titulo={t('Tirar do ministério')}
           icone="excluir"
           variante="destrutivo"
           larguraTotal
-          dica="Dá para desfazer logo depois."
+          dica={t('Dá para desfazer logo depois.')}
           aoPressionar={aoTirar}
         />
       ) : null}
       <Botao
-        titulo="Ver a ficha na comunidade"
+        titulo={t('Ver a ficha na comunidade')}
         icone="pessoa"
         variante="terciario"
         larguraTotal
@@ -1054,6 +1116,7 @@ function FolhaDeAcrescentar({
   aoFechar: () => void
   aoEscolher: (vinculoId: string, nome: string) => void
 }) {
+  const { t } = useIdioma()
   const [escolhida, setEscolhida] = useState<{ vinculoId: string; nome: string } | null>(null)
   return (
     <FolhaNaTela
@@ -1072,12 +1135,12 @@ function FolhaDeAcrescentar({
         aoMudar={setEscolhida}
       />
       <Botao
-        titulo={escolhida ? `${verbo} ${primeiroNome(escolhida.nome)}` : 'Escolha uma pessoa'}
+        titulo={escolhida ? `${verbo} ${primeiroNome(escolhida.nome)}` : t('Escolha uma pessoa')}
         icone="adicionar"
         tamanho="grande"
         larguraTotal
         desabilitado={!escolhida}
-        motivo="Toque no nome da pessoa."
+        motivo={t('Toque no nome da pessoa.')}
         aoPressionar={() => {
           if (!escolhida) return
           aoEscolher(escolhida.vinculoId, escolhida.nome)

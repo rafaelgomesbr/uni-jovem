@@ -1,6 +1,7 @@
 import type { ClienteDaApi } from '@/servicos/api'
 import { baixarPdfCom } from '@/servicos/contratoDoPdf'
 import { pacoteMudou, type PacoteDoRepertorio, type PacoteInalterado } from '@/servicos/contratoV3'
+import { paraTraduzir } from '@/i18n'
 import { ErroDaApi, ErroLocal } from '@/servicos/erros'
 
 import type { Particao, RepertorioGuardado } from './tipos'
@@ -50,7 +51,11 @@ export async function baixarRepertorio(
   const momento = agora()
 
   if (!pacoteMudou(resposta)) {
-    if (!atual) throw new ErroLocal('O repertório não chegou. Tente de novo com a internet ligada.')
+    if (!atual) {
+      throw new ErroLocal(
+        paraTraduzir('O repertório não chegou. Tente de novo com a internet ligada.'),
+      )
+    }
     const validoAte = new Date(momento.getTime() + atual.pacote.validadeDias * DIA_MS).toISOString()
     await particao.gravarRepertorio({ ...atual.pacote, validoAte }, atual.baixadoEm)
     await renovarParticao(particao, atual.pacote.validadeDias, validoAte, momento)

@@ -1,23 +1,32 @@
-import { linksAbriveisDaMusica, textoDeAbrirLink, type LinkDaMusica } from '@uj/dominio'
+import { linksAbriveisDaMusica, type LinkDaMusica, type TipoDeLinkDeMusica } from '@uj/dominio'
 import { ESPACO } from '@uj/tokens'
 import { View } from 'react-native'
 
+import { NOME_DO_APP } from '@/constantes'
+import { paraTraduzir, traduzirAgora, useIdioma, type Traduzir } from '@/i18n'
 import { Botao } from '@/ui/Botao'
 import { Texto } from '@/ui/Texto'
 import { mostrarToast } from '@/ui/Toast'
 import { abrirLink } from '@/utilidades/compartilhar'
 
 /** O aviso de que o toque sai do app. Aparece junto dos botões (uma vez por tela ou por cartão). */
-export const AVISO_DE_SAIR_DO_APP =
-  'Ao tocar, você sai do Uni Jovem e abre o link no aplicativo ou no navegador do celular. Para voltar, use o botão de voltar do celular.'
+export const AVISO_DE_SAIR_DO_APP = paraTraduzir(
+  'Ao tocar, você sai do {{app}} e abre o link no aplicativo ou no navegador do celular. Para voltar, use o botão de voltar do celular.',
+)
 
-export const MENSAGEM_DO_LINK_QUE_NAO_ABRIU =
-  'Não deu para abrir o link. Confira se o celular tem o aplicativo ou um navegador e tente de novo.'
+export const MENSAGEM_DO_LINK_QUE_NAO_ABRIU = paraTraduzir(
+  'Não deu para abrir o link. Confira se o celular tem o aplicativo ou um navegador e tente de novo.',
+)
+
+/** "Abrir no YouTube" ou "Abrir no Drive" (o `textoDeAbrirLink` do domínio, no idioma). */
+export function textoDeAbrirLinkNoIdioma(tipo: TipoDeLinkDeMusica, t: Traduzir): string {
+  return tipo === 'youtube' ? t('Abrir no YouTube') : t('Abrir no Drive')
+}
 
 /** Abre o link no aplicativo ou no navegador do sistema; se não der, avisa em palavras. */
 export async function abrirLinkDaMusica(url: string): Promise<void> {
   const abriu = await abrirLink(url)
-  if (!abriu) mostrarToast({ texto: MENSAGEM_DO_LINK_QUE_NAO_ABRIU })
+  if (!abriu) mostrarToast({ texto: traduzirAgora(MENSAGEM_DO_LINK_QUE_NAO_ABRIU) })
 }
 
 interface Props {
@@ -37,6 +46,7 @@ interface Props {
  * não desenha nada.
  */
 export function LinksDaMusica({ links, musica, online = true, semAviso = false }: Props) {
+  const { t } = useIdioma()
   const abriveis = linksAbriveisDaMusica(links)
   if (abriveis.length === 0) return null
   return (
@@ -49,21 +59,21 @@ export function LinksDaMusica({ links, musica, online = true, semAviso = false }
             </Texto>
           ) : null}
           <Botao
-            titulo={textoDeAbrirLink(l.tipo)}
+            titulo={textoDeAbrirLinkNoIdioma(l.tipo, t)}
             icone="externo"
             variante="secundario"
             tamanho="medio"
             larguraTotal
-            rotuloAcessivel={`${textoDeAbrirLink(l.tipo)}: ${l.rotulo ?? musica}`}
+            rotuloAcessivel={`${textoDeAbrirLinkNoIdioma(l.tipo, t)}: ${l.rotulo ?? musica}`}
             desabilitado={!online}
-            motivo="Abrir o link precisa de internet."
+            motivo={t('Abrir o link precisa de internet.')}
             aoPressionar={() => void abrirLinkDaMusica(l.url)}
           />
         </View>
       ))}
       {semAviso ? null : (
         <Texto variante="legenda" cor="textoSuave">
-          {AVISO_DE_SAIR_DO_APP}
+          {t(AVISO_DE_SAIR_DO_APP, { app: NOME_DO_APP })}
         </Texto>
       )}
     </View>

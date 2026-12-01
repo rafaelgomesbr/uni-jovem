@@ -6,6 +6,7 @@ import { Platform, View } from 'react-native'
 
 import { NOME_DO_APP } from '@/constantes'
 import { useSessao, type CredencialDoProvedor } from '@/estado/sessao'
+import { paraTraduzir, traduzirAgora, useIdioma, type Traduzir } from '@/i18n'
 import { api } from '@/servicos/api'
 import type {
   ContaConectada,
@@ -38,18 +39,26 @@ import { googleConfigurado } from '../autenticacao/provedores/configuracao'
 import { mensagemDaBiometria } from './mensagens'
 
 const NOME: Record<Provedor, string> = { google: 'Google', apple: 'Apple' }
-/** "do Google", "da Apple": a frase do aviso fala como a pessoa fala. */
-const DO_PROVEDOR: Record<Provedor, string> = { google: 'do Google', apple: 'da Apple' }
 
 /**
  * O aviso de quando a conta do provedor tem outro e-mail: diz o que aconteceu e QUAL senha digitar
- * (a do app, não a do Google nem a da Apple), sem "senha atual" (revisão de 01/12/2026).
+ * (a do app, não a do Google nem a da Apple), sem "senha atual" (revisão de 01/12/2026). Uma frase
+ * por provedor ("do Google", "da Apple"): o artigo muda e a frase fica inteira para traduzir.
  */
-export function avisoDeOutroEmail(provedor: Provedor): string {
-  return `Essa conta ${DO_PROVEDOR[provedor]} tem outro e-mail. Para conectar, digite a senha que você usa no ${NOME_DO_APP}.`
+export function avisoDeOutroEmail(provedor: Provedor, t: Traduzir = traduzirAgora): string {
+  return provedor === 'google'
+    ? t(
+        'Essa conta do Google tem outro e-mail. Para conectar, digite a senha que você usa no {{app}}.',
+        { app: NOME_DO_APP },
+      )
+    : t(
+        'Essa conta da Apple tem outro e-mail. Para conectar, digite a senha que você usa no {{app}}.',
+        { app: NOME_DO_APP },
+      )
 }
 
-export const ROTULO_DA_SENHA_DO_APP = `Sua senha do ${NOME_DO_APP}`
+/** Com `{{app}}`: mostre com `t(ROTULO_DA_SENHA_DO_APP, { app: NOME_DO_APP })`. */
+export const ROTULO_DA_SENHA_DO_APP = paraTraduzir('Sua senha do {{app}}')
 const CHAVE_PROVEDORES = ['eu', 'provedores'] as const
 
 /**
@@ -61,60 +70,64 @@ const CHAVE_PROVEDORES = ['eu', 'provedores'] as const
  */
 export function TelaSeguranca() {
   const { conta } = useSessao()
+  const { t } = useIdioma()
   if (!conta) return null
   return (
     <Tela
       pilha
-      titulo="Segurança"
-      descricao={`Como você entra no ${NOME_DO_APP} e onde a sua conta está aberta.`}
+      titulo={t('Segurança')}
+      descricao={t('Como você entra no {{app}} e onde a sua conta está aberta.', {
+        app: NOME_DO_APP,
+      })}
     >
       {conta.doisFatores ? null : (
         <Cartao
           variante="momento"
           semSol
-          etiqueta="Recomendado"
-          titulo="Ligue o código extra ao entrar"
+          etiqueta={t('Recomendado')}
+          titulo={t('Ligue o código extra ao entrar')}
           acoes={
             <Botao
-              titulo="Ligar"
+              titulo={t('Ligar')}
               icone="seguranca"
-              rotuloAcessivel="Ligar o código extra ao entrar"
+              rotuloAcessivel={t('Ligar o código extra ao entrar')}
               aoPressionar={() => router.push('/ativar-2fa')}
             />
           }
         >
           <Texto variante="corpo" cor="textoSuave">
-            Além da senha, um código do app autenticador passa a ser pedido ao entrar (verificação
-            em duas etapas). Recomendado para quem administra uma comunidade.
+            {t(
+              'Além da senha, um código do app autenticador passa a ser pedido ao entrar (verificação em duas etapas). Recomendado para quem administra uma comunidade.',
+            )}
           </Texto>
         </Cartao>
       )}
       <SecaoBiometria />
       <SecaoContasConectadas />
       {conta.doisFatores ? (
-        <Secao titulo="Código extra ao entrar">
+        <Secao titulo={t('Código extra ao entrar')}>
           <CartaoDeVidro lista>
             <LinhaDeLista
               icone="chave"
-              titulo="App autenticador"
+              titulo={t('App autenticador')}
               // O chip "Ligado" já diz o estado; o texto só explica (pedido do dono, 30/11/2026,
               // sem redundância).
               descricao={
                 conta.criador
-                  ? 'Como Criador, o código é pedido nas ações da plataforma, não ao entrar.'
-                  : 'O código do app autenticador é pedido ao entrar.'
+                  ? t('Como Criador, o código é pedido nas ações da plataforma, não ao entrar.')
+                  : t('O código do app autenticador é pedido ao entrar.')
               }
-              extra={<Chip texto="Ligado" tom="sucesso" />}
+              extra={<Chip texto={t('Ligado')} tom="sucesso" />}
             />
           </CartaoDeVidro>
         </Secao>
       ) : null}
-      <Secao titulo="Aparelhos">
+      <Secao titulo={t('Aparelhos')}>
         <CartaoDeVidro lista>
           <LinhaDeLista
             icone="aparelho"
-            titulo="Aparelhos conectados"
-            descricao="Veja onde sua conta está aberta e desconecte o que não reconhecer."
+            titulo={t('Aparelhos conectados')}
+            descricao={t('Veja onde sua conta está aberta e desconecte o que não reconhecer.')}
             aoPressionar={() => router.push('/aparelhos')}
           />
         </CartaoDeVidro>
@@ -129,13 +142,16 @@ export function TelaSeguranca() {
  */
 function SecaoBiometria() {
   const sessao = useSessao()
+  const { t } = useIdioma()
   const { biometria } = sessao
   const mudar = useMutation({
     mutationFn: (ligar: boolean) => (ligar ? sessao.ligarBiometria() : sessao.desligarBiometria()),
   })
 
   if (Platform.OS === 'web') return null
-  const nome = biometria.nome === 'biometria' ? 'Biometria' : biometria.nome
+  // `biometria.nome` é chave ("biometria", "Face ID", "Touch ID"); no título, com maiúscula.
+  const nomeNaFrase = t(biometria.nome)
+  const nome = biometria.nome === 'biometria' ? t('Biometria') : nomeNaFrase
 
   return (
     <Secao
@@ -143,28 +159,31 @@ function SecaoBiometria() {
       {...(biometria.disponivel
         ? {
             rodape: biometria.ligada
-              ? 'A sessão guardada neste aparelho só abre com o seu rosto ou a sua digital.'
-              : 'O app abre sem pedir o rosto ou a digital.',
+              ? t('A sessão guardada neste aparelho só abre com o seu rosto ou a sua digital.')
+              : t('O app abre sem pedir o rosto ou a digital.'),
           }
         : {})}
     >
       {biometria.disponivel ? (
         <CartaoDeVidro opaco>
           <Interruptor
-            rotulo={`Entrar com ${biometria.nome}`}
+            rotulo={t('Entrar com {{biometria}}', { biometria: nomeNaFrase })}
             ligado={biometria.ligada}
             desabilitado={mudar.isPending}
             aoMudar={(valor) => mudar.mutate(valor)}
           />
           {mudar.error ? (
-            <Aviso tipo="erro" titulo="Não deu certo" anunciar>
-              {mensagemDaBiometria(mudar.error, biometria.nome)}
+            <Aviso tipo="erro" titulo={t('Não deu certo')} anunciar>
+              {mensagemDaBiometria(mudar.error, nomeNaFrase, t)}
             </Aviso>
           ) : null}
         </CartaoDeVidro>
       ) : (
-        <Aviso tipo="info" titulo={`Sem ${nome} neste aparelho`}>
-          {`Este aparelho não tem rosto ou digital cadastrados. Cadastre nos Ajustes do aparelho para usar a biometria no ${NOME_DO_APP}.`}
+        <Aviso tipo="info" titulo={t('Sem {{biometria}} neste aparelho', { biometria: nome })}>
+          {t(
+            'Este aparelho não tem rosto ou digital cadastrados. Cadastre nos Ajustes do aparelho para usar a biometria no {{app}}.',
+            { app: NOME_DO_APP },
+          )}
         </Aviso>
       )}
     </Secao>
@@ -172,6 +191,7 @@ function SecaoBiometria() {
 }
 
 function SecaoContasConectadas() {
+  const { t } = useIdioma()
   const consultas = useQueryClient()
   const appleDisponivel = useAppleDisponivel()
   // O provedor para o qual a API pediu a senha (`senha_necessaria`): só então o campo aparece.
@@ -214,7 +234,9 @@ function SecaoContasConectadas() {
       // Outro e-mail: a senha passa a ser pedida, no lugar de um erro genérico.
       if (ehErroDaApi(erro, 'senha_necessaria')) setSenhaPara(pedido.provedor)
       if (ehErroDaApi(erro, 'senha_incorreta')) {
-        setErroDaSenha(`Senha incorreta. Digite a senha que você usa no ${NOME_DO_APP}.`)
+        setErroDaSenha(
+          t('Senha incorreta. Digite a senha que você usa no {{app}}.', { app: NOME_DO_APP }),
+        )
       }
     },
   })
@@ -226,7 +248,7 @@ function SecaoContasConectadas() {
   function iniciar(provedor: Provedor, credencial: CredencialDoProvedor | null) {
     const comSenha = senhaPara === provedor
     if (comSenha && !senhaAtual) {
-      setErroDaSenha('Informe a sua senha atual.')
+      setErroDaSenha(t('Informe a sua senha atual.'))
       return
     }
     setErroDaSenha(null)
@@ -236,9 +258,12 @@ function SecaoContasConectadas() {
 
   async function pedirDesconexao(provedor: Provedor) {
     const ok = await confirmar({
-      titulo: `Desconectar a conta ${NOME[provedor]}?`,
-      mensagem: `Você não vai mais poder entrar com ${NOME[provedor]}. E-mail e senha continuam valendo.`,
-      confirmar: 'Desconectar',
+      titulo: t('Desconectar a conta {{provedor}}?', { provedor: NOME[provedor] }),
+      mensagem: t(
+        'Você não vai mais poder entrar com {{provedor}}. E-mail e senha continuam valendo.',
+        { provedor: NOME[provedor] },
+      ),
+      confirmar: t('Desconectar'),
       destrutivo: true,
     })
     if (ok) desconectar.mutate(provedor)
@@ -246,8 +271,8 @@ function SecaoContasConectadas() {
 
   if (provedores.isPending) {
     return (
-      <Secao titulo="Contas conectadas">
-        <Esqueleto rotulo="Carregando as contas conectadas">
+      <Secao titulo={t('Contas conectadas')}>
+        <Esqueleto rotulo={t('Carregando as contas conectadas')}>
           <LinhasDeEsqueleto linhas={2} />
         </Esqueleto>
       </Secao>
@@ -255,12 +280,12 @@ function SecaoContasConectadas() {
   }
   if (provedores.error) {
     return (
-      <Secao titulo="Contas conectadas">
+      <Secao titulo={t('Contas conectadas')}>
         <Aviso
           tipo={provedores.error instanceof SemConexao ? 'alerta' : 'erro'}
-          titulo="Não deu para carregar as contas conectadas"
+          titulo={t('Não deu para carregar as contas conectadas')}
           anunciar
-          acao={{ titulo: 'Tentar de novo', aoPressionar: () => void provedores.refetch() }}
+          acao={{ titulo: t('Tentar de novo'), aoPressionar: () => void provedores.refetch() }}
         >
           {mensagemDoErro(provedores.error)}
         </Aviso>
@@ -291,13 +316,13 @@ function SecaoContasConectadas() {
 
   return (
     <Secao
-      titulo="Contas conectadas"
-      rodape="Entre com a conta do Google ou da Apple em vez de digitar a senha."
+      titulo={t('Contas conectadas')}
+      rodape={t('Entre com a conta do Google ou da Apple em vez de digitar a senha.')}
     >
       <CartaoDeVidro opaco>
         {visiveis.length === 0 ? (
           <Texto variante="corpo" cor="textoSuave">
-            Nenhuma entrada com Google ou Apple está disponível neste aparelho.
+            {t('Nenhuma entrada com Google ou Apple está disponível neste aparelho.')}
           </Texto>
         ) : null}
         {desconectar.error ? <ErroDaAcao erro={desconectar.error} /> : null}
@@ -310,12 +335,18 @@ function SecaoContasConectadas() {
                   key={provedor}
                   icone="link"
                   titulo={NOME[provedor]}
-                  descricao={conectada?.email ? `Conectada: ${conectada.email}` : 'Conectada'}
+                  descricao={
+                    conectada?.email
+                      ? t('Conectada: {{email}}', { email: conectada.email })
+                      : t('Conectada')
+                  }
                   extra={
                     <Botao
-                      titulo="Desconectar"
+                      titulo={t('Desconectar')}
                       variante="destrutivo"
-                      rotuloAcessivel={`Desconectar a conta ${NOME[provedor]}`}
+                      rotuloAcessivel={t('Desconectar a conta {{provedor}}', {
+                        provedor: NOME[provedor],
+                      })}
                       carregando={desconectar.isPending && desconectar.variables === provedor}
                       aoPressionar={() => void pedirDesconexao(provedor)}
                     />
@@ -334,13 +365,13 @@ function SecaoContasConectadas() {
             <View key={provedor} style={{ gap: ESPACO.e12 }}>
               {pedeSenha ? (
                 <>
-                  <Aviso tipo="info" titulo={avisoDeOutroEmail(provedor)} anunciar />
+                  <Aviso tipo="info" titulo={avisoDeOutroEmail(provedor, t)} anunciar />
                   <Campo
-                    rotulo={ROTULO_DA_SENHA_DO_APP}
+                    rotulo={t(ROTULO_DA_SENHA_DO_APP, { app: NOME_DO_APP })}
                     senha
                     value={senhaAtual}
-                    onChangeText={(t) => {
-                      setSenhaAtual(t)
+                    onChangeText={(texto) => {
+                      setSenhaAtual(texto)
                       setErroDaSenha(null)
                     }}
                     erro={erroDaSenha}
@@ -359,18 +390,18 @@ function SecaoContasConectadas() {
                 />
               ) : (
                 <BotaoGoogle
-                  titulo="Conectar com o Google"
+                  titulo={t('Conectar com o Google')}
                   carregando={conectar.isPending && conectar.variables?.provedor === 'google'}
                   // Sem a senha, abrir o Google de novo só gastaria a escolha da conta.
                   desabilitado={pedeSenha && !senhaAtual}
-                  motivo={`Digite primeiro a sua senha do ${NOME_DO_APP}.`}
+                  motivo={t('Digite primeiro a sua senha do {{app}}.', { app: NOME_DO_APP })}
                   aoObterToken={(idToken) => iniciar('google', { idToken })}
                   aoFalhar={(mensagem) => setFalhaDoProvedor({ provedor: 'google', mensagem })}
                 />
               )}
               {erro ? <ErroDaAcao erro={erro} /> : null}
               {falhaDoProvedor?.provedor === provedor ? (
-                <Aviso tipo="erro" titulo="Não deu para conectar" anunciar>
+                <Aviso tipo="erro" titulo={t('Não deu para conectar')} anunciar>
                   {falhaDoProvedor.mensagem}
                 </Aviso>
               ) : null}
@@ -383,8 +414,9 @@ function SecaoContasConectadas() {
 }
 
 function ErroDaAcao({ erro }: { erro: unknown }) {
+  const { t } = useIdioma()
   return (
-    <Aviso tipo="erro" titulo="Não deu certo" anunciar>
+    <Aviso tipo="erro" titulo={t('Não deu certo')} anunciar>
       {mensagemDoErro(erro)}
     </Aviso>
   )

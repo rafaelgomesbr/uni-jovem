@@ -2,6 +2,8 @@ import { router } from 'expo-router'
 import { useState } from 'react'
 
 import { useSessao } from '@/estado/sessao'
+import { NOME_DO_APP } from '@/constantes'
+import { useIdioma } from '@/i18n'
 import type { Membro } from '@/servicos/contrato'
 import { Cartao } from '@/ui/Cartao'
 import { CampoDeBusca } from '@/ui/Campo'
@@ -30,22 +32,24 @@ function semAcento(texto: string): string {
  * mural é curto.
  */
 export function TelaPessoas() {
+  const { t } = useIdioma()
   const { comunidadeAtiva } = useSessao()
   return (
-    <Tela pilha titulo="Pessoas">
+    <Tela pilha titulo={t('Pessoas')}>
       {comunidadeAtiva ? (
         <Pessoas
           comunidadeId={comunidadeAtiva.id}
           podeAlterar={comunidadeAtiva.estado === 'ativa'}
         />
       ) : (
-        <SemComunidade oQue="as pessoas" />
+        <SemComunidade oQue={t('as pessoas')} />
       )}
     </Tela>
   )
 }
 
 function Pessoas({ comunidadeId, podeAlterar }: { comunidadeId: string; podeAlterar: boolean }) {
+  const { t } = useIdioma()
   const membros = useMembros(comunidadeId)
   const pode = usePode()
   const { conta, comunidadeAtiva } = useSessao()
@@ -58,7 +62,7 @@ function Pessoas({ comunidadeId, podeAlterar }: { comunidadeId: string; podeAlte
 
   if (membros.isPending) {
     return (
-      <Esqueleto rotulo="Carregando as pessoas">
+      <Esqueleto rotulo={t('Carregando as pessoas')}>
         <CartaoDeEsqueleto />
         <CartaoDeEsqueleto />
       </Esqueleto>
@@ -68,7 +72,7 @@ function Pessoas({ comunidadeId, podeAlterar }: { comunidadeId: string; podeAlte
     return (
       <ErroDaTela
         erro={membros.error}
-        titulo="As pessoas não carregaram"
+        titulo={t('As pessoas não carregaram')}
         aoTentarDeNovo={() => void membros.refetch()}
       />
     )
@@ -87,6 +91,7 @@ function Pessoas({ comunidadeId, podeAlterar }: { comunidadeId: string; podeAlte
       comunidadeId,
       membro,
       ehVoce,
+      t,
       ...(editavel
         ? {
             aoPressionar: () =>
@@ -110,10 +115,10 @@ function Pessoas({ comunidadeId, podeAlterar }: { comunidadeId: string; podeAlte
       <Lista>
         <LinhaDeLista
           icone="convidar"
-          titulo="Convidar coordenador"
-          descricao="Alguém para coordenar a igreja com você, como organizador"
+          titulo={t('Convidar coordenador')}
+          descricao={t('Alguém para coordenar a igreja com você, como organizador')}
           linhasDaDescricao={2}
-          dica="Abre o convite já como Organizador"
+          dica={t('Abre o convite já como Organizador')}
           aoPressionar={() =>
             router.push({ pathname: '/convidar', params: { papel: 'organizador' } })
           }
@@ -131,16 +136,16 @@ function Pessoas({ comunidadeId, podeAlterar }: { comunidadeId: string; podeAlte
           <Lista>{ativos.map(linha)}</Lista>
         </Cartao>
         <VazioComSol
-          titulo="Por enquanto, só você."
+          titulo={t('Por enquanto, só você.')}
           descricao={
             convida
-              ? 'Convide o grupo para o Uni Jovem.'
-              : 'Quando a liderança convidar mais gente, as pessoas aparecem aqui.'
+              ? t('Convide o grupo para o {{app}}.', { app: NOME_DO_APP })
+              : t('Quando a liderança convidar mais gente, as pessoas aparecem aqui.')
           }
           {...(convida
             ? {
                 acao: {
-                  titulo: 'Convidar',
+                  titulo: t('Convidar'),
                   icone: 'convidar' as const,
                   aoPressionar: () => router.push('/convidar'),
                 },
@@ -156,14 +161,14 @@ function Pessoas({ comunidadeId, podeAlterar }: { comunidadeId: string; podeAlte
   return (
     <>
       {atalhoDeCoordenador}
-      <CampoDeBusca rotulo="Buscar pelo nome" valor={busca} aoMudar={setBusca} />
+      <CampoDeBusca rotulo={t('Buscar pelo nome')} valor={busca} aoMudar={setBusca} />
       {ativosVisiveis.length + foraVisiveis.length === 0 ? (
         <EstadoVazio
           icone="buscar"
-          titulo="Ninguém com esse nome"
-          descricao="Confira a grafia ou busque por outra parte do nome."
+          titulo={t('Ninguém com esse nome')}
+          descricao={t('Confira a grafia ou busque por outra parte do nome.')}
           acao={{
-            titulo: 'Limpar a busca',
+            titulo: t('Limpar a busca'),
             variante: 'secundario',
             aoPressionar: () => setBusca(''),
           }}
@@ -176,8 +181,8 @@ function Pessoas({ comunidadeId, podeAlterar }: { comunidadeId: string; podeAlte
       ) : null}
       {foraVisiveis.length ? (
         <Secao
-          titulo="Desativados e removidos"
-          rodape="Desativado pode ser reativado. Removido só volta com um convite novo."
+          titulo={t('Desativados e removidos')}
+          rodape={t('Desativado pode ser reativado. Removido só volta com um convite novo.')}
         >
           <Cartao lista>
             <Lista>{foraVisiveis.map(linha)}</Lista>

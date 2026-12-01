@@ -2,6 +2,7 @@ import { ESPACO } from '@uj/tokens'
 import { router } from 'expo-router'
 import { View } from 'react-native'
 
+import { useIdioma } from '@/i18n'
 import type { DetalheDoEvento } from '@/servicos/contratoDosEventos'
 import { falarQuando, formatarDuracao, formatarHora, formatarQuando } from '@/utilidades/datas'
 import { Aviso } from '@/ui/Aviso'
@@ -53,6 +54,7 @@ function ConteudoLocal({
   comunidadeId: string
   guardado: PacoteGuardado
 }) {
+  const { t } = useIdioma()
   const offline = useOffline()
   const pode = usePode()
   const { evento, pendentes } = vistaDoPacote(guardado.pacote, offline.operacoes)
@@ -63,23 +65,28 @@ function ConteudoLocal({
   return (
     <>
       <CabecalhoLocal evento={evento} />
-      <Aviso tipo="alerta" titulo="Sem conexão: cópia deste aparelho">
-        {`Esta é a cópia baixada do encontro (atualizada às ${horaNoAparelho(guardado.baixadoEm)}). Marcar tarefas, checklists e presença funciona e vai para o servidor quando a internet voltar. Editar, escalar e mudar o status exigem conexão.`}
+      <Aviso tipo="alerta" titulo={t('Sem conexão: cópia deste aparelho')}>
+        {t(
+          'Esta é a cópia baixada do encontro (atualizada às {{hora}}). Marcar tarefas, checklists e presença funciona e vai para o servidor quando a internet voltar. Editar, escalar e mudar o status exigem conexão.',
+          { hora: horaNoAparelho(guardado.baixadoEm) },
+        )}
       </Aviso>
-      <CartaoDeVidro sobrancelha="No dia">
+      <CartaoDeVidro sobrancelha={t('No dia')}>
         <View style={{ gap: ESPACO.e8 }}>
           <Botao
-            titulo={conduz ? 'Conduzir ao vivo (só neste aparelho)' : 'Ver o andamento guardado'}
+            titulo={
+              conduz ? t('Conduzir ao vivo (só neste aparelho)') : t('Ver o andamento guardado')
+            }
             icone="aoVivo"
             variante="secundario"
             larguraTotal
             desabilitado={!podeIrAoVivo(evento.status)}
-            motivo="O ao vivo fica disponível quando o encontro for publicado."
+            motivo={t('O ao vivo fica disponível quando o encontro for publicado.')}
             aoPressionar={() => router.push({ pathname: '/evento/[eventoId]/ao-vivo', params })}
           />
           {pode('presenca', 'registrar') && guardado.pacote.checkin ? (
             <Botao
-              titulo="Check-in de presença"
+              titulo={t('Check-in de presença')}
               icone="qr"
               variante="secundario"
               larguraTotal
@@ -88,12 +95,12 @@ function ConteudoLocal({
           ) : null}
           {pode('evento', 'editar') ? (
             <Botao
-              titulo="Editar o encontro"
+              titulo={t('Editar o encontro')}
               icone="editar"
               variante="secundario"
               larguraTotal
               desabilitado
-              motivo={MENSAGEM_EXIGE_CONEXAO}
+              motivo={t(MENSAGEM_EXIGE_CONEXAO)}
               aoPressionar={() => undefined}
             />
           ) : null}
@@ -111,18 +118,19 @@ function ConteudoLocal({
 
 /** Título da programação (a moldura sem rede não tem cabeçalho próprio), chips e quando e onde. */
 function CabecalhoLocal({ evento }: { evento: DetalheDoEvento }) {
+  const { t, idioma } = useIdioma()
   const tom = TOM_DO_STATUS[evento.status]
   return (
     <>
       <View style={{ gap: ESPACO.e8 }}>
         <Texto variante="tituloTela">{evento.titulo}</Texto>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: ESPACO.e8 }}>
-          {tom ? <Chip texto={NOME_DO_STATUS[evento.status]} tom={tom} /> : null}
-          <Chip texto="Neste aparelho" tom="neutro" icone="guardadoNoAparelho" />
+          {tom ? <Chip texto={t(NOME_DO_STATUS[evento.status])} tom={tom} /> : null}
+          <Chip texto={t('Neste aparelho')} tom="neutro" icone="guardadoNoAparelho" />
         </View>
         {evento.motivoStatus ? (
           <Texto variante="corpo" cor="textoSuave">
-            Motivo: {evento.motivoStatus}
+            {t('Motivo: {{motivo}}', { motivo: evento.motivoStatus })}
           </Texto>
         ) : null}
       </View>
@@ -130,18 +138,28 @@ function CabecalhoLocal({ evento }: { evento: DetalheDoEvento }) {
         <Lista>
           <LinhaDeLista
             icone="relogio"
-            titulo={formatarQuando(evento.inicio, evento.fuso)}
-            descricao={`Duração prevista: ${formatarDuracao(evento.duracaoMin)} · ${evento.categoria}`}
-            rotuloAcessivel={`${falarQuando(evento.inicio, evento.fuso)}. Duração prevista: ${formatarDuracao(evento.duracaoMin)}. Categoria: ${evento.categoria}`}
+            titulo={formatarQuando(evento.inicio, evento.fuso, idioma)}
+            descricao={t('Duração prevista: {{duracao}} · {{categoria}}', {
+              duracao: formatarDuracao(evento.duracaoMin),
+              categoria: evento.categoria,
+            })}
+            rotuloAcessivel={t(
+              '{{quando}}. Duração prevista: {{duracao}}. Categoria: {{categoria}}',
+              {
+                quando: falarQuando(evento.inicio, evento.fuso, idioma),
+                duracao: formatarDuracao(evento.duracaoMin),
+                categoria: evento.categoria,
+              },
+            )}
           />
           <LinhaDeLista
             icone="local"
-            titulo={evento.local?.nome ?? 'Local a definir'}
+            titulo={evento.local?.nome ?? t('Local a definir')}
             {...(evento.local
               ? {
                   descricao:
                     [
-                      evento.local.tipo === 'interno' ? 'Local interno' : evento.local.endereco,
+                      evento.local.tipo === 'interno' ? t('Local interno') : evento.local.endereco,
                       evento.local.referencia,
                     ]
                       .filter(Boolean)
@@ -157,7 +175,7 @@ function CabecalhoLocal({ evento }: { evento: DetalheDoEvento }) {
         </CartaoDeVidro>
       ) : null}
       {evento.informacoesUteis ? (
-        <CartaoDeVidro sobrancelha="Informações úteis">
+        <CartaoDeVidro sobrancelha={t('Informações úteis')}>
           <Texto variante="leitura">{evento.informacoesUteis}</Texto>
         </CartaoDeVidro>
       ) : null}
@@ -166,13 +184,14 @@ function CabecalhoLocal({ evento }: { evento: DetalheDoEvento }) {
 }
 
 function ProgramacaoLocal({ evento }: { evento: DetalheDoEvento }) {
+  const { t } = useIdioma()
   const geral = evento.atribuicoes.filter((a) => a.etapaId === null)
   return (
     <>
-      <Secao titulo="Roteiro">
+      <Secao titulo={t('Roteiro')}>
         {evento.etapas.length === 0 ? (
           <Texto variante="corpo" cor="textoSuave">
-            Nenhuma etapa cadastrada.
+            {t('Nenhuma etapa cadastrada.')}
           </Texto>
         ) : (
           <CartaoDeVidro lista>
@@ -188,7 +207,9 @@ function ProgramacaoLocal({ evento }: { evento: DetalheDoEvento }) {
                     valor={formatarHora(e.inicioPrevisto, evento.fuso)}
                     descricao={[
                       formatarDuracao(e.duracaoMin),
-                      equipe.length ? `Quem serve: ${equipe.join(', ')}` : null,
+                      equipe.length
+                        ? t('Quem serve: {{pessoas}}', { pessoas: equipe.join(', ') })
+                        : null,
                     ]
                       .filter(Boolean)
                       .join(' · ')}
@@ -200,7 +221,7 @@ function ProgramacaoLocal({ evento }: { evento: DetalheDoEvento }) {
         )}
       </Secao>
       {geral.length ? (
-        <Secao titulo="Quem serve no encontro todo">
+        <Secao titulo={t('Quem serve no encontro todo')}>
           <CartaoDeVidro lista>
             <Lista>
               {geral.map((a) => (

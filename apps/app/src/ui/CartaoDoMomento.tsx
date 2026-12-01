@@ -2,6 +2,8 @@ import { ESPACO, POSE_DO_MOMENTO, RAIO, RITMO, type MomentoDoDia, type PoseDoSol
 import type { ReactNode } from 'react'
 import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native'
 
+import { useIdioma } from '@/i18n'
+
 import { usePreferenciasDeAcessibilidade } from './acessibilidade'
 import { Icone, type NomeDoIcone } from './Icone'
 import { ALVO } from './medidas'
@@ -84,7 +86,7 @@ export function CartaoDoMomento({
   acoes,
   semSol = false,
   aoPressionar,
-  rotuloDaChamada = 'Ver o encontro',
+  rotuloDaChamada,
   iconeDaChamada = 'avancar',
   semChamada = false,
   rotuloAcessivel,
@@ -92,6 +94,8 @@ export function CartaoDoMomento({
   style,
 }: PropsDoCartaoDoMomento) {
   const { cores, elevacao } = useTema()
+  const { t } = useIdioma()
+  const chamada = rotuloDaChamada ?? t('Ver o encontro')
   const { aumentarContraste } = usePreferenciasDeAcessibilidade()
   const poseFinal = pose ?? POSE_DO_MOMENTO[momento]
   const moldura = aumentarContraste ? 2 : 1.5
@@ -137,7 +141,7 @@ export function CartaoDoMomento({
           }}
         >
           <Texto variante="botao" cor="destaque" style={{ flexShrink: 1 }}>
-            {rotuloDaChamada}
+            {chamada}
           </Texto>
           <Icone nome={iconeDaChamada} cor={cores.destaque} tamanho={18} peso="semibold" />
         </View>
@@ -201,7 +205,7 @@ export function CartaoDoMomento({
                 accessibilityRole="button"
                 accessibilityLabel={[
                   rotuloAcessivel ?? [etiqueta, titulo, meta].filter(Boolean).join('. '),
-                  semChamada ? null : rotuloDaChamada,
+                  semChamada ? null : chamada,
                 ]
                   .filter(Boolean)
                   .join('. ')}

@@ -1,8 +1,10 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import type pg from 'pg'
 import { z } from 'zod'
-import { areasEmFrase, TIPOS_DE_NOTIFICACAO, VERSICULO_PADRAO } from '@uj/dominio'
+import { areasEmFrase, TIPOS_DE_NOTIFICACAO, VERSICULO_PADRAO, type Idioma } from '@uj/dominio'
 import { emTransacao } from '../banco/contexto.ts'
+import { idiomaDoPedido } from '../idiomas/traducao.ts'
+import { textoDaNotificacao } from '../notificacoes/textosDoPush.ts'
 import { ErroHttp, NAO_ENCONTRADO, traduzirErroDoBanco, validar } from '../http.ts'
 import { exigir, idDoCaminho, naComunidade } from './contexto.ts'
 
@@ -118,14 +120,16 @@ function assuntoDoInteresse(l: LinhaDaCaixa): string | null {
 /**
  * Título e texto são os mesmos da notificação do aparelho, gravados pelos
  * gatilhos (0011): genéricos, sem título de evento ou aviso e nunca com
- * pedido de oração. A caixa só acrescenta o nome da comunidade.
+ * pedido de oração. A caixa só acrescenta o nome da comunidade. Saem no
+ * idioma do app (`Accept-Language`, D102), pelo mesmo catálogo do push.
  */
-function itemDaCaixa(l: LinhaDaCaixa) {
+function itemDaCaixa(l: LinhaDaCaixa, idioma: Idioma) {
+  const { titulo, corpo } = textoDaNotificacao(idioma, l.titulo, l.corpo)
   return {
     id: l.id,
     tipo: l.tipo,
-    titulo: l.titulo,
-    texto: l.corpo,
+    titulo,
+    texto: corpo,
     comunidade: { id: l.comunidade_id, nome: l.comunidade_nome },
     destino: destinoDe(l),
     // Título real do aviso ou do encontro (D66): só dentro do app, para quem já o vê.
@@ -234,13 +238,17 @@ export function registrarRotasDeNotificacoes(app: FastifyInstance, api: pg.Pool)
       ]),
       pedido.body,
     )
+    // O idioma do aparelho (D102, 0044): vale para o push quando a conta segue o celular. O app
+    // manda o idioma ativo no `Accept-Language`; sem o cabeçalho, nada é gravado (português).
+    const idioma = pedido.headers['accept-language'] ? idiomaDoPedido(pedido) : null
     return daConta(pedido, async (c) => {
       try {
-        await c.query('select uj.registrar_aparelho_push($1, $2, $3, $4)', [
+        await c.query('select uj.registrar_aparelho_push($1, $2, $3, $4, $5)', [
           pedido.sessao!.sessaoId,
           corpo.token,
           corpo.plataforma,
           corpo.plataforma === 'ios' ? corpo.ambienteApns : null,
+          idioma,
         ])
       } catch (e) {
         if ((e as { code?: string }).code === '42501') {
@@ -297,7 +305,7 @@ export function registrarRotasDeNotificacoes(app: FastifyInstance, api: pg.Pool)
       const pagina = rows.slice(0, PAGINA_DA_CAIXA)
       const ultima = pagina.at(-1)
       return {
-        notificacoes: pagina.map(itemDaCaixa),
+        notificacoes: pagina.map((l) => itemDaCaixa(l, idiomaDoPedido(pedido))),
         proximoCursor:
           rows.length > PAGINA_DA_CAIXA && ultima ? escreverCursor(ultima.micros, ultima.id) : null,
       }
@@ -413,14 +421,17 @@ export function registrarRotasDeNotificacoes(app: FastifyInstance, api: pg.Pool)
   app.get(base, naCom, async (pedido) => {
     exigir(pedido, 'notificacao', 'configurar_proprias')
     return naComunidade(api, pedido, async (c) => {
-      const { rows } = await c.query(
+      const { rows } = await c.query<{ titulo: string; corpo: string }>(
         `select id, tipo, recurso_tipo as "recursoTipo", recurso_id as "recursoId", titulo, corpo,
                 criado_em as "criadoEm"
            from uj.notificacoes where comunidade_id = $1
           order by criado_em desc limit 50`,
         [pedido.comunidade!.id],
       )
-      return { notificacoes: rows }
+      const idioma = idiomaDoPedido(pedido)
+      return {
+        notificacoes: rows.map((l) => ({ ...l, ...textoDaNotificacao(idioma, l.titulo, l.corpo) })),
+      }
     })
   })
 }

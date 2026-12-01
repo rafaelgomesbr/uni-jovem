@@ -1,4 +1,6 @@
-import { NOME_DO_APP } from '@uj/dominio'
+import type { Idioma } from '@uj/dominio'
+import { emailCodigoDeVerificacao } from '../correio/textos.ts'
+import { idiomaDe } from '../idiomas/traducao.ts'
 import { randomUUID } from 'node:crypto'
 import type pg from 'pg'
 import {
@@ -170,7 +172,14 @@ export async function criarCadastroSimplificado(
  */
 export async function iniciarCadastro(
   d: DependenciasAuth,
-  pedido: { nome: string; email: string; faixaEtaria: FaixaEtaria | 'menos_16'; aceites: Aceites },
+  pedido: {
+    nome: string
+    email: string
+    faixaEtaria: FaixaEtaria | 'menos_16'
+    aceites: Aceites
+    /** Do `Accept-Language` (D102); com conta neste e-mail, vale o idioma dela. */
+    idioma?: Idioma | undefined
+  },
 ): Promise<void> {
   const faixa = conferirIdade(pedido.faixaEtaria, pedido.aceites)
   if (d.correio.modo === 'desligado') throw CADASTRO_INDISPONIVEL()
@@ -200,29 +209,21 @@ export async function iniciarCadastro(
         VALIDADE_CODIGO_MIN,
       ],
     )
-    const { rows } = await c.query('select 1 from uj.contas where email = $1', [email])
-    return rows.length > 0
+    const { rows } = await c.query<{ idioma: string | null }>(
+      'select idioma from uj.contas where email = $1',
+      [email],
+    )
+    return rows[0] ? { idioma: rows[0].idioma } : null
   })
 
   await d.correio.enviar({
     para: email,
-    // O código não vai no assunto: ele apareceria na notificação da tela bloqueada.
-    assunto: `Seu código de verificação do ${NOME_DO_APP}`,
-    corpo: [
-      `Olá, ${primeiroNome}!`,
-      '',
-      `Seu código de verificação é ${codigo}.`,
-      `Ele vale por ${VALIDADE_CODIGO_MIN} minutos.`,
-      ...(jaTemConta
-        ? [
-            '',
-            `Este e-mail já tem conta no ${NOME_DO_APP}. Se você esqueceu a senha, use`,
-            '"Esqueci a senha" na tela Entrar.',
-          ]
-        : []),
-      '',
-      'Se você não pediu este código, ignore esta mensagem.',
-    ].join('\n'),
+    ...emailCodigoDeVerificacao(idiomaDe(jaTemConta?.idioma, pedido.idioma), {
+      primeiroNome,
+      codigo,
+      minutos: VALIDADE_CODIGO_MIN,
+      jaTemConta: jaTemConta !== null,
+    }),
     chaveDeIdempotencia: verificacaoId,
   })
 }

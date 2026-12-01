@@ -2,6 +2,8 @@ import { ESPACO, RAIO, TIPO } from '@uj/tokens'
 import type { Ref } from 'react'
 import { Pressable, View } from 'react-native'
 
+import { useIdioma } from '@/i18n'
+
 import { useNoCartaoLista } from './CartaoDeVidro'
 import { ALFA_DESABILITADO, comOpacidade } from './cor'
 import { useAnelDeFoco, type NoDeView } from './foco'
@@ -45,6 +47,7 @@ export function CaixaDeMarcar({
   ref,
 }: PropsDaCaixa) {
   const { cores, semFundo, superficie } = useTema()
+  const { t } = useIdioma()
   const mostrarErro = !!erro && !desabilitada
   // No cartão translúcido, o texto em `erro` não passa AA no pico da Aurora: ícone na cor, texto em `texto`.
   const corDoErro = superficie === 'translucida' ? 'texto' : 'erro'
@@ -56,7 +59,7 @@ export function CaixaDeMarcar({
     <Pressable
       accessibilityRole="checkbox"
       accessibilityLabel={rotulo}
-      accessibilityHint={mostrarErro ? `Erro: ${erro}` : descricao}
+      accessibilityHint={mostrarErro ? t('Erro: {{erro}}', { erro }) : descricao}
       aria-checked={marcada}
       {...(mostrarErro ? soNaWeb({ 'aria-invalid': true }) : {})}
       ref={ref}

@@ -5,10 +5,13 @@
  */
 
 /** Na web não há pasta para esvaziar: o endereço do blob é solto depois de um tempo. */
+import { paraTraduzir } from '@/i18n'
+
 export function limparPdfsAbertos(): void {}
 
-export const MENSAGEM_SEM_LEITOR_DE_PDF =
-  'Este navegador não conseguiu abrir o PDF. Ele foi baixado: abra o arquivo baixado.'
+export const MENSAGEM_SEM_LEITOR_DE_PDF = paraTraduzir(
+  'Este navegador não conseguiu abrir o PDF. Ele foi baixado: abra o arquivo baixado.',
+)
 
 export async function abrirPdfNoSistema(
   bytes: Uint8Array,

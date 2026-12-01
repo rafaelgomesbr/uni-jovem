@@ -54,22 +54,83 @@ const DOMINIO: Record<Variante, string> = {
 }
 
 /**
- * Textos de permissão num lugar só. Dizem o que o app faz com a permissão,
- * sem promessa vaga (a Apple recusa "para melhorar sua experiência").
+ * Idiomas dos textos do sistema no aparelho (D102, F25-E02): os mesmos do app. O iOS mostra os
+ * textos de permissão no idioma do CELULAR (não no escolhido dentro do app): é o sistema que abre
+ * o aviso, a partir do `InfoPlist.strings` de cada idioma que o Expo gera de `locales`.
  */
-const TEXTO_CAMERA =
-  'A câmera lê o QR Code de presença na entrada de um evento e, quando você escolhe, tira a ' +
-  'sua foto de perfil ou o logotipo da sua comunidade. Só a foto que você confirmar é enviada, ' +
-  'recortada e sem a localização.'
+const IDIOMAS_DO_SISTEMA = ['pt-BR', 'en', 'es'] as const
 
-/** Galeria (D33): só a imagem escolhida chega ao app; nada mais da galeria é lido. */
-const TEXTO_GALERIA =
-  'A galeria é usada quando você escolhe uma foto de perfil ou o logotipo da sua comunidade. ' +
-  'Só a imagem escolhida é enviada, recortada e sem a localização.'
+type IdiomaDoSistema = (typeof IDIOMAS_DO_SISTEMA)[number]
 
-const TEXTO_FACE_ID =
-  `O Face ID protege a sua sessão no ${NOME}: com ele ligado, o app só abre a sua conta ` +
-  'depois de confirmar que é você. Nenhuma imagem do seu rosto sai do aparelho.'
+/**
+ * Textos de permissão num lugar só, nos três idiomas. Dizem o que o app faz com a permissão,
+ * sem promessa vaga (a Apple recusa "para melhorar sua experiência"). Galeria (D33): só a imagem
+ * escolhida chega ao app; nada mais da galeria é lido.
+ */
+const TEXTOS_DO_SISTEMA: Record<
+  IdiomaDoSistema,
+  { camera: string; galeria: string; faceId: string }
+> = {
+  'pt-BR': {
+    camera:
+      'A câmera lê o QR Code de presença na entrada de um evento e, quando você escolhe, tira a ' +
+      'sua foto de perfil ou o logotipo da sua comunidade. Só a foto que você confirmar é ' +
+      'enviada, recortada e sem a localização.',
+    galeria:
+      'A galeria é usada quando você escolhe uma foto de perfil ou o logotipo da sua comunidade. ' +
+      'Só a imagem escolhida é enviada, recortada e sem a localização.',
+    faceId:
+      `O Face ID protege a sua sessão no ${NOME}: com ele ligado, o app só abre a sua conta ` +
+      'depois de confirmar que é você. Nenhuma imagem do seu rosto sai do aparelho.',
+  },
+  en: {
+    camera:
+      'The camera reads the attendance QR code at the entrance of an event and, when you ' +
+      'choose, takes your profile photo or your community logo. Only the photo you confirm is ' +
+      'sent, cropped and without the location.',
+    galeria:
+      'Your photos are used when you choose a profile photo or your community logo. Only the ' +
+      'chosen image is sent, cropped and without the location.',
+    faceId:
+      `Face ID protects your ${NOME} session: when it is on, the app only opens your account ` +
+      'after confirming it is you. No image of your face leaves the device.',
+  },
+  es: {
+    camera:
+      'La cámara lee el código QR de asistencia en la entrada de un evento y, cuando tú lo ' +
+      'eliges, toma tu foto de perfil o el logotipo de tu comunidad. Solo se envía la foto que ' +
+      'confirmes, recortada y sin la ubicación.',
+    galeria:
+      'La galería se usa cuando eliges una foto de perfil o el logotipo de tu comunidad. Solo se ' +
+      'envía la imagen elegida, recortada y sin la ubicación.',
+    faceId:
+      `Face ID protege tu sesión en ${NOME}: cuando está activado, la app solo abre tu cuenta ` +
+      'después de confirmar que eres tú. Ninguna imagen de tu rostro sale del dispositivo.',
+  },
+}
+
+/** Os textos em português são também os do `Info.plist` (o idioma de desenvolvimento). */
+const TEXTO_CAMERA = TEXTOS_DO_SISTEMA['pt-BR'].camera
+const TEXTO_GALERIA = TEXTOS_DO_SISTEMA['pt-BR'].galeria
+const TEXTO_FACE_ID = TEXTOS_DO_SISTEMA['pt-BR'].faceId
+
+/**
+ * `locales` do Expo: um `InfoPlist.strings` por idioma no iOS. O nome do app é o mesmo nos três
+ * (D5) e fica no `Info.plist`. No Android, o aviso de permissão é do próprio sistema (sem texto
+ * do app), então não há o que traduzir ali.
+ */
+const LOCALES: NonNullable<ExpoConfig['locales']> = Object.fromEntries(
+  IDIOMAS_DO_SISTEMA.map((idioma) => [
+    idioma,
+    {
+      ios: {
+        NSCameraUsageDescription: TEXTOS_DO_SISTEMA[idioma].camera,
+        NSPhotoLibraryUsageDescription: TEXTOS_DO_SISTEMA[idioma].galeria,
+        NSFaceIDUsageDescription: TEXTOS_DO_SISTEMA[idioma].faceId,
+      },
+    },
+  ]),
+)
 
 /**
  * Entrar com Google no celular devolve a pessoa ao app por um esquema de URL:
@@ -101,6 +162,7 @@ const config: ExpoConfig = {
   icon: './assets/images/icon.png',
   scheme: ESQUEMAS.length > 1 ? ESQUEMAS : ESQUEMA,
   userInterfaceStyle: 'automatic',
+  locales: LOCALES,
   ios: {
     bundleIdentifier: IDENTIFICADOR[VARIANTE],
     supportsTablet: false,
@@ -112,9 +174,10 @@ const config: ExpoConfig = {
       ITSAppUsesNonExemptEncryption: false,
       NSCameraUsageDescription: TEXTO_CAMERA,
       NSPhotoLibraryUsageDescription: TEXTO_GALERIA,
-      // Textos do sistema (botões nativos, folhas, Face ID) em português.
+      // Textos do sistema (botões nativos, folhas, permissões, Face ID) nos idiomas do app, pelo
+      // idioma do celular (D102); fora deles, português (a região de desenvolvimento).
       CFBundleDevelopmentRegion: 'pt-BR',
-      CFBundleLocalizations: ['pt-BR'],
+      CFBundleLocalizations: [...IDIOMAS_DO_SISTEMA],
     },
   },
   android: {
@@ -175,9 +238,10 @@ const config: ExpoConfig = {
         ]
       : []),
     'expo-router',
-    // Idioma do aparelho (D102): sem `supportedLocales`, os textos do sistema continuam em
-    // português (CFBundleLocalizations acima); só o app troca de idioma, pela escolha da pessoa.
-    'expo-localization',
+    // Idioma do aparelho (D102): no iOS, os três idiomas do app (o mesmo CFBundleLocalizations
+    // acima). No Android não: a lista ali criaria uma segunda escolha de idioma nos Ajustes do
+    // celular (D98, uma escolha só, em Perfil > Idioma) e cortaria recursos de outros idiomas.
+    ['expo-localization', { supportedLocales: { ios: [...IDIOMAS_DO_SISTEMA] } }],
     [
       'expo-splash-screen',
       {

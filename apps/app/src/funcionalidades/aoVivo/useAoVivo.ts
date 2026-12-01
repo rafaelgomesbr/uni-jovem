@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 
 import { CHAVES } from '@/estado/clienteDeConsulta'
+import { useIdioma } from '@/i18n'
 import { api } from '@/servicos/api'
 import type { ComandoDoAoVivo, RetratoAoVivo } from '@/servicos/contratoDosEventos'
 import { ehCancelamento, ehErroDaApi } from '@/servicos/erros'
@@ -40,6 +41,7 @@ const ESPERA_APOS_FALHA_MS = 3_000
  */
 export function useAoVivo(comunidadeId: string, eventoId: string) {
   const consultas = useQueryClient()
+  const { t } = useIdioma()
   const chave = CHAVES.aoVivo(comunidadeId, eventoId)
   const caminho = `${naComunidade(comunidadeId)}/eventos/${eventoId}/ao-vivo`
   const [conexao, setConexao] = useState<EstadoDaConexao>('ao_vivo')
@@ -95,7 +97,10 @@ export function useAoVivo(comunidadeId: string, eventoId: string) {
       // Conflito de versão ou de condução: a resposta traz o estado atual.
       if (ehErroDaApi(erro) && erro.status === 409 && erro.atual) {
         consultas.setQueryData(chave, carimbar(erro.atual as RetratoAoVivo))
-        mostrarToast({ texto: `O andamento mudou. ${erro.mensagem}`, tipo: 'info' })
+        mostrarToast({
+          texto: t('O andamento mudou. {{motivo}}', { motivo: erro.mensagem }),
+          tipo: 'info',
+        })
       }
     },
   })

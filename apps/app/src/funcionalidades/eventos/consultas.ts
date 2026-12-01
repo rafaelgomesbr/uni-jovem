@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { rotuloCurtoDoDia, tituloNaData } from '@uj/dominio'
+import { rotuloCurtoDoDia, tituloNaData, type Idioma } from '@uj/dominio'
 
 import { CHAVES } from '@/estado/clienteDeConsulta'
+import { idiomaAtivo } from '@/i18n/idiomaAtivo'
+import { traduzirPara } from '@/i18n/traduzir'
 import { api } from '@/servicos/api'
 import { chamadasV3 } from '@/servicos/contratoV3'
 import type {
@@ -13,6 +15,8 @@ import type {
 } from '@/servicos/contratoDosEventos'
 import {
   dataDoInstante,
+  diaDaSemana,
+  diasCurtos,
   formatarHora,
   instanteDeDataEHora,
   somarDias,
@@ -141,27 +145,51 @@ export function useEncontrosNosDias(
 }
 
 /** "Culto de jovens, 16:00" ou "Culto de jovens, 16:00 (rascunho)". */
-function descreverEncontroDoDia(e: EncontroDoDia): string {
-  return `${e.titulo}, ${e.hora}${e.status === 'rascunho' ? ' (rascunho)' : ''}`
+function descreverEncontroDoDia(e: EncontroDoDia, idioma: Idioma): string {
+  return e.status === 'rascunho'
+    ? traduzirPara(idioma, '{{titulo}}, {{hora}} (rascunho)', { titulo: e.titulo, hora: e.hora })
+    : `${e.titulo}, ${e.hora}`
 }
 
 /** O aviso de data ocupada: "Já existe um encontro neste dia: Culto de jovens, 16:00." */
-export function avisoDeDataOcupada(encontros: readonly EncontroDoDia[]): string {
-  const lista = encontros.map(descreverEncontroDoDia).join('; ')
+export function avisoDeDataOcupada(
+  encontros: readonly EncontroDoDia[],
+  idioma: Idioma = idiomaAtivo(),
+): string {
+  const lista = encontros.map((e) => descreverEncontroDoDia(e, idioma)).join('; ')
   return encontros.length === 1
-    ? `Já existe um encontro neste dia: ${lista}.`
-    : `Já existem ${encontros.length} encontros neste dia: ${lista}.`
+    ? traduzirPara(idioma, 'Já existe um encontro neste dia: {{lista}}.', { lista })
+    : traduzirPara(idioma, 'Já existem {{n}} encontros neste dia: {{lista}}.', {
+        n: encontros.length,
+        lista,
+      })
+}
+
+/** "sex 12" (de `@uj/dominio`, em português); nos outros idiomas, a sigla do próprio idioma. */
+function rotuloCurto(data: DataLocal, idioma: Idioma): string {
+  if (idioma === 'pt-BR') return rotuloCurtoDoDia(data)
+  return `${diasCurtos(idioma)[diaDaSemana(data)]} ${Number(data.slice(8, 10))}`
 }
 
 /** Vários dias: "Já existe encontro em sex 12 (Sexta, 16:00) e sáb 13 (Sábado, 16:00)." */
-export function avisoDeDiasOcupados(encontros: readonly EncontroDeUmDia[]): string {
-  const partes = encontros.map((e) => `${rotuloCurtoDoDia(e.data)} (${descreverEncontroDoDia(e)})`)
-  return `Já existe encontro em ${partes.join(' e ')}.`
+export function avisoDeDiasOcupados(
+  encontros: readonly EncontroDeUmDia[],
+  idioma: Idioma = idiomaAtivo(),
+): string {
+  const partes = encontros
+    .map((e) => `${rotuloCurto(e.data, idioma)} (${descreverEncontroDoDia(e, idioma)})`)
+    .reduce((a, b) => traduzirPara(idioma, '{{a}} e {{b}}', { a, b }))
+  return traduzirPara(idioma, 'Já existe encontro em {{dias}}.', { dias: partes })
 }
 
 /** A pergunta antes de criar outro por cima. */
-export function perguntaDeDataOcupada(encontros: readonly EncontroDoDia[]): string {
-  return `${avisoDeDataOcupada(encontros)} Criar outro mesmo assim?`
+export function perguntaDeDataOcupada(
+  encontros: readonly EncontroDoDia[],
+  idioma: Idioma = idiomaAtivo(),
+): string {
+  return traduzirPara(idioma, '{{aviso}} Criar outro mesmo assim?', {
+    aviso: avisoDeDataOcupada(encontros, idioma),
+  })
 }
 
 export function useEvento(comunidadeId: string | null, eventoId: string | null) {

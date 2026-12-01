@@ -103,11 +103,11 @@ function Navegacao({ fontesProntas }: { fontesProntas: boolean }) {
       <Stack screenOptions={{ ...opcoesDaPilha, headerShown: false }}>
         <Stack.Screen name="(autenticado)" />
         <Stack.Screen name="(publico)" />
-        <Stack.Screen name="convite" options={{ title: 'Convite' }} />
-        <Stack.Screen name="redefinir-senha" options={{ title: 'Senha nova' }} />
-        <Stack.Screen name="primeiro-acesso" options={{ title: 'Primeiro acesso' }} />
-        <Stack.Screen name="+not-found" options={{ title: 'Não encontrado' }} />
-        <Stack.Screen name="_catalogo" options={{ title: 'Catálogo' }} />
+        <Stack.Screen name="convite" options={{ title: t('Convite') }} />
+        <Stack.Screen name="redefinir-senha" options={{ title: t('Senha nova') }} />
+        <Stack.Screen name="primeiro-acesso" options={{ title: t('Primeiro acesso') }} />
+        <Stack.Screen name="+not-found" options={{ title: t('Não encontrado') }} />
+        <Stack.Screen name="_catalogo" options={{ title: t('Catálogo') }} />
       </Stack>
       {/* ADR 0012: o convite guardado no aparelho e o da instalação pelo Google Play. */}
       <AberturaPorConvite estado={sessao.estado} />

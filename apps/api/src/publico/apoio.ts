@@ -1,3 +1,6 @@
+import { IDIOMA_PADRAO, type Idioma } from '@uj/dominio'
+import { LOCAL_DO_INTL } from '../idiomas/traducao.ts'
+
 /**
  * Utilitários das páginas públicas: telefone brasileiro, Turnstile e datas.
  */
@@ -52,8 +55,13 @@ export async function verificarTurnstile(
   }
 }
 
-export function dataPorExtenso(instante: Date, fuso: string): string {
-  return new Intl.DateTimeFormat('pt-BR', {
+/** Dia da semana, dia, mês e hora no fuso do evento, no idioma da página (D102). */
+export function dataPorExtenso(
+  instante: Date,
+  fuso: string,
+  idioma: Idioma = IDIOMA_PADRAO,
+): string {
+  return new Intl.DateTimeFormat(LOCAL_DO_INTL[idioma], {
     timeZone: fuso,
     weekday: 'long',
     day: 'numeric',

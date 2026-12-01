@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
+import { useIdioma } from '@/i18n'
 import type { Aviso } from '@/servicos/contratoDosModulos'
 import { mensagemDoErro } from '@/servicos/erros'
 import { MenuDeAcoes } from '@/ui/FolhaNaTela'
@@ -42,10 +43,11 @@ import { CamposDoAviso, lerFormulario, valoresIniciais } from './TelaNovoAviso'
 export function TelaAviso() {
   const avisoId = parametro(useLocalSearchParams<{ avisoId: string }>().avisoId)
   const { comunidadeAtiva } = useSessao()
+  const { t } = useIdioma()
   if (!comunidadeAtiva || !avisoId) {
     return (
-      <Tela pilha titulo="Aviso">
-        {comunidadeAtiva ? null : <SemComunidade oQue="o aviso" />}
+      <Tela pilha titulo={t('Aviso')}>
+        {comunidadeAtiva ? null : <SemComunidade oQue={t('o aviso')} />}
       </Tela>
     )
   }
@@ -53,12 +55,13 @@ export function TelaAviso() {
 }
 
 function Detalhe({ comunidadeId, avisoId }: { comunidadeId: string; avisoId: string }) {
+  const { t } = useIdioma()
   const pode = usePode()
   const aviso = useAviso(comunidadeId, avisoId)
   if (aviso.isPending) {
     return (
-      <Tela pilha titulo="Aviso">
-        <Esqueleto rotulo="Carregando o aviso">
+      <Tela pilha titulo={t('Aviso')}>
+        <Esqueleto rotulo={t('Carregando o aviso')}>
           <BlocoDeEsqueleto largura="40%" altura={14} />
           <CartaoDeEsqueleto titulo />
         </Esqueleto>
@@ -67,10 +70,10 @@ function Detalhe({ comunidadeId, avisoId }: { comunidadeId: string; avisoId: str
   }
   if (aviso.error) {
     return (
-      <Tela pilha titulo="Aviso">
+      <Tela pilha titulo={t('Aviso')}>
         <ErroDaTela
           erro={aviso.error}
-          titulo="Não deu para abrir o aviso"
+          titulo={t('Não deu para abrir o aviso')}
           aoTentarDeNovo={() => void aviso.refetch()}
         />
       </Tela>
@@ -87,7 +90,7 @@ function Detalhe({ comunidadeId, avisoId }: { comunidadeId: string; avisoId: str
         comunidadeId={comunidadeId}
         recursoTipo="aviso"
         recursoId={a.id}
-        descricao={`o aviso "${a.titulo}"`}
+        descricao={t('o aviso "{{titulo}}"', { titulo: a.titulo })}
       />
     </Tela>
   )
@@ -95,16 +98,17 @@ function Detalhe({ comunidadeId, avisoId }: { comunidadeId: string; avisoId: str
 
 /** Chips, quem publicou e quando (`legenda`) e o texto em `leitura`. */
 function Leitura({ aviso: a, publica }: { aviso: Aviso; publica: boolean }) {
+  const { t, idioma } = useIdioma()
   const chipDoEstado = publica && a.estado !== 'publicado'
   return (
     <>
       <View style={{ gap: ESPACO.e8 }}>
         {a.fixado || chipDoEstado ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: ESPACO.e8 }}>
-            {a.fixado ? <Chip texto="Fixado" tom="quente" icone="fixar" /> : null}
+            {a.fixado ? <Chip texto={t('Fixado')} tom="quente" icone="fixar" /> : null}
             {chipDoEstado ? (
               <Chip
-                texto={a.estado === 'rascunho' ? 'Rascunho' : 'Fora do ar'}
+                texto={a.estado === 'rascunho' ? t('Rascunho') : t('Fora do ar')}
                 tom={a.estado === 'rascunho' ? 'neutro' : 'alerta'}
               />
             ) : null}
@@ -112,9 +116,13 @@ function Leitura({ aviso: a, publica }: { aviso: Aviso; publica: boolean }) {
         ) : null}
         <Texto variante="meta" cor="textoSuave">
           {[
-            a.autorNome ? `Por ${a.autorNome}` : null,
-            a.publicadoEm ? `publicado em ${formatarData(a.publicadoEm)}` : 'ainda não publicado',
-            a.visivelAte ? `fica no ar até ${formatarData(a.visivelAte)}` : null,
+            a.autorNome ? t('Por {{nome}}', { nome: a.autorNome }) : null,
+            a.publicadoEm
+              ? t('publicado em {{data}}', { data: formatarData(a.publicadoEm, idioma) })
+              : t('ainda não publicado'),
+            a.visivelAte
+              ? t('fica no ar até {{data}}', { data: formatarData(a.visivelAte, idioma) })
+              : null,
           ]
             .filter(Boolean)
             .join(' · ')}
@@ -136,6 +144,7 @@ function Leitura({ aviso: a, publica }: { aviso: Aviso; publica: boolean }) {
  * formulário, com "Cancelar" e "Salvar alterações" na barra.
  */
 function Gestao({ comunidadeId, aviso }: { comunidadeId: string; aviso: Aviso }) {
+  const { t } = useIdioma()
   const fuso = useFusoDaComunidade()
   const [editando, setEditando] = useState(false)
   const [maisAcoes, setMaisAcoes] = useState(false)
@@ -160,7 +169,7 @@ function Gestao({ comunidadeId, aviso }: { comunidadeId: string; aviso: Aviso })
   )
 
   function salvar() {
-    const r = lerFormulario(valores, fuso)
+    const r = lerFormulario(valores, fuso, t)
     if ('erros' in r) {
       setErros(r.erros)
       return
@@ -168,7 +177,7 @@ function Gestao({ comunidadeId, aviso }: { comunidadeId: string; aviso: Aviso })
     setErros({})
     editar.mutate(
       { id: aviso.id, versao: aviso.versao, ...r.dados },
-      { onSuccess: () => mostrarToast({ texto: 'Alterações salvas' }) },
+      { onSuccess: () => mostrarToast({ texto: t('Alterações salvas') }) },
     )
   }
 
@@ -176,14 +185,17 @@ function Gestao({ comunidadeId, aviso }: { comunidadeId: string; aviso: Aviso })
     setEsperando(true)
     mostrarDesfazer({
       texto: aAvisar
-        ? `Publicando e avisando ${aAvisar} ${aAvisar === 1 ? 'pessoa' : 'pessoas'}.`
-        : 'Publicando o aviso.',
+        ? t('Publicando e avisando {{n}} pessoa.', {
+            n: aAvisar,
+            plural: 'Publicando e avisando {{n}} pessoas.',
+          })
+        : t('Publicando o aviso.'),
       // Só aqui a chamada sai: se o app for encerrado antes, nada foi publicado nem avisado.
       aoConfirmar: () =>
         publicacao.mutate(
           { id: aviso.id, acao: 'publicar' },
           {
-            onSuccess: () => mostrarToast({ texto: 'Aviso publicado' }),
+            onSuccess: () => mostrarToast({ texto: t('Aviso publicado') }),
             onSettled: () => setEsperando(false),
           },
         ),
@@ -193,23 +205,23 @@ function Gestao({ comunidadeId, aviso }: { comunidadeId: string; aviso: Aviso })
 
   async function despublicar() {
     const ok = await confirmar({
-      titulo: 'Tirar este aviso do ar?',
-      mensagem: 'Os membros deixam de ver o aviso. Você pode publicar de novo depois.',
-      confirmar: 'Despublicar',
+      titulo: t('Tirar este aviso do ar?'),
+      mensagem: t('Os membros deixam de ver o aviso. Você pode publicar de novo depois.'),
+      confirmar: t('Despublicar'),
     })
     if (ok) {
       publicacao.mutate(
         { id: aviso.id, acao: 'despublicar' },
-        { onSuccess: () => mostrarToast({ texto: 'Aviso fora do ar' }) },
+        { onSuccess: () => mostrarToast({ texto: t('Aviso fora do ar') }) },
       )
     }
   }
 
   async function pedirExclusao() {
     const ok = await confirmar({
-      titulo: 'Excluir este aviso?',
-      mensagem: 'O aviso some para todos. Não dá para desfazer.',
-      confirmar: 'Excluir aviso',
+      titulo: t('Excluir este aviso?'),
+      mensagem: t('O aviso some para todos. Não dá para desfazer.'),
+      confirmar: t('Excluir aviso'),
       destrutivo: true,
     })
     if (ok) excluir.mutate(aviso.id, { onSuccess: () => voltarOu('/avisos') })
@@ -219,11 +231,11 @@ function Gestao({ comunidadeId, aviso }: { comunidadeId: string; aviso: Aviso })
     return (
       <Tela
         pilha
-        titulo="Editar aviso"
+        titulo={t('Editar aviso')}
         acao={
           <BotaoDoCabecalho
-            titulo="Salvar"
-            rotuloAcessivel="Salvar alterações"
+            titulo={t('Salvar')}
+            rotuloAcessivel={t('Salvar alterações')}
             carregando={editar.isPending}
             aoPressionar={salvar}
           />
@@ -236,7 +248,7 @@ function Gestao({ comunidadeId, aviso }: { comunidadeId: string; aviso: Aviso })
         </Cartao>
         {/* Sair da edição sem salvar e continuar no aviso (o "Voltar" sai do aviso). */}
         <Botao
-          titulo="Cancelar"
+          titulo={t('Cancelar')}
           variante="secundario"
           tamanho="grande"
           larguraTotal
@@ -252,10 +264,10 @@ function Gestao({ comunidadeId, aviso }: { comunidadeId: string; aviso: Aviso })
   }
 
   const situacao = publicado
-    ? 'Publicado: os membros veem no Início e na lista de avisos.'
+    ? t('Publicado: os membros veem no Início e na lista de avisos.')
     : aviso.estado === 'rascunho'
-      ? 'Rascunho: só a organização vê. Ninguém foi avisado ainda.'
-      : 'Fora do ar: os membros não veem mais.'
+      ? t('Rascunho: só a organização vê. Ninguém foi avisado ainda.')
+      : t('Fora do ar: os membros não veem mais.')
 
   return (
     <Tela
@@ -266,15 +278,15 @@ function Gestao({ comunidadeId, aviso }: { comunidadeId: string; aviso: Aviso })
           {/* "Editar" mora aqui: com "Mais" escrito, quem não lê o "…" acha (U-05). */}
           <BotaoIcone
             icone="maisAcoes"
-            texto="Mais"
-            rotulo="Mais ações"
+            texto={t('Mais')}
+            rotulo={t('Mais ações')}
             lado={48}
-            dica="Editar, tirar do ar ou excluir o aviso."
+            dica={t('Editar, tirar do ar ou excluir o aviso.')}
             aoPressionar={() => setMaisAcoes(true)}
           />
           {publicado ? (
             <Botao
-              titulo={aviso.fixado ? 'Desafixar do topo' : 'Fixar no topo'}
+              titulo={aviso.fixado ? t('Desafixar do topo') : t('Fixar no topo')}
               icone="fixar"
               tamanho="grande"
               carregando={editar.isPending}
@@ -283,7 +295,9 @@ function Gestao({ comunidadeId, aviso }: { comunidadeId: string; aviso: Aviso })
                   { id: aviso.id, versao: aviso.versao, fixado: !aviso.fixado },
                   {
                     onSuccess: () =>
-                      mostrarToast({ texto: aviso.fixado ? 'Aviso desafixado' : 'Aviso fixado' }),
+                      mostrarToast({
+                        texto: aviso.fixado ? t('Aviso desafixado') : t('Aviso fixado'),
+                      }),
                   },
                 )
               }
@@ -291,13 +305,13 @@ function Gestao({ comunidadeId, aviso }: { comunidadeId: string; aviso: Aviso })
           ) : (
             <Botao
               titulo={
-                esperando && !publicacao.isPending ? 'Publicando…' : rotuloDePublicar(aAvisar)
+                esperando && !publicacao.isPending ? t('Publicando…') : rotuloDePublicar(aAvisar, t)
               }
               icone="publicar"
               tamanho="grande"
               carregando={publicacao.isPending}
               desabilitado={esperando}
-              dica={`Membros veem o aviso e recebem notificação, se tiverem ligado. ${frasePraDesfazer(segundosDoDesfazer)}`}
+              dica={`${t('Membros veem o aviso e recebem notificação, se tiverem ligado.')} ${frasePraDesfazer(segundosDoDesfazer, t)}`}
               aoPressionar={publicar}
             />
           )}
@@ -310,23 +324,23 @@ function Gestao({ comunidadeId, aviso }: { comunidadeId: string; aviso: Aviso })
       </Texto>
       {erro ? <ErroDaAcao erro={erro} /> : null}
       <MenuDeAcoes
-        titulo="Mais ações"
+        titulo={t('Mais ações')}
         aberto={maisAcoes}
         esperarAcao
         aoFechar={() => setMaisAcoes(false)}
         acoes={[
-          { titulo: 'Editar', icone: 'editar', aoPressionar: () => setEditando(true) },
+          { titulo: t('Editar'), icone: 'editar', aoPressionar: () => setEditando(true) },
           ...(publicado
             ? [
                 {
-                  titulo: 'Despublicar',
+                  titulo: t('Despublicar'),
                   icone: 'ocultar' as const,
                   aoPressionar: despublicar,
                 },
               ]
             : []),
           {
-            titulo: 'Excluir aviso',
+            titulo: t('Excluir aviso'),
             icone: 'excluir',
             destrutiva: true,
             aoPressionar: pedirExclusao,
@@ -338,8 +352,9 @@ function Gestao({ comunidadeId, aviso }: { comunidadeId: string; aviso: Aviso })
 }
 
 function ErroDaAcao({ erro }: { erro: unknown }) {
+  const { t } = useIdioma()
   return (
-    <CaixaDeAviso tipo="erro" titulo="Não deu certo" anunciar>
+    <CaixaDeAviso tipo="erro" titulo={t('Não deu certo')} anunciar>
       {mensagemDoErro(erro)}
     </CaixaDeAviso>
   )

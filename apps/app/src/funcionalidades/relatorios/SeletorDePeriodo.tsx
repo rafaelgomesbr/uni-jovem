@@ -1,7 +1,11 @@
+import type { Idioma } from '@uj/dominio'
 import { ESPACO } from '@uj/tokens'
 import { useState } from 'react'
 import { useWindowDimensions, View } from 'react-native'
 
+import { paraTraduzir, useIdioma } from '@/i18n'
+import { idiomaAtivo } from '@/i18n/idiomaAtivo'
+import { tradutorPara } from '@/i18n/traduzir'
 import { formatarDataLocal, somarDias, type DataLocal } from '@/utilidades/datas'
 import { CampoDeData } from '@/ui/CampoDeMomento'
 import { PilulasDeFiltro } from '@/ui/PilulasDeFiltro'
@@ -22,19 +26,24 @@ export function periodoDosUltimos(dias: number, hoje: DataLocal): Periodo {
 /** Até dois anos, como a API aceita. */
 const DIAS_MAXIMOS = 731
 
-export function validarPeriodo(de: DataLocal | null, ate: DataLocal | null): string | null {
-  if (!de || !ate) return 'Escolha a data inicial e a final.'
-  if (de > ate) return 'A data inicial precisa ser antes da final.'
+export function validarPeriodo(
+  de: DataLocal | null,
+  ate: DataLocal | null,
+  idioma: Idioma = idiomaAtivo(),
+): string | null {
+  const t = tradutorPara(idioma)
+  if (!de || !ate) return t('Escolha a data inicial e a final.')
+  if (de > ate) return t('A data inicial precisa ser antes da final.')
   const dias = (Date.parse(`${ate}T00:00:00Z`) - Date.parse(`${de}T00:00:00Z`)) / 86_400_000
-  if (dias > DIAS_MAXIMOS) return 'Escolha um período de até dois anos.'
+  if (dias > DIAS_MAXIMOS) return t('Escolha um período de até dois anos.')
   return null
 }
 
 const ATALHOS: { valor: Atalho; rotulo: string }[] = [
-  { valor: '30', rotulo: '30 dias' },
-  { valor: '90', rotulo: '90 dias' },
-  { valor: '365', rotulo: '12 meses' },
-  { valor: 'outro', rotulo: 'Personalizado' },
+  { valor: '30', rotulo: paraTraduzir('30 dias') },
+  { valor: '90', rotulo: paraTraduzir('90 dias') },
+  { valor: '365', rotulo: paraTraduzir('12 meses') },
+  { valor: 'outro', rotulo: paraTraduzir('Personalizado') },
 ]
 
 /**
@@ -56,6 +65,7 @@ export function SeletorDePeriodo({
   sangrar?: boolean
 }) {
   const { fontScale } = useWindowDimensions()
+  const { t, idioma } = useIdioma()
   const [atalho, setAtalho] = useState<Atalho>('90')
   const [de, setDe] = useState<DataLocal>(periodo.de)
   const [ate, setAte] = useState<DataLocal>(periodo.ate)
@@ -70,7 +80,7 @@ export function SeletorDePeriodo({
   function mudarDatas(novoDe: DataLocal, novoAte: DataLocal) {
     setDe(novoDe)
     setAte(novoAte)
-    const problema = validarPeriodo(novoDe, novoAte)
+    const problema = validarPeriodo(novoDe, novoAte, idioma)
     setErro(problema)
     if (!problema) aoMudar({ de: novoDe, ate: novoAte })
   }
@@ -78,8 +88,8 @@ export function SeletorDePeriodo({
   return (
     <View style={{ gap: ESPACO.e12 }}>
       <PilulasDeFiltro
-        rotulo="Período"
-        pilulas={ATALHOS}
+        rotulo={t('Período')}
+        pilulas={ATALHOS.map((a) => ({ ...a, rotulo: t(a.rotulo) }))}
         selecionadas={[atalho]}
         aoMudar={(v) => {
           if (v[0]) escolher(v[0])
@@ -91,7 +101,7 @@ export function SeletorDePeriodo({
         <View style={{ flexDirection: fontScale >= 1.35 ? 'column' : 'row', gap: ESPACO.e12 }}>
           <View style={{ flex: 1 }}>
             <CampoDeData
-              rotulo="Data inicial"
+              rotulo={t('Data inicial')}
               valor={de}
               maximo={hoje}
               aoMudar={(d) => mudarDatas(d, ate)}
@@ -100,7 +110,7 @@ export function SeletorDePeriodo({
           </View>
           <View style={{ flex: 1 }}>
             <CampoDeData
-              rotulo="Data final"
+              rotulo={t('Data final')}
               valor={ate}
               maximo={hoje}
               aoMudar={(d) => mudarDatas(de, d)}
@@ -111,7 +121,10 @@ export function SeletorDePeriodo({
         </View>
       ) : null}
       <TextoAnunciado soMudancas variante="meta" cor="textoSuave">
-        De {formatarDataLocal(periodo.de)} a {formatarDataLocal(periodo.ate)}
+        {t('De {{de}} a {{ate}}', {
+          de: formatarDataLocal(periodo.de),
+          ate: formatarDataLocal(periodo.ate),
+        })}
       </TextoAnunciado>
     </View>
   )

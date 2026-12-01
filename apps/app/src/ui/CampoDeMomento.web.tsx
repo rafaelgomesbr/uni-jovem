@@ -2,6 +2,8 @@ import { ESPACO, HALO_DE_FOCO, RAIO, TIPO } from '@uj/tokens'
 import { useId, useState } from 'react'
 import { View } from 'react-native'
 
+import { useIdioma } from '@/i18n'
+
 import { BlocoDoCampo } from './Campo'
 import { comOpacidade } from './cor'
 import { FAMILIA } from './fontes'
@@ -40,6 +42,7 @@ export function CampoDeMomento({
   reservarApoio,
 }: PropsDoCampoDeMomento & { tipo: TipoDeMomento }) {
   const { cores, escuro } = useTema()
+  const { t, idioma } = useIdioma()
   const id = useId()
   const [focado, setFocado] = useState(false)
   useAnunciar(erro ? `${rotulo}: ${erro}` : null, { naWeb: true })
@@ -70,7 +73,7 @@ export function CampoDeMomento({
           aria-label={rotulo}
           aria-describedby={erro ? `erro-${id}` : ajuda ? `ajuda-${id}` : undefined}
           aria-invalid={erro ? true : undefined}
-          title={formatarMomento(tipo, valor) ?? undefined}
+          title={formatarMomento(tipo, valor, idioma) ?? undefined}
           value={valor ?? ''}
           min={tipo === 'data' ? minimo : undefined}
           max={tipo === 'data' ? maximo : undefined}
@@ -149,7 +152,7 @@ export function CampoDeMomento({
                 lineHeight: TIPO.campo.altura,
               }}
             >
-              Escolher
+              {t('Escolher')}
             </Texto>
           </View>
         ) : null}

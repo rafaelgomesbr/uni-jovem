@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
 import { CHAVES } from '@/estado/clienteDeConsulta'
+import { traduzirAgora } from '@/i18n'
 import { api } from '@/servicos/api'
 import type { DetalheDoEvento } from '@/servicos/contratoDosEventos'
 import { SemConexao } from '@/servicos/erros'
@@ -18,19 +19,24 @@ export interface PedidoDeMarcacao {
   rotulo: string
 }
 
+/** A descrição fica guardada na fila: nasce no idioma desta hora e não muda depois. */
 function acaoDe(tipo: ItemMarcavel, eventoId: string, p: PedidoDeMarcacao): NovaAcao {
   return tipo === 'tarefa'
     ? {
         tipo: 'tarefa.concluir',
         dados: { tarefaId: p.id, concluida: p.valor },
         eventoId,
-        descricao: `${p.valor ? 'Concluir' : 'Reabrir'} a tarefa "${p.rotulo}"`,
+        descricao: p.valor
+          ? traduzirAgora('Concluir a tarefa "{{tarefa}}"', { tarefa: p.rotulo })
+          : traduzirAgora('Reabrir a tarefa "{{tarefa}}"', { tarefa: p.rotulo }),
       }
     : {
         tipo: 'checklist.marcar',
         dados: { itemId: p.id, marcado: p.valor },
         eventoId,
-        descricao: `${p.valor ? 'Marcar' : 'Desmarcar'} "${p.rotulo}" no checklist`,
+        descricao: p.valor
+          ? traduzirAgora('Marcar "{{item}}" no checklist', { item: p.rotulo })
+          : traduzirAgora('Desmarcar "{{item}}" no checklist', { item: p.rotulo }),
       }
 }
 

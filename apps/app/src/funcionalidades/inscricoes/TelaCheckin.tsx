@@ -1,10 +1,12 @@
 import { useMutation } from '@tanstack/react-query'
+import type { Idioma } from '@uj/dominio'
 import { ESPACO } from '@uj/tokens'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
+import { idiomaAtivo, traduzirPara, useIdioma } from '@/i18n'
 import type { EstadoDaAtribuicao, ListaDeCheckin, Presenca } from '@/servicos/contratoDosEventos'
 import { SemConexao } from '@/servicos/erros'
 import { Aviso } from '@/ui/Aviso'
@@ -90,13 +92,17 @@ export function convocadosDe(
 export function montarListaDeCheckin(
   lista: ListaDeCheckin,
   convocados: ConvocadosDoEncontro = new Map(),
+  idioma: Idioma = idiomaAtivo(),
 ): PessoaDoCheckin[] {
+  const convocado = traduzirPara(idioma, 'Convocado')
   const inscritos: PessoaDoCheckin[] = lista.inscritos.map((i) => ({
     chave: `i-${i.inscricaoId}`,
     nome: i.nome,
     detalhe: [
-      i.estado === 'espera' ? 'Lista de espera' : 'Inscrito',
-      i.vinculoId && convocados.has(i.vinculoId) ? 'Convocado' : null,
+      i.estado === 'espera'
+        ? traduzirPara(idioma, 'Lista de espera')
+        : traduzirPara(idioma, 'Inscrito'),
+      i.vinculoId && convocados.has(i.vinculoId) ? convocado : null,
       i.telefone,
     ]
       .filter(Boolean)
@@ -114,7 +120,7 @@ export function montarListaDeCheckin(
     .map((m) => ({
       chave: `m-${m.vinculoId}`,
       nome: m.nome,
-      detalhe: convocados.has(m.vinculoId) ? 'Convocado' : '',
+      detalhe: convocados.has(m.vinculoId) ? convocado : '',
       presente: m.presente,
       alvo: { vinculoId: m.vinculoId },
       inscricaoId: null,
@@ -148,10 +154,11 @@ const MAXIMO_SEM_BUSCA = 40
  */
 export function TelaCheckin() {
   const { comunidadeAtiva } = useSessao()
+  const { t } = useIdioma()
   const eventoId = parametro(useLocalSearchParams<{ eventoId: string }>().eventoId)
   if (!comunidadeAtiva || !eventoId) {
     return (
-      <Tela pilha titulo="Marcar quem chegou">
+      <Tela pilha titulo={t('Marcar quem chegou')}>
         <SemComunidade oQue="o check-in" />
       </Tela>
     )
@@ -164,15 +171,15 @@ export function TelaCheckin() {
       recurso="presenca"
       acao="registrar"
       negado={
-        <Tela pilha titulo="Marcar quem chegou">
-          <Aviso tipo="info" titulo="Só quem organiza o encontro registra presença">
-            Na entrada, mostre o seu código para quem está fazendo o check-in.
+        <Tela pilha titulo={t('Marcar quem chegou')}>
+          <Aviso tipo="info" titulo={t('Só quem organiza o encontro registra presença')}>
+            {t('Na entrada, mostre o seu código para quem está fazendo o check-in.')}
           </Aviso>
         </Tela>
       }
       carregando={
-        <Tela pilha titulo="Marcar quem chegou">
-          <Esqueleto rotulo="Carregando o encontro">
+        <Tela pilha titulo={t('Marcar quem chegou')}>
+          <Esqueleto rotulo={t('Carregando o encontro')}>
             <LinhaDeEsqueleto altura={72} />
             <LinhaDeEsqueleto altura={72} />
           </Esqueleto>
@@ -193,6 +200,7 @@ export function TelaCheckin() {
  * linha volta ao estado de antes com o motivo escrito.
  */
 function Checkin({ comunidadeId, eventoId }: { comunidadeId: string; eventoId: string }) {
+  const { t, idioma } = useIdioma()
   const evento = useEvento(comunidadeId, eventoId)
   const lista = useListaDeCheckin(comunidadeId, eventoId)
   const presencas = usePresencas(comunidadeId, eventoId)
@@ -242,7 +250,7 @@ function Checkin({ comunidadeId, eventoId }: { comunidadeId: string; eventoId: s
   )
 
   const dadosDaLista = usarLocal ? listaLocal : lista.data
-  const base = dadosDaLista ? montarListaDeCheckin(dadosDaLista, convocados) : []
+  const base = dadosDaLista ? montarListaDeCheckin(dadosDaLista, convocados, idioma) : []
   // A pessoa já vê o que tocou, antes de o servidor responder.
   const pessoas = base.map((p) => ({ ...p, presente: otimistas[p.chave] ?? p.presente }))
   const filtradas = filtrarPorNome(pessoas, busca)
@@ -257,7 +265,13 @@ function Checkin({ comunidadeId, eventoId }: { comunidadeId: string; eventoId: s
     doServidor + diferenca.reduce((soma, p) => soma + (p.presente ? 1 : -1), 0),
   )
   const total = Math.max(pessoas.length, presentes)
-  const falado = `${presentes} de ${total} presentes${esperando ? `, ${esperando} esperando internet` : ''}`
+  const falado = esperando
+    ? t('{{presentes}} de {{total}} presentes, {{esperando}} esperando internet', {
+        presentes,
+        total,
+        esperando,
+      })
+    : t('{{presentes}} de {{total}} presentes', { presentes, total })
   // O número muda a cada marcação: o leitor de tela ouve a contagem nova.
   useAnunciar(falado, { soMudancas: true })
 
@@ -283,12 +297,12 @@ function Checkin({ comunidadeId, eventoId }: { comunidadeId: string; eventoId: s
       {
         onSuccess: () =>
           mostrarToast({
-            texto: `Presença de ${nome} desfeita.`,
+            texto: t('Presença de {{nome}} desfeita.', { nome }),
             tipo: 'info',
             ...(pessoa
               ? {
                   acao: {
-                    titulo: 'Desfazer',
+                    titulo: t('Desfazer'),
                     aoPressionar: () => marcarPessoa(pessoa),
                   },
                 }
@@ -300,9 +314,9 @@ function Checkin({ comunidadeId, eventoId }: { comunidadeId: string; eventoId: s
 
   function falhou(pessoa: PessoaDoCheckin) {
     mostrarToast({
-      texto: `Não deu para marcar ${pessoa.nome}. Toque para tentar de novo.`,
+      texto: t('Não deu para marcar {{nome}}. Toque para tentar de novo.', { nome: pessoa.nome }),
       tipo: 'erro',
-      acao: { titulo: 'Tentar de novo', aoPressionar: () => marcarPessoa(pessoa) },
+      acao: { titulo: t('Tentar de novo'), aoPressionar: () => marcarPessoa(pessoa) },
     })
   }
 
@@ -323,11 +337,11 @@ function Checkin({ comunidadeId, eventoId }: { comunidadeId: string; eventoId: s
       onSuccess: (r) =>
         mostrarToast(
           r.jaRegistrada
-            ? { texto: `${pessoa.nome} já estava com presença.`, tipo: 'info' }
+            ? { texto: t('{{nome}} já estava com presença.', { nome: pessoa.nome }), tipo: 'info' }
             : {
-                texto: `Presença de ${pessoa.nome} registrada.`,
+                texto: t('Presença de {{nome}} registrada.', { nome: pessoa.nome }),
                 acao: {
-                  titulo: 'Desfazer',
+                  titulo: t('Desfazer'),
                   aoPressionar: () => desfazerPresenca(r.id, pessoa.nome),
                 },
               },
@@ -341,7 +355,7 @@ function Checkin({ comunidadeId, eventoId }: { comunidadeId: string; eventoId: s
   function desmarcarPessoa(pessoa: PessoaDoCheckin) {
     if (usarLocal) {
       mostrarToast({
-        texto: 'Sem internet. Para desfazer uma presença, conecte-se.',
+        texto: t('Sem internet. Para desfazer uma presença, conecte-se.'),
         tipo: 'info',
       })
       return
@@ -349,7 +363,9 @@ function Checkin({ comunidadeId, eventoId }: { comunidadeId: string; eventoId: s
     const presenca = presencaDe(pessoa, presencas.data?.presencas ?? [])
     if (!presenca) {
       mostrarToast({
-        texto: `A presença de ${pessoa.nome} ainda está carregando. Toque de novo em um instante.`,
+        texto: t('A presença de {{nome}} ainda está carregando. Toque de novo em um instante.', {
+          nome: pessoa.nome,
+        }),
         tipo: 'info',
       })
       return
@@ -360,15 +376,17 @@ function Checkin({ comunidadeId, eventoId }: { comunidadeId: string; eventoId: s
       {
         onSuccess: () =>
           mostrarToast({
-            texto: `Presença de ${pessoa.nome} desfeita.`,
+            texto: t('Presença de {{nome}} desfeita.', { nome: pessoa.nome }),
             tipo: 'info',
-            acao: { titulo: 'Desfazer', aoPressionar: () => marcarPessoa(pessoa) },
+            acao: { titulo: t('Desfazer'), aoPressionar: () => marcarPessoa(pessoa) },
           }),
         onError: () =>
           mostrarToast({
-            texto: `Não deu para desfazer a presença de ${pessoa.nome}. Toque para tentar de novo.`,
+            texto: t('Não deu para desfazer a presença de {{nome}}. Toque para tentar de novo.', {
+              nome: pessoa.nome,
+            }),
             tipo: 'erro',
-            acao: { titulo: 'Tentar de novo', aoPressionar: () => desmarcarPessoa(pessoa) },
+            acao: { titulo: t('Tentar de novo'), aoPressionar: () => desmarcarPessoa(pessoa) },
           }),
         onSettled: () => soltar([pessoa.chave]),
       },
@@ -390,7 +408,10 @@ function Checkin({ comunidadeId, eventoId }: { comunidadeId: string; eventoId: s
       }
       soltar(chaves)
       mostrarToast({
-        texto: `${alvos.length} ${alvos.length === 1 ? 'presença anotada' : 'presenças anotadas'} neste aparelho. Vão quando a internet voltar.`,
+        texto: t('{{n}} presença anotada neste aparelho. Vai quando a internet voltar.', {
+          n: alvos.length,
+          plural: '{{n}} presenças anotadas neste aparelho. Vão quando a internet voltar.',
+        }),
       })
       return
     }
@@ -402,15 +423,18 @@ function Checkin({ comunidadeId, eventoId }: { comunidadeId: string; eventoId: s
           const falhas = resultados.filter((r) => !r.ok)
           if (criadas.length > 0) {
             mostrarToast({
-              texto: `${criadas.length} ${criadas.length === 1 ? 'presença marcada' : 'presenças marcadas'}.`,
+              texto: t('{{n}} presença marcada.', {
+                n: criadas.length,
+                plural: '{{n}} presenças marcadas.',
+              }),
               acao: {
-                titulo: 'Desfazer',
+                titulo: t('Desfazer'),
                 aoPressionar: () =>
                   desfazerVarias.mutate(
                     criadas.map((r) => r.id!),
                     {
                       onSuccess: () =>
-                        mostrarToast({ texto: 'As presenças foram desfeitas.', tipo: 'info' }),
+                        mostrarToast({ texto: t('As presenças foram desfeitas.'), tipo: 'info' }),
                     },
                   ),
               },
@@ -418,14 +442,16 @@ function Checkin({ comunidadeId, eventoId }: { comunidadeId: string; eventoId: s
           }
           if (falhas.length > 0) {
             mostrarToast({
-              texto: `Não deu para marcar ${falhas.map((f) => f.nome).join(', ')}. Toque na linha para tentar de novo.`,
+              texto: t('Não deu para marcar {{nomes}}. Toque na linha para tentar de novo.', {
+                nomes: falhas.map((f) => f.nome).join(', '),
+              }),
               tipo: 'erro',
             })
           }
         },
         onError: () =>
           mostrarToast({
-            texto: 'Não deu para marcar a equipe agora. Tente de novo.',
+            texto: t('Não deu para marcar a equipe agora. Tente de novo.'),
             tipo: 'erro',
           }),
         onSettled: () => soltar(chaves),
@@ -435,7 +461,7 @@ function Checkin({ comunidadeId, eventoId }: { comunidadeId: string; eventoId: s
 
   function marcarPeloCodigo(codigo: string) {
     const dono = dadosDaLista?.inscritos.find((i) => i.codigo === codigo)
-    const nome = dono?.nome ?? 'quem tem este código'
+    const nome = dono?.nome ?? t('quem tem este código')
     const alvo: AlvoDaPresenca = { codigo }
     if (usarLocal) {
       marcarLocal.mutate(
@@ -445,8 +471,11 @@ function Checkin({ comunidadeId, eventoId }: { comunidadeId: string; eventoId: s
             mostrarToast({
               texto:
                 r.situacao === 'repetida'
-                  ? `${nome} já estava anotado neste aparelho.`
-                  : `Presença de ${nome} anotada neste aparelho. Vai quando a internet voltar.`,
+                  ? t('{{nome}} já estava anotado neste aparelho.', { nome })
+                  : t(
+                      'Presença de {{nome}} anotada neste aparelho. Vai quando a internet voltar.',
+                      { nome },
+                    ),
               tipo: r.situacao === 'repetida' ? 'info' : 'sucesso',
             }),
         },
@@ -459,15 +488,18 @@ function Checkin({ comunidadeId, eventoId }: { comunidadeId: string; eventoId: s
         onSuccess: (r) =>
           mostrarToast(
             r.jaRegistrada
-              ? { texto: `${nome} já estava com presença.`, tipo: 'info' }
+              ? { texto: t('{{nome}} já estava com presença.', { nome }), tipo: 'info' }
               : {
-                  texto: `Presença de ${nome} registrada.`,
-                  acao: { titulo: 'Desfazer', aoPressionar: () => desfazerPresenca(r.id, nome) },
+                  texto: t('Presença de {{nome}} registrada.', { nome }),
+                  acao: {
+                    titulo: t('Desfazer'),
+                    aoPressionar: () => desfazerPresenca(r.id, nome),
+                  },
                 },
           ),
         onError: () =>
           mostrarToast({
-            texto: 'Não deu para marcar pelo código. Confira as letras e os números.',
+            texto: t('Não deu para marcar pelo código. Confira as letras e os números.'),
             tipo: 'erro',
           }),
       },
@@ -482,7 +514,10 @@ function Checkin({ comunidadeId, eventoId }: { comunidadeId: string; eventoId: s
         {
           onSuccess: () =>
             mostrarToast({
-              texto: `Presença de ${nome} anotada neste aparelho. Vai quando a internet voltar.`,
+              texto: t(
+                'Presença de {{nome}} anotada neste aparelho. Vai quando a internet voltar.',
+                { nome },
+              ),
             }),
         },
       )
@@ -493,11 +528,14 @@ function Checkin({ comunidadeId, eventoId }: { comunidadeId: string; eventoId: s
       {
         onSuccess: (r) =>
           mostrarToast({
-            texto: `Presença de ${nome} registrada.`,
-            acao: { titulo: 'Desfazer', aoPressionar: () => desfazerPresenca(r.id, nome) },
+            texto: t('Presença de {{nome}} registrada.', { nome }),
+            acao: { titulo: t('Desfazer'), aoPressionar: () => desfazerPresenca(r.id, nome) },
           }),
         onError: () =>
-          mostrarToast({ texto: `Não deu para registrar ${nome}. Tente de novo.`, tipo: 'erro' }),
+          mostrarToast({
+            texto: t('Não deu para registrar {{nome}}. Tente de novo.', { nome }),
+            tipo: 'erro',
+          }),
       },
     )
   }
@@ -517,14 +555,14 @@ function Checkin({ comunidadeId, eventoId }: { comunidadeId: string; eventoId: s
     <Tela
       pilha
       momento={momento}
-      titulo="Marcar quem chegou"
+      titulo={t('Marcar quem chegou')}
       {...(e ? { descricao: e.titulo } : {})}
       acoes={
         <BotaoIcone
           icone="qr"
-          texto="Ler QR"
-          rotulo="Ler QR"
-          dica="Abre a câmera para ler o QR de entrada."
+          texto={t('Ler QR')}
+          rotulo={t('Ler QR')}
+          dica={t('Abre a câmera para ler o QR de entrada.')}
           aoPressionar={abrirQr}
         />
       }
@@ -533,13 +571,13 @@ function Checkin({ comunidadeId, eventoId }: { comunidadeId: string; eventoId: s
             barraDeAcao: (
               <BarraDeAcao>
                 <Botao
-                  titulo="Marcar todos que aceitaram"
+                  titulo={t('Marcar todos que aceitaram')}
                   tamanho="grande"
                   desabilitado={aceitaramQueFaltam.length === 0 || marcarVarias.isPending}
                   motivo={
                     pessoas.some((p) => p.aceitou)
-                      ? 'Todos que aceitaram já chegaram.'
-                      : 'Ninguém aceitou a convocação ainda.'
+                      ? t('Todos que aceitaram já chegaram.')
+                      : t('Ninguém aceitou a convocação ainda.')
                   }
                   aoPressionar={() => void marcarTodosQueAceitaram()}
                 />
@@ -551,10 +589,14 @@ function Checkin({ comunidadeId, eventoId }: { comunidadeId: string; eventoId: s
       <EntradaEmCascata ordem={1}>
         <View style={{ gap: ESPACO.e8 }}>
           {carregando || (!dadosDaLista && !erroDaLista && !semPreparo) ? (
-            <Texto variante="contador" accessibilityRole="text" accessibilityLabel="Carregando">
+            <Texto
+              variante="contador"
+              accessibilityRole="text"
+              accessibilityLabel={t('Carregando')}
+            >
               {'-- '}
               <Texto variante="tituloItem" cor="textoSuave" accessibilityRole="text">
-                de -- presentes
+                {t('de -- presentes')}
               </Texto>
             </Texto>
           ) : dadosDaLista ? (
@@ -572,11 +614,11 @@ function Checkin({ comunidadeId, eventoId }: { comunidadeId: string; eventoId: s
                 {String(presentes)}
               </Texto>
               <Texto variante="tituloItem" accessibilityRole="text">
-                {`de ${total} presentes`}
+                {t('de {{total}} presentes', { total })}
               </Texto>
               {esperando ? (
                 <Texto variante="legenda" cor="textoSuave" accessibilityRole="text">
-                  {`(${esperando} esperando internet)`}
+                  {t('({{n}} esperando internet)', { n: esperando })}
                 </Texto>
               ) : null}
             </View>
@@ -586,7 +628,10 @@ function Checkin({ comunidadeId, eventoId }: { comunidadeId: string; eventoId: s
             <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
               <BarraDeProgresso
                 fracao={total ? presentes / total : 0}
-                rotulo={`Progresso do check-in: ${presentes} de ${total}`}
+                rotulo={t('Progresso do check-in: {{presentes}} de {{total}}', {
+                  presentes,
+                  total,
+                })}
                 cor="primaria"
                 trilho="tonal"
               />
@@ -596,31 +641,33 @@ function Checkin({ comunidadeId, eventoId }: { comunidadeId: string; eventoId: s
       </EntradaEmCascata>
 
       {usarLocal && listaLocal ? (
-        <Aviso tipo="alerta" titulo="Sem internet">
-          As presenças ficam guardadas e vão quando voltar. Desfazer uma presença exige conexão.
+        <Aviso tipo="alerta" titulo={t('Sem internet')}>
+          {t(
+            'As presenças ficam guardadas e vão quando voltar. Desfazer uma presença exige conexão.',
+          )}
         </Aviso>
       ) : null}
 
       {dadosDaLista ? (
         <EntradaEmCascata ordem={2}>
           <View style={{ gap: ESPACO.e12 }}>
-            <CampoDeBusca rotulo="Buscar pelo nome" valor={busca} aoMudar={setBusca} />
+            <CampoDeBusca rotulo={t('Buscar pelo nome')} valor={busca} aoMudar={setBusca} />
             {/* Ações do dia do encontro, todas à vista (D75): antes ficavam atrás de um "Mais". */}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: ESPACO.e8 }}>
               <Botao
-                titulo="Chegou sem inscrição"
+                titulo={t('Chegou sem inscrição')}
                 icone="pessoa"
                 variante="secundario"
                 aoPressionar={() => setFolha('avulso')}
               />
               <Botao
-                titulo="Pelo código de entrada"
+                titulo={t('Pelo código de entrada')}
                 icone="qr"
                 variante="secundario"
                 aoPressionar={() => setFolha('codigo')}
               />
               <Botao
-                titulo="Ver as inscrições"
+                titulo={t('Ver as inscrições')}
                 icone="inscricoes"
                 variante="terciario"
                 aoPressionar={() =>
@@ -633,7 +680,7 @@ function Checkin({ comunidadeId, eventoId }: { comunidadeId: string; eventoId: s
       ) : null}
 
       {carregando ? (
-        <Esqueleto rotulo="Carregando a lista de entrada">
+        <Esqueleto rotulo={t('Carregando a lista de entrada')}>
           {Array.from({ length: 6 }, (_, i) => (
             <LinhaDeEsqueleto key={i} altura={72} />
           ))}
@@ -641,34 +688,34 @@ function Checkin({ comunidadeId, eventoId }: { comunidadeId: string; eventoId: s
       ) : erroDaLista ? (
         <ErroDaTela
           erro={lista.error}
-          titulo="Não deu para carregar quem foi convocado."
+          titulo={t('Não deu para carregar quem foi convocado.')}
           aoTentarDeNovo={() => void lista.refetch()}
         />
       ) : semPreparo ? (
-        <Aviso tipo="alerta" titulo="Sem internet">
-          {MENSAGEM_SEM_PREPARO}
+        <Aviso tipo="alerta" titulo={t('Sem internet')}>
+          {t(MENSAGEM_SEM_PREPARO)}
         </Aviso>
       ) : dadosDaLista && pessoas.length === 0 ? (
         <VazioComSol
-          titulo="Ninguém convocado ou inscrito."
-          descricao="Procure pelo nome ou leia o QR de quem chegou."
-          acao={{ titulo: 'Ler QR', icone: 'qr', aoPressionar: abrirQr }}
+          titulo={t('Ninguém convocado ou inscrito.')}
+          descricao={t('Procure pelo nome ou leia o QR de quem chegou.')}
+          acao={{ titulo: t('Ler QR'), icone: 'qr', aoPressionar: abrirQr }}
         />
       ) : dadosDaLista && visiveis.length === 0 ? (
         <Cartao>
-          <Texto variante="tituloItem">Ninguém com esse nome.</Texto>
+          <Texto variante="tituloItem">{t('Ninguém com esse nome.')}</Texto>
           <Texto variante="corpo" cor="textoSuave">
-            Confira a grafia ou registre quem chegou sem inscrição.
+            {t('Confira a grafia ou registre quem chegou sem inscrição.')}
           </Texto>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: ESPACO.e8 }}>
             <Botao
-              titulo="Mostrar todos"
+              titulo={t('Mostrar todos')}
               variante="secundario"
               tamanho="medio"
               aoPressionar={() => setBusca('')}
             />
             <Botao
-              titulo="Chegou sem inscrição"
+              titulo={t('Chegou sem inscrição')}
               variante="terciario"
               tamanho="medio"
               aoPressionar={() => setFolha('avulso')}
@@ -679,7 +726,7 @@ function Checkin({ comunidadeId, eventoId }: { comunidadeId: string; eventoId: s
         <>
           {esperados.length > 0 ? (
             <EntradaEmCascata ordem={3}>
-              <Secao titulo={`Convocados e inscritos (${totalEsperados})`}>
+              <Secao titulo={t('Convocados e inscritos ({{n}})', { n: totalEsperados })}>
                 <GrupoDePessoas
                   pessoas={esperados}
                   naFila={naFila}
@@ -692,7 +739,7 @@ function Checkin({ comunidadeId, eventoId }: { comunidadeId: string; eventoId: s
           ) : null}
           {outras.length > 0 ? (
             <EntradaEmCascata ordem={4}>
-              <Secao titulo={`Outras pessoas (${totalOutras})`}>
+              <Secao titulo={t('Outras pessoas ({{n}})', { n: totalOutras })}>
                 <GrupoDePessoas
                   pessoas={outras}
                   naFila={naFila}
@@ -705,7 +752,10 @@ function Checkin({ comunidadeId, eventoId }: { comunidadeId: string; eventoId: s
           ) : null}
           {!buscando && filtradas.length > MAXIMO_SEM_BUSCA ? (
             <Texto variante="legenda" cor="textoSuave">
-              {`Mostrando ${MAXIMO_SEM_BUSCA} de ${filtradas.length}. Busque pelo nome para achar as demais.`}
+              {t('Mostrando {{n}} de {{total}}. Busque pelo nome para achar as demais.', {
+                n: MAXIMO_SEM_BUSCA,
+                total: filtradas.length,
+              })}
             </Texto>
           ) : null}
         </>
@@ -739,6 +789,7 @@ function GrupoDePessoas({
   aoMarcar: (p: PessoaDoCheckin) => void
   aoDesmarcar: (p: PessoaDoCheckin) => void
 }) {
+  const { t } = useIdioma()
   return (
     <Cartao lista>
       <Lista>
@@ -747,7 +798,7 @@ function GrupoDePessoas({
             p.presente &&
             ((p.inscricaoId !== null && naFila.has(p.inscricaoId)) ||
               (p.vinculoId !== null && naFila.has(p.vinculoId)))
-          const descricao = [p.detalhe, esperando ? 'Esperando internet' : null]
+          const descricao = [p.detalhe, esperando ? t('Esperando internet') : null]
             .filter(Boolean)
             .join(' · ')
           return (
@@ -763,17 +814,21 @@ function GrupoDePessoas({
                 p.presente ? (
                   <Chip
                     situacao="aceitou"
-                    texto="Presente"
+                    texto={t('Presente')}
                     {...(recentes.has(p.chave) ? { aparecer: 'presente' as const } : {})}
                   />
                 ) : (
-                  <BotaoDeLinha texto="Chegou" />
+                  <BotaoDeLinha texto={t('Chegou')} />
                 )
               }
               rotuloAcessivel={
                 p.presente
-                  ? `${[p.nome, descricao].filter(Boolean).join('. ')}. Presente. Toque duas vezes para desfazer.`
-                  : `${[p.nome, descricao].filter(Boolean).join('. ')}. Ainda não chegou. Toque duas vezes para marcar presença.`
+                  ? t('{{pessoa}}. Presente. Toque duas vezes para desfazer.', {
+                      pessoa: [p.nome, descricao].filter(Boolean).join('. '),
+                    })
+                  : t('{{pessoa}}. Ainda não chegou. Toque duas vezes para marcar presença.', {
+                      pessoa: [p.nome, descricao].filter(Boolean).join('. '),
+                    })
               }
               aoPressionar={() => (p.presente ? aoDesmarcar(p) : aoMarcar(p))}
             />
@@ -790,6 +845,7 @@ function GrupoDePessoas({
  */
 export function useMarcarPresencaNoAparelho(eventoId: string, vinculoId: string | null) {
   const offline = useOffline()
+  const { t } = useIdioma()
   return useMutation({
     mutationFn: ({ alvo, nome }: PedidoDePresenca) =>
       offline.registrar(
@@ -797,7 +853,7 @@ export function useMarcarPresencaNoAparelho(eventoId: string, vinculoId: string 
           tipo: 'presenca.registrar',
           dados: { eventoId, ocorridaEm: new Date().toISOString(), ...alvo },
           eventoId,
-          descricao: `Presença de ${nome}`,
+          descricao: t('Presença de {{nome}}', { nome }),
           contexto: { nome },
         },
         { vinculoId },

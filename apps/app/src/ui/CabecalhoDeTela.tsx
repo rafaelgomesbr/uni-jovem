@@ -2,6 +2,8 @@ import { ALTURA, ESPACO, RAIO } from '@uj/tokens'
 import type { ReactNode, Ref } from 'react'
 import { View } from 'react-native'
 
+import { useIdioma } from '@/i18n'
+
 import { BotaoIcone } from './Botao'
 import type { NoDeTexto } from './foco'
 import { voltarOu } from './navegacao'
@@ -76,6 +78,7 @@ export function CabecalhoDeTela({
   passos,
   refDoTitulo,
 }: PropsDoCabecalhoDeTela) {
+  const { t } = useIdioma()
   if (tipo === 'folha') {
     return (
       <View
@@ -92,8 +95,8 @@ export function CabecalhoDeTela({
         {aoFechar ? (
           <BotaoIcone
             icone="fechar"
-            texto="Fechar"
-            rotulo="Fechar"
+            texto={t('Fechar')}
+            rotulo={t('Fechar')}
             circular
             aoPressionar={aoFechar}
           />
@@ -187,19 +190,20 @@ export function BotaoDeSaida({
   modal: boolean
   aoPressionar: () => void
 }) {
+  const { t } = useIdioma()
   return modal ? (
     <BotaoIcone
       icone="fechar"
-      texto="Fechar"
-      rotulo="Fechar"
+      texto={t('Fechar')}
+      rotulo={t('Fechar')}
       circular
       aoPressionar={aoPressionar}
     />
   ) : (
     <BotaoIcone
       icone="voltar"
-      texto="Voltar"
-      rotulo="Voltar"
+      texto={t('Voltar')}
+      rotulo={t('Voltar')}
       circular
       aoPressionar={aoPressionar}
     />
@@ -209,14 +213,12 @@ export function BotaoDeSaida({
 /** "PASSO 2 DE 3", 8, barra de segmentos de 4 (concluídos e o atual em primária). */
 function Passos({ atual, total, margem }: { atual: number; total: number; margem: number }) {
   const { cores, solido } = useTema()
+  const { t } = useIdioma()
+  const texto = t('Passo {{atual}} de {{total}}', { atual, total })
   return (
-    <View
-      style={{ marginTop: margem, gap: ESPACO.e8 }}
-      accessible
-      accessibilityLabel={`Passo ${atual} de ${total}`}
-    >
+    <View style={{ marginTop: margem, gap: ESPACO.e8 }} accessible accessibilityLabel={texto}>
       <Texto variante="sobrancelha" accessibilityRole="text">
-        {`Passo ${atual} de ${total}`}
+        {texto}
       </Texto>
       <View style={{ flexDirection: 'row', gap: ESPACO.e4 }}>
         {Array.from({ length: total }, (_, i) => (

@@ -11,6 +11,11 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated'
 
+import type { Idioma } from '@uj/dominio'
+
+import { paraTraduzir, useIdioma } from '@/i18n'
+import { idiomaAtivo } from '@/i18n/idiomaAtivo'
+import { tradutorPara } from '@/i18n/traduzir'
 import type { EscalaDoInicio } from '@/servicos/contratoDosEventos'
 import { usePreferenciasDeAcessibilidade } from '@/ui/acessibilidade'
 import { DeslizarParaResponder } from '@/ui/DeslizarParaResponder'
@@ -22,7 +27,7 @@ import { useRespostasOtimistas } from '../escalas/respostasOtimistas'
 import { descreverParte } from './momento'
 import { dataCurta } from './quando'
 
-export const MOTIVO_SEM_INTERNET = 'Precisa de internet para responder.'
+export const MOTIVO_SEM_INTERNET = paraTraduzir('Precisa de internet para responder.')
 
 interface Props {
   /** As convocações esperando resposta (já sem as que a pessoa acabou de responder). */
@@ -42,12 +47,18 @@ interface Props {
 export function textosDaLinhaParaResponder(
   item: Pick<EscalaDoInicio, 'eventoTitulo' | 'eventoInicio' | 'funcao' | 'etapaTitulo'>,
   fuso: string,
+  idioma: Idioma = idiomaAtivo(),
 ): { titulo: string; descricao: string } {
+  const t = tradutorPara(idioma)
   const parte = descreverParte(item)
   const parteComInicial = parte.charAt(0).toLocaleUpperCase('pt-BR') + parte.slice(1)
   return {
     titulo: item.eventoTitulo,
-    descricao: `${dataCurta(item.eventoInicio, fuso)} · ${formatarHora(item.eventoInicio, fuso)} · Você: ${parteComInicial}`,
+    descricao: t('{{dia}} · {{hora}} · Você: {{parte}}', {
+      dia: dataCurta(item.eventoInicio, fuso, idioma),
+      hora: formatarHora(item.eventoInicio, fuso),
+      parte: parteComInicial,
+    }),
   }
 }
 
@@ -126,8 +137,9 @@ function LinhaQueEncolhe({
  * comunidade só para consulta (ADR 0011), os botões ficam desabilitados com o motivo escrito.
  */
 export function ParaResponder({ itens, fuso, semInternet, aoAceitar, aoRecusar }: Props) {
+  const { t, idioma } = useIdioma()
   const otimistas = useRespostasOtimistas()
-  const trava = useTravaDeGravacao(semInternet, MOTIVO_SEM_INTERNET)
+  const trava = useTravaDeGravacao(semInternet, t(MOTIVO_SEM_INTERNET))
   // Linhas que já terminaram de encolher: só somem de vez enquanto a resposta segue em espera.
   const [ocultas, setOcultas] = useState<ReadonlySet<string>>(new Set())
   const aindaPrecisam = itens.filter((i) => !otimistas.has(i.id))
@@ -135,7 +147,7 @@ export function ParaResponder({ itens, fuso, semInternet, aoAceitar, aoRecusar }
   if (visiveis.length === 0) return null
 
   return (
-    <Secao titulo={`Para responder (${aindaPrecisam.length})`} estilo="titulo">
+    <Secao titulo={t('Para responder ({{n}})', { n: aindaPrecisam.length })} estilo="titulo">
       <View style={{ gap: ESPACO.e12 }}>
         {visiveis.map((item) => (
           <LinhaQueEncolhe
@@ -144,7 +156,7 @@ export function ParaResponder({ itens, fuso, semInternet, aoAceitar, aoRecusar }
             aoTerminar={() => setOcultas((atual) => new Set(atual).add(item.id))}
           >
             <DeslizarParaResponder
-              {...textosDaLinhaParaResponder(item, fuso)}
+              {...textosDaLinhaParaResponder(item, fuso, idioma)}
               aoAceitar={() => aoAceitar(item)}
               aoRecusar={() => aoRecusar(item)}
               desabilitado={trava.travado}

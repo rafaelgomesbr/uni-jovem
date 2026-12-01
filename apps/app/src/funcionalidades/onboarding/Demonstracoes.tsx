@@ -3,6 +3,7 @@ import { ESPACO } from '@uj/tokens'
 import { useState, type ReactNode } from 'react'
 import { View } from 'react-native'
 
+import { useIdioma } from '@/i18n'
 import { Botao } from '@/ui/Botao'
 import { BotoesDeOrdem } from '@/ui/BotoesDeOrdem'
 import { CaixaDeMarcar } from '@/ui/CaixaDeMarcar'
@@ -45,7 +46,13 @@ function Exemplo({ children }: { children: ReactNode }) {
 }
 
 function DemoEvento() {
-  const [etapas, setEtapas] = useState(['Boas-vindas', 'Louvor', 'Estudo da lição', 'Encerramento'])
+  const { t } = useIdioma()
+  const [etapas, setEtapas] = useState([
+    t('Boas-vindas'),
+    t('Louvor'),
+    t('Estudo da lição'),
+    t('Encerramento'),
+  ])
   const mover = (i: number, d: -1 | 1) =>
     setEtapas((lista) => {
       const nova = [...lista]
@@ -55,7 +62,7 @@ function DemoEvento() {
     })
   return (
     <Exemplo>
-      <Texto variante="tituloItem">Sábado de exemplo, às 16:00</Texto>
+      <Texto variante="tituloItem">{t('Sábado de exemplo, às 16:00')}</Texto>
       {etapas.map((e, i) => (
         <View key={e} style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e8 }}>
           <Texto style={{ flex: 1 }}>
@@ -75,24 +82,27 @@ function DemoEvento() {
 }
 
 function DemoEscala() {
+  const { t } = useIdioma()
   const [resposta, setResposta] = useState<'pendente' | 'confirmada' | 'recusada'>('pendente')
   return (
     <Exemplo>
-      <Texto>Louvor · integrante · Sábado de exemplo</Texto>
+      <Texto>{t('Louvor · integrante · Sábado de exemplo')}</Texto>
       <TextoAnunciado soMudancas variante="corpo">
         {resposta === 'pendente'
-          ? 'Aguardando a sua resposta.'
+          ? t('Aguardando a sua resposta.')
           : resposta === 'confirmada'
-            ? 'Você aceitou. Na vida real, a organização vê na hora.'
-            : 'Você avisou que não pode ir. Na vida real, a organização recebe o aviso para chamar outra pessoa.'}
+            ? t('Você aceitou. Na vida real, a organização vê na hora.')
+            : t(
+                'Você avisou que não pode ir. Na vida real, a organização recebe o aviso para chamar outra pessoa.',
+              )}
       </TextoAnunciado>
       <Botao
-        titulo="Aceitar a convocação de exemplo"
+        titulo={t('Aceitar a convocação de exemplo')}
         variante="secundario"
         aoPressionar={() => setResposta('confirmada')}
       />
       <Botao
-        titulo="Não posso ir (exemplo)"
+        titulo={t('Não posso ir (exemplo)')}
         variante="terciario"
         aoPressionar={() => setResposta('recusada')}
       />
@@ -101,12 +111,13 @@ function DemoEscala() {
 }
 
 function DemoOracao() {
+  const { t } = useIdioma()
   const [v, setV] = useState<VisibilidadeDeOracao>('somente_eu')
   const contagem = { equipe: 3, comunidade: 24 }
   return (
     <Exemplo>
       <ListaDeOpcoes
-        rotulo="Quem vê o pedido de exemplo"
+        rotulo={t('Quem vê o pedido de exemplo')}
         valor={v}
         aoMudar={setV}
         opcoes={(Object.keys(NOME_DA_VISIBILIDADE) as VisibilidadeDeOracao[]).map((valor) => ({
@@ -115,33 +126,39 @@ function DemoOracao() {
         }))}
       />
       <TextoAnunciado soMudancas variante="corpo">
-        {explicarVisibilidade(v, 'comunidade de exemplo', contagem)}
+        {explicarVisibilidade(v, t('comunidade de exemplo'), contagem)}
       </TextoAnunciado>
     </Exemplo>
   )
 }
 
 function DemoAoVivo() {
-  const etapas = ['Boas-vindas', 'Louvor', 'Estudo da lição', 'Encerramento']
+  const { t } = useIdioma()
+  const etapas = [t('Boas-vindas'), t('Louvor'), t('Estudo da lição'), t('Encerramento')]
   const [atual, setAtual] = useState(0)
   return (
     <Exemplo>
       <Texto variante="sobrancelha" accessibilityRole="text">
-        Agora
+        {t('Agora')}
       </Texto>
       <TextoAnunciado soMudancas variante="tituloCartao">
         {etapas[atual]}
       </TextoAnunciado>
       <Texto variante="corpo">
-        Etapa {atual + 1} de {etapas.length}
-        {atual + 1 < etapas.length ? `. Depois: ${etapas[atual + 1]}` : '. É a última.'}
+        {atual + 1 < etapas.length
+          ? t('Etapa {{n}} de {{total}}. Depois: {{proxima}}', {
+              n: atual + 1,
+              total: etapas.length,
+              proxima: etapas[atual + 1]!,
+            })
+          : t('Etapa {{n}} de {{total}}. É a última.', { n: atual + 1, total: etapas.length })}
       </Texto>
       <Botao
-        titulo="Avançar etapa (exemplo)"
+        titulo={t('Avançar etapa (exemplo)')}
         icone="proximaEtapa"
         variante="secundario"
         desabilitado={atual + 1 >= etapas.length}
-        motivo="Esta já é a última etapa do exemplo."
+        motivo={t('Esta já é a última etapa do exemplo.')}
         aoPressionar={() => setAtual((a) => Math.min(a + 1, etapas.length - 1))}
       />
     </Exemplo>
@@ -149,14 +166,15 @@ function DemoAoVivo() {
 }
 
 function DemoCheckin() {
+  const { t } = useIdioma()
   const [presentes, setPresentes] = useState<string[]>([])
-  const nomes = ['Pessoa de exemplo 1', 'Pessoa de exemplo 2', 'Pessoa de exemplo 3']
+  const nomes = [t('Pessoa de exemplo 1'), t('Pessoa de exemplo 2'), t('Pessoa de exemplo 3')]
   return (
     <Exemplo>
       {nomes.map((n) => (
         <CaixaDeMarcar
           key={n}
-          rotulo={`Chegou: ${n}`}
+          rotulo={t('Chegou: {{nome}}', { nome: n })}
           marcada={presentes.includes(n)}
           aoMudar={(sim) => setPresentes((p) => (sim ? [...p, n] : p.filter((x) => x !== n)))}
         />
@@ -169,14 +187,15 @@ function DemoCheckin() {
 }
 
 function DemoAviso() {
+  const { t } = useIdioma()
   const [fixado, setFixado] = useState(false)
   return (
     <Exemplo>
-      <Texto variante="tituloItem">Aviso de exemplo: ensaio na sexta</Texto>
-      {fixado ? <Chip texto="Fixado" tom="quente" icone="fixar" /> : null}
-      <Texto variante="corpo">Quem toca, chegue às 19:00. Traga a cifra impressa.</Texto>
+      <Texto variante="tituloItem">{t('Aviso de exemplo: ensaio na sexta')}</Texto>
+      {fixado ? <Chip texto={t('Fixado')} tom="quente" icone="fixar" /> : null}
+      <Texto variante="corpo">{t('Quem toca, chegue às 19:00. Traga a cifra impressa.')}</Texto>
       <Botao
-        titulo={fixado ? 'Desafixar o aviso de exemplo' : 'Fixar o aviso de exemplo'}
+        titulo={fixado ? t('Desafixar o aviso de exemplo') : t('Fixar o aviso de exemplo')}
         icone="fixar"
         variante="secundario"
         aoPressionar={() => setFixado((f) => !f)}
@@ -186,22 +205,32 @@ function DemoAviso() {
 }
 
 function DemoConvite() {
+  const { t } = useIdioma()
   const [papel, setPapel] = useState<'membro' | 'organizador' | 'admin'>('membro')
   return (
     <Exemplo>
       <ListaDeOpcoes
-        rotulo="Papel do convite de exemplo"
+        rotulo={t('Papel do convite de exemplo')}
         valor={papel}
         aoMudar={setPapel}
         opcoes={[
-          { valor: 'membro', rotulo: 'Membro' },
-          { valor: 'organizador', rotulo: 'Organizador' },
-          { valor: 'admin', rotulo: 'Administrador' },
+          { valor: 'membro', rotulo: t('Membro') },
+          { valor: 'organizador', rotulo: t('Organizador') },
+          { valor: 'admin', rotulo: t('Administrador') },
         ]}
       />
       <Texto variante="corpo">
-        Na vida real, o app gera um link de uso único para a pessoa entrar como{' '}
-        {papel === 'admin' ? 'administrador' : papel}. Aqui nenhum link é criado.
+        {papel === 'admin'
+          ? t(
+              'Na vida real, o app gera um link de uso único para a pessoa entrar como administrador. Aqui nenhum link é criado.',
+            )
+          : papel === 'organizador'
+            ? t(
+                'Na vida real, o app gera um link de uso único para a pessoa entrar como organizador. Aqui nenhum link é criado.',
+              )
+            : t(
+                'Na vida real, o app gera um link de uso único para a pessoa entrar como membro. Aqui nenhum link é criado.',
+              )}
       </Texto>
     </Exemplo>
   )

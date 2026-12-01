@@ -4,6 +4,7 @@ import { router } from 'expo-router'
 import { View } from 'react-native'
 
 import { CHAVES } from '@/estado/clienteDeConsulta'
+import { useIdioma } from '@/i18n'
 import { api } from '@/servicos/api'
 import type {
   DetalheDoMinisterio,
@@ -60,6 +61,7 @@ export function ProximoDoMinisterio({
   /** O relógio do servidor (o `agora` do momento): encontro que já terminou não entra. */
   agora: Date
 }) {
+  const { t, idioma } = useIdioma()
   const consultas = useQueries({
     queries: lidera.map((m) => ({
       queryKey: CHAVES.ministerio(comunidadeId, m.id),
@@ -82,13 +84,17 @@ export function ProximoDoMinisterio({
 
   if (!proximo) {
     const nomes = lidera.map((m) => m.nome)
-    const doMinisterio =
-      nomes.length === 1 ? `do ministério ${nomes[0]}` : 'dos ministérios que você lidera'
     return (
-      <CartaoDeVidro sobrancelha="Você lidera">
-        <Texto variante="corpo">{`Nenhum encontro ${doMinisterio} marcado.`}</Texto>
+      <CartaoDeVidro sobrancelha={t('Você lidera')}>
+        <Texto variante="corpo">
+          {nomes.length === 1
+            ? t('Nenhum encontro do ministério {{ministerio}} marcado.', {
+                ministerio: nomes[0] ?? '',
+              })
+            : t('Nenhum encontro dos ministérios que você lidera marcado.')}
+        </Texto>
         <Botao
-          titulo="Marcar um encontro"
+          titulo={t('Marcar um encontro')}
           icone="adicionar"
           variante="secundario"
           larguraTotal
@@ -105,7 +111,9 @@ export function ProximoDoMinisterio({
   const rascunho = encontro.status === 'rascunho'
   const params = { eventoId: encontro.id }
   return (
-    <CartaoDeVidro sobrancelha={`Próximo encontro de ${ministerio.nome}`}>
+    <CartaoDeVidro
+      sobrancelha={t('Próximo encontro de {{ministerio}}', { ministerio: ministerio.nome })}
+    >
       <View style={{ gap: ESPACO.e4 }}>
         <Texto variante="tituloItem" accessibilityRole="header">
           {encontro.titulo}
@@ -113,27 +121,27 @@ export function ProximoDoMinisterio({
         <Texto
           variante="corpo"
           cor="textoSuave"
-          accessibilityLabel={falarQuando(encontro.inicio, fuso)}
+          accessibilityLabel={falarQuando(encontro.inicio, fuso, idioma)}
         >
-          {formatarQuando(encontro.inicio, fuso)}
+          {formatarQuando(encontro.inicio, fuso, idioma)}
         </Texto>
         {rascunho ? (
           <View style={{ alignItems: 'flex-start' }}>
-            <Chip tom="alerta" icone="editar" texto="Rascunho: ainda não publicado" />
+            <Chip tom="alerta" icone="editar" texto={t('Rascunho: ainda não publicado')} />
           </View>
         ) : null}
       </View>
       <ParDeBotoes empilhar>
         <Botao
-          titulo="Abrir o encontro"
-          rotuloAcessivel={`Abrir o encontro ${encontro.titulo}`}
+          titulo={t('Abrir o encontro')}
+          rotuloAcessivel={t('Abrir o encontro {{encontro}}', { encontro: encontro.titulo })}
           aoPressionar={() => router.push({ pathname: '/evento/[eventoId]', params })}
         />
         <Botao
-          titulo="Convocar"
+          titulo={t('Convocar')}
           icone="convidar"
           variante="secundario"
-          rotuloAcessivel={`Convocar pessoas para ${encontro.titulo}`}
+          rotuloAcessivel={t('Convocar pessoas para {{encontro}}', { encontro: encontro.titulo })}
           aoPressionar={() =>
             router.push({
               pathname: '/evento/[eventoId]',

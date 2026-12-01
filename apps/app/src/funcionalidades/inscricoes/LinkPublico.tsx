@@ -1,3 +1,4 @@
+import { useIdioma } from '@/i18n'
 import { linkPublicoDoEvento } from '@/servicos/enderecos'
 import { Botao, ParDeBotoes } from '@/ui/Botao'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
@@ -15,39 +16,42 @@ interface Props {
  * folha do sistema), sem caixa dentro do cartão. A confirmação vai em toast.
  */
 export function LinkPublico({ idPublico, titulo }: Props) {
+  const { t } = useIdioma()
   const link = linkPublicoDoEvento(idPublico)
   return (
     <CartaoDeVidro
-      sobrancelha="Página pública"
+      sobrancelha={t('Página pública')}
       acoes={
         <ParDeBotoes>
           <Botao
-            titulo="Copiar link"
+            titulo={t('Copiar link')}
             icone="copiar"
             variante="secundario"
             aoPressionar={async () => {
               const ok = await copiarTexto(link)
               mostrarToast(
                 ok
-                  ? { texto: 'Link copiado.' }
-                  : { texto: 'Não foi possível copiar. Selecione o link acima.', tipo: 'erro' },
+                  ? { texto: t('Link copiado.') }
+                  : { texto: t('Não foi possível copiar. Selecione o link acima.'), tipo: 'erro' },
               )
             }}
           />
           <Botao
-            titulo="Compartilhar"
+            titulo={t('Compartilhar')}
             icone="compartilhar"
             variante="secundario"
-            rotuloAcessivel="Compartilhar o link da página pública (WhatsApp e outros apps)"
+            rotuloAcessivel={t('Compartilhar o link da página pública (WhatsApp e outros apps)')}
             aoPressionar={async () => {
-              const r = await compartilharTexto(`${titulo}: inscreva-se pelo link\n${link}`)
+              const r = await compartilharTexto(
+                `${t('{{titulo}}: inscreva-se pelo link', { titulo })}\n${link}`,
+              )
               if (r === 'copiado') {
                 mostrarToast({
-                  texto: 'O compartilhamento não abriu aqui; o link foi copiado.',
+                  texto: t('O compartilhamento não abriu aqui; o link foi copiado.'),
                   tipo: 'info',
                 })
               } else if (r === 'falhou') {
-                mostrarToast({ texto: 'Não foi possível compartilhar agora.', tipo: 'erro' })
+                mostrarToast({ texto: t('Não foi possível compartilhar agora.'), tipo: 'erro' })
               }
             }}
           />
@@ -55,8 +59,9 @@ export function LinkPublico({ idPublico, titulo }: Props) {
       }
     >
       <Texto variante="corpo" cor="textoSuave">
-        Quem recebe o link vê as informações do encontro e se inscreve com nome e WhatsApp, sem
-        precisar de conta. A lista de participantes nunca aparece lá.
+        {t(
+          'Quem recebe o link vê as informações do encontro e se inscreve com nome e WhatsApp, sem precisar de conta. A lista de participantes nunca aparece lá.',
+        )}
       </Texto>
       <Texto variante="legenda" selectable numberOfLines={1} ellipsizeMode="middle">
         {link}

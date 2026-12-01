@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
+import { useIdioma } from '@/i18n'
 import { nomeDoAparelho, plataformaAtual } from '@/servicos/aparelho'
 import { api } from '@/servicos/api'
 import type { SessaoAberta } from '@/servicos/contrato'
@@ -64,6 +65,7 @@ function emailJaCadastrado(erro: unknown): boolean {
  * tela: dados, idade e aceites vão numa única chamada.
  */
 export function TelaCriarConta() {
+  const { t } = useIdioma()
   const sessao = useSessao()
   const parametros = useLocalSearchParams<{ email?: string | string[] }>()
   const [passo, setPassoAtual] = useState<Passo>('dados')
@@ -114,7 +116,7 @@ export function TelaCriarConta() {
       liberarSaida()
       guardarUltimoMetodo('email')
       await sessao.abrirSessao(resposta)
-      anunciar('Conta criada.')
+      anunciar(t('Conta criada.'))
     },
     onError: (erro) => {
       // Os dois erros que nascem na primeira tela voltam para ela, com a conversa já aberta.
@@ -131,11 +133,11 @@ export function TelaCriarConta() {
   })
   const jaTemConta = emailJaCadastrado(concluir.error)
   // O papel `alert` não fala no iOS: o aviso novo é anunciado nas três plataformas.
-  useAnunciar(jaTemConta ? 'Este e-mail já tem conta.' : null)
+  useAnunciar(jaTemConta ? t('Este e-mail já tem conta.') : null)
 
   if (travado) {
     return (
-      <Tela pilha aurora={1} titulo="Criar conta">
+      <Tela pilha aurora={1} titulo={t('Criar conta')}>
         <CadastroTravado aoVoltar={() => router.replace('/entrar')} />
       </Tela>
     )
@@ -152,9 +154,9 @@ export function TelaCriarConta() {
   if (passo === 'dados') {
     const continuar = () => {
       const novos: Erros = {}
-      if (!email.trim()) novos.email = TEXTO_DO_E_MAIL_VAZIO
-      else if (!emailParecido(email)) novos.email = TEXTO_DO_E_MAIL_INCOMPLETO
-      const problema = erroDaSenhaNova(senha, { email })
+      if (!email.trim()) novos.email = t(TEXTO_DO_E_MAIL_VAZIO)
+      else if (!emailParecido(email)) novos.email = t(TEXTO_DO_E_MAIL_INCOMPLETO)
+      const problema = erroDaSenhaNova(senha, { email }, t)
       if (problema) novos.senha = problema
       setErros(novos)
       if (Object.keys(novos).length > 0) {
@@ -164,24 +166,24 @@ export function TelaCriarConta() {
       concluir.reset()
       irPara('idade')
     }
-    const status = statusDaSenha(senha)
+    const status = statusDaSenha(senha, t)
     return (
       <QuadroDeAcesso
-        titulo="Crie sua conta"
-        apoio="Use o e-mail que você mais olha: é com ele que você entra."
+        titulo={t('Crie sua conta')}
+        apoio={t('Use o e-mail que você mais olha: é com ele que você entra.')}
         aoVoltar={() => voltarOu('/entrar')}
         chaveDoPasso="dados"
         direcao={direcao}
         refDoTitulo={titulo}
         barraDeAcao={
           <BarraDeAcao>
-            <Botao titulo="Continuar" tamanho="alto" aoPressionar={continuar} />
+            <Botao titulo={t('Continuar')} tamanho="alto" aoPressionar={continuar} />
           </BarraDeAcao>
         }
       >
         <View style={{ gap: ESPACO.e4 }}>
           <CampoDeAcesso
-            rotulo="E-mail"
+            rotulo={t('E-mail')}
             value={email}
             onChangeText={(texto) => {
               setEmail(texto)
@@ -189,7 +191,7 @@ export function TelaCriarConta() {
             }}
             onBlur={() => {
               if (email.trim() && !emailParecido(email)) {
-                setErros((e) => ({ ...e, email: TEXTO_DO_E_MAIL_INCOMPLETO }))
+                setErros((e) => ({ ...e, email: t(TEXTO_DO_E_MAIL_INCOMPLETO) }))
               }
             }}
             erro={erros.email ?? null}
@@ -205,7 +207,7 @@ export function TelaCriarConta() {
             submitBehavior="submit"
           />
           <CampoDeAcesso
-            rotulo="Crie uma senha"
+            rotulo={t('Crie uma senha')}
             senha
             value={senha}
             onChangeText={(texto) => {
@@ -226,16 +228,16 @@ export function TelaCriarConta() {
         {jaTemConta ? (
           <View style={{ gap: ESPACO.e8 }}>
             <Texto variante="meta" peso="forte" accessibilityRole="alert">
-              Este e-mail já tem conta.
+              {t('Este e-mail já tem conta.')}
             </Texto>
             <View style={{ flexDirection: 'row', gap: ESPACO.e8, flexWrap: 'wrap' }}>
-              <LinkDeAcesso rotulo="Entrar" aoPressionar={entrarComEsteEmail}>
+              <LinkDeAcesso rotulo={t('Entrar')} aoPressionar={entrarComEsteEmail}>
                 <Texto variante="botao" cor="destaque">
-                  Entrar
+                  {t('Entrar')}
                 </Texto>
               </LinkDeAcesso>
               <LinkDeAcesso
-                rotulo="Esqueci a senha"
+                rotulo={t('Esqueci a senha')}
                 aoPressionar={() => {
                   liberarSaida()
                   router.replace({
@@ -245,7 +247,7 @@ export function TelaCriarConta() {
                 }}
               >
                 <Texto variante="botao" cor="destaque">
-                  Esqueci a senha
+                  {t('Esqueci a senha')}
                 </Texto>
               </LinkDeAcesso>
             </View>
@@ -253,14 +255,14 @@ export function TelaCriarConta() {
         ) : null}
         <LinkDeAcesso
           tamanho="rodape"
-          rotulo="Já tem conta? Entrar"
+          rotulo={t('Já tem conta? Entrar')}
           aoPressionar={entrarComEsteEmail}
         >
           <Texto variante="meta" cor="textoSuave">
-            Já tem conta?
+            {t('Já tem conta?')}
           </Texto>
           <Texto variante="botao" cor="destaque">
-            Entrar
+            {t('Entrar')}
           </Texto>
         </LinkDeAcesso>
       </QuadroDeAcesso>
@@ -269,7 +271,7 @@ export function TelaCriarConta() {
 
   const confirmar = () => {
     if (nome.trim().length < 2) {
-      setErros({ nome: 'Digite seu nome.' })
+      setErros({ nome: t('Digite seu nome.') })
       setDisparoDeErro((n) => n + 1)
       return
     }
@@ -282,7 +284,7 @@ export function TelaCriarConta() {
 
   return (
     <FaltaPouco
-      apoio="Só mais duas coisas."
+      apoio={t('Só mais duas coisas.')}
       nome={{
         valor: nome,
         aoMudar: (texto) => {
@@ -306,7 +308,9 @@ export function TelaCriarConta() {
       chaveDoPasso="idade"
       extra={verificacao.elemento}
       aviso={
-        erroDeEnvio ? <AvisoDeFalha erro={concluir.error} titulo="A conta não foi criada" /> : null
+        erroDeEnvio ? (
+          <AvisoDeFalha erro={concluir.error} titulo={t('A conta não foi criada')} />
+        ) : null
       }
     />
   )

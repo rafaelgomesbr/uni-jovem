@@ -1,6 +1,7 @@
 import { router, usePreventRemove, type Href } from 'expo-router'
 import { useRef, useState } from 'react'
 
+import { useIdioma } from '@/i18n'
 import { confirmar } from '@/utilidades/confirmar'
 
 /**
@@ -22,11 +23,12 @@ export function voltarOu(destino: Href): void {
  */
 export function useConfirmarDescarte(sujo: boolean): () => void {
   const [liberado, setLiberado] = useState(false)
+  const { t } = useIdioma()
   const desligar = usePreventRemove(sujo && !liberado, ({ repeat }) => {
     void confirmar({
-      titulo: 'Descartar o que você escreveu?',
-      mensagem: 'O que você digitou nesta tela não fica guardado.',
-      confirmar: 'Descartar',
+      titulo: t('Descartar o que você escreveu?'),
+      mensagem: t('O que você digitou nesta tela não fica guardado.'),
+      confirmar: t('Descartar'),
       destrutivo: true,
     }).then((ok) => {
       if (!ok) return

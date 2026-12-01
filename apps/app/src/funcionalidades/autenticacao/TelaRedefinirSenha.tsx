@@ -3,6 +3,7 @@ import { ESPACO } from '@uj/tokens'
 import { router } from 'expo-router'
 import { useState } from 'react'
 
+import { useIdioma } from '@/i18n'
 import { api } from '@/servicos/api'
 import { ehErroDaApi } from '@/servicos/erros'
 import { AvisoDeFalha } from '@/ui/Falha'
@@ -21,6 +22,7 @@ import { RegrasDaSenha } from './RegrasDaSenha'
 
 /** Redefinir a senha pelo link do e-mail (3.1.4). O token vem no fragmento do link. */
 export function TelaRedefinirSenha() {
+  const { t } = useIdioma()
   const token = useTokenDoFragmento()
   const [senha, setSenha] = useState('')
   const [confirmacao, setConfirmacao] = useState('')
@@ -40,11 +42,11 @@ export function TelaRedefinirSenha() {
       <Tela pilha aurora={1} semVoltar>
         <EstadoVazio
           icone="link"
-          titulo="Link incompleto"
-          descricao="Abra de novo o link que chegou no seu e-mail. Se ele venceu, peça outro."
+          titulo={t('Link incompleto')}
+          descricao={t('Abra de novo o link que chegou no seu e-mail. Se ele venceu, peça outro.')}
           telaInteira
           acao={{
-            titulo: 'Pedir um link novo',
+            titulo: t('Pedir um link novo'),
             aoPressionar: () => router.replace('/recuperar-senha'),
           }}
         />
@@ -54,16 +56,18 @@ export function TelaRedefinirSenha() {
 
   if (redefinir.isSuccess) {
     return (
-      <Tela pilha aurora={1} semVoltar titulo="Criar uma senha nova">
+      <Tela pilha aurora={1} semVoltar titulo={t('Criar uma senha nova')}>
         <Cartao
           variante="momento"
           pose="pleno"
-          etiqueta="Tudo certo"
-          titulo="Senha alterada"
-          acoes={<Botao titulo="Ir para entrar" aoPressionar={() => router.replace('/entrar')} />}
+          etiqueta={t('Tudo certo')}
+          titulo={t('Senha alterada')}
+          acoes={
+            <Botao titulo={t('Ir para entrar')} aoPressionar={() => router.replace('/entrar')} />
+          }
         >
           <Texto variante="corpo" cor="textoSuave">
-            {redefinir.data?.mensagem ?? 'Entre com a senha nova.'}
+            {redefinir.data?.mensagem ?? t('Entre com a senha nova.')}
           </Texto>
         </Cartao>
       </Tela>
@@ -71,7 +75,7 @@ export function TelaRedefinirSenha() {
   }
 
   function enviar() {
-    const problema = problemaDaSenha(senha, confirmacao)
+    const problema = problemaDaSenha(senha, confirmacao, {}, t)
     setErro(problema)
     if (!problema) redefinir.mutate()
   }
@@ -83,11 +87,11 @@ export function TelaRedefinirSenha() {
       pilha
       aurora={1}
       semVoltar
-      titulo="Criar uma senha nova"
+      titulo={t('Criar uma senha nova')}
       barraDeAcao={
         <BarraDeAcao>
           <Botao
-            titulo="Salvar senha nova"
+            titulo={t('Salvar senha nova')}
             tamanho="grande"
             aoPressionar={enviar}
             carregando={redefinir.isPending}
@@ -98,7 +102,7 @@ export function TelaRedefinirSenha() {
       <CartaoDeVidro intervalo={ESPACO.e16}>
         <RegrasDaSenha senha={senha} />
         <Campo
-          rotulo="Senha nova"
+          rotulo={t('Senha nova')}
           senha
           value={senha}
           onChangeText={setSenha}
@@ -109,7 +113,7 @@ export function TelaRedefinirSenha() {
           textContentType="newPassword"
         />
         <Campo
-          rotulo="Repita a senha nova"
+          rotulo={t('Repita a senha nova')}
           senha
           value={confirmacao}
           onChangeText={setConfirmacao}

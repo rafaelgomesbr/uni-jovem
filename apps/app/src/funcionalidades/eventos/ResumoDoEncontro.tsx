@@ -1,8 +1,9 @@
-import { ehEtapaDeLouvor, resumoDaBanda } from '@uj/dominio'
+import { ehEtapaDeLouvor, resumoDaBanda, type Idioma } from '@uj/dominio'
 import { ESPACO } from '@uj/tokens'
 import { router } from 'expo-router'
 import { View } from 'react-native'
 
+import { idiomaAtivo, traduzirPara, useIdioma } from '@/i18n'
 import type { DetalheDoEvento } from '@/servicos/contratoDosEventos'
 import { Acordeao } from '@/ui/Acordeao'
 import { type AcaoDoMenu } from '@/ui/FolhaNaTela'
@@ -24,9 +25,9 @@ import { AvisoDeStatus, Preparacao, QuandoEOnde, SobreOEncontro } from './Partes
 import { SecaoDadosDoEncontro, type EdicaoNoResumo } from './SecaoDadosDoEncontro'
 
 /** "9 de 11 responderam. Faltam: Bruno e Camila. Falta: bateria.": a linha dos Convocados no Resumo. */
-function resumoDosConvocadosDoEncontro(evento: DetalheDoEvento): string {
+function resumoDosConvocadosDoEncontro(evento: DetalheDoEvento, idioma: Idioma): string {
   const r = contarRespostas(evento.atribuicoes)
-  if (r.convocados === 0) return 'Ninguém convocado ainda.'
+  if (r.convocados === 0) return traduzirPara(idioma, 'Ninguém convocado ainda.')
   const louvor = evento.etapas.find((e) => ehEtapaDeLouvor(e.titulo))
   const faltam = louvor
     ? resumoDaBanda(evento.atribuicoes.filter((a) => a.etapaId === louvor.id)).faltam
@@ -34,30 +35,48 @@ function resumoDosConvocadosDoEncontro(evento: DetalheDoEvento): string {
   return [
     // Uma vez só: com todos respondidos, "Todos responderam." no lugar da contagem.
     r.pendentes > 0
-      ? `${r.responderam} de ${r.convocados} responderam. Faltam: ${juntarNomes(r.nomesPendentes)}.`
-      : 'Todos responderam.',
-    faltam.length > 0 ? `Falta: ${faltam.map((f) => f.toLowerCase()).join(', ')}.` : null,
+      ? traduzirPara(idioma, '{{responderam}} de {{convocados}} responderam. Faltam: {{nomes}}.', {
+          responderam: r.responderam,
+          convocados: r.convocados,
+          nomes: juntarNomes(r.nomesPendentes, idioma),
+        })
+      : traduzirPara(idioma, 'Todos responderam.'),
+    faltam.length > 0
+      ? traduzirPara(idioma, 'Falta: {{funcoes}}.', {
+          funcoes: faltam.map((f) => traduzirPara(idioma, f).toLocaleLowerCase()).join(', '),
+        })
+      : null,
   ]
     .filter(Boolean)
     .join(' ')
 }
 
 /** "3 tarefas, 1 atrasada": o que a Preparação diz fechada. */
-export function resumoDaPreparacao(evento: DetalheDoEvento, agora: Date = new Date()): string {
-  const abertas = evento.tarefas.filter((t) => !t.concluidaEm)
-  const atrasadas = abertas.filter((t) => t.prazo && new Date(t.prazo).getTime() < agora.getTime())
+export function resumoDaPreparacao(
+  evento: DetalheDoEvento,
+  agora: Date = new Date(),
+  idioma: Idioma = idiomaAtivo(),
+): string {
+  const abertas = evento.tarefas.filter((x) => !x.concluidaEm)
+  const atrasadas = abertas.filter((x) => x.prazo && new Date(x.prazo).getTime() < agora.getTime())
   const partes = [
     evento.tarefas.length > 0
-      ? `${evento.tarefas.length} ${evento.tarefas.length === 1 ? 'tarefa' : 'tarefas'}`
+      ? traduzirPara(idioma, '{{n}} tarefa', {
+          n: evento.tarefas.length,
+          plural: '{{n}} tarefas',
+        })
       : null,
     atrasadas.length > 0
-      ? `${atrasadas.length} ${atrasadas.length === 1 ? 'atrasada' : 'atrasadas'}`
+      ? traduzirPara(idioma, '{{n}} atrasada', { n: atrasadas.length, plural: '{{n}} atrasadas' })
       : null,
     evento.materiais.length > 0
-      ? `${evento.materiais.length} ${evento.materiais.length === 1 ? 'material' : 'materiais'}`
+      ? traduzirPara(idioma, '{{n}} material', {
+          n: evento.materiais.length,
+          plural: '{{n}} materiais',
+        })
       : null,
   ].filter(Boolean)
-  return partes.length > 0 ? partes.join(', ') : 'Checklist, notas e anexos'
+  return partes.length > 0 ? partes.join(', ') : traduzirPara(idioma, 'Checklist, notas e anexos')
 }
 
 /** A linha "Inscrições: 12 de 60", só para quem pode ler a lista (o número vem da lista). */
@@ -68,14 +87,18 @@ function LinhaDeInscricoes({
   evento: DetalheDoEvento
   comunidadeId: string
 }) {
+  const { t } = useIdioma()
   const lista = useInscricoes(comunidadeId, evento.id)
   const confirmadas = lista.data?.contagem.confirmadas
   const texto =
     confirmadas === undefined
-      ? 'Inscrições'
+      ? t('Inscrições')
       : evento.capacidade
-        ? `Inscrições: ${confirmadas} de ${evento.capacidade}`
-        : `Inscrições: ${confirmadas}`
+        ? t('Inscrições: {{confirmadas}} de {{capacidade}}', {
+            confirmadas,
+            capacidade: evento.capacidade,
+          })
+        : t('Inscrições: {{confirmadas}}', { confirmadas })
   return (
     <LinhaDeLista
       icone="inscricoes"
@@ -111,6 +134,7 @@ export function ResumoDoEncontro({
   edicao?: EdicaoNoResumo
 }) {
   const { cores } = useTema()
+  const { t, idioma } = useIdioma()
   const pode = usePode()
   const guardado = usePacoteDoEvento(evento.id).data ?? null
   const fase = faseDoEncontro(evento)
@@ -132,8 +156,8 @@ export function ResumoDoEncontro({
         <Lista>
           <LinhaDeLista
             icone="escalas"
-            titulo="Quem vai"
-            descricao={resumoDosConvocadosDoEncontro(evento)}
+            titulo={t('Quem vai')}
+            descricao={resumoDosConvocadosDoEncontro(evento, idioma)}
             linhasDaDescricao={0}
             aoPressionar={aoVerConvocados}
           />
@@ -142,8 +166,8 @@ export function ResumoDoEncontro({
           {registraPresenca && noPeriodoDoCheckin && !checkinNaBarra ? (
             <LinhaDeLista
               icone="qr"
-              titulo="Marcar quem chegou"
-              descricao="Pelo nome ou pelo QR"
+              titulo={t('Marcar quem chegou')}
+              descricao={t('Pelo nome ou pelo QR')}
               aoPressionar={() => router.push({ pathname: '/evento/[eventoId]/checkin', params })}
             />
           ) : null}
@@ -157,7 +181,9 @@ export function ResumoDoEncontro({
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e8 }}>
           <Icone nome="confirmado" cor={cores.sucesso} tamanho={18} />
           <Texto variante="meta" cor="textoSuave">
-            {`Baixado para usar sem internet às ${formatarHora(guardado.baixadoEm, evento.fuso)}`}
+            {t('Baixado para usar sem internet às {{hora}}', {
+              hora: formatarHora(guardado.baixadoEm, evento.fuso),
+            })}
           </Texto>
         </View>
       ) : null}
@@ -165,14 +191,16 @@ export function ResumoDoEncontro({
         chave={`preparacao-${evento.id}`}
         cabecalho={() => (
           <View style={{ flex: 1, gap: ESPACO.e4 }}>
-            <Texto variante="tituloItem">Preparação</Texto>
+            <Texto variante="tituloItem">{t('Preparação')}</Texto>
             <Texto variante="meta" cor="textoSuave">
-              {resumoDaPreparacao(evento)}
+              {resumoDaPreparacao(evento, undefined, idioma)}
             </Texto>
           </View>
         )}
-        rotuloRecolhido={`Preparação: ${resumoDaPreparacao(evento)}. Recolhido.`}
-        rotuloAberto="Preparação. Aberto."
+        rotuloRecolhido={t('Preparação: {{resumo}}. Recolhido.', {
+          resumo: resumoDaPreparacao(evento, undefined, idioma),
+        })}
+        rotuloAberto={t('Preparação. Aberto.')}
       >
         <Preparacao evento={evento} comunidadeId={comunidadeId} />
       </Acordeao>
@@ -188,6 +216,7 @@ export function ResumoDoEncontro({
  * participa ("Cancelar ou adiar") vem por último, com a consequência escrita.
  */
 function OutrasCoisas({ itens }: { itens: readonly AcaoDoMenu[] }) {
+  const { t } = useIdioma()
   if (itens.length === 0) return null
   const comuns = itens.filter((i) => !i.destrutiva)
   const grupos = [...new Set(comuns.map((i) => i.grupo ?? ''))]
@@ -206,7 +235,7 @@ function OutrasCoisas({ itens }: { itens: readonly AcaoDoMenu[] }) {
     />
   )
   return (
-    <Secao titulo="Outras coisas">
+    <Secao titulo={t('Outras coisas')}>
       <CartaoDeVidro lista>
         <Lista>
           {grupos.flatMap((g) => [

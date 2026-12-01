@@ -1,13 +1,13 @@
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 
+import { useIdioma } from '@/i18n'
 import type { DetalheDoEvento } from '@/servicos/contratoDosEventos'
 import { chamadasV3 } from '@/servicos/contratoV3'
 import { mostrarDesfazer, useRestanteDoDesfazer } from '@/ui/ToastComDesfazer'
 import { formatarHora } from '@/utilidades/datas'
 
 import { useInvalidarEventos } from './consultas'
-import { quantasPessoas } from './Convocacao'
 import { contarRespostas } from './respostas'
 
 export type EstadoDoLembrete =
@@ -27,6 +27,7 @@ function jaComecou(inicio: string): boolean {
  * Quem vai mostram o mesmo botão.
  */
 export function useLembrete(evento: DetalheDoEvento, comunidadeId: string) {
+  const { t } = useIdioma()
   const invalidar = useInvalidarEventos(comunidadeId)
   const [estado, setEstado] = useState<EstadoDoLembrete>({ fase: 'ocioso' })
   const respostas = contarRespostas(evento.atribuicoes)
@@ -41,9 +42,12 @@ export function useLembrete(evento: DetalheDoEvento, comunidadeId: string) {
     const n = respostas.pendentes
     setEstado({ fase: 'esperando' })
     mostrarDesfazer({
-      texto: `Lembrando ${quantasPessoas(n)} que ainda não ${n === 1 ? 'respondeu' : 'responderam'}.`,
+      texto: t('Lembrando {{n}} pessoa que ainda não respondeu.', {
+        n,
+        plural: 'Lembrando {{n}} pessoas que ainda não responderam.',
+      }),
       aoDesfazer: () => setEstado({ fase: 'ocioso' }),
-      textoDaFalha: 'Não deu para lembrar agora. Ninguém foi lembrado. Toque em Tentar de novo.',
+      textoDaFalha: t('Não deu para lembrar agora. Ninguém foi lembrado. Toque em Tentar de novo.'),
       aoFalhar: () => setEstado({ fase: 'ocioso' }),
       aoConfirmar: async () => {
         setEstado({ fase: 'esperando' })
@@ -53,8 +57,12 @@ export function useLembrete(evento: DetalheDoEvento, comunidadeId: string) {
           fase: 'enviado',
           texto:
             r.lembradas > 0
-              ? `Você lembrou ${quantasPessoas(r.lembradas)}, hoje às ${hora}.`
-              : 'Ninguém para lembrar agora: quem falta já foi lembrado nas últimas 24 horas.',
+              ? t('Você lembrou {{n}} pessoa, hoje às {{hora}}.', {
+                  n: r.lembradas,
+                  hora,
+                  plural: 'Você lembrou {{n}} pessoas, hoje às {{hora}}.',
+                })
+              : t('Ninguém para lembrar agora: quem falta já foi lembrado nas últimas 24 horas.'),
         })
         void invalidar(evento.id)
       },
@@ -65,7 +73,8 @@ export function useLembrete(evento: DetalheDoEvento, comunidadeId: string) {
     estado,
     pedir,
     /** O texto do botão enquanto espera: "Enviando em 9 s" (ou "Enviando..." se já saiu). */
-    rotuloEnviando: restante === null ? 'Enviando...' : `Enviando em ${restante} s`,
+    rotuloEnviando:
+      restante === null ? t('Enviando...') : t('Enviando em {{n}} s', { n: restante }),
     /** Há quem lembrar e o encontro aceita lembrete. */
     disponivel: pode && respostas.pendentes > 0,
     pendentes: respostas.pendentes,

@@ -3,6 +3,7 @@ import { router } from 'expo-router'
 import { useState } from 'react'
 import { View } from 'react-native'
 
+import { paraTraduzir, traduzirAgora, useIdioma, type Traduzir } from '@/i18n'
 import { mensagemDoErro } from '@/servicos/erros'
 import { Botao } from '@/ui/Botao'
 import { CampoDeBusca } from '@/ui/Campo'
@@ -29,19 +30,24 @@ function normalizar(texto: string): string {
 /** Até onde o título digitado na busca aparece no botão ("Cadastrar “Oceanos”"). */
 const LIMITE_DO_TITULO_NO_BOTAO = 40
 
-export const TEXTO_DO_BOTAO_DE_CADASTRAR = 'Cadastrar nova música'
-export const TEXTO_DE_SALVAR_E_ADICIONAR = 'Salvar na biblioteca e adicionar ao repertório'
+export const TEXTO_DO_BOTAO_DE_CADASTRAR = paraTraduzir('Cadastrar nova música')
+export const TEXTO_DE_SALVAR_E_ADICIONAR = paraTraduzir(
+  'Salvar na biblioteca e adicionar ao repertório',
+)
 /** Para quem não cadastra música (nem organiza, nem lidera ministério): o caminho, sem botão morto. */
-export const TEXTO_PECA_A_ORGANIZACAO = 'Peça à organização para cadastrar a música.'
-export const TEXTO_DA_BIBLIOTECA =
-  'Toda música cadastrada fica na biblioteca da comunidade, para usar de novo nos próximos encontros. Para tirá-la só deste repertório, use "Tirar do repertório" na linha da música.'
+export const TEXTO_PECA_A_ORGANIZACAO = paraTraduzir('Peça à organização para cadastrar a música.')
+export const TEXTO_DA_BIBLIOTECA = paraTraduzir(
+  'Toda música cadastrada fica na biblioteca da comunidade, para usar de novo nos próximos encontros. Para tirá-la só deste repertório, use "Tirar do repertório" na linha da música.',
+)
 
 /** `Cadastrar “Oceanos”`: o botão da busca que não achou, com o título cortado se for longo. */
-export function rotuloDeCadastrarDaBusca(titulo: string): string {
-  const t = titulo.trim()
+export function rotuloDeCadastrarDaBusca(titulo: string, t: Traduzir = traduzirAgora): string {
+  const limpo = titulo.trim()
   const curto =
-    t.length > LIMITE_DO_TITULO_NO_BOTAO ? `${t.slice(0, LIMITE_DO_TITULO_NO_BOTAO)}…` : t
-  return `Cadastrar “${curto}”`
+    limpo.length > LIMITE_DO_TITULO_NO_BOTAO
+      ? `${limpo.slice(0, LIMITE_DO_TITULO_NO_BOTAO)}…`
+      : limpo
+  return t('Cadastrar “{{titulo}}”', { titulo: curto })
 }
 
 interface Props {
@@ -74,6 +80,7 @@ export function FolhaDeAdicionarMusicas({
   eventoId,
   jaNoRepertorio,
 }: Props) {
+  const { t } = useIdioma()
   const musicas = useConteudos(comunidadeId, 'musicas', aberta)
   const adicionar = useAdicionarMusicas(comunidadeId, eventoId)
   const cadastrar = useCadastrarMusicaNoRepertorio(comunidadeId, eventoId)
@@ -125,8 +132,8 @@ export function FolhaDeAdicionarMusicas({
         mostrarToast({
           texto:
             n === 1
-              ? 'Música adicionada ao repertório.'
-              : `${n} músicas adicionadas ao repertório.`,
+              ? t('Música adicionada ao repertório.')
+              : t('{{n}} músicas adicionadas ao repertório.', { n }),
         })
         fechar()
       },
@@ -151,10 +158,10 @@ export function FolhaDeAdicionarMusicas({
         // A música já está salva e no repertório: não se perde o trabalho. O PDF se anexa depois,
         // pelo caminho que existe para quem a cadastrou (C1), e o toast já abre a música.
         mostrarToast({
-          texto: textoDoPdfQueNaoFoi({ gerencia, titulo }),
+          texto: textoDoPdfQueNaoFoi({ gerencia, titulo }, t),
           tipo: 'info',
           acao: {
-            titulo: 'Abrir a música',
+            titulo: t('Abrir a música'),
             aoPressionar: () =>
               router.push({
                 pathname: '/conteudos/[tipo]/[itemId]',
@@ -166,7 +173,7 @@ export function FolhaDeAdicionarMusicas({
         return
       }
     }
-    mostrarToast({ texto: `“${titulo}” entrou na biblioteca e neste repertório.` })
+    mostrarToast({ texto: t('“{{titulo}}” entrou na biblioteca e neste repertório.', { titulo }) })
     fechar()
   }
 
@@ -176,7 +183,7 @@ export function FolhaDeAdicionarMusicas({
   const rodape =
     cadastrando && podeCadastrar ? (
       <Botao
-        titulo={TEXTO_DE_SALVAR_E_ADICIONAR}
+        titulo={t(TEXTO_DE_SALVAR_E_ADICIONAR)}
         tamanho="grande"
         larguraTotal
         carregando={ocupadoCadastrando}
@@ -186,8 +193,8 @@ export function FolhaDeAdicionarMusicas({
       <Botao
         titulo={
           marcadas.length === 0
-            ? 'Marque as músicas'
-            : `Adicionar ${marcadas.length} ${marcadas.length === 1 ? 'música' : 'músicas'}`
+            ? t('Marque as músicas')
+            : t('Adicionar {{n}} música', { n: marcadas.length, plural: 'Adicionar {{n}} músicas' })
         }
         tamanho="grande"
         larguraTotal
@@ -200,14 +207,14 @@ export function FolhaDeAdicionarMusicas({
   return (
     <FolhaComRodape
       aberta={aberta}
-      titulo={cadastrando ? 'Nova música' : 'Adicionar músicas'}
+      titulo={cadastrando ? t('Nova música') : t('Adicionar músicas')}
       aoFechar={fechar}
       {...(rodape ? { rodape } : {})}
     >
       {cadastrando && podeCadastrar ? (
         <View style={{ gap: ESPACO.e16 }}>
           <Botao
-            titulo="Voltar à lista"
+            titulo={t('Voltar à lista')}
             icone="voltar"
             variante="terciario"
             alinhado
@@ -215,12 +222,14 @@ export function FolhaDeAdicionarMusicas({
             aoPressionar={() => setCadastrando(false)}
           />
           <Texto variante="corpo" cor="textoSuave">
-            Ela entra na biblioteca da comunidade e no fim deste repertório, de uma vez só.
+            {t('Ela entra na biblioteca da comunidade e no fim deste repertório, de uma vez só.')}
           </Texto>
           <CamposDaMusicaNova form={form} enviandoPdf={anexar.isPending} resumido />
-          {cadastrar.error ? <Erro titulo="A música não foi salva" erro={cadastrar.error} /> : null}
+          {cadastrar.error ? (
+            <Erro titulo={t('A música não foi salva')} erro={cadastrar.error} />
+          ) : null}
           <Texto variante="legenda" cor="textoSuave">
-            {TEXTO_DA_BIBLIOTECA}
+            {t(TEXTO_DA_BIBLIOTECA)}
           </Texto>
         </View>
       ) : (
@@ -230,38 +239,45 @@ export function FolhaDeAdicionarMusicas({
               tudoUsado || bibliotecaVazia || tituloDaBusca ? (
                 <Texto variante="corpo">
                   {tudoUsado
-                    ? `Todas as músicas da biblioteca já estão aqui. ${TEXTO_PECA_A_ORGANIZACAO}`
+                    ? t(
+                        'Todas as músicas da biblioteca já estão aqui. Peça à organização para cadastrar a música.',
+                      )
                     : bibliotecaVazia
-                      ? `A biblioteca ainda não tem músicas. ${TEXTO_PECA_A_ORGANIZACAO}`
-                      : `Não achou “${tituloDaBusca}”? ${TEXTO_PECA_A_ORGANIZACAO}`}
+                      ? t(
+                          'A biblioteca ainda não tem músicas. Peça à organização para cadastrar a música.',
+                        )
+                      : t('Não achou “{{titulo}}”? Peça à organização para cadastrar a música.', {
+                          titulo: tituloDaBusca,
+                        })}
                 </Texto>
               ) : (
                 <Texto variante="legenda" cor="textoSuave">
-                  {`Não achou a música? ${TEXTO_PECA_A_ORGANIZACAO}`}
+                  {t('Não achou a música? Peça à organização para cadastrar a música.')}
                 </Texto>
               )
             ) : (
               <>
                 {tudoUsado ? (
                   <Texto variante="corpo">
-                    Todas as músicas já estão aqui. Quer cadastrar uma nova?
+                    {t('Todas as músicas já estão aqui. Quer cadastrar uma nova?')}
                   </Texto>
                 ) : bibliotecaVazia ? (
                   <Texto variante="corpo">
-                    A biblioteca ainda não tem músicas. Cadastre a primeira: ela entra na biblioteca
-                    e neste repertório.
+                    {t(
+                      'A biblioteca ainda não tem músicas. Cadastre a primeira: ela entra na biblioteca e neste repertório.',
+                    )}
                   </Texto>
                 ) : null}
                 <Botao
                   titulo={
                     tituloDaBusca
-                      ? rotuloDeCadastrarDaBusca(tituloDaBusca)
-                      : TEXTO_DO_BOTAO_DE_CADASTRAR
+                      ? rotuloDeCadastrarDaBusca(tituloDaBusca, t)
+                      : t(TEXTO_DO_BOTAO_DE_CADASTRAR)
                   }
                   rotuloAcessivel={
                     tituloDaBusca
-                      ? `Cadastrar a música ${tituloDaBusca}`
-                      : TEXTO_DO_BOTAO_DE_CADASTRAR
+                      ? t('Cadastrar a música {{titulo}}', { titulo: tituloDaBusca })
+                      : t(TEXTO_DO_BOTAO_DE_CADASTRAR)
                   }
                   icone="adicionar"
                   tamanho="grande"
@@ -275,7 +291,9 @@ export function FolhaDeAdicionarMusicas({
                 />
                 {!tudoUsado && !bibliotecaVazia && !tituloDaBusca ? (
                   <Texto variante="legenda" cor="textoSuave">
-                    Não achou a música? Cadastre aqui: ela entra na biblioteca e neste repertório.
+                    {t(
+                      'Não achou a música? Cadastre aqui: ela entra na biblioteca e neste repertório.',
+                    )}
                   </Texto>
                 ) : null}
               </>
@@ -283,33 +301,38 @@ export function FolhaDeAdicionarMusicas({
           </View>
 
           {musicas.isPending ? (
-            <Esqueleto rotulo="Carregando as músicas">
+            <Esqueleto rotulo={t('Carregando as músicas')}>
               <LinhaDeEsqueleto altura={56} />
               <LinhaDeEsqueleto altura={56} />
             </Esqueleto>
           ) : musicas.error ? (
             <VazioComSol
-              titulo="Não deu para carregar as músicas"
+              titulo={t('Não deu para carregar as músicas')}
               descricao={mensagemDoErro(musicas.error)}
-              acao={{ titulo: 'Tentar de novo', aoPressionar: () => void musicas.refetch() }}
+              acao={{ titulo: t('Tentar de novo'), aoPressionar: () => void musicas.refetch() }}
             />
           ) : todas.length > 0 ? (
             <>
-              <CampoDeBusca rotulo="Buscar na biblioteca" valor={busca} aoMudar={setBusca} />
+              <CampoDeBusca rotulo={t('Buscar na biblioteca')} valor={busca} aoMudar={setBusca} />
               {adicionar.error ? (
                 <AvisoDeFalha
                   erro={adicionar.error}
                   titulo={
                     entraram > 0
-                      ? `Só ${entraram} ${entraram === 1 ? 'música entrou' : 'músicas entraram'}`
-                      : 'A música não entrou'
+                      ? t('Só {{n}} música entrou', {
+                          n: entraram,
+                          plural: 'Só {{n}} músicas entraram',
+                        })
+                      : t('A música não entrou')
                   }
                 />
               ) : null}
               {disponiveis.length === 0 ? (
                 termo ? (
                   <Texto variante="corpo" cor="textoSuave">
-                    Nenhuma música com essa busca. As que já estão no repertório não aparecem.
+                    {t(
+                      'Nenhuma música com essa busca. As que já estão no repertório não aparecem.',
+                    )}
                   </Texto>
                 ) : null
               ) : (
@@ -317,9 +340,9 @@ export function FolhaDeAdicionarMusicas({
                   {disponiveis.map((m) => {
                     const marcada = marcadas.includes(m.id)
                     const descricao = [
-                      m.tom ? `Tom ${m.tom}` : null,
-                      m.artista ? `de ${m.artista}` : null,
-                      m.temCifra === false && !m.temPdf ? 'Sem cifra' : null,
+                      m.tom ? t('Tom {{tom}}', { tom: m.tom }) : null,
+                      m.artista ? t('de {{artista}}', { artista: m.artista }) : null,
+                      m.temCifra === false && !m.temPdf ? t('Sem cifra') : null,
                     ]
                       .filter(Boolean)
                       .join(' · ')
@@ -331,8 +354,14 @@ export function FolhaDeAdicionarMusicas({
                         {...(descricao ? { descricao } : {})}
                         marcada={marcada}
                         semSeta
-                        extra={marcada ? <Chip situacao="aceitou" texto="Marcada" /> : undefined}
-                        rotuloAcessivel={`${m.titulo}${descricao ? `. ${descricao}` : ''}. ${marcada ? 'Marcada' : 'Não marcada'}. Toque para ${marcada ? 'desmarcar' : 'marcar'}.`}
+                        extra={
+                          marcada ? <Chip situacao="aceitou" texto={t('Marcada')} /> : undefined
+                        }
+                        rotuloAcessivel={`${m.titulo}${descricao ? `. ${descricao}` : ''}. ${
+                          marcada
+                            ? t('Marcada. Toque para desmarcar.')
+                            : t('Não marcada. Toque para marcar.')
+                        }`}
                         aoPressionar={() => alternar(m.id)}
                       />
                     )

@@ -1,5 +1,6 @@
 import { router } from 'expo-router'
 
+import { useIdioma } from '@/i18n'
 import { Botao } from '@/ui/Botao'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { Chip } from '@/ui/Chip'
@@ -27,13 +28,14 @@ export function FrequenciaNaFicha({
   vinculoId: string
   ehVoce: boolean
 }) {
+  const { t, idioma } = useIdioma()
   const fuso = useFusoDaComunidade()
   const consulta = useFrequenciaDaPessoa(comunidadeId, vinculoId, true)
-  const titulo = ehVoce ? 'Sua frequência' : 'Frequência'
+  const titulo = ehVoce ? t('Sua frequência') : t('Frequência')
 
   if (consulta.isPending) {
     return (
-      <Esqueleto rotulo="Carregando a frequência">
+      <Esqueleto rotulo={t('Carregando a frequência')}>
         <CartaoDeEsqueleto titulo />
       </Esqueleto>
     )
@@ -43,8 +45,8 @@ export function FrequenciaNaFicha({
     return (
       <AvisoDeFalha
         erro={consulta.error}
-        titulo="Não deu para carregar a frequência"
-        mensagem="Confira a internet e tente de novo."
+        titulo={t('Não deu para carregar a frequência')}
+        mensagem={t('Confira a internet e tente de novo.')}
         aoTentarDeNovo={() => void consulta.refetch()}
       />
     )
@@ -55,10 +57,10 @@ export function FrequenciaNaFicha({
       <Secao titulo={titulo}>
         <CartaoDeVidro>
           <Texto variante="corpo">
-            A frequência aparece aqui quando a presença é marcada nos encontros.
+            {t('A frequência aparece aqui quando a presença é marcada nos encontros.')}
           </Texto>
           <Botao
-            titulo="Abrir a Agenda"
+            titulo={t('Abrir a Agenda')}
             icone="agenda"
             variante="secundario"
             tamanho="medio"
@@ -68,7 +70,7 @@ export function FrequenciaNaFicha({
       </Secao>
     )
   }
-  const resumo = textoDaFrequencia(f, fuso)
+  const resumo = textoDaFrequencia(f, fuso, new Date(), t)
   return (
     <Secao titulo={titulo}>
       <CartaoDeVidro>
@@ -79,8 +81,8 @@ export function FrequenciaNaFicha({
       <CartaoDeVidro lista>
         <Lista>
           {f.encontros.map((e) => {
-            const quando = diaDoEncontro(e.inicio, fuso)
-            const situacao = e.presente ? 'Veio' : 'Faltou'
+            const quando = diaDoEncontro(e.inicio, fuso, idioma)
+            const situacao = e.presente ? t('Veio') : t('Faltou')
             return (
               <LinhaDeLista
                 key={e.eventoId}
@@ -95,7 +97,7 @@ export function FrequenciaNaFicha({
                   />
                 }
                 rotuloAcessivel={`${e.titulo}, ${quando}. ${situacao}`}
-                dica="Abre o encontro"
+                dica={t('Abre o encontro')}
                 aoPressionar={() =>
                   router.push({ pathname: '/evento/[eventoId]', params: { eventoId: e.eventoId } })
                 }

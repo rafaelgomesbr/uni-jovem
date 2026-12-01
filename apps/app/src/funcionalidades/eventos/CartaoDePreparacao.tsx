@@ -2,6 +2,7 @@ import { ESPACO } from '@uj/tokens'
 import { Fragment, useState, type ReactNode } from 'react'
 import { View } from 'react-native'
 
+import { useIdioma } from '@/i18n'
 import { Botao, BotaoIcone } from '@/ui/Botao'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { AvisoDeFalha } from '@/ui/Falha'
@@ -46,6 +47,7 @@ export function CartaoDePreparacao({
   apoio,
   erro,
 }: Props) {
+  const { t } = useIdioma()
   const [editando, setEditando] = useState(false)
   const emEdicao = editando && editavel && itens.length > 0
   const rodape =
@@ -64,11 +66,13 @@ export function CartaoDePreparacao({
         <View style={{ flex: 1 }} />
         {editavel && itens.length > 0 ? (
           <Botao
-            titulo={emEdicao ? 'Concluir' : 'Editar'}
+            titulo={emEdicao ? t('Concluir') : t('Editar')}
             variante="terciario"
             alinhado
             rotuloAcessivel={
-              emEdicao ? `Concluir a edição: ${sobrancelha}` : `Editar: ${sobrancelha}`
+              emEdicao
+                ? t('Concluir a edição: {{secao}}', { secao: sobrancelha })
+                : t('Editar: {{secao}}', { secao: sobrancelha })
             }
             expandido={emEdicao}
             aoPressionar={() => setEditando((e) => !e)}

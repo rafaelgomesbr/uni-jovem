@@ -2,6 +2,7 @@ import { ESPACO } from '@uj/tokens'
 import { useState } from 'react'
 import { View } from 'react-native'
 
+import { useIdioma } from '@/i18n'
 import { copiarTexto } from '@/utilidades/compartilhar'
 import { Botao } from '@/ui/Botao'
 import { CaixaDeMarcar } from '@/ui/CaixaDeMarcar'
@@ -21,6 +22,7 @@ interface Props {
  * o primário só libera depois de a pessoa dizer que guardou.
  */
 export function CodigosDeRecuperacao({ codigos, aoConcluir, rotuloDeConcluir }: Props) {
+  const { t } = useIdioma()
   const [copiado, setCopiado] = useState<boolean | null>(null)
   const [guardou, setGuardou] = useState(false)
   const metade = Math.ceil(codigos.length / 2)
@@ -28,23 +30,23 @@ export function CodigosDeRecuperacao({ codigos, aoConcluir, rotuloDeConcluir }: 
 
   return (
     <Cartao
-      sobrancelha="Códigos de recuperação"
-      titulo="Guarde estes códigos"
+      sobrancelha={t('Códigos de recuperação')}
+      titulo={t('Guarde estes códigos')}
       acoes={
         <View style={{ gap: ESPACO.e8 }}>
           <Botao
-            titulo={copiado ? 'Códigos copiados' : 'Copiar os códigos'}
+            titulo={copiado ? t('Códigos copiados') : t('Copiar os códigos')}
             icone={copiado ? 'confirmado' : 'copiar'}
             variante="secundario"
             aoPressionar={async () => setCopiado(await copiarTexto(codigos.join('\n')))}
           />
           {copiado === false ? (
             <TextoAnunciado variante="legenda" cor="textoSuave">
-              Não foi possível copiar. Selecione os códigos acima ou anote à mão.
+              {t('Não foi possível copiar. Selecione os códigos acima ou anote à mão.')}
             </TextoAnunciado>
           ) : null}
           <CaixaDeMarcar
-            rotulo="Guardei os códigos em local seguro"
+            rotulo={t('Guardei os códigos em local seguro')}
             marcada={guardou}
             aoMudar={setGuardou}
           />
@@ -54,18 +56,21 @@ export function CodigosDeRecuperacao({ codigos, aoConcluir, rotuloDeConcluir }: 
             larguraTotal
             aoPressionar={aoConcluir}
             desabilitado={!guardou}
-            motivo="Confirme acima que você guardou os códigos."
+            motivo={t('Confirme acima que você guardou os códigos.')}
           />
         </View>
       }
     >
       <Texto variante="corpo" cor="textoSuave">
-        Eles aparecem só agora. Cada um serve uma vez para entrar se você perder o celular com o
-        autenticador. Guarde fora deste aparelho.
+        {t(
+          'Eles aparecem só agora. Cada um serve uma vez para entrar se você perder o celular com o autenticador. Guarde fora deste aparelho.',
+        )}
       </Texto>
       <View
         accessible
-        accessibilityLabel={`Códigos de recuperação: ${codigos.join(', ')}`}
+        accessibilityLabel={t('Códigos de recuperação: {{codigos}}', {
+          codigos: codigos.join(', '),
+        })}
         style={{ flexDirection: 'row', gap: ESPACO.e16 }}
       >
         {colunas.map((coluna, i) => (

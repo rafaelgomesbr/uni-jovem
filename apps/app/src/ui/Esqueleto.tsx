@@ -3,6 +3,8 @@ import { QueryClientContext } from '@tanstack/react-query'
 import { useContext, useEffect, useState, type ReactNode } from 'react'
 import { Animated, Platform, View, type DimensionValue } from 'react-native'
 
+import { paraTraduzir, useIdioma } from '@/i18n'
+
 import { usePreferenciasDeAcessibilidade } from './acessibilidade'
 import { Botao } from './Botao'
 import { Texto } from './Texto'
@@ -15,7 +17,9 @@ import { useTema } from './tema'
  * para ninguém ficar olhando blocos cinzas sem saída.
  */
 export const DEMORA_DO_ESQUELETO_MS = 10_000
-export const AVISO_DE_DEMORA = 'Está demorando mais que o normal. Confira sua conexão.'
+export const AVISO_DE_DEMORA = paraTraduzir(
+  'Está demorando mais que o normal. Confira sua conexão.',
+)
 
 interface PropsDoEsqueleto {
   /** "Carregando a agenda": o que o leitor de tela ouve. Os blocos ficam ocultos para ele. */
@@ -131,14 +135,15 @@ export function Esqueleto({ rotulo, children, aoTentarDeNovo }: PropsDoEsqueleto
 
 /** "Está demorando": texto e botão de 44, anunciado ao aparecer. Nada de cor como único sinal. */
 function AvisoDeDemora({ aoTentarDeNovo }: { aoTentarDeNovo: () => void }) {
-  useAnunciar(AVISO_DE_DEMORA)
+  const { t } = useIdioma()
+  useAnunciar(t(AVISO_DE_DEMORA))
   return (
     <View style={{ gap: ESPACO.e12, alignItems: 'flex-start' }}>
       <Texto variante="corpo" cor="textoSuave">
-        {AVISO_DE_DEMORA}
+        {t(AVISO_DE_DEMORA)}
       </Texto>
       <Botao
-        titulo="Tentar de novo"
+        titulo={t('Tentar de novo')}
         icone="sincronizar"
         variante="secundario"
         aoPressionar={aoTentarDeNovo}

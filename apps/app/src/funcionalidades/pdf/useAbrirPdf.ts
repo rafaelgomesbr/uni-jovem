@@ -1,5 +1,6 @@
 import { useState } from 'react'
 
+import { traduzirAgora } from '@/i18n'
 import { chamadasDoPdf, type ResumoDoPdf } from '@/servicos/contratoDoPdf'
 import { mensagemDoErro, SemConexao } from '@/servicos/erros'
 
@@ -57,7 +58,9 @@ export function useAbrirPdf({
       setEstado({
         fase: 'erro',
         mensagem,
-        semInternet: erro instanceof SemConexao || mensagem === MENSAGEM_PDF_SEM_INTERNET,
+        // O `ErroLocal` já chega traduzido: compara com a mesma frase no idioma desta hora.
+        semInternet:
+          erro instanceof SemConexao || mensagem === traduzirAgora(MENSAGEM_PDF_SEM_INTERNET),
       })
     }
   }

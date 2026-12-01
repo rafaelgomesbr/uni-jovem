@@ -6,6 +6,7 @@ import { useRef, useState } from 'react'
 import { Linking, Platform, View } from 'react-native'
 
 import { NOME_DO_APP } from '@/constantes'
+import { paraTraduzir, useIdioma } from '@/i18n'
 import type { ResultadoDaEntrada } from '@/servicos/contrato'
 import type { PreviaDoCodigo } from '@/servicos/contratoV3'
 import { anunciar } from '@/ui/anunciar'
@@ -40,15 +41,18 @@ import { PreviaDaComunidade } from './PreviaDaComunidade'
 import { AvisoDoPedido, ajudaDaMensagem } from './TextosDoPedido'
 
 /** Quando a prévia ainda não sabe o nome (código incompleto, limite de consultas, sem internet). */
-const COMUNIDADE_DO_CODIGO = 'comunidade deste código'
+const COMUNIDADE_DO_CODIGO = paraTraduzir('comunidade deste código')
 /** O visor da câmera ocupa a largura do cartão até 320 (não há token de layout para o visor). */
 const LADO_MAXIMO_DO_VISOR = 320
-const NAO_RECONHECIDO =
-  'Não reconhecemos esse código. Ele tem 8 letras e números, como ABCD 2345. Se recebeu um link, cole o link inteiro.'
-const CODIGO_DO_LINK_INVALIDO =
-  'O código deste link não parece certo. Ele tem 8 letras e números, como ABCD 2345. Digite o código que a liderança passou ou cole o link inteiro.'
-const MENSAGEM_DO_LIMITE =
-  'Muitas consultas agora. A prévia volta em alguns minutos, mas você ainda pode entrar com o código.'
+const NAO_RECONHECIDO = paraTraduzir(
+  'Não reconhecemos esse código. Ele tem 8 letras e números, como ABCD 2345. Se recebeu um link, cole o link inteiro.',
+)
+const CODIGO_DO_LINK_INVALIDO = paraTraduzir(
+  'O código deste link não parece certo. Ele tem 8 letras e números, como ABCD 2345. Digite o código que a liderança passou ou cole o link inteiro.',
+)
+const MENSAGEM_DO_LIMITE = paraTraduzir(
+  'Muitas consultas agora. A prévia volta em alguns minutos, mas você ainda pode entrar com o código.',
+)
 
 /**
  * "Tenho um código" (UX v3, fluxos a e j): a única tela de código, com ou sem link. Um campo aceita
@@ -59,6 +63,7 @@ const MENSAGEM_DO_LIMITE =
  * do botão, e a mensagem para a liderança (TC-17) é opcional e fica atrás de um link.
  */
 export function TelaTenhoUmCodigo() {
+  const { t } = useIdioma()
   const [texto, setTexto] = useState('')
   const [mensagem, setMensagem] = useState('')
   const [comMensagem, setComMensagem] = useState(false)
@@ -74,7 +79,7 @@ export function TelaTenhoUmCodigo() {
     setLinkAplicado(doLink)
     setPreenchido(lido ?? '')
     setTexto(lido ?? '')
-    setErro(lido ? null : CODIGO_DO_LINK_INVALIDO)
+    setErro(lido ? null : t(CODIGO_DO_LINK_INVALIDO))
   }
   const [camera, setCamera] = useState(false)
   const semConexao = useSemConexao()
@@ -91,7 +96,7 @@ export function TelaTenhoUmCodigo() {
   const previa = usePreviaDoCodigo(valido)
   const tipoDoErro = previa.error ? tipoDoErroDaPrevia(previa.error) : null
   const nomeDaComunidade = previa.data?.comunidade.nome ?? null
-  const rotuloDaComunidade = nomeDaComunidade ?? COMUNIDADE_DO_CODIGO
+  const rotuloDaComunidade = nomeDaComunidade ?? t(COMUNIDADE_DO_CODIGO)
 
   function continuar(valor = texto) {
     const codigo = lerCodigoDaComunidade(valor)
@@ -127,20 +132,20 @@ export function TelaTenhoUmCodigo() {
       abrirConvite(token)
       return
     }
-    setErro(NAO_RECONHECIDO)
+    setErro(t(NAO_RECONHECIDO))
   }
 
   async function colar() {
     try {
       const copiado = await Clipboard.getStringAsync()
       if (!copiado.trim()) {
-        mostrarToast({ texto: 'Não há nada copiado. Copie o código ou o link e tente de novo.' })
+        mostrarToast({ texto: t('Não há nada copiado. Copie o código ou o link e tente de novo.') })
         return
       }
       setTexto(copiado.trim())
       setErro(null)
     } catch {
-      mostrarToast({ texto: 'Não deu para colar. Toque no campo e cole por ali.', tipo: 'erro' })
+      mostrarToast({ texto: t('Não deu para colar. Toque no campo e cole por ali.'), tipo: 'erro' })
     }
   }
 
@@ -151,26 +156,26 @@ export function TelaTenhoUmCodigo() {
   // O link de convite tem o próprio consentimento, na tela do convite.
   const pedirConsentimento = !!valido && !codigoRecusado
   const motivo = semConexao
-    ? 'Precisa de internet para entrar.'
+    ? t('Precisa de internet para entrar.')
     : ehConvite
       ? null
       : !texto.trim()
-        ? 'Digite o código, cole o link ou leia o QR.'
+        ? t('Digite o código, cole o link ou leia o QR.')
         : codigoRecusado
-          ? 'Confira o código acima.'
+          ? t('Confira o código acima.')
           : pedirConsentimento
             ? (consentimento.motivo ?? undefined)
             : undefined
   const tituloDoBotao = ehConvite
-    ? 'Abrir o convite'
+    ? t('Abrir o convite')
     : nomeDaComunidade
-      ? `Entrar em ${nomeDaComunidade}`
-      : 'Entrar na comunidade'
+      ? t('Entrar em {{nomeDaComunidade}}', { nomeDaComunidade })
+      : t('Entrar na comunidade')
   return (
     <Tela
       pilha
-      titulo="Tenho um código"
-      descricao="Digite o código que a liderança passou, leia o QR ou cole o link."
+      titulo={t('Tenho um código')}
+      descricao={t('Digite o código que a liderança passou, leia o QR ou cole o link.')}
       barraDeAcao={
         <BarraDeAcao>
           <Botao
@@ -185,18 +190,21 @@ export function TelaTenhoUmCodigo() {
       }
     >
       {entrar.error && !consentimento.erroVirouCampo(entrar.error) ? (
-        <AvisoDeFalha erro={entrar.error} titulo="Não deu para entrar com esse código" />
+        <AvisoDeFalha erro={entrar.error} titulo={t('Não deu para entrar com esse código')} />
       ) : null}
       <CartaoDeVidro opaco intervalo={ESPACO.e16}>
         <Campo
-          rotulo="Código ou link"
+          rotulo={t('Código ou link')}
           exemplo="ABCD 2345"
           ajuda={
             valido
               ? preenchido === valido
-                ? `Código do link: ${formatarCodigoDaComunidade(valido)}. Confira e toque em "${tituloDoBotao}".`
-                : `Código ${formatarCodigoDaComunidade(valido)}`
-              : 'São 8 letras e números. Maiúsculas ou minúsculas, tanto faz.'
+                ? t('Código do link: {{codigo}}. Confira e toque em "{{botao}}".', {
+                    codigo: formatarCodigoDaComunidade(valido),
+                    botao: tituloDoBotao,
+                  })
+                : t('Código {{codigo}}', { codigo: formatarCodigoDaComunidade(valido) })
+              : t('São 8 letras e números. Maiúsculas ou minúsculas, tanto faz.')
           }
           value={texto}
           onChangeText={(v) => {
@@ -212,14 +220,14 @@ export function TelaTenhoUmCodigo() {
         />
         <ParDeBotoes>
           <Botao
-            titulo="Colar"
+            titulo={t('Colar')}
             icone="copiar"
             variante="secundario"
             aoPressionar={() => void colar()}
           />
           {Platform.OS === 'web' ? null : (
             <Botao
-              titulo={camera ? 'Fechar câmera' : 'Ler o QR'}
+              titulo={camera ? t('Fechar câmera') : t('Ler o QR')}
               icone={camera ? 'fechar' : 'qr'}
               variante="secundario"
               expandido={camera}
@@ -234,7 +242,7 @@ export function TelaTenhoUmCodigo() {
             setCamera(false)
             setTexto(lido)
             setErro(null)
-            anunciar(`Código lido: ${formatarCodigoDaComunidade(lido)}`)
+            anunciar(t('Código lido: {{codigo}}', { codigo: formatarCodigoDaComunidade(lido) }))
           }}
         />
       ) : null}
@@ -252,9 +260,11 @@ export function TelaTenhoUmCodigo() {
           {comMensagem ? (
             <CartaoDeVidro opaco intervalo={ESPACO.e8}>
               <Campo
-                rotulo="Mensagem para a liderança"
+                rotulo={t('Mensagem para a liderança')}
                 opcional
-                ajuda={`Se a comunidade aprova cada entrada: ${ajudaDaMensagem(rotuloDaComunidade)}`}
+                ajuda={t('Se a comunidade aprova cada entrada: {{ajuda}}', {
+                  ajuda: ajudaDaMensagem(rotuloDaComunidade, t),
+                })}
                 value={mensagem}
                 onChangeText={setMensagem}
                 multiline
@@ -266,7 +276,7 @@ export function TelaTenhoUmCodigo() {
           ) : (
             <View style={{ gap: ESPACO.e4 }}>
               <Botao
-                titulo="Adicionar mensagem para a liderança"
+                titulo={t('Adicionar mensagem para a liderança')}
                 variante="terciario"
                 alinhado
                 aoPressionar={() => setComMensagem(true)}
@@ -277,7 +287,7 @@ export function TelaTenhoUmCodigo() {
         </>
       ) : null}
       <Botao
-        titulo="Não tenho código: procurar comunidade"
+        titulo={t('Não tenho código: procurar comunidade')}
         variante="terciario"
         alinhado
         aoPressionar={() => {
@@ -314,9 +324,10 @@ export function BlocoDaPrevia({
   semSaida = false,
   semTitulo = false,
 }: PropsDoBlocoDaPrevia) {
+  const { t } = useIdioma()
   if (carregando) {
     return (
-      <Esqueleto rotulo="Procurando a comunidade deste código">
+      <Esqueleto rotulo={t('Procurando a comunidade deste código')}>
         <EsqueletoDoMomento />
       </Esqueleto>
     )
@@ -326,24 +337,24 @@ export function BlocoDaPrevia({
     return (
       <Aviso
         tipo="erro"
-        {...(semTitulo ? {} : { titulo: 'Código não encontrado' })}
+        {...(semTitulo ? {} : { titulo: t('Código não encontrado') })}
         {...(semSaida
           ? {}
           : {
               acao: {
-                titulo: 'Como conseguir um convite',
+                titulo: t('Como conseguir um convite'),
                 aoPressionar: () => router.push('/como-conseguir-convite'),
               },
             })}
       >
-        {CODIGO_NAO_ENCONTRADO}
+        {t(CODIGO_NAO_ENCONTRADO)}
       </Aviso>
     )
   }
   if (tipoDoErro === 'limite') {
     return (
-      <Aviso tipo="info" titulo="A prévia está em pausa">
-        {MENSAGEM_DO_LIMITE}
+      <Aviso tipo="info" titulo={t('A prévia está em pausa')}>
+        {t(MENSAGEM_DO_LIMITE)}
       </Aviso>
     )
   }
@@ -351,10 +362,10 @@ export function BlocoDaPrevia({
     return (
       <Aviso
         tipo="alerta"
-        titulo="Não deu para ver a comunidade agora"
-        acao={{ titulo: 'Tentar de novo', aoPressionar: aoTentarDeNovo }}
+        titulo={t('Não deu para ver a comunidade agora')}
+        acao={{ titulo: t('Tentar de novo'), aoPressionar: aoTentarDeNovo }}
       >
-        Confira a internet. Você ainda pode entrar com o código.
+        {t('Confira a internet. Você ainda pode entrar com o código.')}
       </Aviso>
     )
   }
@@ -367,6 +378,7 @@ export function BlocoDaPrevia({
  * estado vazio com a ação de liberar.
  */
 function LeitorDeCodigo({ aoLer }: { aoLer: (codigo: string) => void }) {
+  const { t } = useIdioma()
   const [permissao, pedirPermissao] = useCameraPermissions()
   // A câmera chama o leitor muitas vezes por segundo: guarda a última leitura sem re-renderizar.
   const ultimo = useRef('')
@@ -384,20 +396,26 @@ function LeitorDeCodigo({ aoLer }: { aoLer: (codigo: string) => void }) {
       abrirConvite(token)
       return
     }
-    mostrarToast({ texto: `Este QR não é de uma comunidade do ${NOME_DO_APP}.`, tipo: 'erro' })
+    mostrarToast({
+      texto: t('Este QR não é de uma comunidade do {{app}}.', { app: NOME_DO_APP }),
+      tipo: 'erro',
+    })
   }
 
   if (permissao && !permissao.granted) {
     return (
       <EstadoVazio
         icone="qr"
-        titulo="Permita a câmera para ler o QR"
-        descricao={`O ${NOME_DO_APP} usa a câmera só para ler o código. A imagem não é gravada nem enviada.`}
+        titulo={t('Permita a câmera para ler o QR')}
+        descricao={t(
+          'O {{app}} usa a câmera só para ler o código. A imagem não é gravada nem enviada.',
+          { app: NOME_DO_APP },
+        )}
         acao={
           permissao.canAskAgain
-            ? { titulo: 'Permitir a câmera', aoPressionar: () => void pedirPermissao() }
+            ? { titulo: t('Permitir a câmera'), aoPressionar: () => void pedirPermissao() }
             : {
-                titulo: 'Abrir os ajustes',
+                titulo: t('Abrir os ajustes'),
                 aoPressionar: () => void Linking.openSettings().catch(() => undefined),
               }
         }
@@ -406,10 +424,10 @@ function LeitorDeCodigo({ aoLer }: { aoLer: (codigo: string) => void }) {
   }
 
   return (
-    <CartaoDeVidro sobrancelha="Ler o QR">
+    <CartaoDeVidro sobrancelha={t('Ler o QR')}>
       <View
         accessible
-        accessibilityLabel="Visor da câmera. Aponte para o QR da comunidade."
+        accessibilityLabel={t('Visor da câmera. Aponte para o QR da comunidade.')}
         style={{
           width: '100%',
           aspectRatio: 1,
@@ -429,7 +447,7 @@ function LeitorDeCodigo({ aoLer }: { aoLer: (codigo: string) => void }) {
         ) : null}
       </View>
       <Texto variante="corpo" cor="textoSuave">
-        Aponte para o QR que a liderança mostrou. O código aparece no campo sozinho.
+        {t('Aponte para o QR que a liderança mostrou. O código aparece no campo sozinho.')}
       </Texto>
     </CartaoDeVidro>
   )

@@ -2,6 +2,8 @@ import { ALTURA, ESPACO, RAIO, RITMO, TAMANHO_DO_AVATAR, TIPO } from '@uj/tokens
 import { Children, Fragment, isValidElement, type ReactNode } from 'react'
 import { Pressable, View, type ViewStyle } from 'react-native'
 
+import { useIdioma } from '@/i18n'
+
 import { usePreferenciasDeAcessibilidade } from './acessibilidade'
 import { Avatar, type DadosDoAvatar } from './Avatar'
 import { useNoCartaoLista } from './CartaoDeVidro'
@@ -172,6 +174,7 @@ export function LinhaDeLista({
   marcada,
 }: PropsDaLinhaDeLista) {
   const { cores, solido, superficie } = useTema()
+  const { t } = useIdioma()
   const noCartaoLista = useNoCartaoLista()
   // No cartão translúcido, o título em `erro` não passa AA no pico da Aurora: o ladrilho carrega a cor.
   const corDoTitulo = desabilitada
@@ -305,7 +308,7 @@ export function LinhaDeLista({
       accessibilityRole={marcada !== undefined ? 'checkbox' : externo ? 'link' : 'button'}
       accessibilityLabel={
         rotuloAcessivel ??
-        [titulo, descricao, valor, palavraDoChip(extra)].filter(Boolean).join('. ')
+        [titulo, descricao, valor, palavraDoChip(extra, t)].filter(Boolean).join('. ')
       }
       accessibilityHint={dica}
       {...(selecionado !== undefined ? { 'aria-selected': selecionado } : {})}

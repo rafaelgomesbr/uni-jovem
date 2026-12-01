@@ -1,10 +1,41 @@
-import { dataDoInstante, formatarHora, hojeNoFuso } from '@/utilidades/datas'
+import type { Idioma } from '@uj/dominio'
 
-const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
+import { idiomaAtivo } from '@/i18n/idiomaAtivo'
+import { tradutorPara } from '@/i18n/traduzir'
+import {
+  dataDoInstante,
+  diaDaSemana,
+  diasCurtos,
+  formatarHora,
+  hojeNoFuso,
+  nomesDosDias,
+  nomesDosMeses,
+} from '@/utilidades/datas'
 
 function numeros(data: string): [number, number, number] {
   const [a, m, d] = data.split('-').map(Number)
   return [a ?? 0, m ?? 1, d ?? 1]
+}
+
+const maiuscula = (texto: string) => texto.charAt(0).toLocaleUpperCase('pt-BR') + texto.slice(1)
+
+/**
+ * As peças das datas curtas do cartão, no idioma (D102): o dia da semana (curto e longo, com
+ * maiúscula), o dia e o mês abreviado ("nov", "Nov"). As três primeiras letras do mês servem aos
+ * três idiomas (set, sep, Sep).
+ */
+function pecas(inicio: string, fuso: string, idioma: Idioma) {
+  const data = dataDoInstante(inicio, fuso)
+  const semana = diaDaSemana(data)
+  const [, mes, dia] = numeros(data)
+  // "segunda-feira" vira "Segunda".
+  const longo = nomesDosDias(idioma)[semana] ?? ''
+  return {
+    curto: maiuscula(diasCurtos(idioma)[semana] ?? ''),
+    longo: maiuscula(longo.split('-')[0] ?? longo),
+    dia,
+    mes: (nomesDosMeses(idioma)[mes - 1] ?? '').slice(0, 3),
+  }
 }
 
 /** Quantos dias do calendário do fuso faltam para o encontro (0 é hoje, negativo já passou). */
@@ -15,46 +46,49 @@ export function diasAte(inicio: string, fuso: string, agora: Date): number {
 }
 
 /** "Hoje", "Amanhã" ou "Em 5 dias": a proximidade em texto, para quem varre a tela (D62). */
-export function proximidadeDoEncontro(dias: number): string {
-  if (dias < 0) return 'Já começou'
-  if (dias === 0) return 'Hoje'
-  if (dias === 1) return 'Amanhã'
-  return `Em ${dias} dias`
+export function proximidadeDoEncontro(dias: number, idioma: Idioma = idiomaAtivo()): string {
+  const t = tradutorPara(idioma)
+  if (dias < 0) return t('Já começou')
+  if (dias === 0) return t('Hoje')
+  if (dias === 1) return t('Amanhã')
+  return t('Em {{n}} dias', { n: dias })
 }
 
-/** "Sábado, 21 de nov.": o dia da semana e a data completa (o encontro de daqui a 12 dias não diz só "Sábado"). */
-export function dataCompleta(inicio: string, fuso: string): string {
-  const nome = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', timeZone: fuso }).format(
-    new Date(inicio),
-  )
-  // "segunda-feira" vira "Segunda".
-  const curto = nome.split('-')[0] ?? nome
-  const dia = curto.charAt(0).toLocaleUpperCase('pt-BR') + curto.slice(1)
-  const [, mes, d] = numeros(dataDoInstante(inicio, fuso))
-  return `${dia}, ${d} de ${MESES[mes - 1] ?? ''}.`
+/**
+ * "Sábado, 21 de nov." (inglês: "Saturday, Nov 21"): o dia da semana e a data completa (o encontro
+ * de daqui a 12 dias não diz só "Sábado").
+ */
+export function dataCompleta(inicio: string, fuso: string, idioma: Idioma = idiomaAtivo()): string {
+  const p = pecas(inicio, fuso, idioma)
+  return idioma === 'en' ? `${p.longo}, ${p.mes} ${p.dia}` : `${p.longo}, ${p.dia} de ${p.mes}.`
 }
 
-/** "Sáb., 28 de nov.": o dia da semana abreviado e a data (o formato do cartão do momento, D68). */
-export function dataCurta(inicio: string, fuso: string): string {
-  const nome = new Intl.DateTimeFormat('pt-BR', { weekday: 'short', timeZone: fuso }).format(
-    new Date(inicio),
-  )
-  const dia = nome.charAt(0).toLocaleUpperCase('pt-BR') + nome.slice(1)
-  const [, mes, d] = numeros(dataDoInstante(inicio, fuso))
-  return `${dia.endsWith('.') ? dia : `${dia}.`}, ${d} de ${MESES[mes - 1] ?? ''}.`
+/**
+ * "Sáb., 28 de nov." (inglês: "Sat, Nov 28"): o dia da semana abreviado e a data (o formato do
+ * cartão do momento, D68).
+ */
+export function dataCurta(inicio: string, fuso: string, idioma: Idioma = idiomaAtivo()): string {
+  const p = pecas(inicio, fuso, idioma)
+  return idioma === 'en' ? `${p.curto}, ${p.mes} ${p.dia}` : `${p.curto}., ${p.dia} de ${p.mes}.`
 }
 
 /** "Dom., 29 nov.": o dia da semana e o dia, sem o "de" (cabe numa linha só ao lado do sol do cartão). */
-export function dataCompacta(inicio: string, fuso: string): string {
-  return dataCurta(inicio, fuso).replace(' de ', ' ')
+export function dataCompacta(inicio: string, fuso: string, idioma: Idioma = idiomaAtivo()): string {
+  const p = pecas(inicio, fuso, idioma)
+  return idioma === 'en' ? `${p.curto}, ${p.mes} ${p.dia}` : `${p.curto}., ${p.dia} ${p.mes}.`
 }
 
-/** "29 nov.": só o dia e o mês, para frases ("O encontro de 21 nov. terminou."). */
-export function diaEMes(inicio: string, fuso: string): string {
-  return dataCompacta(inicio, fuso).split(', ')[1] ?? dataCompacta(inicio, fuso)
+/** "29 nov." (inglês: "Nov 29"): só o dia e o mês, para frases ("O encontro de 21 nov. terminou."). */
+export function diaEMes(inicio: string, fuso: string, idioma: Idioma = idiomaAtivo()): string {
+  const p = pecas(inicio, fuso, idioma)
+  return idioma === 'en' ? `${p.mes} ${p.dia}` : `${p.dia} ${p.mes}.`
 }
 
 /** "Dom., 29 nov. · 16:00": a linha de data e hora do cartão do momento (D79); a duração fica no encontro. */
-export function dataEHoraDoCartao(inicio: string, fuso: string): string {
-  return `${dataCompacta(inicio, fuso)} · ${formatarHora(inicio, fuso)}`
+export function dataEHoraDoCartao(
+  inicio: string,
+  fuso: string,
+  idioma: Idioma = idiomaAtivo(),
+): string {
+  return `${dataCompacta(inicio, fuso, idioma)} · ${formatarHora(inicio, fuso)}`
 }

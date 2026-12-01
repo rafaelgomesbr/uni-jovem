@@ -1,6 +1,7 @@
 import { ESPACO } from '@uj/tokens'
 import { Platform, View } from 'react-native'
 
+import { useIdioma } from '@/i18n'
 import { mensagemDoErro } from '@/servicos/erros'
 import { confirmar } from '@/utilidades/confirmar'
 import { Avatar, type DadosDoAvatar, type FotoDoAvatar } from '@/ui/Avatar'
@@ -65,6 +66,7 @@ export function EscolhaDeImagem({
   mutacoes,
   alternativa,
 }: Props) {
+  const { t } = useIdioma()
   const { enviar, remover } = mutacoes
   const ocupado = enviar.isPending || remover.isPending
   const erro = enviar.error ?? remover.error
@@ -98,7 +100,7 @@ export function EscolhaDeImagem({
         // "Escolher da galeria" com o ícone pede uns 210 pt: em tela estreita, um embaixo do outro.
         <ParDeBotoes larguraMinima={LARGURA_DO_BOTAO_DE_IMAGEM}>
           <Botao
-            titulo={naWeb ? 'Escolher imagem' : 'Escolher da galeria'}
+            titulo={naWeb ? t('Escolher imagem') : t('Escolher da galeria')}
             icone="galeria"
             variante="secundario"
             carregando={enviar.isPending && enviar.variables === 'galeria'}
@@ -107,7 +109,7 @@ export function EscolhaDeImagem({
           />
           {naWeb ? null : (
             <Botao
-              titulo="Tirar foto"
+              titulo={t('Tirar foto')}
               icone="camera"
               variante="secundario"
               carregando={enviar.isPending && enviar.variables === 'camera'}
@@ -129,7 +131,9 @@ export function EscolhaDeImagem({
           decorativo
         />
         <Texto variante="corpo" cor="textoSuave" style={{ flex: 1, minWidth: 0 }}>
-          {foto ? textos.descricao : `${textos.descricao} Ainda sem imagem.`}
+          {foto
+            ? textos.descricao
+            : t('{{descricao}} Ainda sem imagem.', { descricao: textos.descricao })}
         </Texto>
       </View>
       {foto || alternativa ? (
@@ -170,7 +174,9 @@ export function EscolhaDeImagem({
       {erro ? (
         <Aviso
           tipo="erro"
-          titulo={remover.error ? 'Não deu para remover a imagem' : 'Não deu para trocar a imagem'}
+          titulo={
+            remover.error ? t('Não deu para remover a imagem') : t('Não deu para trocar a imagem')
+          }
           anunciar
         >
           {mensagemDoErro(erro)}

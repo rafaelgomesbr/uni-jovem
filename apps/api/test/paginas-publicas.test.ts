@@ -12,6 +12,7 @@ import {
   PAGINAS_PUBLICAS,
   registrarDocumentosPublicos,
 } from '../src/publico/documentos.ts'
+import { frasesDaFuncao, quandoDoEncontro } from '../src/publico/paginaDoConvite.ts'
 import { criarServidor } from '../src/servidor.ts'
 import { envDeTeste } from './apoio/config.ts'
 
@@ -588,5 +589,138 @@ describe('páginas de instalação: /convite, /baixar e as lojas no /entrar (ADR
     expect(r.body).toContain('Baixar no Google Play')
     expect(r.body).toContain('<script src="/publico/lojas.js" defer>')
     expect(r.body).toContain('Usar o convite')
+  })
+})
+
+describe('páginas públicas no idioma do navegador (D102, F25-E02)', () => {
+  const comIdioma = (url: string, idioma: string) =>
+    servidorDasPaginas(producao, pastaCompleta).inject({
+      method: 'GET',
+      url,
+      headers: { 'accept-language': idioma },
+    })
+
+  it('/convite em espanhol: lang, cabeçalhos, CSP, noindex e no-referrer mantidos', async () => {
+    const r = await comIdioma('/convite', 'es-AR,es;q=0.9,en;q=0.5')
+    expect(r.statusCode).toBe(200)
+    expect(r.body).toContain('<html lang="es">')
+    expect(r.headers['content-language']).toBe('es')
+    expect(r.headers['vary']).toContain('Accept-Language')
+    expect(r.headers['content-security-policy']).toContain("default-src 'self'")
+    expect(r.headers['x-robots-tag']).toBe('noindex, nofollow')
+    expect(r.headers['cache-control']).toBe('no-store')
+    expect(r.body).toContain('noindex')
+    expect(r.body).toContain('<meta name="referrer" content="no-referrer" />')
+    expect(r.body).toContain('<meta property="og:title" content="Invitación a Uni Jovem" />')
+    expect(r.body).toContain('Recibiste una invitación a Uni Jovem')
+    expect(r.body).toContain('Descargar en la App Store')
+    expect(r.body).toContain('href="/app/convite">Usar sin descargar la app</a>')
+    expect(r.body).toContain('<script src="/publico/convite.es.js" defer>')
+    expect(r.body).not.toContain('Você recebeu um convite')
+    // Ainda sem script embutido: CSP sem 'unsafe-inline'.
+    expect(r.body.replace(/<script src="[^"]*" defer><\/script>/g, '')).not.toContain('<script')
+  })
+
+  it('o script do convite em espanhol escreve os textos em espanhol', async () => {
+    const html = (await comIdioma('/convite', 'es')).body
+    const app = servidorDasPaginas(producao, pastaCompleta)
+    const script = (await app.inject({ method: 'GET', url: '/publico/convite.es.js' })).body
+    expect(script).not.toContain('innerHTML')
+    const convocado = await rodarScriptDoConvite({
+      html,
+      script,
+      hash: `#t=${TOKEN_DE_TESTE}`,
+      userAgent: ANDROID,
+      previa: {
+        tipo: 'convocacao',
+        comunidade: 'Igreja Central',
+        encontro: { titulo: 'Sábado Jovem $&', quando: 'sábado, 5/12, a las 19:00' },
+        funcao: 'como Violão',
+        podeIrNaLoja: true,
+      },
+    })
+    expect(convocado.el('passo-loja').textContent).toBe(
+      'Toca "Descargar en Google Play" e instala.',
+    )
+    // O título do encontro entra literal (sem virar padrão de troca do replace).
+    expect(convocado.el('convite-titulo').textContent).toBe('Te convocaron para Sábado Jovem $&')
+    const vencido = await rodarScriptDoConvite({
+      html,
+      script,
+      hash: `#t=${TOKEN_DE_TESTE}`,
+      userAgent: ANDROID,
+      previa: { tipo: null },
+    })
+    expect(vencido.el('convite-titulo').textContent).toBe('Esta invitación ya no vale')
+  })
+
+  it('/entrar/:codigo e o script de copiar em inglês', async () => {
+    const r = await comIdioma('/entrar/XPHVYHFS', 'en-US,en;q=0.9')
+    expect(r.body).toContain('<html lang="en">')
+    expect(r.body).toContain('You are invited to a community on Uni Jovem')
+    expect(r.body).toContain('>Open in the app<')
+    expect(r.body).toContain('Get it on Google Play')
+    expect(r.body).toContain('aria-label="Code: X P H V Y H F S"')
+    expect(r.body).toContain('<script src="/publico/codigo.en.js" defer>')
+    const app = servidorDasPaginas(producao, pastaCompleta)
+    const js = await app.inject({ method: 'GET', url: '/publico/codigo.en.js' })
+    expect(js.headers['content-type']).toContain('text/javascript')
+    expect(js.body).toContain('Code copied.')
+    expect(js.body).not.toContain('location')
+    const pt = await app.inject({ method: 'GET', url: '/publico/codigo.js' })
+    expect(pt.body).toContain('Código copiado.')
+  })
+
+  it('/baixar, / e /suporte em inglês e espanhol; o link no meio da frase continua link', async () => {
+    expect((await comIdioma('/baixar', 'en')).body).toContain('<h1>Download Uni Jovem</h1>')
+    const inicio = await comIdioma('/', 'en')
+    expect(inicio.body).toContain('<html lang="en">')
+    expect(inicio.body).toContain('Create your account with email')
+    expect(inicio.body).toContain('<a href="/privacidade">Privacy Policy</a>')
+    const suporte = await comIdioma('/suporte', 'es')
+    expect(suporte.body).toContain('Cómo denunciar una comunidad')
+    expect(suporte.body).toContain('<a href="/termos#administrador">Términos del Administrador</a>')
+    expect(suporte.body).toContain('<a href="mailto:suporte@exemplo.test">')
+    expect(suporte.body).toContain('Borrador en revisión jurídica.')
+  })
+
+  it('documento legal: aviso de que só existe em português e o trecho marcado pt-BR', async () => {
+    const r = await comIdioma('/privacidade', 'en')
+    expect(r.body).toContain('<html lang="en">')
+    expect(r.body).toContain('This document is only available in Portuguese.')
+    expect(r.body).toContain('<div class="documento" lang="pt-BR">')
+    expect(r.body).toContain('Texto completo, sem pendência.')
+    const pt = await comIdioma('/privacidade', 'pt-BR')
+    expect(pt.body).not.toContain('disponível só em português')
+  })
+
+  it('página não encontrada em espanhol; idioma desconhecido cai no português', async () => {
+    const app = criarServidor(carregarConfig(envDeTeste()))
+    const es = await app.inject({
+      method: 'GET',
+      url: '/nao/existe',
+      headers: { 'accept-language': 'es' },
+    })
+    expect(es.statusCode).toBe(404)
+    expect(es.body).toContain('Página no encontrada')
+    const fr = await app.inject({
+      method: 'GET',
+      url: '/nao/existe',
+      headers: { 'accept-language': 'fr-FR' },
+    })
+    expect(fr.body).toContain('<html lang="pt-BR">')
+    expect(fr.body).toContain('Página não encontrada')
+    await app.close()
+  })
+
+  it('prévia do convite: "quando" e a função no idioma pedido', () => {
+    const instante = new Date('2026-12-05T22:00:00Z')
+    expect(quandoDoEncontro(instante, 'America/Sao_Paulo')).toBe('sábado, 5/12, às 19h')
+    expect(quandoDoEncontro(instante, 'America/Sao_Paulo', 'en')).toBe('Saturday, 5/12, at 19:00')
+    expect(quandoDoEncontro(instante, 'America/Sao_Paulo', 'es')).toBe('sábado, 5/12, a las 19:00')
+    expect(frasesDaFuncao('responsável', 'en')).toBe('to lead')
+    expect(frasesDaFuncao('integrante', 'es')).toBe('para ayudar')
+    expect(frasesDaFuncao('Violão', 'en')).toBe('as Violão')
+    expect(frasesDaFuncao('Violão')).toBe('como Violão')
   })
 })

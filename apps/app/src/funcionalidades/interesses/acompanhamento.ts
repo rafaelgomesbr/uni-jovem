@@ -1,5 +1,8 @@
-import { NOME_DO_ACOMPANHAMENTO, type EstadoDoAcompanhamento } from '@uj/dominio'
+import { NOME_DO_ACOMPANHAMENTO, type EstadoDoAcompanhamento, type Idioma } from '@uj/dominio'
 
+import { paraTraduzir } from '@/i18n'
+import { idiomaAtivo } from '@/i18n/idiomaAtivo'
+import { tradutorPara } from '@/i18n/traduzir'
 import type { NomeDoIcone } from '@/ui/Icone'
 import type { TomDoChip } from '@/ui/Chip'
 
@@ -26,9 +29,9 @@ export interface PessoaAcompanhada {
 export const SELO_DO_ACOMPANHAMENTO: Readonly<
   Record<EstadoDoAcompanhamento, { texto: string; tom: TomDoChip; icone: NomeDoIcone }>
 > = {
-  novo: { texto: 'Novo', tom: 'info', icone: 'avisoInfo' },
-  vou_falar: { texto: 'Vou falar', tom: 'alerta', icone: 'relogio' },
-  conversamos: { texto: 'Já conversamos', tom: 'sucesso', icone: 'check' },
+  novo: { texto: paraTraduzir('Novo'), tom: 'info', icone: 'avisoInfo' },
+  vou_falar: { texto: paraTraduzir('Vou falar'), tom: 'alerta', icone: 'relogio' },
+  conversamos: { texto: paraTraduzir('Já conversamos'), tom: 'sucesso', icone: 'check' },
 }
 
 /** Ordem das seções: os novos primeiro, quem já conversou por último. */
@@ -39,13 +42,15 @@ export const ORDEM_DO_ACOMPANHAMENTO: readonly EstadoDoAcompanhamento[] = [
 ]
 
 /** O título de cada seção da lista, com a contagem: "Novos (3)". */
-export function tituloDaSecao(estado: EstadoDoAcompanhamento, n: number): string {
-  const nome = {
-    novo: n === 1 ? 'Novo' : 'Novos',
-    vou_falar: 'Alguém vai falar',
-    conversamos: 'Já conversamos',
-  }[estado]
-  return `${nome} (${n})`
+export function tituloDaSecao(
+  estado: EstadoDoAcompanhamento,
+  n: number,
+  idioma: Idioma = idiomaAtivo(),
+): string {
+  const t = tradutorPara(idioma)
+  if (estado === 'novo') return t('Novo ({{n}})', { n, plural: 'Novos ({{n}})' })
+  if (estado === 'vou_falar') return t('Alguém vai falar ({{n}})', { n })
+  return t('Já conversamos ({{n}})', { n })
 }
 
 export function primeiroNome(nome: string): string {
@@ -56,13 +61,22 @@ export function primeiroNome(nome: string): string {
  * Em palavras, quem está cuidando: "Novo: ninguém falou ainda", "Você vai falar com Ana",
  * "Olga vai falar com Ana", "Olga já conversou com Ana".
  */
-export function textoDoAcompanhamento(p: PessoaAcompanhada): string {
+export function textoDoAcompanhamento(
+  p: PessoaAcompanhada,
+  idioma: Idioma = idiomaAtivo(),
+): string {
+  const t = tradutorPara(idioma)
   const { estado, porNome, porMim } = p.acompanhamento
   const ela = primeiroNome(p.nome)
-  if (estado === 'novo') return 'Novo: ninguém da liderança falou ainda'
-  const quem = porMim ? 'Você' : porNome ? primeiroNome(porNome) : 'Alguém da liderança'
-  if (estado === 'vou_falar') return `${quem} vai falar com ${ela}`
-  return `${quem} já conversou com ${ela}`
+  if (estado === 'novo') return t('Novo: ninguém da liderança falou ainda')
+  if (porMim) {
+    return estado === 'vou_falar'
+      ? t('Você vai falar com {{pessoa}}', { pessoa: ela })
+      : t('Você já conversou com {{pessoa}}', { pessoa: ela })
+  }
+  const quem = porNome ? primeiroNome(porNome) : t('Alguém da liderança')
+  if (estado === 'vou_falar') return t('{{quem}} vai falar com {{pessoa}}', { quem, pessoa: ela })
+  return t('{{quem}} já conversou com {{pessoa}}', { quem, pessoa: ela })
 }
 
 /** "3 novos, 1 alguém vai falar, 2 já conversamos", só o que tem gente. */
@@ -72,13 +86,17 @@ export function contagemPorEstado(pessoas: readonly PessoaAcompanhada[]) {
   return { novo: n('novo'), vou_falar: n('vou_falar'), conversamos: n('conversamos') }
 }
 
-export function resumoDaContagem(pessoas: readonly PessoaAcompanhada[]): string {
+export function resumoDaContagem(
+  pessoas: readonly PessoaAcompanhada[],
+  idioma: Idioma = idiomaAtivo(),
+): string {
+  const t = tradutorPara(idioma)
   const c = contagemPorEstado(pessoas)
   return [
-    c.novo > 0 ? `${c.novo} ${c.novo === 1 ? 'novo' : 'novos'}` : null,
-    c.vou_falar > 0 ? `${c.vou_falar} com alguém para falar` : null,
+    c.novo > 0 ? t('{{n}} novo', { n: c.novo, plural: '{{n}} novos' }) : null,
+    c.vou_falar > 0 ? t('{{n}} com alguém para falar', { n: c.vou_falar }) : null,
     c.conversamos > 0
-      ? `${c.conversamos} já ${c.conversamos === 1 ? 'atendido' : 'atendidos'}`
+      ? t('{{n}} já atendido', { n: c.conversamos, plural: '{{n}} já atendidos' })
       : null,
   ]
     .filter(Boolean)
@@ -98,11 +116,13 @@ export function separarPorEstado<P extends PessoaAcompanhada>(pessoas: readonly 
 /** O botão de cada mudança possível, a partir do estado atual. */
 export function proximosPassos(
   estado: EstadoDoAcompanhamento,
+  idioma: Idioma = idiomaAtivo(),
 ): { estado: EstadoDoAcompanhamento; titulo: string; icone: NomeDoIcone }[] {
+  const t = tradutorPara(idioma)
   const passos: Record<EstadoDoAcompanhamento, { titulo: string; icone: NomeDoIcone }> = {
-    vou_falar: { titulo: NOME_DO_ACOMPANHAMENTO.vou_falar, icone: 'relogio' },
-    conversamos: { titulo: NOME_DO_ACOMPANHAMENTO.conversamos, icone: 'check' },
-    novo: { titulo: 'Voltar para Novo', icone: 'repetir' },
+    vou_falar: { titulo: t(NOME_DO_ACOMPANHAMENTO.vou_falar), icone: 'relogio' },
+    conversamos: { titulo: t(NOME_DO_ACOMPANHAMENTO.conversamos), icone: 'check' },
+    novo: { titulo: t('Voltar para Novo'), icone: 'repetir' },
   }
   return ORDEM_DO_ACOMPANHAMENTO.filter((e) => e !== estado)
     .sort((a, b) => (a === 'novo' ? 1 : b === 'novo' ? -1 : 0))
@@ -110,17 +130,31 @@ export function proximosPassos(
 }
 
 /** O texto da contagem regressiva ao mudar o estado (o aviso só sai no fim, D74). */
-export function textoDaMudanca(nome: string, estado: EstadoDoAcompanhamento): string {
+export function textoDaMudanca(
+  nome: string,
+  estado: EstadoDoAcompanhamento,
+  idioma: Idioma = idiomaAtivo(),
+): string {
+  const t = tradutorPara(idioma)
   const ela = primeiroNome(nome)
-  if (estado === 'vou_falar')
-    return `Marcando que você vai falar com ${ela}. ${ela} recebe um aviso.`
-  if (estado === 'conversamos') return `Marcando que vocês já conversaram com ${ela}.`
-  return `Voltando ${ela} para Novo.`
+  if (estado === 'vou_falar') {
+    return t('Marcando que você vai falar com {{pessoa}}. {{pessoa}} recebe um aviso.', {
+      pessoa: ela,
+    })
+  }
+  if (estado === 'conversamos') {
+    return t('Marcando que vocês já conversaram com {{pessoa}}.', { pessoa: ela })
+  }
+  return t('Voltando {{pessoa}} para Novo.', { pessoa: ela })
 }
 
 /** "Tirando 2 pessoas da lista." */
-export function textoDaLimpeza(n: number): string {
-  return `Tirando ${n === 1 ? '1 pessoa' : `${n} pessoas`} da lista. Elas continuam com as áreas marcadas.`
+export function textoDaLimpeza(n: number, idioma: Idioma = idiomaAtivo()): string {
+  const t = tradutorPara(idioma)
+  return t('Tirando {{n}} pessoa da lista. Elas continuam com as áreas marcadas.', {
+    n,
+    plural: 'Tirando {{n}} pessoas da lista. Elas continuam com as áreas marcadas.',
+  })
 }
 
 /** Link do WhatsApp com só os dígitos, como na ficha da pessoa. */

@@ -1,5 +1,6 @@
 import { router } from 'expo-router'
 
+import { useIdioma } from '@/i18n'
 import type { AvisoDoInicio } from '@/servicos/contratoDosModulos'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { LinhaDeLista, Lista } from '@/ui/LinhaDeLista'
@@ -18,11 +19,14 @@ export function AvisosDoInicio({
   /** Mantido por compatibilidade; o Início não oferece criar aviso. */
   podePublicar?: boolean
 }) {
+  const { t, idioma } = useIdioma()
   const [aviso] = avisos
   if (!aviso) return null
   const detalhe = [
-    aviso.fixado ? 'Fixado' : null,
-    aviso.publicadoEm ? `publicado em ${formatarData(aviso.publicadoEm)}` : null,
+    aviso.fixado ? t('Fixado') : null,
+    aviso.publicadoEm
+      ? t('publicado em {{data}}', { data: formatarData(aviso.publicadoEm, idioma) })
+      : null,
   ]
     .filter(Boolean)
     .join(', ')
@@ -31,9 +35,13 @@ export function AvisosDoInicio({
       <Lista>
         <LinhaDeLista
           icone="fixar"
-          titulo={`${aviso.fixado ? 'Aviso fixado' : 'Aviso'}: ${aviso.titulo}`}
+          titulo={
+            aviso.fixado
+              ? t('Aviso fixado: {{titulo}}', { titulo: aviso.titulo })
+              : t('Aviso: {{titulo}}', { titulo: aviso.titulo })
+          }
           rotuloAcessivel={`${aviso.titulo}. ${detalhe}`}
-          dica="Abre o aviso."
+          dica={t('Abre o aviso.')}
           aoPressionar={() =>
             router.push({ pathname: '/avisos/[avisoId]', params: { avisoId: aviso.id } })
           }

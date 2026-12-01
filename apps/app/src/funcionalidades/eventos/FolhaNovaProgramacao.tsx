@@ -1,6 +1,7 @@
 import { router } from 'expo-router'
 
 import { useSessao } from '@/estado/sessao'
+import { useIdioma } from '@/i18n'
 import { MenuDeAcoes } from '@/ui/FolhaNaTela'
 import type { DataLocal } from '@/utilidades/datas'
 
@@ -26,6 +27,7 @@ export function FolhaNovaProgramacao({
   /** O dia já escolhido (Agenda). Sem ele, a pessoa escolhe o dia no calendário. */
   data?: DataLocal
 }) {
+  const { t, idioma } = useIdioma()
   // Modelos de roteiro: a organização e quem lidera um ministério.
   const podeEmAlgum = usePodeEmAlgumMinisterio()
   const { comunidadeAtiva } = useSessao()
@@ -37,33 +39,36 @@ export function FolhaNovaProgramacao({
   return (
     <MenuDeAcoes
       aberto={aberta}
-      titulo="Novo encontro"
+      titulo={t('Novo encontro')}
       aoFechar={aoFechar}
       acoes={[
         {
-          titulo: 'Em branco',
+          titulo: t('Em branco'),
           icone: 'adicionar',
-          descricao: 'Você monta o roteiro do dia do seu jeito',
-          chip: 'Recomendado',
+          descricao: t('Você monta o roteiro do dia do seu jeito'),
+          chip: t('Recomendado'),
           navega: true,
           aoPressionar: () =>
             router.push(data ? { pathname: '/evento/novo', params: { data } } : '/evento/novo'),
         },
         podeEmAlgum('modelo', 'ler') && {
-          titulo: 'A partir de um modelo',
+          titulo: t('A partir de um modelo'),
           icone: 'duplicar',
-          descricao: 'Escolha um formato pronto para o roteiro',
+          descricao: t('Escolha um formato pronto para o roteiro'),
           navega: true,
           aoPressionar: () =>
             router.push({ pathname: '/evento/novo', params: { modelo: 'escolher', ...comData } }),
         },
         {
-          titulo: 'Igual ao último encontro',
+          titulo: t('Igual ao último encontro'),
           icone: 'copiar',
           descricao: ultimo
-            ? `${ultimo.titulo}, ${dataCurtaDoEncontro(ultimo.inicio, ultimo.fuso)}: o roteiro e a equipe já vêm`
-            : 'Copia o roteiro e a equipe, numa data nova',
-          motivo: semAnterior ? 'Ainda não há um encontro realizado para copiar.' : null,
+            ? t('{{titulo}}, {{data}}: o roteiro e a equipe já vêm', {
+                titulo: ultimo.titulo,
+                data: dataCurtaDoEncontro(ultimo.inicio, ultimo.fuso, idioma),
+              })
+            : t('Copia o roteiro e a equipe, numa data nova'),
+          motivo: semAnterior ? t('Ainda não há um encontro realizado para copiar.') : null,
           navega: true,
           aoPressionar: () => router.push('/evento/igual-ao-ultimo'),
         },

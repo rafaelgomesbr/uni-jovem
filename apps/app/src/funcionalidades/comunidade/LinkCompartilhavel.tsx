@@ -1,23 +1,28 @@
+import type { Idioma } from '@uj/dominio'
 import { ESPACO } from '@uj/tokens'
 import { useState } from 'react'
 import { View } from 'react-native'
 
+import { traduzirAgora, useIdioma, type Traduzir } from '@/i18n'
 import { Botao, ParDeBotoes } from '@/ui/Botao'
 import { Cartao } from '@/ui/Cartao'
 import { CodigoQR } from '@/ui/CodigoQR'
 import { Texto } from '@/ui/Texto'
 import { mostrarToast } from '@/ui/Toast'
 import { compartilharTexto, copiarTexto } from '@/utilidades/compartilhar'
-import { NOMES_DOS_DIAS } from '@/utilidades/datas'
+import { nomesDosDias } from '@/utilidades/datas'
 import { formatarDataEHora } from '@/utilidades/formatos'
 
 /**
  * O começo da mensagem do WhatsApp: quem convidou, pelo nome da conta, para a pessoa saber de
  * quem é o link. Sem nome, a forma que serve a qualquer pessoa (sem errar o gênero).
  */
-export function comecoDaMensagem(quemConvida: string | null | undefined): string {
+export function comecoDaMensagem(
+  quemConvida: string | null | undefined,
+  t: Traduzir = traduzirAgora,
+): string {
   const nome = quemConvida?.trim()
-  return nome ? `${nome} convidou você` : 'Você foi convidado ou convidada'
+  return nome ? t('{{nome}} convidou você', { nome }) : t('Você foi convidado ou convidada')
 }
 
 interface Props {
@@ -40,9 +45,9 @@ interface Props {
 }
 
 /** "sexta-feira, 21/11/2026 às 18:00" (no relógio do aparelho). */
-function validade(expiraEm: string): string {
-  const dia = NOMES_DOS_DIAS[new Date(expiraEm).getDay()] ?? ''
-  return `${dia}, ${formatarDataEHora(expiraEm)}`
+function validade(expiraEm: string, idioma: Idioma): string {
+  const dia = nomesDosDias(idioma)[new Date(expiraEm).getDay()] ?? ''
+  return `${dia}, ${formatarDataEHora(expiraEm, idioma)}`
 }
 
 /**
@@ -62,14 +67,15 @@ export function LinkCompartilhavel({
   mostrarQr = false,
   quemPodeUsar,
 }: Props) {
+  const { t, idioma } = useIdioma()
   const [qrVisivel, setQrVisivel] = useState(false)
 
   async function copiar() {
     const ok = await copiarTexto(link)
     mostrarToast(
       ok
-        ? { texto: 'Link copiado.' }
-        : { texto: 'Não foi possível copiar. Selecione o link no cartão.', tipo: 'erro' },
+        ? { texto: t('Link copiado.') }
+        : { texto: t('Não foi possível copiar. Selecione o link no cartão.'), tipo: 'erro' },
     )
   }
 
@@ -77,38 +83,38 @@ export function LinkCompartilhavel({
     const r = await compartilharTexto(`${mensagem}\n${link}`)
     if (r === 'copiado') {
       mostrarToast({
-        texto: 'O compartilhamento não abriu aqui; o link foi copiado. Cole no WhatsApp.',
+        texto: t('O compartilhamento não abriu aqui; o link foi copiado. Cole no WhatsApp.'),
         tipo: 'info',
       })
     } else if (r === 'falhou') {
-      mostrarToast({ texto: 'Não foi possível compartilhar agora.', tipo: 'erro' })
+      mostrarToast({ texto: t('Não foi possível compartilhar agora.'), tipo: 'erro' })
     }
   }
 
   return (
     <Cartao
-      sobrancelha="Convite criado"
+      sobrancelha={t('Convite criado')}
       titulo={papel ?? titulo}
       acoes={
         <View style={{ gap: ESPACO.e8 }}>
           <ParDeBotoes>
             <Botao
-              titulo="Copiar"
-              rotuloAcessivel="Copiar link"
+              titulo={t('Copiar')}
+              rotuloAcessivel={t('Copiar link')}
               icone="copiar"
               variante="secundario"
               aoPressionar={() => void copiar()}
             />
             <Botao
-              titulo="Compartilhar"
+              titulo={t('Compartilhar')}
               icone="compartilhar"
-              dica="Abre o compartilhamento do aparelho, com WhatsApp e outros apps."
+              dica={t('Abre o compartilhamento do aparelho, com WhatsApp e outros apps.')}
               aoPressionar={() => void compartilhar()}
             />
           </ParDeBotoes>
           {mostrarQr ? (
             <Botao
-              titulo={qrVisivel ? 'Esconder o QR' : 'Mostrar o QR'}
+              titulo={qrVisivel ? t('Esconder o QR') : t('Mostrar o QR')}
               variante="secundario"
               icone="qr"
               expandido={qrVisivel}
@@ -129,22 +135,26 @@ export function LinkCompartilhavel({
           selectable
           numberOfLines={1}
           ellipsizeMode="middle"
-          accessibilityLabel={`Link do convite: ${link}`}
+          accessibilityLabel={t('Link do convite: {{link}}', { link })}
         >
           {link}
         </Texto>
-        <Texto variante="corpo">{`Vale até ${validade(expiraEm)}`}</Texto>
+        <Texto variante="corpo">
+          {t('Vale até {{quando}}', { quando: validade(expiraEm, idioma) })}
+        </Texto>
         <Texto variante="legenda" cor="textoSuave">
           {emailDestino
-            ? `Só quem entrar com ${emailDestino} consegue usar este convite.`
+            ? t('Só quem entrar com {{emailDestino}} consegue usar este convite.', { emailDestino })
             : (quemPodeUsar ??
-              'Qualquer pessoa com o link entra uma vez. Mande só para quem você quer convidar.')}
+              t(
+                'Qualquer pessoa com o link entra uma vez. Mande só para quem você quer convidar.',
+              ))}
         </Texto>
         {qrVisivel ? (
           <View style={{ alignItems: 'center', gap: ESPACO.e8, marginTop: ESPACO.e8 }}>
-            <CodigoQR valor={link} rotulo="QR com o link do convite" />
+            <CodigoQR valor={link} rotulo={t('QR com o link do convite')} />
             <Texto variante="legenda" cor="textoSuave" centralizado>
-              Quem estiver ao seu lado pode apontar a câmera para o QR.
+              {t('Quem estiver ao seu lado pode apontar a câmera para o QR.')}
             </Texto>
           </View>
         ) : null}

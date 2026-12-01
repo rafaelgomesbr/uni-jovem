@@ -5,6 +5,7 @@ import { useRef, useState } from 'react'
 
 import { CHAVES } from '@/estado/clienteDeConsulta'
 import { useSessao } from '@/estado/sessao'
+import { useIdioma } from '@/i18n'
 import { api } from '@/servicos/api'
 import type { Conta } from '@/servicos/contrato'
 import type { AniversarioDaConta } from '@/servicos/contratoDaFrequencia'
@@ -36,9 +37,10 @@ import { fotoDaConta, useFotoDePerfil } from './imagens'
  */
 export function TelaEditarPerfil() {
   const { conta } = useSessao()
+  const { t } = useIdioma()
   if (!conta)
     return (
-      <Tela pilha titulo="Editar perfil">
+      <Tela pilha titulo={t('Editar perfil')}>
         {null}
       </Tela>
     )
@@ -46,6 +48,7 @@ export function TelaEditarPerfil() {
 }
 
 export function DadosDaConta({ conta }: { conta: Conta }) {
+  const { t } = useIdioma()
   const consultas = useQueryClient()
   const [nome, setNome] = useState(conta.nome)
   const [whatsapp, setWhatsapp] = useState(conta.whatsapp ?? '')
@@ -77,7 +80,7 @@ export function DadosDaConta({ conta }: { conta: Conta }) {
       return api.patch('/api/v1/eu', corpo)
     },
     onSuccess: (_r, corpo) => {
-      mostrarToast({ texto: 'Dados salvos' })
+      mostrarToast({ texto: t('Dados salvos') })
       return corpo.aniversario !== undefined
         ? relerAConta()
         : consultas.invalidateQueries({ queryKey: CHAVES.eu })
@@ -94,8 +97,8 @@ export function DadosDaConta({ conta }: { conta: Conta }) {
       setAniversario(antes)
     }
     mostrarDesfazer({
-      texto: 'Tirando seu aniversário. Ninguém mais vai ver.',
-      textoDaFalha: 'Não deu para tirar o aniversário. Toque em Tentar de novo.',
+      texto: t('Tirando seu aniversário. Ninguém mais vai ver.'),
+      textoDaFalha: t('Não deu para tirar o aniversário. Toque em Tentar de novo.'),
       aoDesfazer: devolver,
       aoFalhar: devolver,
       aoConfirmar: () => {
@@ -120,12 +123,12 @@ export function DadosDaConta({ conta }: { conta: Conta }) {
 
   function enviar() {
     const novos: { nome?: string; whatsapp?: string; aniversario?: string } = {}
-    if (!nome.trim()) novos.nome = 'Informe seu nome.'
+    if (!nome.trim()) novos.nome = t('Informe seu nome.')
     if (whatsappInvalido) {
-      novos.whatsapp = 'Informe o WhatsApp com DDD, por exemplo (11) 91234-5678.'
+      novos.whatsapp = t('Informe o WhatsApp com DDD, por exemplo (11) 91234-5678.')
     }
     if (mudouAniversario && !aniversarioPronto) {
-      novos.aniversario = 'Escolha também o dia do aniversário.'
+      novos.aniversario = t('Escolha também o dia do aniversário.')
     }
     setErros(novos)
     if (novos.nome || novos.whatsapp || novos.aniversario) return
@@ -141,22 +144,22 @@ export function DadosDaConta({ conta }: { conta: Conta }) {
   return (
     <Tela
       pilha
-      titulo="Editar perfil"
+      titulo={t('Editar perfil')}
       acao={
         <BotaoDoCabecalho
-          titulo="Salvar"
+          titulo={t('Salvar')}
           aoPressionar={enviar}
           carregando={salvar.isPending}
           desabilitado={!mudouNome && !mudouWhatsapp && !mudouAniversario}
           motivo={
             comAniversario
-              ? 'Altere o nome, o WhatsApp ou o aniversário para salvar.'
-              : 'Altere o nome ou o WhatsApp para salvar.'
+              ? t('Altere o nome, o WhatsApp ou o aniversário para salvar.')
+              : t('Altere o nome ou o WhatsApp para salvar.')
           }
         />
       }
     >
-      <Stack.Screen options={{ title: 'Editar perfil' }} />
+      <Stack.Screen options={{ title: t('Editar perfil') }} />
       <EscolhaDeImagem
         nome={conta.nome}
         foto={fotoDaConta(conta)}
@@ -164,22 +167,22 @@ export function DadosDaConta({ conta }: { conta: Conta }) {
         proprio
         mutacoes={foto}
         textos={{
-          titulo: 'Foto de perfil',
-          descricao: 'Aparece para as pessoas das suas comunidades.',
-          remover: 'Remover foto',
-          perguntaDeRemover: 'Remover a foto?',
-          consequenciaDeRemover: 'No lugar dela volta o seu avatar de ícone e cor.',
-          trocada: 'Foto atualizada',
-          removida: 'Foto removida',
+          titulo: t('Foto de perfil'),
+          descricao: t('Aparece para as pessoas das suas comunidades.'),
+          remover: t('Remover foto'),
+          perguntaDeRemover: t('Remover a foto?'),
+          consequenciaDeRemover: t('No lugar dela volta o seu avatar de ícone e cor.'),
+          trocada: t('Foto atualizada'),
+          removida: t('Foto removida'),
         }}
         alternativa={{
-          titulo: 'Usar ícone e cor',
+          titulo: t('Usar ícone e cor'),
           aoPressionar: () => router.push('/escolher-avatar'),
         }}
       />
-      <CartaoDeVidro sobrancelha="Seus dados" opaco intervalo={ESPACO.e16}>
+      <CartaoDeVidro sobrancelha={t('Seus dados')} opaco intervalo={ESPACO.e16}>
         <Campo
-          rotulo="Nome"
+          rotulo={t('Nome')}
           value={nome}
           onChangeText={setNome}
           erro={erros.nome ?? null}
@@ -190,7 +193,7 @@ export function DadosDaConta({ conta }: { conta: Conta }) {
         <Campo
           rotulo="WhatsApp"
           opcional
-          ajuda="Com DDD. Deixe em branco para remover."
+          ajuda={t('Com DDD. Deixe em branco para remover.')}
           exemplo="(11) 91234-5678"
           value={whatsapp}
           onChangeText={setWhatsapp}
@@ -201,7 +204,7 @@ export function DadosDaConta({ conta }: { conta: Conta }) {
           textContentType="telephoneNumber"
         />
         {salvar.error ? (
-          <Aviso tipo="erro" titulo="Não deu para salvar" anunciar>
+          <Aviso tipo="erro" titulo={t('Não deu para salvar')} anunciar>
             {mensagemDoErro(salvar.error)}
           </Aviso>
         ) : null}
@@ -221,8 +224,10 @@ export function DadosDaConta({ conta }: { conta: Conta }) {
       <CartaoDeVidro lista>
         <LinhaDeLista
           icone="email"
-          titulo="E-mail"
-          descricao={`${conta.email}. É o e-mail com que você entra; não muda por aqui.`}
+          titulo={t('E-mail')}
+          descricao={t('{{email}}. É o e-mail com que você entra; não muda por aqui.', {
+            email: conta.email,
+          })}
         />
       </CartaoDeVidro>
     </Tela>

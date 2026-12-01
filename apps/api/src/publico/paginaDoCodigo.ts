@@ -1,7 +1,21 @@
-import { ehCodigoDaComunidade, NOME_DO_APP, normalizarCodigoDaComunidade } from '@uj/dominio'
+import {
+  ehCodigoDaComunidade,
+  IDIOMAS,
+  normalizarCodigoDaComunidade,
+  type Idioma,
+} from '@uj/dominio'
 import type { FastifyInstance, FastifyReply } from 'fastify'
 import type { Config } from '../config.ts'
-import { CSP_PUBLICA, html, pagina, SCRIPT_COPIAR_CODIGO } from './html.ts'
+import { idiomaDoPedido } from '../idiomas/traducao.ts'
+import {
+  cabecalhosDoIdioma,
+  CSP_PUBLICA,
+  html,
+  pagina,
+  scriptCopiarCodigo,
+  scriptNoIdioma,
+  tradutoresDaPagina,
+} from './html.ts'
 import { botoesDasLojas, ESQUEMA_DO_APP } from './paginaDoConvite.ts'
 
 /**
@@ -39,79 +53,98 @@ export function registrarPaginaDoCodigo(app: FastifyInstance, o: { config: Confi
   const ambiente = o.config.UJ_AMBIENTE
   const esquema = ESQUEMA_DO_APP[ambiente]
 
-  function responder(r: FastifyReply, status: number, conteudo: string) {
+  function responder(r: FastifyReply, idioma: Idioma, status: number, conteudo: string) {
     return r
       .code(status)
       .header('Content-Type', 'text/html; charset=utf-8')
       .header('Content-Security-Policy', CSP_PUBLICA)
       .header('X-Robots-Tag', 'noindex, nofollow')
+      .headers(cabecalhosDoIdioma(idioma))
       .send(conteudo)
   }
 
-  app.get('/publico/codigo.js', async (_p, r) =>
-    r
-      .header('Content-Type', 'text/javascript; charset=utf-8')
-      .header('Cache-Control', 'public, max-age=3600')
-      .send(SCRIPT_COPIAR_CODIGO),
-  )
+  // Um arquivo por idioma: os avisos de "copiado" vão dentro do script.
+  for (const idioma of IDIOMAS) {
+    const corpoDoScript = scriptCopiarCodigo(idioma)
+    app.get(scriptNoIdioma('codigo', idioma), async (_p, r) =>
+      r
+        .header('Content-Type', 'text/javascript; charset=utf-8')
+        .header('Cache-Control', 'public, max-age=3600')
+        .send(corpoDoScript),
+    )
+  }
 
   app.get('/entrar/:codigo', async (pedido, resposta) => {
+    const idioma = idiomaDoPedido(pedido)
+    const { t, tx } = tradutoresDaPagina(idioma)
     const codigo = codigoDoCaminho((pedido.params as { codigo: string }).codigo)
     if (!codigo) {
       return responder(
         resposta,
+        idioma,
         404,
         pagina(
-          html`<h1>Código não reconhecido</h1>
+          html`<h1>${tx('Código não reconhecido')}</h1>
             <p class="suave">
-              Confira o link com quem compartilhou. O código tem 8 letras e números, como ABCD 2345.
+              ${tx(
+                'Confira o link com quem compartilhou. O código tem 8 letras e números, como ABCD 2345.',
+              )}
             </p>
-            <p><a class="botao" href="/">Ir para o início</a></p>`,
-          { titulo: 'Código não reconhecido' },
+            <p><a class="botao" href="/">${tx('Ir para o início')}</a></p>`,
+          { titulo: t('Código não reconhecido'), idioma },
         ),
       )
     }
     const link = new URL(`/entrar/${codigo}`, o.config.URL_PUBLICA).toString()
     return responder(
       resposta,
+      idioma,
       200,
       pagina(
-        html`<h1>Você foi convidado(a) para uma comunidade no ${NOME_DO_APP}</h1>
+        html`<h1>${tx('Você foi convidado(a) para uma comunidade no {{app}}')}</h1>
           <div class="cartao">
-            <p class="suave">Código da comunidade</p>
-            <p class="codigo" id="codigo-legivel" aria-label="Código: ${[...codigo].join(' ')}">
+            <p class="suave">${tx('Código da comunidade')}</p>
+            <p
+              class="codigo"
+              id="codigo-legivel"
+              aria-label="${t('Código: {{codigo}}', { codigo: [...codigo].join(' ') })}"
+            >
               ${codigoLegivel(codigo)}
             </p>
             <p class="suave">
-              Quem tem o código pode entrar ou pedir para entrar, conforme a forma de entrada que a
-              liderança escolheu.
+              ${tx(
+                'Quem tem o código pode entrar ou pedir para entrar, conforme a forma de entrada que a liderança escolheu.',
+              )}
             </p>
           </div>
           <div class="acoes">
-            <a class="botao" href="${esquema}://entrar/${codigo}">Abrir no app</a>
-            ${botoesDasLojas(ambiente, { copiar: link, primario: false })}
+            <a class="botao" href="${esquema}://entrar/${codigo}">${tx('Abrir no app')}</a>
+            ${botoesDasLojas(ambiente, { copiar: link, primario: false, idioma })}
             <a class="botao secundario" href="/app/tenho-um-codigo?codigo=${codigo}"
-              >Continuar no navegador</a
+              >${tx('Continuar no navegador')}</a
             >
             <button type="button" class="secundario" id="copiar" data-codigo="${codigo}" hidden>
-              Copiar código
+              ${tx('Copiar código')}
             </button>
           </div>
           <p
             id="copiado"
             class="ok"
             role="status"
-            data-aviso='Copiamos o código. Depois de instalar, abra o app e toque em "Usar o convite".'
+            data-aviso="${t(
+              'Copiamos o código. Depois de instalar, abra o app e toque em "Usar o convite".',
+            )}"
           ></p>
           <p class="suave">
-            Com o app instalado, toque em "Abrir no app". Ainda não tem? Baixe pela loja do seu
-            celular e, depois de instalar, toque em "Usar o convite". Se o app não abrir, use
-            "Continuar no navegador".
+            ${tx(
+              'Com o app instalado, toque em "Abrir no app". Ainda não tem? Baixe pela loja do seu celular e, depois de instalar, toque em "Usar o convite". Se o app não abrir, use "Continuar no navegador".',
+            )}
           </p>`,
         {
-          titulo: `Convite para uma comunidade no ${NOME_DO_APP}`,
-          descricao: `Entre numa comunidade no ${NOME_DO_APP} com um código.`,
-          scripts: ['/publico/codigo.js', '/publico/lojas.js'],
+          titulo: t('Convite para uma comunidade no {{app}}'),
+          descricao: t('Entre numa comunidade no {{app}} com um código.'),
+          scripts: [scriptNoIdioma('codigo', idioma), '/publico/lojas.js'],
+          idioma,
         },
       ),
     )

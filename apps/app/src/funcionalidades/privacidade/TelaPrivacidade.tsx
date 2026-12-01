@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query'
 import { router } from 'expo-router'
 import { Platform } from 'react-native'
 
+import { paraTraduzir, useIdioma } from '@/i18n'
 import { api } from '@/servicos/api'
 import { origemPublica } from '@/servicos/enderecos'
 import { mensagemDoErro } from '@/servicos/erros'
@@ -17,8 +18,9 @@ import { Tela } from '@/ui/Tela'
 import { Texto } from '@/ui/Texto'
 
 /** TC-14.v1, adaptado: a API gera o arquivo na hora e ele vem direto para você. */
-export const TEXTO_DA_EXPORTACAO =
-  'Vamos gerar um arquivo com os seus dados: conta, comunidades, escalas, inscrições, presenças, seus pedidos de oração e suas sugestões. Só você pode gerar o seu. Guarde-o com cuidado: ele contém seus pedidos de oração sem cifragem.'
+export const TEXTO_DA_EXPORTACAO = paraTraduzir(
+  'Vamos gerar um arquivo com os seus dados: conta, comunidades, escalas, inscrições, presenças, seus pedidos de oração e suas sugestões. Só você pode gerar o seu. Guarde-o com cuidado: ele contém seus pedidos de oração sem cifragem.',
+)
 
 export function abrirDocumento(caminho: string) {
   return abrirLink(`${origemPublica()}${caminho}`)
@@ -30,6 +32,7 @@ export function abrirDocumento(caminho: string) {
  * de Privacidade (abre no navegador) e a linha destrutiva "Excluir minha conta".
  */
 export function TelaPrivacidade() {
+  const { t } = useIdioma()
   const exportar = useMutation({
     mutationFn: async () =>
       salvarArquivo(
@@ -42,45 +45,45 @@ export function TelaPrivacidade() {
   })
 
   return (
-    <Tela pilha titulo="Privacidade e dados">
+    <Tela pilha titulo={t('Privacidade e dados')}>
       <CartaoDeVidro
-        sobrancelha="Seus dados"
-        {...(exportar.isPending ? { extra: <Chip texto="Preparando" tom="info" /> } : {})}
+        sobrancelha={t('Seus dados')}
+        {...(exportar.isPending ? { extra: <Chip texto={t('Preparando')} tom="info" /> } : {})}
         acoes={
           <Botao
-            titulo="Gerar arquivo"
+            titulo={t('Gerar arquivo')}
             icone="baixar"
             variante="secundario"
-            dica="Exportar meus dados num arquivo."
+            dica={t('Exportar meus dados num arquivo.')}
             carregando={exportar.isPending}
             aoPressionar={() => exportar.mutate()}
           />
         }
       >
-        <Texto variante="corpo">{TEXTO_DA_EXPORTACAO}</Texto>
+        <Texto variante="corpo">{t(TEXTO_DA_EXPORTACAO)}</Texto>
         {exportar.isPending ? (
-          <Aviso tipo="info">Preparando o arquivo. Pode levar alguns segundos.</Aviso>
+          <Aviso tipo="info">{t('Preparando o arquivo. Pode levar alguns segundos.')}</Aviso>
         ) : null}
         {exportar.error ? (
-          <Aviso tipo="erro" titulo="Não deu para gerar o arquivo" anunciar>
+          <Aviso tipo="erro" titulo={t('Não deu para gerar o arquivo')} anunciar>
             {mensagemDoErro(exportar.error)}
           </Aviso>
         ) : null}
         {exportar.isSuccess ? (
           <Aviso tipo="sucesso" anunciar>
             {Platform.OS === 'web'
-              ? 'Arquivo baixado: meus-dados-uni-jovem.json.'
-              : 'Arquivo pronto. Escolha onde guardar na folha de compartilhamento.'}
+              ? t('Arquivo baixado: {{arquivo}}.', { arquivo: 'meus-dados-uni-jovem.json' })
+              : t('Arquivo pronto. Escolha onde guardar na folha de compartilhamento.')}
           </Aviso>
         ) : null}
       </CartaoDeVidro>
 
-      <Secao titulo="Convivência">
+      <Secao titulo={t('Convivência')}>
         <CartaoDeVidro lista>
           <LinhaDeLista
             icone="pessoas"
-            titulo="Pessoas bloqueadas"
-            descricao="Veja quem você bloqueou e desbloqueie quando quiser."
+            titulo={t('Pessoas bloqueadas')}
+            descricao={t('Veja quem você bloqueou e desbloqueie quando quiser.')}
             aoPressionar={() => router.push('/bloqueados')}
           />
         </CartaoDeVidro>
@@ -92,8 +95,8 @@ export function TelaPrivacidade() {
       <CartaoDeVidro lista>
         <LinhaDeLista
           icone="seguranca"
-          titulo="Política de Privacidade"
-          descricao="Abre no navegador."
+          titulo={t('Política de Privacidade')}
+          descricao={t('Abre no navegador.')}
           externo
           aoPressionar={() => void abrirDocumento('/privacidade')}
         />
@@ -102,10 +105,10 @@ export function TelaPrivacidade() {
       <CartaoDeVidro lista opaco>
         <LinhaDeLista
           icone="excluir"
-          titulo="Excluir minha conta"
-          descricao="Apaga sua conta e sai de todas as comunidades. Pede sua senha."
-          rotuloAcessivel="Excluir minha conta"
-          dica="Apaga sua conta e sai de todas as comunidades. Pede sua senha."
+          titulo={t('Excluir minha conta')}
+          descricao={t('Apaga sua conta e sai de todas as comunidades. Pede sua senha.')}
+          rotuloAcessivel={t('Excluir minha conta')}
+          dica={t('Apaga sua conta e sai de todas as comunidades. Pede sua senha.')}
           destrutivo
           aoPressionar={() => router.push('/excluir-conta')}
         />

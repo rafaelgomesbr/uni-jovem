@@ -1,6 +1,7 @@
 import { ALTURA, ESPACO } from '@uj/tokens'
 import { Pressable, useWindowDimensions, View } from 'react-native'
 
+import { useIdioma } from '@/i18n'
 import type { ItemDoRepertorio } from '@/servicos/contratoDoRepertorio'
 import { Botao } from '@/ui/Botao'
 import { useTema } from '@/ui/tema'
@@ -33,12 +34,18 @@ interface Props {
  * Os recuos são os dos tokens: 16 nas laterais e 12 entre as partes.
  */
 export function LinhaDaMusica({ item, posicao, total, ocupado, aoMover, aoAbrir }: Props) {
+  const { t } = useIdioma()
   const { cores } = useTema()
   const { fontScale } = useWindowDimensions()
   const embaixo = fontScale >= 1.35
-  const descricao = descricaoDoItem(item)
-  const falado = `Música ${posicao + 1} de ${total}: ${item.titulo}. ${descricao}.${item.nota ? ` Observação: ${item.nota}.` : ''}`
-  const lugar = `Posição ${posicao + 1} de ${total}.`
+  const descricao = descricaoDoItem(item, t)
+  const falado = `${t('Música {{posicao}} de {{total}}: {{musica}}. {{descricao}}.', {
+    posicao: posicao + 1,
+    total,
+    musica: item.titulo,
+    descricao,
+  })}${item.nota ? ` ${t('Observação: {{nota}}.', { nota: item.nota })}` : ''}`
+  const lugar = t('Posição {{posicao}} de {{total}}.', { posicao: posicao + 1, total })
 
   return (
     <View
@@ -52,7 +59,7 @@ export function LinhaDaMusica({ item, posicao, total, ocupado, aoMover, aoAbrir 
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${falado} Toque para abrir as opções da música.`}
+        accessibilityLabel={`${falado} ${t('Toque para abrir as opções da música.')}`}
         onPress={aoAbrir}
         style={({ pressed }) => [
           {
@@ -88,26 +95,26 @@ export function LinhaDaMusica({ item, posicao, total, ocupado, aoMover, aoAbrir 
       >
         <View style={embaixo ? { flex: 1 } : undefined}>
           <Botao
-            titulo="Subir"
+            titulo={t('Subir')}
             icone="subir"
             variante="secundario"
             tamanho="medio"
             larguraTotal
-            rotuloAcessivel={`Subir ${item.titulo}`}
-            dica={posicao === 0 ? `${lugar} Já é a primeira.` : lugar}
+            rotuloAcessivel={t('Subir {{musica}}', { musica: item.titulo })}
+            dica={posicao === 0 ? `${lugar} ${t('Já é a primeira.')}` : lugar}
             desabilitado={ocupado || posicao === 0}
             aoPressionar={() => aoMover(posicao, posicao - 1)}
           />
         </View>
         <View style={embaixo ? { flex: 1 } : undefined}>
           <Botao
-            titulo="Descer"
+            titulo={t('Descer')}
             icone="descer"
             variante="secundario"
             tamanho="medio"
             larguraTotal
-            rotuloAcessivel={`Descer ${item.titulo}`}
-            dica={posicao === total - 1 ? `${lugar} Já é a última.` : lugar}
+            rotuloAcessivel={t('Descer {{musica}}', { musica: item.titulo })}
+            dica={posicao === total - 1 ? `${lugar} ${t('Já é a última.')}` : lugar}
             desabilitado={ocupado || posicao === total - 1}
             aoPressionar={() => aoMover(posicao, posicao + 1)}
           />

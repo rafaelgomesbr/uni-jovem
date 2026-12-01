@@ -5,6 +5,8 @@ import {
   type LinkDaMusica,
 } from '@uj/dominio'
 
+import { traduzirAgora, type Traduzir } from '@/i18n'
+
 /**
  * Os links da música no formulário (D80). O formulário guarda tudo como texto (`Record<string,
  * string>`), então a lista de links viaja como JSON numa chave só ("links"), e este módulo é o
@@ -78,38 +80,46 @@ export function lerLinhas(texto: string | undefined): LinhaDeLink[] {
 export const chaveDoErroDoLink = (id: string) => `links:${id}`
 export const chaveDoErroDoNomeDoLink = (id: string) => `links:${id}:rotulo`
 
-export const MENSAGENS_DOS_LINKS = {
-  semEndereco: 'Cole o link, ou apague este item.',
-  nomeGrande: `O nome pode ter até ${MAXIMO_DO_NOME_DO_LINK} letras.`,
-  demais: `Use até ${MAXIMO_DE_LINKS_DA_MUSICA} links por música.`,
-} as const
+/** As mensagens dos links, no idioma do `t` (sem ele, no idioma desta hora). */
+export function mensagensDosLinks(t: Traduzir = traduzirAgora) {
+  return {
+    semEndereco: t('Cole o link, ou apague este item.'),
+    nomeGrande: t('O nome pode ter até {{n}} letras.', { n: MAXIMO_DO_NOME_DO_LINK }),
+    demais: t('Use até {{n}} links por música.', { n: MAXIMO_DE_LINKS_DA_MUSICA }),
+  }
+}
 
 /**
  * Valida as linhas com a regra do domínio. Linha totalmente em branco é ignorada (a pessoa tocou
  * em "Adicionar link" e desistiu); nome sem endereço pede o endereço. Devolve o que vai para a
  * API (endereço sem espaços nas pontas, nome só quando preenchido) e os erros em palavras.
  */
-export function validarLinhas(linhas: readonly LinhaDeLink[]): {
+export function validarLinhas(
+  linhas: readonly LinhaDeLink[],
+  t: Traduzir = traduzirAgora,
+): {
   erros: Record<string, string>
   links: LinkDaMusica[]
 } {
+  const mensagens = mensagensDosLinks(t)
   const erros: Record<string, string> = {}
   const links: LinkDaMusica[] = []
   const preenchidas = linhas.filter((l) => l.url.trim() !== '' || l.rotulo.trim() !== '')
   if (preenchidas.length > MAXIMO_DE_LINKS_DA_MUSICA) {
-    erros['links'] = MENSAGENS_DOS_LINKS.demais
+    erros['links'] = mensagens.demais
   }
   for (const l of preenchidas) {
     const url = l.url.trim()
     const rotulo = l.rotulo.trim()
     if (url === '') {
-      erros[chaveDoErroDoLink(l.id)] = MENSAGENS_DOS_LINKS.semEndereco
+      erros[chaveDoErroDoLink(l.id)] = mensagens.semEndereco
       continue
     }
     const r = conferirLinkDeMusica(url)
-    if (!r.ok) erros[chaveDoErroDoLink(l.id)] = r.motivo
+    // O motivo vem de `MENSAGENS_DO_LINK` (`@uj/dominio`), com as chaves em `chavesFixas.ts`.
+    if (!r.ok) erros[chaveDoErroDoLink(l.id)] = t(r.motivo)
     if (rotulo.length > MAXIMO_DO_NOME_DO_LINK) {
-      erros[chaveDoErroDoNomeDoLink(l.id)] = MENSAGENS_DOS_LINKS.nomeGrande
+      erros[chaveDoErroDoNomeDoLink(l.id)] = mensagens.nomeGrande
     }
     links.push(rotulo ? { url, rotulo } : { url })
   }

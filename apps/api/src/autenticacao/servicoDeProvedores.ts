@@ -1,4 +1,6 @@
-import { NOME_DO_APP } from '@uj/dominio'
+import { NOME_DO_APP, type Idioma } from '@uj/dominio'
+import { emailProvedorConectado } from '../correio/textos.ts'
+import { idiomaDe } from '../idiomas/traducao.ts'
 import { senhaConfere } from './cripto.ts'
 import {
   NOME_DO_PROVEDOR,
@@ -229,11 +231,13 @@ export async function conectarProvedor(
     token: string
     nonce?: string | undefined
     senhaAtual?: string | undefined
+    /** Do `Accept-Language`, para o aviso quando a conta segue o celular (D102). */
+    idioma?: Idioma | undefined
   },
 ): Promise<ContaConectada> {
   const conta = (
-    await d.auth.query<{ senha_hash: string | null; email: string }>(
-      "select senha_hash, email from uj.contas where id = $1 and estado = 'ativa'",
+    await d.auth.query<{ senha_hash: string | null; email: string; idioma: string | null }>(
+      "select senha_hash, email, idioma from uj.contas where id = $1 and estado = 'ativa'",
       [pedido.contaId],
     )
   ).rows[0]
@@ -302,16 +306,7 @@ export async function conectarProvedor(
   d.emSegundoPlano(
     d.correio.enviar({
       para: conta.email,
-      assunto: `${nome} conectado à sua conta`,
-      corpo: [
-        'Olá!',
-        '',
-        `Uma conta ${nome} foi conectada à sua conta do ${NOME_DO_APP}. A partir de agora, dá para`,
-        `entrar também com o ${nome}.`,
-        '',
-        `Se não foi você, troque sua senha pela opção "Esqueci a senha" e desconecte o ${nome}`,
-        'em Perfil > Segurança.',
-      ].join('\n'),
+      ...emailProvedorConectado(idiomaDe(conta.idioma, pedido.idioma), nome),
     }),
   )
   return conectada

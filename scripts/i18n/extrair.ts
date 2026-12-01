@@ -14,7 +14,7 @@
  *   --api        mostra cada mensagem da API sem tradução (por padrão, só a contagem).
  *   --dinamicas  mostra cada chamada com chave dinâmica (por padrão, só a contagem).
  */
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import * as prettier from 'prettier'
 
@@ -66,11 +66,22 @@ let faltouAlguma = false
 for (const idioma of IDIOMAS) {
   const caminho = join(PASTA_DOS_CATALOGOS, `${idioma}.json`)
   const catalogo = JSON.parse(readFileSync(caminho, 'utf8')) as Record<string, string>
-  const faltam = [...chaves].filter((c) => !catalogo[c]).sort(ordenar)
-  const sobram = Object.keys(catalogo)
+  // As partes de cada frente (F25-E02) contam como traduzidas; `--escrever` só mexe no catálogo base.
+  const pastaDasPartes = join(PASTA_DOS_CATALOGOS, 'partes')
+  const traduzidas: Record<string, string> = { ...catalogo }
+  if (existsSync(pastaDasPartes)) {
+    for (const nome of readdirSync(pastaDasPartes).filter((n) => n.endsWith(`.${idioma}.json`))) {
+      Object.assign(
+        traduzidas,
+        JSON.parse(readFileSync(join(pastaDasPartes, nome), 'utf8')) as Record<string, string>,
+      )
+    }
+  }
+  const faltam = [...chaves].filter((c) => !traduzidas[c]).sort(ordenar)
+  const sobram = Object.keys(traduzidas)
     .filter((c) => !chaves.has(c) && !mensagensDaApi.has(c))
     .sort(ordenar)
-  const apiSemTraducao = [...mensagensDaApi].filter((m) => !catalogo[m]).sort(ordenar)
+  const apiSemTraducao = [...mensagensDaApi].filter((m) => !traduzidas[m]).sort(ordenar)
 
   console.log(`\n${idioma}.json: ${Object.keys(catalogo).length} chaves`)
   console.log(`  faltam ${faltam.length} chaves do app${faltam.length ? ':' : '.'}`)

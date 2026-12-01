@@ -47,6 +47,7 @@ import {
   type SessaoAberta,
 } from '../autenticacao/servico.ts'
 import { ErroHttp, NAO_ENCONTRADO, validar } from '../http.ts'
+import { idiomaDoPedido } from '../idiomas/traducao.ts'
 import {
   MENSAGEM_SEM_CONSENTIMENTO_DE_FE,
   MENSAGEM_SEM_RESPONSAVEL,
@@ -367,7 +368,7 @@ export function registrarRotasDeAutenticacao(
     limitar(lim.recuperarIp, ip(pedido), resposta)
     // Passou do limite por e-mail: responde igual e não envia nada.
     if (lim.recuperarEmail.tentar(normalizarEmail(corpo.email))) {
-      pedirRecuperacao(d, corpo.email)
+      pedirRecuperacao(d, corpo.email, idiomaDoPedido(pedido))
     }
     resposta.code(202)
     return {
@@ -412,6 +413,7 @@ export function registrarRotasDeAutenticacao(
       email: corpo.email,
       whatsapp: corpo.whatsapp ?? null,
       faixaEtaria: corpo.faixaEtaria,
+      idioma: idiomaDoPedido(pedido),
     })
   })
 
@@ -570,6 +572,7 @@ export function registrarRotasDeAutenticacao(
           token: bruto,
           nonce: n,
           senhaAtual,
+          idioma: idiomaDoPedido(pedido),
         })
       },
     )
@@ -679,6 +682,7 @@ export function registrarRotasDeAutenticacao(
       email: corpo.email,
       faixaEtaria: corpo.faixaEtaria,
       aceites: corpo.aceites,
+      idioma: idiomaDoPedido(pedido),
     })
     return {
       ok: true,

@@ -5,6 +5,7 @@
  */
 import { aplicarComando, atrasoEmMinutos, calcularHorarios, type EstadoAoVivo } from '@uj/dominio'
 
+import { traduzirAgora } from '@/i18n'
 import type {
   DetalheDoEvento,
   EstadoDaAtribuicao,
@@ -88,7 +89,7 @@ export function vistaDoPacote(p: PacoteOffline, fila: readonly OperacaoNaFila[])
         vinculoId: a.vinculoId!,
         funcao: a.funcao,
         estado: a.estado as EstadoDaAtribuicao,
-        nome: a.nome ?? 'Pessoa da comunidade',
+        nome: a.nome ?? traduzirAgora('Pessoa da comunidade'),
       })),
     tarefas: p.tarefas.map((t) => ({
       id: t.id,

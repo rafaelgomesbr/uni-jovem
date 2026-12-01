@@ -18,6 +18,7 @@ import {
   type DependenciasAuth,
 } from '../autenticacao/servico.ts'
 import { emTransacao } from '../banco/contexto.ts'
+import { idiomaDoPedido } from '../idiomas/traducao.ts'
 import { ErroHttp, NAO_ENCONTRADO, traduzirErroDoBanco, validar } from '../http.ts'
 import { faixaEtaria, nomeDoCookieDeRefresh } from './autenticacao.ts'
 import { aniversarioDaLinha } from './comunidades.ts'
@@ -218,6 +219,7 @@ export function registrarRotasDePrivacidade(
       senha: corpo.senha ?? null,
       codigo: corpo.codigo ?? null,
       identidade,
+      idioma: idiomaDoPedido(pedido),
     })
     resposta.clearCookie(nomeDoCookieDeRefresh(d.config.UJ_AMBIENTE !== 'desenvolvimento'), {
       path: '/api/auth',

@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react'
 import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
+import { traduzirAgora, useIdioma, type Traduzir } from '@/i18n'
 import type { DetalheDoEvento as Evento } from '@/servicos/contratoDosEventos'
 import { linkDoEncontroNoApp, linkParaBaixarOApp, linkPublicoDoEvento } from '@/servicos/enderecos'
 import { ehErroDaApi, SemConexao } from '@/servicos/erros'
@@ -53,8 +54,13 @@ import { SuaParte } from './SuaParte'
 import { useLembrete } from './useLembrete'
 
 /** O texto do encontro interno para compartilhar: a linha, o link do app e o das lojas. */
-export function textoDoEncontroInterno(linha: string, eventoId: string): string {
-  return `${linha}\n${linkDoEncontroNoApp(eventoId)}\nAinda não tem o app? ${linkParaBaixarOApp()}`
+export function textoDoEncontroInterno(
+  linha: string,
+  eventoId: string,
+  t: Traduzir = traduzirAgora,
+): string {
+  const lojas = t('Ainda não tem o app? {{link}}', { link: linkParaBaixarOApp() })
+  return `${linha}\n${linkDoEncontroNoApp(eventoId)}\n${lojas}`
 }
 
 /** As três abas da organização (D69). O membro não tem abas: a página é uma só. */
@@ -94,6 +100,7 @@ export function DetalheDoEvento({
   avisadasAoPublicar,
   editarInicial,
 }: Props) {
+  const { t } = useIdioma()
   const evento = useEvento(comunidadeId, eventoId)
   const pode = usePode(evento.data ?? null)
   // Baixar para usar sem internet é coisa de quem organiza ou conduz (D57).
@@ -138,10 +145,14 @@ export function DetalheDoEvento({
   if (pausado) {
     return (
       <Moldura painel={painel}>
-        <Aviso tipo="alerta" titulo="Sem conexão: este encontro abre quando a internet voltar">
+        <Aviso tipo="alerta" titulo={t('Sem conexão: este encontro abre quando a internet voltar')}>
           {baixa
-            ? 'Ele não foi baixado neste aparelho. Da próxima vez, antes de sair, abra o encontro, role até Outras coisas e toque em Baixar para usar sem internet.'
-            : 'Ele não foi baixado neste aparelho. Quem organiza pode baixar o encontro para usar sem internet.'}
+            ? t(
+                'Ele não foi baixado neste aparelho. Da próxima vez, antes de sair, abra o encontro, role até Outras coisas e toque em Baixar para usar sem internet.',
+              )
+            : t(
+                'Ele não foi baixado neste aparelho. Quem organiza pode baixar o encontro para usar sem internet.',
+              )}
         </Aviso>
       </Moldura>
     )
@@ -149,7 +160,7 @@ export function DetalheDoEvento({
   if (evento.isPending) {
     return (
       <Moldura painel={painel}>
-        <Esqueleto rotulo="Carregando o encontro">
+        <Esqueleto rotulo={t('Carregando o encontro')}>
           <CartaoDeEsqueleto titulo />
           <CartaoDeEsqueleto />
           <CartaoDeEsqueleto />
@@ -164,10 +175,10 @@ export function DetalheDoEvento({
       <Moldura painel={painel}>
         <EstadoVazio
           icone={naoAchou ? 'eventos' : 'erro'}
-          titulo="Não deu para abrir este encontro."
-          descricao="Pode ter sido removido ou você está sem internet."
-          acao={{ titulo: 'Tentar de novo', aoPressionar: () => void evento.refetch() }}
-          acaoSecundaria={{ titulo: 'Voltar para a Agenda', aoPressionar: aoSair }}
+          titulo={t('Não deu para abrir este encontro.')}
+          descricao={t('Pode ter sido removido ou você está sem internet.')}
+          acao={{ titulo: t('Tentar de novo'), aoPressionar: () => void evento.refetch() }}
+          acaoSecundaria={{ titulo: t('Voltar para a Agenda'), aoPressionar: aoSair }}
         />
       </Moldura>
     )
@@ -252,6 +263,7 @@ function Conteudo({
   semRede: boolean
 }) {
   const { comunidadeAtiva } = useSessao()
+  const { t, idioma } = useIdioma()
   const eu = useMeuVinculo()
   const pode = usePode()
   const [aba, setAba] = useState<Visao>(abaInicial ?? 'resumo')
@@ -264,9 +276,9 @@ function Conteudo({
   async function perderOQueFoiDigitado(): Promise<boolean> {
     if (!edicaoSuja) return true
     return confirmar({
-      titulo: 'Descartar o que você escreveu?',
-      mensagem: 'O que você digitou em "Dados do encontro" não fica guardado.',
-      confirmar: 'Descartar',
+      titulo: t('Descartar o que você escreveu?'),
+      mensagem: t('O que você digitou em "Dados do encontro" não fica guardado.'),
+      confirmar: t('Descartar'),
       destrutivo: true,
     })
   }
@@ -287,18 +299,18 @@ function Conteudo({
   }
 
   async function compartilhar() {
-    const linha = `${e.titulo}, ${dataCurtaDoEncontro(e.inicio, e.fuso)}, ${formatarHora(e.inicio, e.fuso)}${e.local ? `, ${e.local.nome}` : ''}.`
+    const linha = `${e.titulo}, ${dataCurtaDoEncontro(e.inicio, e.fuso, idioma)}, ${formatarHora(e.inicio, e.fuso)}${e.local ? `, ${e.local.nome}` : ''}.`
     const publica = e.visibilidade === 'publica' && e.status === 'publicado'
     // ADR 0012: o encontro interno leva o link do app (abre direto nele, na comunidade certa) e,
     // para quem ainda não tem o app, a página das lojas. O público segue com a página `/e/`.
     const r = await compartilharTexto(
       publica
         ? `${linha}\n${linkPublicoDoEvento(e.idPublico)}`
-        : textoDoEncontroInterno(linha, e.id),
+        : textoDoEncontroInterno(linha, e.id, t),
     )
-    if (r === 'copiado') mostrarToast({ texto: 'Texto copiado.', tipo: 'info' })
+    if (r === 'copiado') mostrarToast({ texto: t('Texto copiado.'), tipo: 'info' })
     else if (r === 'falhou')
-      mostrarToast({ texto: 'Não foi possível compartilhar agora.', tipo: 'erro' })
+      mostrarToast({ texto: t('Não foi possível compartilhar agora.'), tipo: 'erro' })
   }
 
   const acoes = useAcoesDoEvento({
@@ -318,23 +330,23 @@ function Conteudo({
   useBaixarSozinho(e, acoes.organiza || pode('ao_vivo', 'conduzir') || temParte)
 
   const abas: Segmento<Visao>[] = [
-    { valor: 'resumo', rotulo: 'Resumo' },
-    { valor: 'roteiro', rotulo: 'Roteiro' },
-    { valor: 'convocados', rotulo: 'Quem vai' },
+    { valor: 'resumo', rotulo: t('Resumo') },
+    { valor: 'roteiro', rotulo: t('Roteiro') },
+    { valor: 'convocados', rotulo: t('Quem vai') },
   ]
   const publicado = e.status === 'publicado'
   const mensagemFinal =
     acoes.mensagemFinal ??
-    (avisadasAoPublicar !== undefined && publicado ? textoDePublicado(avisadasAoPublicar) : null)
+    (avisadasAoPublicar !== undefined && publicado ? textoDePublicado(avisadasAoPublicar, t) : null)
   const doTopo =
     publicado || (!acoes.organiza && acoes.temMenu) ? (
       <>
         {publicado ? (
           <BotaoIcone
             icone="compartilhar"
-            texto="Compartilhar"
-            rotulo="Compartilhar"
-            dica="Manda o dia, a hora e o local do encontro."
+            texto={t('Compartilhar')}
+            rotulo={t('Compartilhar')}
+            dica={t('Manda o dia, a hora e o local do encontro.')}
             circular
             aoPressionar={() => void compartilhar()}
           />
@@ -342,8 +354,8 @@ function Conteudo({
         {!acoes.organiza && acoes.temMenu ? (
           <BotaoIcone
             icone="maisAcoes"
-            texto="Mais"
-            rotulo="Mais ações"
+            texto={t('Mais')}
+            rotulo={t('Mais ações')}
             circular
             aoPressionar={acoes.abrirMenu}
           />
@@ -354,25 +366,27 @@ function Conteudo({
   const corpo = (
     <>
       {comunidadeAtiva?.estado === 'suspensa' ? (
-        <Aviso tipo="alerta" titulo="Comunidade suspensa">
-          Dá para consultar, mas não alterar nada por enquanto.
+        <Aviso tipo="alerta" titulo={t('Comunidade suspensa')}>
+          {t('Dá para consultar, mas não alterar nada por enquanto.')}
         </Aviso>
       ) : null}
       {semRede && edicaoSuja ? (
-        <Aviso tipo="alerta" titulo="Sem conexão">
-          Suas alterações continuam aqui; salve quando a internet voltar.
+        <Aviso tipo="alerta" titulo={t('Sem conexão')}>
+          {t('Suas alterações continuam aqui; salve quando a internet voltar.')}
         </Aviso>
       ) : null}
       {acoes.erro ? <AvisoDeFalha erro={acoes.erro} /> : null}
       {acoes.erroAoPublicar ? (
-        <AvisoDeFalha erro={acoes.erroAoPublicar} titulo="Não deu para publicar" />
+        <AvisoDeFalha erro={acoes.erroAoPublicar} titulo={t('Não deu para publicar')} />
       ) : null}
       {/* Depois de publicar a tela diz o que houve, em frase inteira, e não some sozinha. */}
       {mensagemFinal ? (
         <Aviso tipo="sucesso" anunciar>
           {/* Publicar é na hora (D81): sem Desfazer, a saída para quem errou fica dita aqui. */}
-          {acoes.itens.some((i) => i.titulo === 'Cancelar ou adiar')
-            ? `${mensagemFinal} Mudou de ideia? Use "Cancelar ou adiar".`
+          {acoes.itens.some((i) => i.titulo === t('Cancelar ou adiar'))
+            ? t('{{mensagem}} Mudou de ideia? Use "Cancelar ou adiar".', {
+                mensagem: mensagemFinal,
+              })
             : mensagemFinal}
         </Aviso>
       ) : null}
@@ -380,7 +394,7 @@ function Conteudo({
       {acoes.organiza ? (
         <>
           <Segmentos
-            rotulo="Partes do encontro"
+            rotulo={t('Partes do encontro')}
             segmentos={abas}
             valor={aba}
             aoMudar={(v) => void irParaAba(v)}

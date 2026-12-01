@@ -4,6 +4,7 @@ import type { ReactNode, Ref } from 'react'
 import { View } from 'react-native'
 
 import { CHAVES } from '@/estado/clienteDeConsulta'
+import { useIdioma } from '@/i18n'
 import { api } from '@/servicos/api'
 import type { DetalheDoEvento, MinhaInscricao as Inscricao } from '@/servicos/contratoDosEventos'
 import { SemConexao } from '@/servicos/erros'
@@ -55,6 +56,7 @@ interface Props {
 export function MinhaInscricao({ evento, comunidadeId, secundario = false }: Props) {
   // ADR 0011: com a comunidade só para consulta, a inscrição da pessoa (o QR de entrada) continua
   // à vista; só inscrever e cancelar travam, com o motivo.
+  const { t } = useIdioma()
   const pode = usePodePeloPapel()
   const consulta = useTravaDeGravacao()
   const { superficie } = useTema()
@@ -84,7 +86,7 @@ export function MinhaInscricao({ evento, comunidadeId, secundario = false }: Pro
         tipo: 'inscricao.intencao',
         dados: { eventoId: evento.id },
         eventoId: evento.id,
-        descricao: `Inscrição em "${evento.titulo}"`,
+        descricao: t('Inscrição em "{{titulo}}"', { titulo: evento.titulo }),
       },
       { vinculoId: euOnline ?? vinculoDoPacote },
     )
@@ -131,10 +133,11 @@ export function MinhaInscricao({ evento, comunidadeId, secundario = false }: Pro
 
   async function pedirCancelamento(id: string) {
     const ok = await confirmar({
-      titulo: 'Cancelar sua inscrição?',
-      mensagem:
+      titulo: t('Cancelar sua inscrição?'),
+      mensagem: t(
         'Sua vaga fica livre para outra pessoa. Você pode se inscrever de novo enquanto houver vaga.',
-      confirmar: 'Cancelar inscrição',
+      ),
+      confirmar: t('Cancelar inscrição'),
       destrutivo: true,
     })
     if (!ok) return
@@ -148,9 +151,9 @@ export function MinhaInscricao({ evento, comunidadeId, secundario = false }: Pro
     )
     const cancelarInscricao = (
       <Botao
-        titulo="Cancelar inscrição"
+        titulo={t('Cancelar inscrição')}
         variante="secundario"
-        rotuloAcessivel={`Cancelar inscrição em ${evento.titulo}`}
+        rotuloAcessivel={t('Cancelar inscrição em {{titulo}}', { titulo: evento.titulo })}
         carregando={cancelar.isPending}
         desabilitado={consulta.travado}
         {...(consulta.motivo ? { motivo: consulta.motivo } : {})}
@@ -160,14 +163,14 @@ export function MinhaInscricao({ evento, comunidadeId, secundario = false }: Pro
     if (dentroDeCartao) {
       return (
         <View style={{ gap: ESPACO.e12 }}>
-          <Texto variante="sobrancelha">Sua entrada</Texto>
+          <Texto variante="sobrancelha">{t('Sua entrada')}</Texto>
           {entrada}
           {cancelarInscricao}
         </View>
       )
     }
     return (
-      <CartaoDeDestaque sobrancelha="Sua entrada" acoes={cancelarInscricao}>
+      <CartaoDeDestaque sobrancelha={t('Sua entrada')} acoes={cancelarInscricao}>
         {entrada}
       </CartaoDeDestaque>
     )
@@ -177,13 +180,14 @@ export function MinhaInscricao({ evento, comunidadeId, secundario = false }: Pro
     return (
       <Bloco
         dentroDeCartao={dentroDeCartao}
-        sobrancelha="Sua inscrição"
-        extra={<Chip texto="Pendente" tom="alerta" />}
+        sobrancelha={t('Sua inscrição')}
+        extra={<Chip texto={t('Pendente')} tom="alerta" />}
       >
         <View ref={focoRef} accessible {...soNaWeb({ tabIndex: -1 })}>
           <Texto variante="corpo">
-            Pendente: vaga não garantida. Sua inscrição foi anotada neste aparelho, sem internet. A
-            vaga só fica garantida quando o servidor confirmar, assim que a conexão voltar.
+            {t(
+              'Pendente: vaga não garantida. Sua inscrição foi anotada neste aparelho, sem internet. A vaga só fica garantida quando o servidor confirmar, assim que a conexão voltar.',
+            )}
           </Texto>
         </View>
       </Bloco>
@@ -193,7 +197,7 @@ export function MinhaInscricao({ evento, comunidadeId, secundario = false }: Pro
   const inscreverMe = (
     <Botao
       ref={focoRef}
-      titulo="Inscrever-me"
+      titulo={t('Inscrever-me')}
       icone="inscricoes"
       variante={secundario ? 'secundario' : 'primario'}
       carregando={inscrever.isPending}
@@ -201,9 +205,9 @@ export function MinhaInscricao({ evento, comunidadeId, secundario = false }: Pro
       {...(consulta.motivo
         ? { motivo: consulta.motivo }
         : motivo
-          ? { motivo: EXPLICACAO_SEM_INSCRICAO[motivo] }
+          ? { motivo: t(EXPLICACAO_SEM_INSCRICAO[motivo]) }
           : {})}
-      dica="Se você já se inscreveu, mostra a sua inscrição sem duplicar."
+      dica={t('Se você já se inscreveu, mostra a sua inscrição sem duplicar.')}
       aoPressionar={() => {
         pedirFoco()
         inscrever.mutate()
@@ -213,19 +217,22 @@ export function MinhaInscricao({ evento, comunidadeId, secundario = false }: Pro
   const avisos =
     intencao || inscrever.error || (!offline.online && offline.disponivel && motivo === null)
   return (
-    <Bloco dentroDeCartao={dentroDeCartao} sobrancelha="Inscrição" acoes={inscreverMe}>
+    <Bloco dentroDeCartao={dentroDeCartao} sobrancelha={t('Inscrição')} acoes={inscreverMe}>
       {avisos ? (
         <>
           {intencao ? (
-            <Aviso tipo="alerta" titulo="A inscrição feita sem internet não entrou">
-              {`${intencao.mensagem ?? 'O servidor não confirmou a vaga.'} Veja em Perfil, Mais opções, Uso sem internet.`}
+            <Aviso tipo="alerta" titulo={t('A inscrição feita sem internet não entrou')}>
+              {t('{{motivo}} Veja em Perfil, Mais opções, Uso sem internet.', {
+                motivo: intencao.mensagem ?? t('O servidor não confirmou a vaga.'),
+              })}
             </Aviso>
           ) : null}
           {inscrever.error ? <AvisoDeFalha erro={inscrever.error} /> : null}
           {!offline.online && offline.disponivel && motivo === null ? (
             <Texto variante="corpo">
-              Sem internet: a inscrição fica anotada neste aparelho e a vaga só é garantida quando o
-              servidor confirmar.
+              {t(
+                'Sem internet: a inscrição fica anotada neste aparelho e a vaga só é garantida quando o servidor confirmar.',
+              )}
             </Texto>
           ) : null}
         </>
@@ -252,23 +259,30 @@ function EntradaComQR({
   /** No cartão de destaque: 8 entre a sobrancelha e o conteúdo (M). */
   recuo: boolean
 }) {
+  const { t } = useIdioma()
   return (
     <View style={{ gap: ESPACO.e12, marginTop: recuo ? ESPACO.e8 : 0 }}>
       <View ref={focoRef} accessible {...soNaWeb({ tabIndex: -1 })}>
         <Texto variante="rotulo" cor="textoSuave">
-          {`Sua inscrição: ${NOME_DO_ESTADO_DA_INSCRICAO[ativa.estado]}`}
+          {t('Sua inscrição: {{estado}}', {
+            estado: t(NOME_DO_ESTADO_DA_INSCRICAO[ativa.estado]),
+          })}
         </Texto>
       </View>
       {ativa.estado === 'espera' ? (
         <Texto variante="corpo">
-          Você está na lista de espera. Se abrir uma vaga, sua inscrição é confirmada sozinha.
+          {t(
+            'Você está na lista de espera. Se abrir uma vaga, sua inscrição é confirmada sozinha.',
+          )}
         </Texto>
       ) : null}
       <View style={{ alignSelf: 'center', borderRadius: RAIO.controle, overflow: 'hidden' }}>
         <CodigoQR
           valor={ativa.codigoCheckin}
           tamanho={LADO_DO_QR}
-          rotulo={`QR do seu código de entrada, ${ativa.codigoCheckin.split('').join(' ')}`}
+          rotulo={t('QR do seu código de entrada, {{codigo}}', {
+            codigo: ativa.codigoCheckin.split('').join(' '),
+          })}
         />
       </View>
       <View style={{ gap: ESPACO.e4 }}>
@@ -276,7 +290,7 @@ function EntradaComQR({
           {formatarCodigo(ativa.codigoCheckin)}
         </Texto>
         <Texto variante="legenda" cor="textoSuave" centralizado>
-          Mostre na entrada. Aumente o brilho da tela se precisar.
+          {t('Mostre na entrada. Aumente o brilho da tela se precisar.')}
         </Texto>
       </View>
       {erro ? <AvisoDeFalha erro={erro} /> : null}

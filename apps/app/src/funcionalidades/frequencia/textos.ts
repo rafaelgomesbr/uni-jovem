@@ -1,11 +1,19 @@
+import type { Idioma } from '@uj/dominio'
+
+import { idiomaAtivo, traduzirAgora, type Traduzir } from '@/i18n'
 import {
   ENCONTROS_PARA_SUMIR,
   type FrequenciaDaPessoa,
   type FrequenciaNaLista,
 } from '@/servicos/contratoDaFrequencia'
-import { dataDoInstante, DIAS_CURTOS, diaDaSemana, hojeNoFuso } from '@/utilidades/datas'
+import { dataDoInstante, diaDaSemana, diasCurtos, hojeNoFuso } from '@/utilidades/datas'
 
-/** "12/11": dia e mês no fuso da comunidade. */
+/*
+ * Idioma (D102): cada função que escreve texto recebe o `t` (ou o `idioma`) da tela no fim; sem
+ * ele, vale o idioma desta hora (os testes, em português, chamam sem).
+ */
+
+/** "12/11": dia e mês no fuso da comunidade (a mesma ordem nos três idiomas). */
 export function diaEMes(iso: string, fuso: string): string {
   const data = dataDoInstante(iso, fuso)
   const [, m, d] = data.split('-')
@@ -20,8 +28,8 @@ export function diaEMesComAno(iso: string, fuso: string, agora: Date = new Date(
 }
 
 /** "sáb, 15/11": a data de um encontro na lista da frequência. */
-export function diaDoEncontro(iso: string, fuso: string): string {
-  return `${DIAS_CURTOS[diaDaSemana(dataDoInstante(iso, fuso))]}, ${diaEMes(iso, fuso)}`
+export function diaDoEncontro(iso: string, fuso: string, idioma: Idioma = idiomaAtivo()): string {
+  return `${diasCurtos(idioma)[diaDaSemana(dataDoInstante(iso, fuso))]}, ${diaEMes(iso, fuso)}`
 }
 
 /**
@@ -32,16 +40,24 @@ export function textoDaFrequencia(
   f: FrequenciaDaPessoa,
   fuso: string,
   agora: Date = new Date(),
+  t: Traduzir = traduzirAgora,
 ): string {
   const total = f.encontrosConsiderados
   const ultima = f.ultimaPresenca
-    ? ` Última vez: ${diaEMesComAno(f.ultimaPresenca, fuso, agora)}.`
+    ? ` ${t('Última vez: {{dia}}.', { dia: diaEMesComAno(f.ultimaPresenca, fuso, agora) })}`
     : ''
   if (total === 1) {
-    return f.presencas > 0 ? `Veio ao último encontro.${ultima}` : 'Faltou ao último encontro.'
+    return f.presencas > 0
+      ? `${t('Veio ao último encontro.')}${ultima}`
+      : t('Faltou ao último encontro.')
   }
-  if (f.presencas === 0) return `Faltou aos últimos ${total} encontros.${ultima}`
-  return `Veio a ${f.presencas} dos últimos ${total} encontros.${ultima}`
+  if (f.presencas === 0) {
+    return `${t('Faltou aos últimos {{total}} encontros.', { total })}${ultima}`
+  }
+  return `${t('Veio a {{presencas}} dos últimos {{total}} encontros.', {
+    presencas: f.presencas,
+    total,
+  })}${ultima}`
 }
 
 /** "Faltou aos últimos 3 encontros. A última vez foi em 12/11." */
@@ -49,19 +65,23 @@ export function textoDoSumido(
   p: Pick<FrequenciaNaLista, 'ultimaPresenca' | 'encontros'>,
   fuso: string,
   agora: Date = new Date(),
+  t: Traduzir = traduzirAgora,
 ): string {
-  const base = `Faltou aos últimos ${ENCONTROS_PARA_SUMIR} encontros.`
+  const base = t('Faltou aos últimos {{total}} encontros.', { total: ENCONTROS_PARA_SUMIR })
   if (p.ultimaPresenca) {
-    return `${base} A última vez foi em ${diaEMesComAno(p.ultimaPresenca, fuso, agora)}.`
+    return `${base} ${t('A última vez foi em {{dia}}.', {
+      dia: diaEMesComAno(p.ultimaPresenca, fuso, agora),
+    })}`
   }
   return p.encontros > ENCONTROS_PARA_SUMIR
-    ? `${base} Não veio a nenhum dos últimos ${p.encontros}.`
+    ? `${base} ${t('Não veio a nenhum dos últimos {{total}}.', { total: p.encontros })}`
     : base
 }
 
 /** O aviso do Início: "3 pessoas faltaram aos últimos encontros". */
-export function textoDoAvisoDeSumidos(quantas: number): string {
-  return quantas === 1
-    ? '1 pessoa faltou aos últimos encontros'
-    : `${quantas} pessoas faltaram aos últimos encontros`
+export function textoDoAvisoDeSumidos(quantas: number, t: Traduzir = traduzirAgora): string {
+  return t('{{n}} pessoa faltou aos últimos encontros', {
+    n: quantas,
+    plural: '{{n}} pessoas faltaram aos últimos encontros',
+  })
 }

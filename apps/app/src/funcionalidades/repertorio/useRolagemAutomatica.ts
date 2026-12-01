@@ -3,6 +3,7 @@ import { AppState } from 'react-native'
 
 import { gravarPreferenciaLocal, lerPreferenciaLocal } from '@/estado/preferenciaLocal'
 import { usePreferenciasDeAcessibilidade } from '@/ui/acessibilidade'
+import { traduzirAgora } from '@/i18n'
 import { anunciar } from '@/ui/anunciar'
 
 import {
@@ -86,7 +87,7 @@ export function useRolagemAutomatica({ musicaId, andamentoBpm, tamanho, rolador 
     let y = r()?.medidas().atual ?? 0
     const chegouAoFim = () => {
       setRolando(false)
-      anunciar(FRASE_CHEGOU_AO_FIM)
+      anunciar(traduzirAgora(FRASE_CHEGOU_AO_FIM))
     }
     if (reduzirMovimento) {
       // Sem deslizar: uma página por vez, no tempo que a rolagem suave levaria.

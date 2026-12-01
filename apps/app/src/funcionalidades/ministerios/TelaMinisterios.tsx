@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
+import { paraTraduzir, useIdioma } from '@/i18n'
 import type { ResumoDoMinisterio } from '@/servicos/contratoDosMinisterios'
 import { Botao } from '@/ui/Botao'
 import { Cartao } from '@/ui/Cartao'
@@ -20,7 +21,7 @@ import { SemComunidade } from '../navegacao/SemComunidade'
 import { useMinisterios } from './consultas'
 import { seloDaMinhaFuncao, textoDasPessoas, textoDosLideres } from './textos'
 
-const TITULO = 'Ministérios'
+const TITULO = paraTraduzir('Ministérios')
 
 /**
  * Rota `/ministerios` (ADR 0010): os ministérios da igreja (Música, Recepção, Desbravadores), cada
@@ -29,11 +30,12 @@ const TITULO = 'Ministérios'
  * e o caminho de volta ao Início.
  */
 export function TelaMinisterios() {
+  const { t } = useIdioma()
   const { comunidadeAtiva } = useSessao()
   if (!comunidadeAtiva) {
     return (
-      <Tela pilha titulo={TITULO}>
-        <SemComunidade oQue="os ministérios" />
+      <Tela pilha titulo={t(TITULO)}>
+        <SemComunidade oQue={t('os ministérios')} />
       </Tela>
     )
   }
@@ -41,6 +43,7 @@ export function TelaMinisterios() {
 }
 
 function ListaDosMinisterios({ comunidadeId }: { comunidadeId: string }) {
+  const { t } = useIdioma()
   const pode = usePode()
   const cria = pode('ministerio', 'gerenciar')
   const lista = useMinisterios(comunidadeId)
@@ -52,8 +55,8 @@ function ListaDosMinisterios({ comunidadeId }: { comunidadeId: string }) {
 
   if (lista.isPending) {
     return (
-      <Tela pilha titulo={TITULO}>
-        <Esqueleto rotulo="Carregando os ministérios">
+      <Tela pilha titulo={t(TITULO)}>
+        <Esqueleto rotulo={t('Carregando os ministérios')}>
           <View style={{ gap: ESPACO.e12 }}>
             <LinhaDeEsqueleto altura={72} />
             <LinhaDeEsqueleto altura={72} />
@@ -65,11 +68,11 @@ function ListaDosMinisterios({ comunidadeId }: { comunidadeId: string }) {
   }
   if (!lista.data) {
     return (
-      <Tela pilha titulo={TITULO}>
+      <Tela pilha titulo={t(TITULO)}>
         <AvisoDeFalha
           erro={lista.error}
-          titulo="Não deu para abrir os ministérios."
-          mensagem="Confira a internet e tente de novo."
+          titulo={t('Não deu para abrir os ministérios.')}
+          mensagem={t('Confira a internet e tente de novo.')}
           aoTentarDeNovo={() => void lista.refetch()}
         />
       </Tela>
@@ -80,28 +83,37 @@ function ListaDosMinisterios({ comunidadeId }: { comunidadeId: string }) {
   const novo = () => router.push('/ministerios/novo')
 
   return (
-    <Tela pilha titulo={TITULO}>
+    <Tela pilha titulo={t(TITULO)}>
       {ministerios.length === 0 ? (
         cria ? (
           <EstadoVazio
             icone="comunidade"
-            titulo="Nenhum ministério ainda."
-            descricao="Ministérios são os grupos da igreja, como Música, Recepção e Desbravadores. Cada um tem líderes, que organizam os encontros dele."
-            acao={{ titulo: 'Criar o primeiro ministério', icone: 'adicionar', aoPressionar: novo }}
+            titulo={t('Nenhum ministério ainda.')}
+            descricao={t(
+              'Ministérios são os grupos da igreja, como Música, Recepção e Desbravadores. Cada um tem líderes, que organizam os encontros dele.',
+            )}
+            acao={{
+              titulo: t('Criar o primeiro ministério'),
+              icone: 'adicionar',
+              aoPressionar: novo,
+            }}
           />
         ) : (
           <EstadoVazio
             icone="comunidade"
-            titulo="Nenhum ministério ainda."
-            descricao="Quem cria os ministérios, como Música e Recepção, é a organização da igreja (organizadores e administradores). Quando ela criar, eles aparecem aqui."
-            acao={{ titulo: 'Voltar ao início', aoPressionar: () => router.replace('/') }}
+            titulo={t('Nenhum ministério ainda.')}
+            descricao={t(
+              'Quem cria os ministérios, como Música e Recepção, é a organização da igreja (organizadores e administradores). Quando ela criar, eles aparecem aqui.',
+            )}
+            acao={{ titulo: t('Voltar ao início'), aoPressionar: () => router.replace('/') }}
           />
         )
       ) : (
         <>
           <Texto variante="corpo" cor="textoSuave">
-            Os grupos da igreja. Toque num ministério para ver quem participa, os próximos encontros
-            e, se quiser, pedir para participar.
+            {t(
+              'Os grupos da igreja. Toque num ministério para ver quem participa, os próximos encontros e, se quiser, pedir para participar.',
+            )}
           </Texto>
           <Cartao lista>
             <Lista>
@@ -112,7 +124,7 @@ function ListaDosMinisterios({ comunidadeId }: { comunidadeId: string }) {
           </Cartao>
           {cria ? (
             <Botao
-              titulo="Novo ministério"
+              titulo={t('Novo ministério')}
               icone="adicionar"
               variante="secundario"
               aoPressionar={novo}
@@ -124,7 +136,7 @@ function ListaDosMinisterios({ comunidadeId }: { comunidadeId: string }) {
       {cria ? (
         <View style={{ gap: ESPACO.e12 }}>
           <Botao
-            titulo={verArquivados ? 'Esconder os arquivados' : 'Ver os arquivados'}
+            titulo={verArquivados ? t('Esconder os arquivados') : t('Ver os arquivados')}
             icone="documento"
             variante="terciario"
             alinhado
@@ -133,18 +145,18 @@ function ListaDosMinisterios({ comunidadeId }: { comunidadeId: string }) {
           />
           {verArquivados ? (
             arquivados.isPending ? (
-              <Esqueleto rotulo="Carregando os arquivados">
+              <Esqueleto rotulo={t('Carregando os arquivados')}>
                 <LinhaDeEsqueleto altura={64} />
               </Esqueleto>
             ) : !arquivados.data ? (
               <AvisoDeFalha
                 erro={arquivados.error}
-                titulo="Não deu para abrir os arquivados."
+                titulo={t('Não deu para abrir os arquivados.')}
                 aoTentarDeNovo={() => void arquivados.refetch()}
               />
             ) : arquivados.data.ministerios.length === 0 ? (
               <Texto variante="corpo" cor="textoSuave">
-                Nenhum ministério arquivado.
+                {t('Nenhum ministério arquivado.')}
               </Texto>
             ) : (
               <Cartao lista>
@@ -163,8 +175,9 @@ function ListaDosMinisterios({ comunidadeId }: { comunidadeId: string }) {
 }
 
 function LinhaDoMinisterio({ ministerio: m }: { ministerio: ResumoDoMinisterio }) {
+  const { t } = useIdioma()
   const selo = seloDaMinhaFuncao(m.minhaFuncao)
-  const descricao = `${textoDosLideres(m.lideres)}. ${textoDasPessoas(m.pessoas)}.`
+  const descricao = `${textoDosLideres(m.lideres, t)}. ${textoDasPessoas(m.pessoas, t)}.`
   return (
     <LinhaDeLista
       icone="comunidade"
@@ -174,19 +187,19 @@ function LinhaDoMinisterio({ ministerio: m }: { ministerio: ResumoDoMinisterio }
       {...(selo || m.arquivado
         ? {
             extra: m.arquivado ? (
-              <Chip texto="Arquivado" tom="neutro" icone="documento" />
+              <Chip texto={t('Arquivado')} tom="neutro" icone="documento" />
             ) : selo ? (
-              <Chip texto={selo.texto} tom={selo.tom} icone={selo.icone} />
+              <Chip texto={t(selo.texto)} tom={selo.tom} icone={selo.icone} />
             ) : undefined,
           }
         : {})}
-      rotuloAcessivel={[m.nome, m.arquivado ? 'Arquivado' : selo?.texto, descricao]
+      rotuloAcessivel={[m.nome, m.arquivado ? t('Arquivado') : selo && t(selo.texto), descricao]
         .filter(Boolean)
         .join('. ')}
       dica={
         m.minhaFuncao === null && !m.arquivado
-          ? 'Abre o ministério. Lá dá para pedir para participar.'
-          : 'Abre o ministério'
+          ? t('Abre o ministério. Lá dá para pedir para participar.')
+          : t('Abre o ministério')
       }
       aoPressionar={() =>
         router.push({ pathname: '/ministerios/[ministerioId]', params: { ministerioId: m.id } })

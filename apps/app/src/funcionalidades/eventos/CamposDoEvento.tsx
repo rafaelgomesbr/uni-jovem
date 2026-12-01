@@ -3,6 +3,7 @@ import { ESPACO, RITMO } from '@uj/tokens'
 import { useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react'
 import { type TextInput, useWindowDimensions, View } from 'react-native'
 
+import { traduzirAgora, useIdioma, type Traduzir } from '@/i18n'
 import type { Local, TipoDeLocal } from '@/servicos/contratoDosEventos'
 import { Aparecer } from '@/ui/Aparecer'
 import { Botao } from '@/ui/Botao'
@@ -66,9 +67,9 @@ export function focarPrimeiroErro(erros: ErrosDoRascunho, refs: RefsDosCampos) {
 }
 
 /** "Faltam 2 campos" (3.4.3): o resumo do topo. */
-export function resumoDosErros(quantos: number): string | null {
+export function resumoDosErros(quantos: number, t: Traduzir = traduzirAgora): string | null {
   if (!quantos) return null
-  return quantos === 1 ? 'Falta 1 campo' : `Faltam ${quantos} campos`
+  return t('Falta {{n}} campo', { n: quantos, plural: 'Faltam {{n}} campos' })
 }
 
 const DURACOES = ['30', '60', '90', '120'] as const
@@ -113,8 +114,8 @@ interface Props {
   }
 }
 
-function descreverLocal(l: Pick<Local, 'tipo' | 'endereco'>): string {
-  return l.tipo === 'interno' ? 'Local interno' : (l.endereco ?? 'Local externo')
+function descreverLocal(l: Pick<Local, 'tipo' | 'endereco'>, t: Traduzir): string {
+  return l.tipo === 'interno' ? t('Local interno') : (l.endereco ?? t('Local externo'))
 }
 
 /**
@@ -139,6 +140,7 @@ export function CamposDoEvento({
   quando,
   titulo: tituloDaTela,
 }: Props) {
+  const { t } = useIdioma()
   const [opcoesAbertas, setOpcoesAbertas] = useState(false)
   // "Data | Hora" lado a lado só enquanto cabem: com fonte a 150% ou mais do sistema, "28/11/2026"
   // quebrava no meio do número e "16:00" virava "16:…" (emulador, 23/11/2026). Aí, um embaixo do outro.
@@ -159,11 +161,11 @@ export function CamposDoEvento({
   const blocoDoTitulo = (
     <Campo
       ref={refs?.titulo}
-      rotulo="Título"
+      rotulo={t('Título')}
       value={tituloDaTela?.valor ?? r.titulo}
       onChangeText={tituloDaTela?.aoMudar ?? ((v) => mudar('titulo', v))}
       erro={erros.titulo ?? null}
-      exemplo={tituloDaTela?.exemplo ?? 'Encontro de jovens'}
+      exemplo={tituloDaTela?.exemplo ?? t('Encontro de jovens')}
       {...(tituloDaTela?.ajuda ? { ajuda: tituloDaTela.ajuda } : {})}
       maxLength={120}
     />
@@ -172,7 +174,7 @@ export function CamposDoEvento({
     <View style={parDeCampos}>
       <View style={lado}>
         <CampoDeData
-          rotulo="Data"
+          rotulo={t('Data')}
           valor={r.data || null}
           aoMudar={(v) => mudar('data', v)}
           erro={erros.data ?? null}
@@ -181,7 +183,7 @@ export function CamposDoEvento({
       </View>
       <View style={lado}>
         <CampoDeHora
-          rotulo="Hora"
+          rotulo={t('Hora')}
           valor={r.hora || null}
           aoMudar={(v) => mudar('hora', v)}
           erro={erros.hora ?? null}
@@ -193,11 +195,13 @@ export function CamposDoEvento({
     <>
       <View style={{ gap: ESPACO.e4, alignItems: 'flex-start' }}>
         <Texto variante="corpo" cor="textoSuave">
-          O dia de cada data vem da regra da repetição. Para mudar o dia da semana, use a repetição.
+          {t(
+            'O dia de cada data vem da regra da repetição. Para mudar o dia da semana, use a repetição.',
+          )}
         </Texto>
         {aoAbrirSerie ? (
           <Botao
-            titulo="Abrir a repetição"
+            titulo={t('Abrir a repetição')}
             variante="terciario"
             alinhado
             aoPressionar={aoAbrirSerie}
@@ -205,7 +209,7 @@ export function CamposDoEvento({
         ) : null}
       </View>
       <CampoDeHora
-        rotulo="Hora"
+        rotulo={t('Hora')}
         valor={r.hora || null}
         aoMudar={(v) => mudar('hora', v)}
         erro={erros.hora ?? null}
@@ -216,14 +220,14 @@ export function CamposDoEvento({
     <View style={{ gap: ESPACO.e8 }}>
       <Campo
         ref={refs?.categoria}
-        rotulo="Categoria"
+        rotulo={t('Categoria')}
         value={r.categoria}
         onChangeText={(v) => mudar('categoria', v)}
         erro={erros.categoria ?? null}
         maxLength={60}
       />
       <PilulasDeFiltro
-        rotulo="Sugestões de categoria"
+        rotulo={t('Sugestões de categoria')}
         sangrar={false}
         pilulas={sugestoes.map((c) => ({ valor: c, rotulo: c }))}
         selecionadas={sugestoes.filter((c) => c === r.categoria.trim())}
@@ -235,11 +239,11 @@ export function CamposDoEvento({
   )
   const blocoDaDescricao = (
     <Campo
-      rotulo="Descrição"
+      rotulo={t('Descrição')}
       opcional
       value={r.descricao}
       onChangeText={(v) => mudar('descricao', v)}
-      exemplo="Louvor, estudo da lição e um lanche no fim."
+      exemplo={t('Louvor, estudo da lição e um lanche no fim.')}
       multiline
       maxLength={5000}
       mostrarContador
@@ -249,7 +253,7 @@ export function CamposDoEvento({
     <View style={{ gap: ESPACO.e8 }}>
       <Campo
         ref={refs?.duracao}
-        rotulo="Duração"
+        rotulo={t('Duração')}
         value={r.duracao}
         onChangeText={(v) => mudar('duracao', v.replace(/\D/g, ''))}
         erro={erros.duracao ?? null}
@@ -259,9 +263,9 @@ export function CamposDoEvento({
         maxLength={4}
       />
       <PilulasDeFiltro
-        rotulo="Durações comuns"
+        rotulo={t('Durações comuns')}
         sangrar={false}
-        pilulas={DURACOES.map((d) => ({ valor: d, rotulo: `${d} min` }))}
+        pilulas={DURACOES.map((d) => ({ valor: d, rotulo: t('{{n}} min', { n: Number(d) }) }))}
         selecionadas={DURACOES.filter((d) => d === r.duracao.trim())}
         aoMudar={(v) => {
           if (v[0]) mudar('duracao', v[0])
@@ -280,27 +284,27 @@ export function CamposDoEvento({
   )
   const blocoDasInscricoes = visiveis.inscricoes ? (
     <>
-      <Secao titulo="Quem vê e inscrições">
+      <Secao titulo={t('Quem vê e inscrições')}>
         <CartaoDeVidro opaco intervalo={ESPACO.e16}>
           <View style={{ gap: ESPACO.e8 }}>
             <Segmentos
-              rotulo="Quem vê"
+              rotulo={t('Quem vê')}
               valor={r.visibilidade}
               aoMudar={(v) => mudar('visibilidade', v)}
               segmentos={(['interna', 'publica'] as const).map((v) => ({
                 valor: v,
-                rotulo: NOME_DA_VISIBILIDADE[v],
+                rotulo: t(NOME_DA_VISIBILIDADE[v]),
               }))}
             />
             <Texto variante="legenda" cor="textoSuave">
-              {DESCRICAO_DA_VISIBILIDADE[r.visibilidade]}
+              {t(DESCRICAO_DA_VISIBILIDADE[r.visibilidade])}
             </Texto>
           </View>
           <View style={{ flexDirection: 'row', gap: ESPACO.e12 }}>
             <View style={{ flex: 1 }}>
               <Campo
                 ref={refs?.capacidade}
-                rotulo="Vagas"
+                rotulo={t('Vagas')}
                 opcional
                 value={r.capacidade}
                 onChangeText={(v) => mudar('capacidade', v.replace(/\D/g, ''))}
@@ -315,13 +319,13 @@ export function CamposDoEvento({
           {visiveis.prazoEEspera ? (
             <>
               <Interruptor
-                rotulo="Lista de espera"
+                rotulo={t('Lista de espera')}
                 descricao={
                   !comVagas
-                    ? 'Defina as vagas primeiro'
+                    ? t('Defina as vagas primeiro')
                     : r.listaDeEspera
-                      ? 'Ligada: quando as vagas acabam, a fila sobe sozinha'
-                      : 'Desligada'
+                      ? t('Ligada: quando as vagas acabam, a fila sobe sozinha')
+                      : t('Desligada')
                 }
                 ligado={r.listaDeEspera && comVagas}
                 desabilitado={!comVagas}
@@ -330,7 +334,7 @@ export function CamposDoEvento({
               <View style={parDeCampos}>
                 <View style={lado}>
                   <CampoDeData
-                    rotulo="Inscrições até"
+                    rotulo={t('Inscrições até')}
                     opcional
                     valor={r.inscricaoData || null}
                     aoMudar={(v) => mudar('inscricaoData', v)}
@@ -341,7 +345,7 @@ export function CamposDoEvento({
                 </View>
                 <View style={lado}>
                   <CampoDeHora
-                    rotulo="Hora do prazo"
+                    rotulo={t('Hora do prazo')}
                     opcional
                     valor={r.inscricaoHora || null}
                     aoMudar={(v) => mudar('inscricaoHora', v)}
@@ -352,10 +356,10 @@ export function CamposDoEvento({
               </View>
               {r.inscricaoData || r.inscricaoHora ? (
                 <Botao
-                  titulo="Tirar o prazo"
+                  titulo={t('Tirar o prazo')}
                   variante="terciario"
                   alinhado
-                  dica="As inscrições ficam abertas até o início."
+                  dica={t('As inscrições ficam abertas até o início.')}
                   aoPressionar={() => {
                     mudar('inscricaoData', '')
                     mudar('inscricaoHora', '')
@@ -363,7 +367,7 @@ export function CamposDoEvento({
                 />
               ) : (
                 <Texto variante="legenda" cor="textoSuave">
-                  Sem prazo, as inscrições ficam abertas até o início.
+                  {t('Sem prazo, as inscrições ficam abertas até o início.')}
                 </Texto>
               )}
             </>
@@ -371,15 +375,15 @@ export function CamposDoEvento({
         </CartaoDeVidro>
       </Secao>
 
-      <Secao titulo="Informações úteis">
+      <Secao titulo={t('Informações úteis')}>
         <CartaoDeVidro opaco>
           <Campo
-            rotulo="Para quem vai"
+            rotulo={t('Para quem vai')}
             opcional
             value={r.informacoesUteis}
             onChangeText={(v) => mudar('informacoesUteis', v)}
-            exemplo="Traga a Bíblia e um agasalho."
-            ajuda="Aparece também na página pública."
+            exemplo={t('Traga a Bíblia e um agasalho.')}
+            ajuda={t('Aparece também na página pública.')}
             multiline
             maxLength={5000}
           />
@@ -402,12 +406,12 @@ export function CamposDoEvento({
       <>
         {quando ? (
           <>
-            <Secao titulo="Quando?">
+            <Secao titulo={t('Quando?')}>
               <CartaoDeVidro opaco intervalo={ESPACO.e16}>
                 {quando}
               </CartaoDeVidro>
             </Secao>
-            <Secao titulo="Título">
+            <Secao titulo={t('Título')}>
               <CartaoDeVidro opaco>{blocoDoTitulo}</CartaoDeVidro>
             </Secao>
           </>
@@ -419,35 +423,35 @@ export function CamposDoEvento({
             {blocoDoLocal}
           </CartaoDeVidro>
         ) : (
-          <Secao titulo="O essencial">
+          <Secao titulo={t('O essencial')}>
             <CartaoDeVidro opaco intervalo={ESPACO.e16}>
               {blocoDoTitulo}
               {blocoDaData}
             </CartaoDeVidro>
           </Secao>
         )}
-        {naSecao ? null : <Secao titulo="Onde">{blocoDoLocal}</Secao>}
+        {naSecao ? null : <Secao titulo={t('Onde')}>{blocoDoLocal}</Secao>}
         <View style={{ gap: ESPACO.e12 }}>
           <View style={{ alignItems: 'flex-start' }}>
             <Botao
-              titulo="Mais opções"
+              titulo={t('Mais opções')}
               icone={aberto ? 'fechar' : 'abrirLista'}
               variante="terciario"
               alinhado
               marcado={aberto}
-              dica="Categoria, descrição, duração, quem vê, vagas e repetição."
+              dica={t('Categoria, descrição, duração, quem vê, vagas e repetição.')}
               aoPressionar={() => setOpcoesAbertas((a) => !a)}
             />
           </View>
           {aberto ? (
             <Aparecer style={{ gap: RITMO.entreSecoes }}>
-              <Secao titulo="O que é">
+              <Secao titulo={t('O que é')}>
                 <CartaoDeVidro opaco intervalo={ESPACO.e16}>
                   {blocoDaCategoria}
                   {blocoDaDescricao}
                 </CartaoDeVidro>
               </Secao>
-              <Secao titulo="Duração">
+              <Secao titulo={t('Duração')}>
                 <CartaoDeVidro opaco intervalo={ESPACO.e16}>
                   {blocoDaDuracao}
                 </CartaoDeVidro>
@@ -463,7 +467,7 @@ export function CamposDoEvento({
 
   return (
     <>
-      <Secao titulo="O que é">
+      <Secao titulo={t('O que é')}>
         <CartaoDeVidro opaco intervalo={ESPACO.e16}>
           {blocoDoTitulo}
           {blocoDaCategoria}
@@ -471,14 +475,14 @@ export function CamposDoEvento({
         </CartaoDeVidro>
       </Secao>
 
-      <Secao titulo="Quando">
+      <Secao titulo={t('Quando')}>
         <CartaoDeVidro opaco intervalo={ESPACO.e16}>
           {blocoDaData}
           {blocoDaDuracao}
         </CartaoDeVidro>
       </Secao>
 
-      <Secao titulo="Onde">{blocoDoLocal}</Secao>
+      <Secao titulo={t('Onde')}>{blocoDoLocal}</Secao>
 
       {blocoDasInscricoes}
     </>
@@ -504,6 +508,7 @@ function ListaDeLocais({
   /** O cartão de fora já existe (a seção "Dados do encontro"): a lista não abre outro dentro dele. */
   semCartao?: boolean
 }) {
+  const { t } = useIdioma()
   const locais = useLocais(comunidadeId)
   const [cadastrando, setCadastrando] = useState(false)
   // Local novo vale para a igreja inteira: só a organização cadastra (o líder do ministério escolhe).
@@ -511,23 +516,28 @@ function ListaDeLocais({
 
   if (locais.isPending) {
     return (
-      <Esqueleto rotulo="Carregando os locais">
+      <Esqueleto rotulo={t('Carregando os locais')}>
         <CartaoDeEsqueleto />
       </Esqueleto>
     )
   }
 
   const opcoes = [
-    { valor: '', rotulo: 'A definir', descricao: 'Escolha o lugar depois' },
+    { valor: '', rotulo: t('A definir'), descricao: t('Escolha o lugar depois') },
     ...(locais.data ?? [])
       .filter((l) => !l.arquivado || l.id === r.local)
-      .map((l) => ({ valor: l.id, rotulo: l.nome, descricao: descreverLocal(l) })),
+      .map((l) => ({ valor: l.id, rotulo: l.nome, descricao: descreverLocal(l, t) })),
     ...(r.local === LOCAL_NOVO
       ? [
           {
             valor: LOCAL_NOVO,
-            rotulo: r.novoLocal.nome.trim() || 'Local novo',
-            descricao: `${descreverLocal({ tipo: r.novoLocal.tipo, endereco: r.novoLocal.endereco.trim() || null })} · salvo com o encontro`,
+            rotulo: r.novoLocal.nome.trim() || t('Local novo'),
+            descricao: t('{{local}} · salvo com o encontro', {
+              local: descreverLocal(
+                { tipo: r.novoLocal.tipo, endereco: r.novoLocal.endereco.trim() || null },
+                t,
+              ),
+            }),
           },
         ]
       : []),
@@ -536,18 +546,18 @@ function ListaDeLocais({
   const lista = (
     <>
       <ListaDeOpcoes
-        rotulo="Local"
+        rotulo={t('Local')}
         valor={r.local ?? ''}
         aoMudar={(v) => mudar('local', v === '' ? null : v)}
         opcoes={opcoes}
       />
       {cadastra ? (
         <Botao
-          titulo="Cadastrar outro local"
+          titulo={t('Cadastrar outro local')}
           icone="adicionar"
           variante="terciario"
           alinhado
-          dica="Abre uma folha com nome, tipo e endereço."
+          dica={t('Abre uma folha com nome, tipo e endereço.')}
           aoPressionar={() => setCadastrando(true)}
         />
       ) : null}
@@ -559,12 +569,12 @@ function ListaDeLocais({
       {locais.error ? (
         <AvisoDeFalha
           erro={locais.error}
-          titulo="Os locais não carregaram"
+          titulo={t('Os locais não carregaram')}
           aoTentarDeNovo={() => void locais.refetch()}
         />
       ) : null}
       {erros.novoLocal ? (
-        <AvisoDeFalha mensagem={erros.novoLocal} titulo="Confira o local novo" />
+        <AvisoDeFalha mensagem={erros.novoLocal} titulo={t('Confira o local novo')} />
       ) : null}
       {semCartao ? (
         <View style={{ gap: ESPACO.e8 }}>{lista}</View>
@@ -599,6 +609,7 @@ function FolhaDoLocalNovo({
   aoFechar: () => void
   aoSalvar: (l: NovoLocal) => void
 }) {
+  const { t } = useIdioma()
   const [nome, setNome] = useState(inicial.nome)
   const [tipo, setTipo] = useState<TipoDeLocal>(inicial.tipo)
   const [endereco, setEndereco] = useState(inicial.endereco)
@@ -607,9 +618,9 @@ function FolhaDoLocalNovo({
 
   function salvar() {
     const novos = {
-      ...(nome.trim().length >= 2 ? {} : { nome: 'Dê um nome ao local.' }),
+      ...(nome.trim().length >= 2 ? {} : { nome: t('Dê um nome ao local.') }),
       ...(tipo === 'externo' && !endereco.trim()
-        ? { endereco: 'Local externo precisa de endereço.' }
+        ? { endereco: t('Local externo precisa de endereço.') }
         : {}),
     }
     setErros(novos)
@@ -618,42 +629,42 @@ function FolhaDoLocalNovo({
   }
 
   return (
-    <FolhaNaTela aberta={aberta} titulo="Cadastrar outro local" aoFechar={aoFechar}>
+    <FolhaNaTela aberta={aberta} titulo={t('Cadastrar outro local')} aoFechar={aoFechar}>
       <Campo
-        rotulo="Nome"
+        rotulo={t('Nome')}
         value={nome}
         onChangeText={setNome}
         erro={erros.nome ?? null}
-        exemplo="Salão da igreja"
+        exemplo={t('Salão da igreja')}
         maxLength={120}
       />
       <Segmentos
-        rotulo="Tipo de local"
+        rotulo={t('Tipo de local')}
         valor={tipo}
         aoMudar={setTipo}
         segmentos={[
-          { valor: 'interno', rotulo: 'Interno' },
-          { valor: 'externo', rotulo: 'Externo' },
+          { valor: 'interno', rotulo: t('Interno') },
+          { valor: 'externo', rotulo: t('Externo') },
         ]}
       />
       <Campo
-        rotulo="Endereço"
+        rotulo={t('Endereço')}
         opcional={tipo === 'interno'}
         value={endereco}
         onChangeText={setEndereco}
         erro={erros.endereco ?? null}
-        ajuda="O Abrir no mapa usa este endereço."
+        ajuda={t('O Abrir no mapa usa este endereço.')}
         maxLength={300}
       />
       <Campo
-        rotulo="Referência"
+        rotulo={t('Referência')}
         opcional
         value={referencia}
         onChangeText={setReferencia}
-        exemplo="Portão lateral"
+        exemplo={t('Portão lateral')}
         maxLength={300}
       />
-      <Botao titulo="Salvar local" tamanho="grande" larguraTotal aoPressionar={salvar} />
+      <Botao titulo={t('Salvar local')} tamanho="grande" larguraTotal aoPressionar={salvar} />
     </FolhaNaTela>
   )
 }

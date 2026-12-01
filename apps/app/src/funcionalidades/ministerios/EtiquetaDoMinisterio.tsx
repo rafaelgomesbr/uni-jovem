@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import Animated from 'react-native-reanimated'
 
+import { traduzirAgora, useIdioma, type Traduzir } from '@/i18n'
 import type { MinisterioDoEncontro } from '@/servicos/contratoDosMinisterios'
 import { Chip } from '@/ui/Chip'
 import { useAnelDeFoco } from '@/ui/foco'
@@ -12,8 +13,13 @@ import { useTema } from '@/ui/tema'
 import { useToqueComMola } from '@/ui/useToqueComMola'
 
 /** "Música" ou "Música (arquivado)": o arquivado escrito para todos, não só para o leitor de tela. */
-export function textoDaEtiqueta(ministerio: MinisterioDoEncontro): string {
-  return ministerio.arquivado ? `${ministerio.nome} (arquivado)` : ministerio.nome
+export function textoDaEtiqueta(
+  ministerio: MinisterioDoEncontro,
+  t: Traduzir = traduzirAgora,
+): string {
+  return ministerio.arquivado
+    ? t('{{nome}} (arquivado)', { nome: ministerio.nome })
+    : ministerio.nome
 }
 
 /**
@@ -32,9 +38,10 @@ export function EtiquetaDoMinisterio({
   ministerio: MinisterioDoEncontro | null | undefined
   tocavel?: boolean
 }) {
+  const { t } = useIdioma()
   if (!ministerio) return null
-  const chip = <Chip texto={textoDaEtiqueta(ministerio)} tom="neutro" icone="comunidade" />
-  const fala = `Ministério ${ministerio.nome}${ministerio.arquivado ? ', arquivado' : ''}`
+  const chip = <Chip texto={textoDaEtiqueta(ministerio, t)} tom="neutro" icone="comunidade" />
+  const fala = falaDoMinisterio(ministerio, t)!
   if (tocavel) return <EtiquetaTocavel ministerio={ministerio} fala={fala} chip={chip} />
   return (
     <View accessible accessibilityLabel={fala} testID="etiqueta-do-ministerio">
@@ -52,6 +59,7 @@ function EtiquetaTocavel({
   fala: string
   chip: ReactNode
 }) {
+  const { t } = useIdioma()
   const { cores } = useTema()
   const anel = useAnelDeFoco(cores.foco)
   const toque = useToqueComMola({ escala: false })
@@ -59,7 +67,7 @@ function EtiquetaTocavel({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={fala}
-      accessibilityHint="Abre a página do ministério"
+      accessibilityHint={t('Abre a página do ministério')}
       testID="etiqueta-do-ministerio"
       onPress={() =>
         router.push({
@@ -99,7 +107,12 @@ function EtiquetaTocavel({
 }
 
 /** "Ministério Música" para compor o rótulo falado de uma linha inteira. */
-export function falaDoMinisterio(ministerio: MinisterioDoEncontro | null | undefined) {
+export function falaDoMinisterio(
+  ministerio: MinisterioDoEncontro | null | undefined,
+  t: Traduzir = traduzirAgora,
+) {
   if (!ministerio) return null
-  return `Ministério ${ministerio.nome}${ministerio.arquivado ? ', arquivado' : ''}`
+  return ministerio.arquivado
+    ? t('Ministério {{nome}}, arquivado', { nome: ministerio.nome })
+    : t('Ministério {{nome}}', { nome: ministerio.nome })
 }

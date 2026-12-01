@@ -2,8 +2,10 @@
  * Regras puras da conferência "Igual ao último encontro" (D78): qual das três datas está escolhida,
  * quem é da equipe do rascunho e o título que combina com o dia. Sem tela, para testar à parte.
  */
-import { tituloNaData } from '@uj/dominio'
+import { tituloNaData, type Idioma } from '@uj/dominio'
 
+import { idiomaAtivo } from '@/i18n/idiomaAtivo'
+import { traduzirPara } from '@/i18n/traduzir'
 import type { DetalheDoEvento } from '@/servicos/contratoDosEventos'
 import type { ResumoDaCopia } from '@/servicos/contratoV3'
 import type { DataLocal } from '@/utilidades/datas'
@@ -80,7 +82,14 @@ export function tituloDaConferencia(
 }
 
 /** "Ninguém foi avisado ainda. Ao publicar, 3 pessoas recebem o aviso." */
-export function fraseDoRascunho(pessoas: number): string {
-  if (pessoas === 0) return 'Ninguém foi avisado ainda.'
-  return `Ninguém foi avisado ainda. Ao publicar, ${pessoas} ${pessoas === 1 ? 'pessoa recebe' : 'pessoas recebem'} o aviso.`
+export function fraseDoRascunho(pessoas: number, idioma: Idioma = idiomaAtivo()): string {
+  if (pessoas === 0) return traduzirPara(idioma, 'Ninguém foi avisado ainda.')
+  return traduzirPara(
+    idioma,
+    'Ninguém foi avisado ainda. Ao publicar, {{n}} pessoa recebe o aviso.',
+    {
+      n: pessoas,
+      plural: 'Ninguém foi avisado ainda. Ao publicar, {{n}} pessoas recebem o aviso.',
+    },
+  )
 }

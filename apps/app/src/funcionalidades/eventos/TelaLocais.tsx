@@ -5,6 +5,7 @@ import { useState } from 'react'
 
 import { CHAVES } from '@/estado/clienteDeConsulta'
 import { useSessao } from '@/estado/sessao'
+import { useIdioma, type Traduzir } from '@/i18n'
 import { api } from '@/servicos/api'
 import type { Local, TipoDeLocal } from '@/servicos/contratoDosEventos'
 import { Aviso } from '@/ui/Aviso'
@@ -32,34 +33,43 @@ import { naComunidade, useInvalidarEventos, useLocais } from './consultas'
 /** Parâmetro da rota `/locais/[localId]` para cadastrar um local. */
 const LOCAL_NOVO = 'novo'
 
-function descrever(l: Local): string {
-  return [l.tipo === 'interno' ? 'Local interno' : (l.endereco ?? 'Local externo'), l.referencia]
+function descrever(l: Local, t: Traduzir): string {
+  return [
+    l.tipo === 'interno' ? t('Local interno') : (l.endereco ?? t('Local externo')),
+    l.referencia,
+  ]
     .filter(Boolean)
     .join(' · ')
 }
 
-const SO_A_ORGANIZACAO = (
-  <Aviso tipo="info" titulo="Só a organização cuida dos locais">
-    Organizadores e administradores cadastram e arquivam os locais.
-  </Aviso>
-)
+function SoAOrganizacao() {
+  const { t } = useIdioma()
+  return (
+    <Aviso tipo="info" titulo={t('Só a organização cuida dos locais')}>
+      {t('Organizadores e administradores cadastram e arquivam os locais.')}
+    </Aviso>
+  )
+}
 
 /** Rota `/locais` (3.4.6): cartão lista com o "+" no cabeçalho. */
 export function TelaLocais() {
   const { comunidadeAtiva } = useSessao()
+  const { t } = useIdioma()
   const pode = usePode()
   const podeCuidar = pode('evento', 'editar')
   return (
     <Tela
       pilha
-      titulo="Locais"
-      descricao="Onde os encontros acontecem. Arquivar tira o local da escolha sem mexer nos encontros antigos."
+      titulo={t('Locais')}
+      descricao={t(
+        'Onde os encontros acontecem. Arquivar tira o local da escolha sem mexer nos encontros antigos.',
+      )}
       {...(comunidadeAtiva && podeCuidar
         ? {
             acoes: (
               <BotaoIcone
                 icone="adicionar"
-                rotulo="Cadastrar local"
+                rotulo={t('Cadastrar local')}
                 circular
                 aoPressionar={() =>
                   router.push({ pathname: '/locais/[localId]', params: { localId: LOCAL_NOVO } })
@@ -74,17 +84,18 @@ export function TelaLocais() {
       ) : podeCuidar ? (
         <ListaDeLocais comunidadeId={comunidadeAtiva.id} />
       ) : (
-        SO_A_ORGANIZACAO
+        <SoAOrganizacao />
       )}
     </Tela>
   )
 }
 
 function ListaDeLocais({ comunidadeId }: { comunidadeId: string }) {
+  const { t } = useIdioma()
   const locais = useLocais(comunidadeId)
   if (locais.isPending) {
     return (
-      <Esqueleto rotulo="Carregando os locais">
+      <Esqueleto rotulo={t('Carregando os locais')}>
         <CartaoDeEsqueleto />
       </Esqueleto>
     )
@@ -96,10 +107,12 @@ function ListaDeLocais({ comunidadeId }: { comunidadeId: string }) {
     return (
       <EstadoVazio
         icone="local"
-        titulo="Nenhum local cadastrado"
-        descricao="Cadastre o salão da igreja e os lugares que vocês usam: eles aparecem ao montar um encontro."
+        titulo={t('Nenhum local cadastrado')}
+        descricao={t(
+          'Cadastre o salão da igreja e os lugares que vocês usam: eles aparecem ao montar um encontro.',
+        )}
         acao={{
-          titulo: 'Cadastrar local',
+          titulo: t('Cadastrar local'),
           icone: 'adicionar',
           aoPressionar: () =>
             router.push({ pathname: '/locais/[localId]', params: { localId: LOCAL_NOVO } }),
@@ -115,8 +128,8 @@ function ListaDeLocais({ comunidadeId }: { comunidadeId: string }) {
             key={l.id}
             icone="local"
             titulo={l.nome}
-            descricao={descrever(l)}
-            {...(l.arquivado ? { extra: <Chip texto="Arquivado" tom="neutro" /> } : {})}
+            descricao={descrever(l, t)}
+            {...(l.arquivado ? { extra: <Chip texto={t('Arquivado')} tom="neutro" /> } : {})}
             aoPressionar={() =>
               router.push({ pathname: '/locais/[localId]', params: { localId: l.id } })
             }
@@ -130,19 +143,20 @@ function ListaDeLocais({ comunidadeId }: { comunidadeId: string }) {
 /** Rota `/locais/[localId]`: editar nome, endereço e referência; arquivar fica em "Mais ações". */
 export function TelaLocal() {
   const { comunidadeAtiva } = useSessao()
+  const { t } = useIdioma()
   const pode = usePode()
   const localId = parametro(useLocalSearchParams<{ localId: string }>().localId)
   if (!comunidadeAtiva || !localId) {
     return (
-      <Tela pilha titulo="Local">
+      <Tela pilha titulo={t('Local')}>
         <SemComunidade oQue="o local" />
       </Tela>
     )
   }
   if (!pode('evento', 'editar')) {
     return (
-      <Tela pilha titulo="Local">
-        {SO_A_ORGANIZACAO}
+      <Tela pilha titulo={t('Local')}>
+        <SoAOrganizacao />
       </Tela>
     )
   }
@@ -151,12 +165,13 @@ export function TelaLocal() {
 }
 
 function EditarLocal({ comunidadeId, localId }: { comunidadeId: string; localId: string }) {
+  const { t } = useIdioma()
   const locais = useLocais(comunidadeId)
   const local = locais.data?.find((l) => l.id === localId)
   if (locais.isPending) {
     return (
-      <Tela pilha titulo="Local">
-        <Esqueleto rotulo="Carregando o local">
+      <Tela pilha titulo={t('Local')}>
+        <Esqueleto rotulo={t('Carregando o local')}>
           <CartaoDeEsqueleto />
         </Esqueleto>
       </Tela>
@@ -164,19 +179,19 @@ function EditarLocal({ comunidadeId, localId }: { comunidadeId: string; localId:
   }
   if (locais.error) {
     return (
-      <Tela pilha titulo="Local">
+      <Tela pilha titulo={t('Local')}>
         <ErroDaTela erro={locais.error} aoTentarDeNovo={() => void locais.refetch()} />
       </Tela>
     )
   }
   if (!local) {
     return (
-      <Tela pilha titulo="Local">
+      <Tela pilha titulo={t('Local')}>
         <EstadoVazio
           icone="local"
-          titulo="Local não encontrado"
-          descricao="Ele pode ter sido removido por outra pessoa."
-          acao={{ titulo: 'Ver os locais', aoPressionar: () => router.replace('/locais') }}
+          titulo={t('Local não encontrado')}
+          descricao={t('Ele pode ter sido removido por outra pessoa.')}
+          acao={{ titulo: t('Ver os locais'), aoPressionar: () => router.replace('/locais') }}
         />
       </Tela>
     )
@@ -192,6 +207,7 @@ function EditarLocal({ comunidadeId, localId }: { comunidadeId: string; localId:
 
 /** Formulário de pilha com barra de ação (3.4.6); `local` nulo cadastra um novo. */
 function Formulario({ comunidadeId, local }: { comunidadeId: string; local: Local | null }) {
+  const { t } = useIdioma()
   const consultas = useQueryClient()
   const invalidarEventos = useInvalidarEventos(comunidadeId)
   const [nome, setNome] = useState(local?.nome ?? '')
@@ -213,19 +229,21 @@ function Formulario({ comunidadeId, local }: { comunidadeId: string; local: Loca
     onSuccess: async (_r, corpo) => {
       await atualizar()
       if ('arquivado' in corpo) {
-        mostrarToast({ texto: corpo.arquivado ? 'Local arquivado.' : 'Local de volta à escolha.' })
+        mostrarToast({
+          texto: corpo.arquivado ? t('Local arquivado.') : t('Local de volta à escolha.'),
+        })
         return
       }
-      mostrarToast({ texto: local ? 'Local salvo.' : 'Local cadastrado.' })
+      mostrarToast({ texto: local ? t('Local salvo.') : t('Local cadastrado.') })
       if (!local) voltarOu('/locais')
     },
   })
 
   function enviar() {
     const novos = {
-      ...(nome.trim().length >= 2 ? {} : { nome: 'Informe o nome do local.' }),
+      ...(nome.trim().length >= 2 ? {} : { nome: t('Informe o nome do local.') }),
       ...((local?.tipo ?? tipo) === 'externo' && !endereco.trim()
-        ? { endereco: 'Local externo precisa de endereço.' }
+        ? { endereco: t('Local externo precisa de endereço.') }
         : {}),
     }
     setErros(novos)
@@ -242,10 +260,11 @@ function Formulario({ comunidadeId, local }: { comunidadeId: string; local: Loca
     if (!local) return
     if (!local.arquivado) {
       const ok = await confirmar({
-        titulo: `Arquivar ${local.nome}?`,
-        mensagem:
+        titulo: t('Arquivar {{nome}}?', { nome: local.nome }),
+        mensagem: t(
           'Ele deixa de aparecer na escolha de local de novos encontros. Os que já usam continuam iguais.',
-        confirmar: 'Arquivar',
+        ),
+        confirmar: t('Arquivar'),
       })
       if (!ok) return
     }
@@ -256,14 +275,14 @@ function Formulario({ comunidadeId, local }: { comunidadeId: string; local: Loca
   return (
     <Tela
       pilha
-      titulo={local ? local.nome : 'Cadastrar local'}
+      titulo={local ? local.nome : t('Cadastrar local')}
       {...(local
         ? {
-            descricao: local.tipo === 'interno' ? 'Local interno' : 'Local externo',
+            descricao: local.tipo === 'interno' ? t('Local interno') : t('Local externo'),
             acoes: (
               <BotaoIcone
                 icone="maisAcoes"
-                rotulo="Mais ações"
+                rotulo={t('Mais ações')}
                 circular
                 aoPressionar={() => setMenu(true)}
               />
@@ -272,8 +291,10 @@ function Formulario({ comunidadeId, local }: { comunidadeId: string; local: Loca
         : {})}
       acao={
         <BotaoDoCabecalho
-          titulo={local ? 'Salvar' : 'Cadastrar'}
-          rotuloAcessivel={local ? `Salvar ${local.nome}` : 'Cadastrar local'}
+          titulo={local ? t('Salvar') : t('Cadastrar')}
+          rotuloAcessivel={
+            local ? t('Salvar {{nome}}', { nome: local.nome }) : t('Cadastrar local')
+          }
           carregando={salvar.isPending}
           aoPressionar={enviar}
         />
@@ -281,44 +302,46 @@ function Formulario({ comunidadeId, local }: { comunidadeId: string; local: Loca
     >
       <RolarAoTopoQuando pedido={salvar.isError ? salvar.submittedAt : 0} />
       {local?.arquivado ? (
-        <Aviso tipo="info" titulo="Local arquivado">
-          Ele não aparece na escolha de novos encontros. Para voltar, use Mais ações.
+        <Aviso tipo="info" titulo={t('Local arquivado')}>
+          {t('Ele não aparece na escolha de novos encontros. Para voltar, use Mais ações.')}
         </Aviso>
       ) : null}
-      {salvar.error ? <AvisoDeFalha erro={salvar.error} titulo="O local não foi salvo" /> : null}
+      {salvar.error ? (
+        <AvisoDeFalha erro={salvar.error} titulo={t('O local não foi salvo')} />
+      ) : null}
       <CartaoDeVidro opaco intervalo={ESPACO.e16}>
         <Campo
-          rotulo="Nome"
+          rotulo={t('Nome')}
           value={nome}
           onChangeText={setNome}
           erro={erros.nome ?? null}
-          exemplo="Salão da igreja"
+          exemplo={t('Salão da igreja')}
           maxLength={120}
         />
         {local ? null : (
           <Segmentos
-            rotulo="Tipo de local"
+            rotulo={t('Tipo de local')}
             valor={tipo}
             aoMudar={setTipo}
             segmentos={[
-              { valor: 'interno', rotulo: 'Interno' },
-              { valor: 'externo', rotulo: 'Externo' },
+              { valor: 'interno', rotulo: t('Interno') },
+              { valor: 'externo', rotulo: t('Externo') },
             ]}
           />
         )}
         <Campo
-          rotulo="Endereço"
+          rotulo={t('Endereço')}
           opcional={tipoAtual === 'interno'}
           value={endereco}
           onChangeText={setEndereco}
           erro={erros.endereco ?? null}
-          ajuda="O Abrir no mapa usa este endereço."
+          ajuda={t('O Abrir no mapa usa este endereço.')}
           maxLength={300}
         />
         <Campo
-          rotulo="Referência"
+          rotulo={t('Referência')}
           opcional
-          ajuda="Por exemplo: salão do segundo andar, portão lateral."
+          ajuda={t('Por exemplo: salão do segundo andar, portão lateral.')}
           value={referencia}
           onChangeText={setReferencia}
           maxLength={300}
@@ -327,15 +350,15 @@ function Formulario({ comunidadeId, local }: { comunidadeId: string; local: Loca
       {local ? (
         <MenuDeAcoes
           aberto={menu}
-          titulo="Mais ações"
+          titulo={t('Mais ações')}
           aoFechar={() => setMenu(false)}
           acoes={[
             {
-              titulo: local.arquivado ? 'Tirar do arquivo' : 'Arquivar local',
+              titulo: local.arquivado ? t('Tirar do arquivo') : t('Arquivar local'),
               icone: local.arquivado ? 'confirmado' : 'material',
               descricao: local.arquivado
-                ? 'Volta a aparecer na escolha de local'
-                : 'Sai da escolha de local; os encontros antigos não mudam',
+                ? t('Volta a aparecer na escolha de local')
+                : t('Sai da escolha de local; os encontros antigos não mudam'),
               aoPressionar: () => void alternarArquivo(),
             },
           ]}

@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { NOME_DO_APP } from '@/constantes'
 import { useSessao } from '@/estado/sessao'
+import { useIdioma } from '@/i18n'
 import { ehErroDaApi, mensagemDoErro, SemConexao } from '@/servicos/erros'
 import { Aviso } from '@/ui/Aviso'
 import { Botao, BotaoIcone } from '@/ui/Botao'
@@ -38,10 +39,11 @@ const LADO_DO_VISOR = 240
 /** Rota `/evento/[eventoId]/ler-qr`: atalho por câmera; a busca por nome segue a um toque. */
 export function TelaLerQr() {
   const { comunidadeAtiva } = useSessao()
+  const { t } = useIdioma()
   const eventoId = parametro(useLocalSearchParams<{ eventoId: string }>().eventoId)
   if (!comunidadeAtiva || !eventoId) {
     return (
-      <Tela pilha modal titulo="Ler QR">
+      <Tela pilha modal titulo={t('Ler QR')}>
         <SemComunidade oQue="o check-in" />
       </Tela>
     )
@@ -54,15 +56,15 @@ export function TelaLerQr() {
       recurso="presenca"
       acao="registrar"
       negado={
-        <Tela pilha modal titulo="Ler QR">
-          <Aviso tipo="info" titulo="Só quem organiza o encontro registra presença">
-            Mostre o seu código para quem está fazendo o check-in.
+        <Tela pilha modal titulo={t('Ler QR')}>
+          <Aviso tipo="info" titulo={t('Só quem organiza o encontro registra presença')}>
+            {t('Mostre o seu código para quem está fazendo o check-in.')}
           </Aviso>
         </Tela>
       }
       carregando={
-        <Tela pilha modal titulo="Ler QR">
-          <Esqueleto rotulo="Carregando o encontro">
+        <Tela pilha modal titulo={t('Ler QR')}>
+          <Esqueleto rotulo={t('Carregando o encontro')}>
             <LinhaDeEsqueleto altura={88} />
           </Esqueleto>
         </Tela>
@@ -83,6 +85,7 @@ export function TelaLerQr() {
  * volta para a lista. Sem permissão, um estado vazio com a ação.
  */
 function LerQr({ comunidadeId, eventoId }: { comunidadeId: string; eventoId: string }) {
+  const { t } = useIdioma()
   const [permissao, pedirPermissao] = useCameraPermissions()
   const lista = useListaDeCheckin(comunidadeId, eventoId)
   const marcar = useMarcarPresenca(comunidadeId, eventoId)
@@ -110,7 +113,7 @@ function LerQr({ comunidadeId, eventoId }: { comunidadeId: string; eventoId: str
     ultimaLeitura.current = { codigo: data, em: agora }
     if (!codigo) {
       mostrarToast({
-        texto: `Este QR não é um código de entrada do ${NOME_DO_APP}.`,
+        texto: t('Este QR não é um código de entrada do {{app}}.', { app: NOME_DO_APP }),
         tipo: 'erro',
       })
       return
@@ -126,16 +129,22 @@ function LerQr({ comunidadeId, eventoId }: { comunidadeId: string; eventoId: str
             mostrarToast(
               r.situacao === 'repetida'
                 ? {
-                    texto: `${nome ?? 'Este código'} já estava anotado neste aparelho.`,
+                    texto: nome
+                      ? t('{{nome}} já estava anotado neste aparelho.', { nome })
+                      : t('Este código já estava anotado neste aparelho.'),
                     tipo: 'info',
                   }
                 : nome
                   ? {
-                      texto: `Presença de ${nome} anotada neste aparelho. Vai quando a internet voltar.`,
+                      texto: t(
+                        'Presença de {{nome}} anotada neste aparelho. Vai quando a internet voltar.',
+                        { nome },
+                      ),
                     }
                   : {
-                      texto:
+                      texto: t(
                         'Código fora da lista baixada. Ficou anotado e o servidor confere depois.',
+                      ),
                       tipo: 'info',
                     },
             ),
@@ -150,19 +159,28 @@ function LerQr({ comunidadeId, eventoId }: { comunidadeId: string; eventoId: str
         onSuccess: (r) =>
           mostrarToast(
             r.jaRegistrada
-              ? { texto: `${nome ?? 'Esta pessoa'} já estava com presença.`, tipo: 'info' }
+              ? {
+                  texto: nome
+                    ? t('{{nome}} já estava com presença.', { nome })
+                    : t('Esta pessoa já estava com presença.'),
+                  tipo: 'info',
+                }
               : {
-                  texto: `Presença de ${nome ?? 'quem tem este código'} registrada.`,
+                  texto: nome
+                    ? t('Presença de {{nome}} registrada.', { nome })
+                    : t('Presença de quem tem este código registrada.'),
                   // A câmera continua aberta: se leu a pessoa errada, o Desfazer está a um toque.
                   acao: {
-                    titulo: 'Desfazer',
+                    titulo: t('Desfazer'),
                     aoPressionar: () =>
                       desfazer.mutate(
-                        { presencaId: r.id, nome: nome ?? 'quem tem este código' },
+                        { presencaId: r.id, nome: nome ?? t('quem tem este código') },
                         {
                           onSuccess: () =>
                             mostrarToast({
-                              texto: `Presença de ${nome ?? 'quem tem este código'} desfeita.`,
+                              texto: nome
+                                ? t('Presença de {{nome}} desfeita.', { nome })
+                                : t('Presença de quem tem este código desfeita.'),
                               tipo: 'info',
                             }),
                         },
@@ -174,8 +192,8 @@ function LerQr({ comunidadeId, eventoId }: { comunidadeId: string; eventoId: str
           mostrarToast({
             texto:
               ehErroDaApi(erro) && erro.status === 404
-                ? 'Código não encontrado neste encontro. Confira se a inscrição é dele.'
-                : 'Não deu para registrar agora. Tente de novo ou use a busca por nome.',
+                ? t('Código não encontrado neste encontro. Confira se a inscrição é dele.')
+                : t('Não deu para registrar agora. Tente de novo ou use a busca por nome.'),
             tipo: 'erro',
           }),
       },
@@ -183,23 +201,26 @@ function LerQr({ comunidadeId, eventoId }: { comunidadeId: string; eventoId: str
   }
 
   const instrucao = registrando
-    ? 'Registrando a presença'
+    ? t('Registrando a presença')
     : usarLocal
-      ? 'Sem conexão: a leitura fica neste aparelho'
-      : 'Aponte para o QR de entrada'
+      ? t('Sem conexão: a leitura fica neste aparelho')
+      : t('Aponte para o QR de entrada')
 
   if (permissao && !permissao.granted) {
     return (
-      <Moldura instrucao="A câmera está desligada">
+      <Moldura instrucao={t('A câmera está desligada')}>
         <EstadoVazio
           icone="qr"
-          titulo="Permita a câmera para ler o QR"
-          descricao={`O ${NOME_DO_APP} usa a câmera só para ler o código de entrada. A imagem não é gravada nem enviada.`}
+          titulo={t('Permita a câmera para ler o QR')}
+          descricao={t(
+            'O {{app}} usa a câmera só para ler o código de entrada. A imagem não é gravada nem enviada.',
+            { app: NOME_DO_APP },
+          )}
           acao={
             permissao.canAskAgain
-              ? { titulo: 'Permitir a câmera', aoPressionar: () => void pedirPermissao() }
+              ? { titulo: t('Permitir a câmera'), aoPressionar: () => void pedirPermissao() }
               : {
-                  titulo: 'Abrir os ajustes',
+                  titulo: t('Abrir os ajustes'),
                   aoPressionar: () => void Linking.openSettings().catch(() => undefined),
                 }
           }
@@ -210,12 +231,12 @@ function LerQr({ comunidadeId, eventoId }: { comunidadeId: string; eventoId: str
 
   return (
     <Moldura
-      instrucao={permissao ? instrucao : 'Conferindo a permissão da câmera'}
+      instrucao={permissao ? instrucao : t('Conferindo a permissão da câmera')}
       camera={
         permissao ? (
           <View
             accessible
-            accessibilityLabel="Visor da câmera. Aponte para o QR de entrada."
+            accessibilityLabel={t('Visor da câmera. Aponte para o QR de entrada.')}
             style={StyleSheet.absoluteFill}
           >
             <CameraView
@@ -229,8 +250,8 @@ function LerQr({ comunidadeId, eventoId }: { comunidadeId: string; eventoId: str
       }
     >
       {lista.error && !usarLocal && !(lista.error instanceof SemConexao) ? (
-        <Aviso tipo="alerta" titulo="A lista de entrada não abriu">
-          A leitura continua: o servidor confere cada código.
+        <Aviso tipo="alerta" titulo={t('A lista de entrada não abriu')}>
+          {t('A leitura continua: o servidor confere cada código.')}
         </Aviso>
       ) : null}
       <View pointerEvents="none" style={{ alignItems: 'center' }}>
@@ -251,6 +272,7 @@ function Moldura({
   children: ReactNode
 }) {
   const { cores } = useTema()
+  const { t } = useIdioma()
   const margens = useSafeAreaInsets()
   const rodape = margens.bottom + ESPACO.e24 + ALTURA.controle
   // O toast aparece acima do botão de baixo: a tela diz onde ele termina.
@@ -270,8 +292,8 @@ function Moldura({
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e12 }}>
           <BotaoIcone
             icone="fechar"
-            texto="Fechar"
-            rotulo="Fechar"
+            texto={t('Fechar')}
+            rotulo={t('Fechar')}
             circular
             aoPressionar={voltar}
           />
@@ -302,8 +324,8 @@ function Moldura({
         }}
       >
         <Botao
-          titulo="Buscar pelo nome"
-          rotuloAcessivel="Buscar pelo nome, sem câmera"
+          titulo={t('Buscar pelo nome')}
+          rotuloAcessivel={t('Buscar pelo nome, sem câmera')}
           variante="secundario"
           tamanho="grande"
           larguraTotal

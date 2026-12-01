@@ -1,10 +1,12 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { router } from 'expo-router'
+import type { Idioma } from '@uj/dominio'
 import { useEffect } from 'react'
 
 import { CHAVES } from '@/estado/clienteDeConsulta'
+import { traduzirAgora, useIdioma, type Traduzir } from '@/i18n'
 import {
-  ERROS_QUE_ENCERRAM_O_CONVITE,
+  fimDoConviteTraduzido,
   type ConvocacaoDoConvite,
   type RespostaDoAceite,
 } from '@/servicos/contratoDosConvites'
@@ -20,8 +22,15 @@ import { descartarConviteEmEspera } from './conviteEmEspera'
 import { diaDaConvocacao } from './convocacao'
 
 /** A frase do pedido de entrada pelo convite de ministério (a liderança avalia, não é promessa). */
-export function fraseDoPedidoEnviado(igreja: string, ministerio: string): string {
-  return `Seu pedido foi enviado. A liderança da ${igreja} vai avaliar o seu pedido. Se aprovar, você já entra no ministério ${ministerio}.`
+export function fraseDoPedidoEnviado(
+  igreja: string,
+  ministerio: string,
+  t: Traduzir = traduzirAgora,
+): string {
+  return t(
+    'Seu pedido foi enviado. A liderança da {{igreja}} vai avaliar o seu pedido. Se aprovar, você já entra no ministério {{ministerio}}.',
+    { igreja, ministerio },
+  )
 }
 
 /** A pessoa ficou dentro (entrou agora ou já estava): só aí a igreja do convite vira a ativa. */
@@ -50,16 +59,17 @@ export async function atualizarDepoisDoAceite(
  * de entrada. A tela diz o que acontece e quem decide, com uma saída só (o Início).
  */
 export function PedidoDoMinisterio({ igreja, ministerio }: { igreja: string; ministerio: string }) {
+  const { t } = useIdioma()
   return (
-    <Tela pilha semVoltar titulo="Pedido enviado">
+    <Tela pilha semVoltar titulo={t('Pedido enviado')}>
       <Cartao
         variante="momento"
         pose="nascendo"
-        etiqueta="Aguardando a liderança"
-        titulo={`Ministério ${ministerio}`}
+        etiqueta={t('Aguardando a liderança')}
+        titulo={t('Ministério {{ministerio}}', { ministerio })}
         acoes={
           <Botao
-            titulo="Ir para o Início"
+            titulo={t('Ir para o Início')}
             aoPressionar={() => {
               descartarConviteEmEspera()
               router.replace('/')
@@ -67,9 +77,9 @@ export function PedidoDoMinisterio({ igreja, ministerio }: { igreja: string; min
           />
         }
       >
-        <Texto variante="corpo">{fraseDoPedidoEnviado(igreja, ministerio)}</Texto>
+        <Texto variante="corpo">{fraseDoPedidoEnviado(igreja, ministerio, t)}</Texto>
         <Texto variante="apoio" cor="textoSuave">
-          Quando aprovarem, o sino do app avisa.
+          {t('Quando aprovarem, o sino do app avisa.')}
         </Texto>
       </Cartao>
     </Tela>
@@ -85,7 +95,8 @@ export const ATUALIZE_O_APP = 'atualize_o_app'
  * palavras comuns e tem saída (o Início, ou entrar, para quem ainda não tem sessão).
  */
 export function PrecisaAtualizar({ conectado }: { conectado: boolean }) {
-  const [titulo, descricao] = ERROS_QUE_ENCERRAM_O_CONVITE[ATUALIZE_O_APP]!
+  const { t } = useIdioma()
+  const [titulo, descricao] = fimDoConviteTraduzido(ATUALIZE_O_APP, t)!
   return (
     <Tela pilha semVoltar aurora={1}>
       <EstadoVazio
@@ -94,7 +105,7 @@ export function PrecisaAtualizar({ conectado }: { conectado: boolean }) {
         descricao={descricao}
         telaInteira
         acao={{
-          titulo: conectado ? 'Ir para o Início' : 'Ir para entrar',
+          titulo: conectado ? t('Ir para o Início') : t('Ir para entrar'),
           aoPressionar: () => {
             descartarConviteEmEspera()
             router.replace(conectado ? '/' : '/entrar')
@@ -119,8 +130,8 @@ export function abrirOMinisterio(resposta: RespostaDoAceite, ministerio: string)
   mostrarToast({
     texto:
       resposta.resultado === 'entrou'
-        ? `Você entrou no ministério ${ministerio}.`
-        : `Você já faz parte do ministério ${ministerio}.`,
+        ? traduzirAgora('Você entrou no ministério {{ministerio}}.', { ministerio })
+        : traduzirAgora('Você já faz parte do ministério {{ministerio}}.', { ministerio }),
   })
   return true
 }
@@ -137,15 +148,22 @@ export function abrirOEncontro(resposta: RespostaDoAceite, titulo: string): bool
   mostrarToast({
     texto:
       resposta.resultado === 'entrou'
-        ? `Pronto. Você está confirmado em ${titulo}.`
-        : `Você já estava confirmado em ${titulo}.`,
+        ? traduzirAgora('Pronto. Você está confirmado em {{titulo}}.', { titulo })
+        : traduzirAgora('Você já estava confirmado em {{titulo}}.', { titulo }),
   })
   return true
 }
 
 /** O que vai para quem convidou: "Não vou poder ir a Sábado Jovem (sábado, 5/12). Obrigado pelo convite!" */
-export function mensagemDeNaoPossoIr(c: Pick<ConvocacaoDoConvite, 'titulo' | 'inicio' | 'fuso'>) {
-  return `Não vou poder ir a ${c.titulo} (${diaDaConvocacao(c.inicio, c.fuso)}). Obrigado pelo convite!`
+export function mensagemDeNaoPossoIr(
+  c: Pick<ConvocacaoDoConvite, 'titulo' | 'inicio' | 'fuso'>,
+  t: Traduzir = traduzirAgora,
+  idioma?: Idioma,
+) {
+  return t('Não vou poder ir a {{titulo}} ({{dia}}). Obrigado pelo convite!', {
+    titulo: c.titulo,
+    dia: diaDaConvocacao(c.inicio, c.fuso, idioma),
+  })
 }
 
 /**
@@ -162,19 +180,23 @@ export function NaoPossoIr({
   conectado: boolean
   convocacao: Pick<ConvocacaoDoConvite, 'titulo' | 'inicio' | 'fuso'>
 }) {
+  const { t, idioma } = useIdioma()
   useEffect(() => {
     descartarConviteEmEspera()
   }, [])
 
   async function avisar() {
-    const r = await compartilharTexto(mensagemDeNaoPossoIr(convocacao))
+    const r = await compartilharTexto(mensagemDeNaoPossoIr(convocacao, t, idioma))
     if (r === 'copiado') {
       mostrarToast({
-        texto: 'O WhatsApp não abriu aqui; a mensagem foi copiada. Cole na conversa.',
+        texto: t('O WhatsApp não abriu aqui; a mensagem foi copiada. Cole na conversa.'),
         tipo: 'info',
       })
     } else if (r === 'falhou') {
-      mostrarToast({ texto: 'Não deu para abrir o WhatsApp agora. Tente de novo.', tipo: 'erro' })
+      mostrarToast({
+        texto: t('Não deu para abrir o WhatsApp agora. Tente de novo.'),
+        tipo: 'erro',
+      })
     }
   }
 
@@ -182,10 +204,10 @@ export function NaoPossoIr({
     <Tela pilha semVoltar={!conectado} aurora={1}>
       <EstadoVazio
         icone="compartilhar"
-        titulo="Avise quem convidou"
-        descricao="Nada foi feito no app. Se mudar de ideia, toque no link de novo."
+        titulo={t('Avise quem convidou')}
+        descricao={t('Nada foi feito no app. Se mudar de ideia, toque no link de novo.')}
         telaInteira
-        acao={{ titulo: 'Avisar pelo WhatsApp', aoPressionar: () => void avisar() }}
+        acao={{ titulo: t('Avisar pelo WhatsApp'), aoPressionar: () => void avisar() }}
       />
     </Tela>
   )

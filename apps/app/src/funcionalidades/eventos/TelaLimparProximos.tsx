@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
+import { paraTraduzir, useIdioma, type Traduzir } from '@/i18n'
 import { ehErroDaApi } from '@/servicos/erros'
 import type { ModoDeLimpeza, ResultadoDaLimpeza } from '@/servicos/contratoDaExclusao'
 import { Aviso } from '@/ui/Aviso'
@@ -32,48 +33,60 @@ import {
   useResumoDosProximos,
 } from './limparProximos'
 
-const TITULO = 'Limpar próximos encontros'
+const TITULO = paraTraduzir('Limpar próximos encontros')
 
 /** O que cada modo faz, em palavras de quem nunca viu o sistema. "Apagar sem avisar" é o padrão (limpar testes). */
 const OPCOES: readonly { valor: ModoDeLimpeza; rotulo: string; descricao: string }[] = [
   {
     valor: 'apagar',
-    rotulo: 'Apagar sem avisar ninguém',
-    descricao: 'Para limpar testes. Os encontros somem e ninguém recebe aviso.',
+    rotulo: paraTraduzir('Apagar sem avisar ninguém'),
+    descricao: paraTraduzir('Para limpar testes. Os encontros somem e ninguém recebe aviso.'),
   },
   {
     valor: 'cancelar_e_avisar',
-    rotulo: 'Cancelar e avisar as pessoas',
-    descricao: 'Quem participa recebe o aviso de cancelamento.',
+    rotulo: paraTraduzir('Cancelar e avisar as pessoas'),
+    descricao: paraTraduzir('Quem participa recebe o aviso de cancelamento.'),
   },
 ]
 
-function frasesDoResultado(r: ResultadoDaLimpeza): { titulo: string; texto: string } {
+function frasesDoResultado(r: ResultadoDaLimpeza, t: Traduzir): { titulo: string; texto: string } {
   if (r.modo === 'apagar') {
     return r.apagados === 0
-      ? { titulo: 'Não havia nada para limpar', texto: 'A agenda já estava sem encontros futuros.' }
+      ? {
+          titulo: t('Não havia nada para limpar'),
+          texto: t('A agenda já estava sem encontros futuros.'),
+        }
       : {
-          titulo: `${quantosEncontros(r.apagados)} ${r.apagados === 1 ? 'apagado' : 'apagados'}`,
-          texto: 'Ninguém foi avisado.',
+          titulo: t('{{n}} encontro apagado', {
+            n: r.apagados,
+            plural: '{{n}} encontros apagados',
+          }),
+          texto: t('Ninguém foi avisado.'),
         }
   }
   const partes = [
     r.apagados > 0
-      ? `${quantosEncontros(r.apagados)} ${r.apagados === 1 ? 'apagado' : 'apagados'} (rascunhos)`
+      ? t('{{n}} encontro apagado (rascunhos)', {
+          n: r.apagados,
+          plural: '{{n}} encontros apagados (rascunhos)',
+        })
       : null,
     r.cancelados > 0
-      ? `${quantosEncontros(r.cancelados)} ${r.cancelados === 1 ? 'cancelado' : 'cancelados'}`
+      ? t('{{n}} encontro cancelado', { n: r.cancelados, plural: '{{n}} encontros cancelados' })
       : null,
   ].filter((p): p is string => p !== null)
+  const avisadas =
+    r.pessoasAvisadas > 0
+      ? t('{{n}} pessoa foi avisada.', {
+          n: r.pessoasAvisadas,
+          plural: '{{n}} pessoas foram avisadas.',
+        })
+      : t('Ninguém precisou ser avisado.')
   return {
-    titulo: partes.length ? 'Agenda limpa' : 'Não havia nada para limpar',
+    titulo: partes.length ? t('Agenda limpa') : t('Não havia nada para limpar'),
     texto: partes.length
-      ? `${partes.join(' e ')}. ${
-          r.pessoasAvisadas > 0
-            ? `${r.pessoasAvisadas} ${r.pessoasAvisadas === 1 ? 'pessoa foi avisada' : 'pessoas foram avisadas'}.`
-            : 'Ninguém precisou ser avisado.'
-        }`
-      : 'A agenda já estava sem encontros futuros.',
+      ? `${partes.reduce((a, b) => t('{{a}} e {{b}}', { a, b }))}. ${avisadas}`
+      : t('A agenda já estava sem encontros futuros.'),
   }
 }
 
@@ -87,6 +100,7 @@ function frasesDoResultado(r: ResultadoDaLimpeza): { titulo: string; texto: stri
  */
 export function TelaLimparProximos() {
   const { comunidadeAtiva } = useSessao()
+  const { t, idioma } = useIdioma()
   const pode = usePode()
   const online = useEstaOnline()
   const permitido = pode('evento', 'limpar_proximos')
@@ -94,20 +108,20 @@ export function TelaLimparProximos() {
   const limpar = useLimparProximos(comunidadeAtiva?.id ?? '')
   const [modo, setModo] = useState<ModoDeLimpeza>('apagar')
   const [etapa, setEtapa] = useState<'escolher' | 'confirmar'>('escolher')
-  const [motivo, setMotivo] = useState(MOTIVO_PADRAO_DA_LIMPEZA)
+  const [motivo, setMotivo] = useState(() => t(MOTIVO_PADRAO_DA_LIMPEZA))
   const [erroDoMotivo, setErroDoMotivo] = useState<string | null>(null)
   const [feito, setFeito] = useState<ResultadoDaLimpeza | null>(null)
   const [agendaMudou, setAgendaMudou] = useState(false)
 
   if (feito) {
-    const frases = frasesDoResultado(feito)
+    const frases = frasesDoResultado(feito, t)
     return (
-      <Tela pilha titulo={TITULO} descricao={comunidadeAtiva?.nome}>
+      <Tela pilha titulo={t(TITULO)} descricao={comunidadeAtiva?.nome}>
         <Aviso tipo="sucesso" titulo={frases.titulo} anunciar>
           {frases.texto}
         </Aviso>
         <Botao
-          titulo="Voltar para a Comunidade"
+          titulo={t('Voltar para a Comunidade')}
           tamanho="grande"
           aoPressionar={() => voltarOu('/comunidade')}
         />
@@ -116,27 +130,32 @@ export function TelaLimparProximos() {
   }
   if (!comunidadeAtiva) {
     return (
-      <Tela pilha titulo={TITULO}>
+      <Tela pilha titulo={t(TITULO)}>
         <SemComunidade oQue="a agenda" />
       </Tela>
     )
   }
   if (!permitido) {
     return (
-      <Tela pilha titulo={TITULO} descricao={comunidadeAtiva.nome}>
+      <Tela pilha titulo={t(TITULO)} descricao={comunidadeAtiva.nome}>
         <EstadoVazio
           icone="seguranca"
-          titulo="Só a organização limpa a agenda"
-          descricao="Se há encontros que precisam sair da agenda, fale com quem organiza a comunidade."
-          acao={{ titulo: 'Voltar para a Comunidade', aoPressionar: () => voltarOu('/comunidade') }}
+          titulo={t('Só a organização limpa a agenda')}
+          descricao={t(
+            'Se há encontros que precisam sair da agenda, fale com quem organiza a comunidade.',
+          )}
+          acao={{
+            titulo: t('Voltar para a Comunidade'),
+            aoPressionar: () => voltarOu('/comunidade'),
+          }}
         />
       </Tela>
     )
   }
   if (resumo.isPending) {
     return (
-      <Tela pilha titulo={TITULO} descricao={comunidadeAtiva.nome}>
-        <Esqueleto rotulo="Contando os encontros que ainda não começaram">
+      <Tela pilha titulo={t(TITULO)} descricao={comunidadeAtiva.nome}>
+        <Esqueleto rotulo={t('Contando os encontros que ainda não começaram')}>
           <CartaoDeEsqueleto />
           <CartaoDeEsqueleto />
         </Esqueleto>
@@ -145,7 +164,7 @@ export function TelaLimparProximos() {
   }
   if (resumo.error) {
     return (
-      <Tela pilha titulo={TITULO} descricao={comunidadeAtiva.nome}>
+      <Tela pilha titulo={t(TITULO)} descricao={comunidadeAtiva.nome}>
         <ErroDaTela erro={resumo.error} aoTentarDeNovo={() => void resumo.refetch()} />
       </Tela>
     )
@@ -153,12 +172,17 @@ export function TelaLimparProximos() {
   const r = resumo.data
   if (r.total === 0) {
     return (
-      <Tela pilha titulo={TITULO} descricao={comunidadeAtiva.nome}>
+      <Tela pilha titulo={t(TITULO)} descricao={comunidadeAtiva.nome}>
         <EstadoVazio
           icone="calendario"
-          titulo="Não há encontros para limpar"
-          descricao="Todos os encontros desta comunidade já começaram ou já passaram. Aqui só entram os que ainda vão acontecer."
-          acao={{ titulo: 'Voltar para a Comunidade', aoPressionar: () => voltarOu('/comunidade') }}
+          titulo={t('Não há encontros para limpar')}
+          descricao={t(
+            'Todos os encontros desta comunidade já começaram ou já passaram. Aqui só entram os que ainda vão acontecer.',
+          )}
+          acao={{
+            titulo: t('Voltar para a Comunidade'),
+            aoPressionar: () => voltarOu('/comunidade'),
+          }}
         />
       </Tela>
     )
@@ -169,7 +193,7 @@ export function TelaLimparProximos() {
 
   function continuar() {
     if (modo === 'cancelar_e_avisar' && motivoLimpo.length < 3) {
-      setErroDoMotivo('Escreva o motivo: ele vai para quem recebe o aviso.')
+      setErroDoMotivo(t('Escreva o motivo: ele vai para quem recebe o aviso.'))
       return
     }
     setErroDoMotivo(null)
@@ -187,7 +211,7 @@ export function TelaLimparProximos() {
       },
       {
         onSuccess: (resultado) => {
-          mostrarToast({ texto: 'Agenda limpa.' })
+          mostrarToast({ texto: t('Agenda limpa.') })
           setFeito(resultado)
         },
         onError: (erro) => {
@@ -208,12 +232,12 @@ export function TelaLimparProximos() {
     return (
       <Tela
         pilha
-        titulo="Confirme a limpeza"
+        titulo={t('Confirme a limpeza')}
         descricao={comunidadeAtiva.nome}
         barraDeAcao={
           <BarraDeAcao solta>
             <Botao
-              titulo="Mudar a escolha"
+              titulo={t('Mudar a escolha')}
               variante="secundario"
               tamanho="grande"
               desabilitado={limpar.isPending}
@@ -222,39 +246,48 @@ export function TelaLimparProximos() {
             <Botao
               titulo={
                 apagando
-                  ? `Apagar ${quantosEncontros(afetados)} para sempre`
-                  : `Cancelar e avisar até ${r.pessoasAAvisar} ${r.pessoasAAvisar === 1 ? 'pessoa' : 'pessoas'}`
+                  ? t('Apagar {{encontros}} para sempre', {
+                      encontros: quantosEncontros(afetados, idioma),
+                    })
+                  : t('Cancelar e avisar até {{n}} pessoa', {
+                      n: r.pessoasAAvisar,
+                      plural: 'Cancelar e avisar até {{n}} pessoas',
+                    })
               }
               variante="destrutivoCheio"
               tamanho="grande"
               carregando={limpar.isPending}
               desabilitado={!online}
-              {...(online ? {} : { motivo: 'Precisa de internet para limpar a agenda.' })}
+              {...(online ? {} : { motivo: t('Precisa de internet para limpar a agenda.') })}
               aoPressionar={confirmar}
             />
           </BarraDeAcao>
         }
       >
-        <Aviso tipo="erro" titulo="Isto não se desfaz" anunciar>
-          {consequenciaDaLimpeza(r, modo)}
+        <Aviso tipo="erro" titulo={t('Isto não se desfaz')} anunciar>
+          {consequenciaDaLimpeza(r, modo, idioma)}
         </Aviso>
-        <CartaoDeVidro opaco intervalo={ESPACO.e8} sobrancelha="O que vai acontecer">
+        <CartaoDeVidro opaco intervalo={ESPACO.e8} sobrancelha={t('O que vai acontecer')}>
           <Texto variante="tituloItem">
             {apagando
-              ? `Apagar ${quantosEncontros(afetados)}, sem avisar ninguém`
-              : `Cancelar e avisar as pessoas (${quantosEncontros(afetados)})`}
+              ? t('Apagar {{encontros}}, sem avisar ninguém', {
+                  encontros: quantosEncontros(afetados, idioma),
+                })
+              : t('Cancelar e avisar as pessoas ({{encontros}})', {
+                  encontros: quantosEncontros(afetados, idioma),
+                })}
           </Texto>
           <Texto variante="corpo" cor="textoSuave">
-            {detalheDosEncontros(r)}.
+            {`${detalheDosEncontros(r, idioma)}.`}
           </Texto>
           {apagando ? null : (
             <Texto variante="corpo" cor="textoSuave">
-              {`Motivo do aviso: ${motivoLimpo}`}
+              {t('Motivo do aviso: {{motivo}}', { motivo: motivoLimpo })}
             </Texto>
           )}
         </CartaoDeVidro>
         {limpar.error && !ehErroDaApi(limpar.error, 'agenda_mudou') ? (
-          <AvisoDeFalha erro={limpar.error} titulo="A agenda não foi limpa" />
+          <AvisoDeFalha erro={limpar.error} titulo={t('A agenda não foi limpa')} />
         ) : null}
       </Tela>
     )
@@ -263,48 +296,58 @@ export function TelaLimparProximos() {
   return (
     <Tela
       pilha
-      titulo={TITULO}
+      titulo={t(TITULO)}
       descricao={comunidadeAtiva.nome}
       barraDeAcao={
         <BarraDeAcao solta>
           <Botao
-            titulo="Cancelar"
+            titulo={t('Cancelar')}
             variante="secundario"
             tamanho="grande"
             aoPressionar={() => voltarOu('/comunidade')}
           />
-          <Botao titulo="Continuar" tamanho="grande" aoPressionar={continuar} />
+          <Botao titulo={t('Continuar')} tamanho="grande" aoPressionar={continuar} />
         </BarraDeAcao>
       }
     >
       {agendaMudou ? (
-        <Aviso tipo="alerta" titulo="A agenda mudou enquanto você decidia" anunciar>
-          Os números abaixo são os de agora. Confira e confirme de novo.
+        <Aviso tipo="alerta" titulo={t('A agenda mudou enquanto você decidia')} anunciar>
+          {t('Os números abaixo são os de agora. Confira e confirme de novo.')}
         </Aviso>
       ) : null}
-      <CartaoDeVidro opaco intervalo={ESPACO.e8} sobrancelha="O que ainda não começou">
-        <Texto variante="tituloItem">{`${quantosEncontros(r.total)} na agenda`}</Texto>
+      <CartaoDeVidro opaco intervalo={ESPACO.e8} sobrancelha={t('O que ainda não começou')}>
+        <Texto variante="tituloItem">
+          {t('{{n}} encontro na agenda', { n: r.total, plural: '{{n}} encontros na agenda' })}
+        </Texto>
         <Texto variante="corpo" cor="textoSuave">
-          {`${detalheDosEncontros(r)}.`}
+          {`${detalheDosEncontros(r, idioma)}.`}
         </Texto>
         <Texto variante="corpo" cor="textoSuave">
           {r.pessoasAAvisar > 0
-            ? `Se você cancelar e avisar, até ${r.pessoasAAvisar} ${r.pessoasAAvisar === 1 ? 'pessoa recebe' : 'pessoas recebem'} o aviso.`
-            : 'Nenhuma pessoa precisaria ser avisada.'}
+            ? t('Se você cancelar e avisar, até {{n}} pessoa recebe o aviso.', {
+                n: r.pessoasAAvisar,
+                plural: 'Se você cancelar e avisar, até {{n}} pessoas recebem o aviso.',
+              })
+            : t('Nenhuma pessoa precisaria ser avisada.')}
         </Texto>
       </CartaoDeVidro>
-      <ListaDeOpcoes rotulo="O que fazer" valor={modo} aoMudar={setModo} opcoes={OPCOES} />
-      <Aviso tipo="alerta" titulo="Isto não se desfaz">
-        {consequenciaDaLimpeza(r, modo)}
+      <ListaDeOpcoes
+        rotulo={t('O que fazer')}
+        valor={modo}
+        aoMudar={setModo}
+        opcoes={OPCOES.map((o) => ({ ...o, rotulo: t(o.rotulo), descricao: t(o.descricao) }))}
+      />
+      <Aviso tipo="alerta" titulo={t('Isto não se desfaz')}>
+        {consequenciaDaLimpeza(r, modo, idioma)}
       </Aviso>
       {modo === 'cancelar_e_avisar' ? (
         <CartaoDeVidro opaco intervalo={ESPACO.e16}>
           <Campo
-            rotulo="Motivo do aviso"
+            rotulo={t('Motivo do aviso')}
             value={motivo}
             onChangeText={setMotivo}
             erro={erroDoMotivo}
-            ajuda="Escreva como você diria para quem vinha."
+            ajuda={t('Escreva como você diria para quem vinha.')}
             multiline
             maxLength={500}
           />
@@ -312,8 +355,15 @@ export function TelaLimparProximos() {
       ) : null}
       {r.repeticoesAtivas > 0 ? (
         <View>
-          <Aviso tipo="info" titulo="Há encontros que se repetem">
-            {`${r.repeticoesAtivas} ${r.repeticoesAtivas === 1 ? 'repetição continua ativa e vai' : 'repetições continuam ativas e vão'} criar encontros novos mais para a frente. Para parar, abra o encontro que se repete e encerre a repetição.`}
+          <Aviso tipo="info" titulo={t('Há encontros que se repetem')}>
+            {t(
+              '{{n}} repetição continua ativa e vai criar encontros novos mais para a frente. Para parar, abra o encontro que se repete e encerre a repetição.',
+              {
+                n: r.repeticoesAtivas,
+                plural:
+                  '{{n}} repetições continuam ativas e vão criar encontros novos mais para a frente. Para parar, abra o encontro que se repete e encerre a repetição.',
+              },
+            )}
           </Aviso>
         </View>
       ) : null}

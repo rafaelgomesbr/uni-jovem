@@ -3,6 +3,7 @@ import { BORDA, ESPACO, RAIO } from '@uj/tokens'
 import { useState } from 'react'
 import { View } from 'react-native'
 
+import { paraTraduzir, useIdioma } from '@/i18n'
 import { Aviso } from '@/ui/Aviso'
 import { Botao } from '@/ui/Botao'
 import { CaixaDeMarcar } from '@/ui/CaixaDeMarcar'
@@ -26,8 +27,9 @@ interface Props {
   erroDaConfirmacao: string | null
 }
 
-const DICA_DE_CHORDPRO =
-  'Escreva o acorde entre colchetes, colado na sílaba onde ele muda: [G]Sobre a rocha eu [D]firmo. Ou cole a cifra com os acordes sobre a letra e toque em Converter.'
+const DICA_DE_CHORDPRO = paraTraduzir(
+  'Escreva o acorde entre colchetes, colado na sílaba onde ele muda: [G]Sobre a rocha eu [D]firmo. Ou cole a cifra com os acordes sobre a letra e toque em Converter.',
+)
 
 /**
  * Campo da cifra da música (D61): a dica do formato ChordPro, o formato
@@ -45,6 +47,7 @@ export function CampoDeCifra({
   aoConfirmar,
   erroDaConfirmacao,
 }: Props) {
+  const { t } = useIdioma()
   const [previa, setPrevia] = useState(false)
   const [convertidos, setConvertidos] = useState<number | null>(null)
   const texto = valor.trim()
@@ -64,12 +67,12 @@ export function CampoDeCifra({
         rotulo={rotulo}
         opcional
         value={valor}
-        onChangeText={(t) => {
+        onChangeText={(novo) => {
           setConvertidos(null)
-          aoMudar(t)
+          aoMudar(novo)
         }}
         erro={erro}
-        ajuda={DICA_DE_CHORDPRO}
+        ajuda={t(DICA_DE_CHORDPRO)}
         multiline
         maxLength={20000}
         autoCapitalize="none"
@@ -79,44 +82,52 @@ export function CampoDeCifra({
         <>
           {formato === 'chordpro' ? (
             <View style={{ flexDirection: 'row' }}>
-              <Chip texto="ChordPro: o tom e o capotraste funcionam" tom="sucesso" icone="check" />
+              <Chip
+                texto={t('ChordPro: o tom e o capotraste funcionam')}
+                tom="sucesso"
+                icone="check"
+              />
             </View>
           ) : formato === 'acordes_sobre_letra' ? (
             <Aviso
               tipo="info"
-              titulo="Parece uma cifra com os acordes sobre a letra"
-              acao={{ titulo: 'Converter cifra colada', aoPressionar: converter }}
+              titulo={t('Parece uma cifra com os acordes sobre a letra')}
+              acao={{ titulo: t('Converter cifra colada'), aoPressionar: converter }}
             >
-              Convertida para ChordPro, o tom e o capotraste passam a funcionar. Você confere o
-              resultado antes de salvar.
+              {t(
+                'Convertida para ChordPro, o tom e o capotraste passam a funcionar. Você confere o resultado antes de salvar.',
+              )}
             </Aviso>
           ) : (
-            <Aviso tipo="alerta" titulo="Sem acordes reconhecidos">
-              Será guardado como texto: o tom e o capotraste não vão mudar os acordes. Para
-              transpor, escreva os acordes entre colchetes.
+            <Aviso tipo="alerta" titulo={t('Sem acordes reconhecidos')}>
+              {t(
+                'Será guardado como texto: o tom e o capotraste não vão mudar os acordes. Para transpor, escreva os acordes entre colchetes.',
+              )}
             </Aviso>
           )}
           {convertidos !== null ? (
-            <Aviso tipo="sucesso" titulo="Convertida">
+            <Aviso tipo="sucesso" titulo={t('Convertida')}>
               {convertidos > 0
-                ? `${convertidos} acordes foram colocados sobre a letra. Confira a pré-visualização.`
-                : 'Nada foi convertido: o texto ficou como estava.'}
+                ? t('{{n}} acordes foram colocados sobre a letra. Confira a pré-visualização.', {
+                    n: convertidos,
+                  })
+                : t('Nada foi convertido: o texto ficou como estava.')}
             </Aviso>
           ) : null}
           <Botao
-            titulo={previa ? 'Esconder a pré-visualização' : 'Ver como vai aparecer'}
+            titulo={previa ? t('Esconder a pré-visualização') : t('Ver como vai aparecer')}
             variante="terciario"
             alinhado
             expandido={previa}
             aoPressionar={() => setPrevia((p) => !p)}
           />
           {previa ? <PreVisualizacao texto={valor} /> : null}
-          <Aviso tipo="info" titulo="Direitos autorais">
-            {AVISO_DE_DIREITOS}
+          <Aviso tipo="info" titulo={t('Direitos autorais')}>
+            {t(AVISO_DE_DIREITOS)}
           </Aviso>
           {pedeConfirmacao ? (
             <CaixaDeMarcar
-              rotulo={TEXTO_DA_CONFIRMACAO_DE_DIREITOS}
+              rotulo={t(TEXTO_DA_CONFIRMACAO_DE_DIREITOS)}
               marcada={confirmada}
               aoMudar={aoConfirmar}
               erro={erroDaConfirmacao}
@@ -134,12 +145,13 @@ export function CampoDeCifra({
  * texto corrido, com os acordes na cor da letra). No tema do app, como o leitor.
  */
 function PreVisualizacao({ texto }: { texto: string }) {
+  const { t } = useIdioma()
   const { cores } = useTema()
   const pronta = prepararCifra(texto)
   return (
     <ProvedorDeSuperficie superficie="opaca">
       <View
-        accessibilityLabel="Pré-visualização da cifra"
+        accessibilityLabel={t('Pré-visualização da cifra')}
         style={{
           backgroundColor: cores.superficie,
           borderRadius: RAIO.cartao,

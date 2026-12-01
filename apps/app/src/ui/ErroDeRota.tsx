@@ -1,6 +1,8 @@
 import { router, useSegments, type ErrorBoundaryProps } from 'expo-router'
 import { Platform } from 'react-native'
 
+import { useIdioma } from '@/i18n'
+
 import { ErroDaTela } from './Falha'
 import { Tela } from './Tela'
 
@@ -30,13 +32,14 @@ export function ErroDeRota({ error, retry }: ErrorBoundaryProps) {
   const segmentos: readonly string[] = useSegments()
   // Raiz de aba: a barra de abas continua embaixo, não há para onde voltar.
   const naAba = segmentos.includes('(abas)')
+  const { t } = useIdioma()
   return (
     <Tela pilha={!naAba}>
       <ErroDaTela
         erro={error}
-        titulo="Esta tela não abriu"
+        titulo={t('Esta tela não abriu')}
         aoTentarDeNovo={() => void retry()}
-        acaoSecundaria={{ titulo: 'Voltar ao início', aoPressionar: voltarAoInicio }}
+        acaoSecundaria={{ titulo: t('Voltar ao início'), aoPressionar: voltarAoInicio }}
       />
     </Tela>
   )

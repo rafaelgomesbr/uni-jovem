@@ -2,6 +2,12 @@
 
 Atualizado em 01/12/2026.
 
+## Idiomas: o app inteiro e o servidor em português, inglês e espanhol (F25-E02), em 01/12/2026 (D102)
+
+- **Feito:** seis frentes traduziram todas as telas (componentes, encontros e agenda, comunidade e convites, louvor e Biblioteca, Início, Perfil, plataforma e demais) e as 205 mensagens da API: 4849 frases em `en.json` e `es.json`, com 0 faltando. O servidor passou a falar o idioma de cada pessoa no push (migração 0044), no e-mail e nas páginas públicas. Os avisos de permissão do iOS saem no idioma do celular.
+- **Evidência:** app 2059 testes (180 suítes, inclusive um teste por área que abre telas em inglês e espanhol), API 1527 testes, `fumaca:web`; `npm run i18n:extrair` com 0 faltando e 0 sobrando; `npm run verificar` em 01/12/2026 (o `Bloqueios.test.tsx`, instável sob carga, passou sozinho e na nova rodada do app).
+- **Pendente:** revisão jurídica dos textos traduzidos (PH-11); aparelho; implantar a 0044 e build novo; seletor nativo nas listas longas (pedido do dono, a seguir).
+
 ## Idiomas, a base (F25-E01), em 01/12/2026 (D102)
 
 - **Pedido do dono:** "o app pode ser completamente traduzido para inglês e espanhol; o usuário altera nas configurações; isso vale para cada indivíduo".

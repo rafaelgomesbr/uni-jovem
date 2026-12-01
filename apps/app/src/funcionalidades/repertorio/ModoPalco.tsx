@@ -12,6 +12,7 @@ import {
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { paraTraduzir, useIdioma } from '@/i18n'
 import { usePreferenciasDeAcessibilidade } from '@/ui/acessibilidade'
 import { Aviso } from '@/ui/Aviso'
 import { Botao, BotaoIcone } from '@/ui/Botao'
@@ -63,7 +64,7 @@ interface Props {
  */
 const ESCALA_DE_FONTE_GRANDE = 1.35
 
-const TITULO_TOM_E_LETRA = 'Tom e letra'
+const TITULO_TOM_E_LETRA = paraTraduzir('Tom e letra')
 
 /** Tela acesa enquanto o palco está aberto: some sozinha ao sair (usa o que já está instalado). */
 function ManterTelaAcesa() {
@@ -105,6 +106,7 @@ function Palco({
   musicaId = null,
   andamentoBpm = null,
 }: Props) {
+  const { t } = useIdioma()
   const { cores } = useTema()
   const margens = useSafeAreaInsets()
   const { reduzirMovimento } = usePreferenciasDeAcessibilidade()
@@ -141,9 +143,9 @@ function Palco({
   const soPdf = pdf !== null && (!cifra || !cifra.trim())
   const sobreOTom = pronta.tomQueSoa
     ? [
-        tituloDoTom(pronta),
-        a.capotraste > 0 ? fraseDoCapotraste(a.capotraste) : null,
-        fraseDeComoTocar(pronta, a.capotraste),
+        tituloDoTom(pronta, t),
+        a.capotraste > 0 ? fraseDoCapotraste(a.capotraste, t) : null,
+        fraseDeComoTocar(pronta, a.capotraste, t),
       ]
         .filter(Boolean)
         .join('. ')
@@ -154,13 +156,18 @@ function Palco({
 
   // A mão está no instrumento e o foco do leitor de tela fica no botão tocado: quem troca de música
   // ou de tom ouve o resultado, porque nada na tela se anuncia sozinho.
-  useAnunciar(umaSo ? titulo : `${titulo}, ${posicao} de ${total}`, { soMudancas: true })
+  useAnunciar(
+    umaSo ? titulo : t('{{titulo}}, {{posicao}} de {{total}}', { titulo, posicao, total }),
+    {
+      soMudancas: true,
+    },
+  )
 
   const painel = {
     soPdf,
     a,
     transpoe: pronta.transpoe,
-    voltarAo: a.ajuste !== 0 ? tituloDeVoltarAoTom(!!tomDoDia, semAjuste.tomQueSoa) : null,
+    voltarAo: a.ajuste !== 0 ? tituloDeVoltarAoTom(!!tomDoDia, semAjuste.tomQueSoa, t) : null,
     sozinha,
   }
 
@@ -187,7 +194,7 @@ function Palco({
         }}
       >
         <Botao
-          titulo="Sair do palco"
+          titulo={t('Sair do palco')}
           icone="fechar"
           variante="secundario"
           tamanho="medio"
@@ -195,7 +202,7 @@ function Palco({
         />
         {umaSo ? null : (
           <Texto variante="meta" cor="textoSuave" tabular accessibilityRole="text">
-            {`${posicao} de ${total}`}
+            {t('{{posicao}} de {{total}}', { posicao, total })}
           </Texto>
         )}
       </View>
@@ -236,14 +243,14 @@ function Palco({
           ) : null}
           {soPdf || sozinha.rolando ? null : (
             <Texto variante="rotulo" cor="textoSuave">
-              {fraseDoRitmo(sozinha.ritmo)}
+              {fraseDoRitmo(sozinha.ritmo, t)}
             </Texto>
           )}
           {pdf ? <PdfNoPalco pdf={pdf} titulo={titulo} /> : null}
           {!cifra || !cifra.trim() ? (
             pdf ? null : (
-              <Aviso tipo="info" titulo="Esta música ainda não tem cifra">
-                Quem organiza pode cadastrar a cifra na Biblioteca.
+              <Aviso tipo="info" titulo={t('Esta música ainda não tem cifra')}>
+                {t('Quem organiza pode cadastrar a cifra na Biblioteca.')}
               </Aviso>
             )
           ) : pronta.transpoe ? (
@@ -269,13 +276,13 @@ function Palco({
         >
           <BotaoIcone
             icone="subir"
-            rotulo="Rolar a cifra para cima"
+            rotulo={t('Rolar a cifra para cima')}
             lado={48}
             aoPressionar={() => rolar('cima')}
           />
           <BotaoIcone
             icone="descer"
-            rotulo="Rolar a cifra para baixo"
+            rotulo={t('Rolar a cifra para baixo')}
             lado={48}
             aoPressionar={() => rolar('baixo')}
           />
@@ -297,21 +304,21 @@ function Palco({
           <View style={{ flexDirection: 'row', gap: ESPACO.e8 }}>
             <View style={{ flex: 1 }}>
               <Botao
-                titulo="Anterior"
+                titulo={t('Anterior')}
                 variante="secundario"
                 tamanho="alto"
                 larguraTotal
-                rotuloAcessivel="Música anterior"
+                rotuloAcessivel={t('Música anterior')}
                 desabilitado={aoAnterior === null}
                 aoPressionar={() => aoAnterior?.()}
               />
             </View>
             <View style={{ flex: 1 }}>
               <Botao
-                titulo="Próxima"
+                titulo={t('Próxima')}
                 tamanho="alto"
                 larguraTotal
-                rotuloAcessivel="Próxima música"
+                rotuloAcessivel={t('Próxima música')}
                 desabilitado={aoProxima === null}
                 aoPressionar={() => aoProxima?.()}
               />
@@ -320,7 +327,7 @@ function Palco({
         )}
         {soPdf ? (
           <Texto variante="legenda" cor="textoSuave">
-            {MOTIVO_PDF_NAO_TRANSPOE}
+            {t(MOTIVO_PDF_NAO_TRANSPOE)}
           </Texto>
         ) : null}
         {/* Rolando: só o que serve com a mão no instrumento (a velocidade). Parado: o ritmo, o tom
@@ -328,14 +335,14 @@ function Palco({
         {sozinha.rolando ? (
           <>
             <TextoAnunciado soMudancas variante="rotulo" cor="textoSuave" centralizado>
-              {fraseDoRitmo(sozinha.ritmo)}
+              {fraseDoRitmo(sozinha.ritmo, t)}
             </TextoAnunciado>
             <BotoesDoRitmo rolagem={sozinha} />
           </>
         ) : fonteGrande ? (
           soPdf ? null : (
             <Botao
-              titulo={TITULO_TOM_E_LETRA}
+              titulo={t(TITULO_TOM_E_LETRA)}
               variante="secundario"
               tamanho="medio"
               larguraTotal
@@ -355,14 +362,14 @@ function Palco({
       {fonteGrande ? (
         <FolhaNaTela
           aberta={folhaAberta}
-          titulo={TITULO_TOM_E_LETRA}
+          titulo={t(TITULO_TOM_E_LETRA)}
           aoFechar={() => setFolhaAberta(false)}
         >
           {/* O tom e o ritmo escritos aqui também: a folha cobre a cifra, e quem mexe precisa ver
               o resultado sem fechar. */}
           {soPdf ? null : (
             <Texto variante="rotulo" cor="textoSuave">
-              {[sobreOTom, fraseDoRitmo(sozinha.ritmo)].filter(Boolean).join('. ')}
+              {[sobreOTom, fraseDoRitmo(sozinha.ritmo, t)].filter(Boolean).join('. ')}
             </Texto>
           )}
           <PainelParado {...painel} />

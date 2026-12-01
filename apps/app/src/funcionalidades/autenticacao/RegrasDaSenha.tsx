@@ -1,6 +1,7 @@
 import { ESPACO, TIPO } from '@uj/tokens'
 import { View } from 'react-native'
 
+import { useIdioma } from '@/i18n'
 import { Icone } from '@/ui/Icone'
 import { Texto } from '@/ui/Texto'
 import { useTema } from '@/ui/tema'
@@ -15,18 +16,23 @@ interface PropsDasRegras {
 
 /** Lista das regras com o estado de cada uma: ícone e texto, não só cor. */
 export function RegrasDaSenha({ senha, nome, email }: PropsDasRegras) {
+  const { t } = useIdioma()
   const { cores } = useTema()
-  const regras = avaliarSenha(senha, { nome, email })
+  const regras = avaliarSenha(senha, { nome, email }, t)
   return (
     // Sem rótulo no contêiner (View sem papel não tem nome): o título visível abre a lista.
     <View style={{ gap: ESPACO.e4 }}>
       <Texto variante="rotulo" cor="textoSuave">
-        Sua senha precisa ter:
+        {t('Sua senha precisa ter:')}
       </Texto>
       {regras.map((regra) => {
         const ok = regra.atendida === true
         const situacao =
-          regra.atendida === null ? 'conferido ao enviar' : ok ? 'atendida' : 'ainda não atendida'
+          regra.atendida === null
+            ? t('conferido ao enviar')
+            : ok
+              ? t('atendida')
+              : t('ainda não atendida')
         return (
           <View
             key={regra.id}

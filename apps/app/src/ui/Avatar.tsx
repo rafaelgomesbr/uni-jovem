@@ -18,6 +18,8 @@ import { Platform, StyleSheet, Text, View } from 'react-native'
 
 import { registrarAoEncerrarSessao } from '@/estado/aoEncerrarSessao'
 
+import { useIdioma } from '@/i18n'
+
 import { usePreferenciasDeAcessibilidade } from './acessibilidade'
 import { FAMILIA } from './fontes'
 import { ajusteDoSimbolo } from './Icone'
@@ -281,6 +283,7 @@ export function Avatar({
   anel,
 }: PropsDoAvatar) {
   const { cores } = useTema()
+  const { t } = useIdioma()
   const { aumentarContraste } = usePreferenciasDeAcessibilidade()
   const foto = useFoto(fotoPedida ?? avatar?.foto)
   const lado = ladoPedido ?? TAMANHO_DO_AVATAR[tamanho]
@@ -311,7 +314,7 @@ export function Avatar({
         : {
             accessible: true,
             accessibilityRole: 'image',
-            accessibilityLabel: `Avatar de ${nome}`,
+            accessibilityLabel: t('Avatar de {{nome}}', { nome }),
           })}
       style={{
         width: lado,

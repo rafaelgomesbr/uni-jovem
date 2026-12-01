@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
+import { paraTraduzir, useIdioma } from '@/i18n'
 import type { ResumoDoMes } from '@/servicos/contratoDaFrequencia'
 import { linkParaBaixarOApp } from '@/servicos/enderecos'
 import { compartilharTexto } from '@/utilidades/compartilhar'
@@ -42,7 +43,7 @@ import {
   textoParaCompartilhar,
 } from './resumo'
 
-const TITULO = 'Resumo do mês'
+const TITULO = paraTraduzir('Resumo do mês')
 
 /**
  * Cada botão de mês na fonte padrão (rótulo, ícone e 12 de cada lado) mais os cerca de 130 do
@@ -60,6 +61,7 @@ const LARGURA_DO_BOTAO_DE_MES = 280
  * comunidade criada neste mês) e a tela mostra o `mes` da resposta.
  */
 export function TelaResumoDoMes({ agora }: { agora?: Date } = {}) {
+  const { t, idioma } = useIdioma()
   const { comunidadeAtiva } = useSessao()
   const { verResumo } = usePermissoesDaFrequencia()
   const fuso = useFusoDaComunidade()
@@ -83,7 +85,7 @@ export function TelaResumoDoMes({ agora }: { agora?: Date } = {}) {
 
   if (!comunidadeAtiva) {
     return (
-      <Tela pilha titulo={TITULO}>
+      <Tela pilha titulo={t(TITULO)}>
         <SemComunidade oQue="o resumo do mês" />
       </Tela>
     )
@@ -91,10 +93,11 @@ export function TelaResumoDoMes({ agora }: { agora?: Date } = {}) {
   const recusado = !verResumo || (ehErroDaApi(consulta.error) && consulta.error.status === 403)
   if (recusado) {
     return (
-      <Tela pilha titulo={TITULO}>
-        <Aviso tipo="alerta" titulo="O resumo do mês é da organização">
-          Os números do mês ficam com organizadores e administradores. Se precisar de um número,
-          peça a quem organiza.
+      <Tela pilha titulo={t(TITULO)}>
+        <Aviso tipo="alerta" titulo={t('O resumo do mês é da organização')}>
+          {t(
+            'Os números do mês ficam com organizadores e administradores. Se precisar de um número, peça a quem organiza.',
+          )}
         </Aviso>
       </Tela>
     )
@@ -102,9 +105,9 @@ export function TelaResumoDoMes({ agora }: { agora?: Date } = {}) {
   // A rota do resumo ainda não existe nesta API: não é falta de permissão.
   if (ehIndisponivel(consulta.error)) {
     return (
-      <Tela pilha titulo={TITULO}>
-        <Aviso tipo="alerta" titulo="O resumo ainda não está disponível">
-          Tente mais tarde.
+      <Tela pilha titulo={t(TITULO)}>
+        <Aviso tipo="alerta" titulo={t('O resumo ainda não está disponível')}>
+          {t('Tente mais tarde.')}
         </Aviso>
       </Tela>
     )
@@ -123,27 +126,31 @@ export function TelaResumoDoMes({ agora }: { agora?: Date } = {}) {
 
   async function compartilhar(r: ResumoDoMes) {
     // O link vai no fim: quem recebe o resumo na comissão e ainda não tem o app chega às lojas.
-    const resultado = await compartilharTexto(
-      `${textoParaCompartilhar(r, comunidadeAtiva!.nome, r.mes >= mesAtual)}\n\nBaixe o app: ${linkParaBaixarOApp()}`,
-    )
-    if (resultado === 'copiado') mostrarToast({ texto: 'Texto copiado. É só colar na conversa.' })
+    const texto = textoParaCompartilhar(r, comunidadeAtiva!.nome, r.mes >= mesAtual, t, idioma)
+    const baixe = t('Baixe o app: {{link}}', { link: linkParaBaixarOApp() })
+    const resultado = await compartilharTexto(`${texto}\n\n${baixe}`)
+    if (resultado === 'copiado') {
+      mostrarToast({ texto: t('Texto copiado. É só colar na conversa.') })
+    }
     if (resultado === 'falhou') {
-      mostrarToast({ texto: 'Não deu para compartilhar. Tente de novo.', tipo: 'erro' })
+      mostrarToast({ texto: t('Não deu para compartilhar. Tente de novo.'), tipo: 'erro' })
     }
   }
 
   return (
     <Tela
       pilha
-      titulo={TITULO}
-      descricao="Números do mês, sem nomes. Para mandar à comissão."
+      titulo={t(TITULO)}
+      descricao={t('Números do mês, sem nomes. Para mandar à comissão.')}
       acao={
         <BotaoDoCabecalho
-          titulo="Compartilhar"
-          rotuloAcessivel={`Compartilhar o resumo de ${nomeDoMes(mes)}`}
+          titulo={t('Compartilhar')}
+          rotuloAcessivel={t('Compartilhar o resumo de {{mes}}', { mes: nomeDoMes(mes, idioma) })}
           desabilitado={!podeCompartilhar}
           motivo={
-            dados ? 'Não há números para compartilhar neste mês.' : 'Espere o resumo carregar.'
+            dados
+              ? t('Não há números para compartilhar neste mês.')
+              : t('Espere o resumo carregar.')
           }
           aoPressionar={() => {
             if (dados) void compartilhar(dados)
@@ -153,44 +160,50 @@ export function TelaResumoDoMes({ agora }: { agora?: Date } = {}) {
     >
       <View style={{ gap: ESPACO.e4 }}>
         <Texto variante="tituloCartao" accessibilityRole="header" nivel={2}>
-          {comMaiuscula(nomeDoMes(mes))}
+          {comMaiuscula(nomeDoMes(mes, idioma))}
         </Texto>
         {noMesAtual ? (
           <Texto variante="apoio" cor="textoSuave">
-            Até hoje
+            {t('Até hoje')}
           </Texto>
         ) : null}
       </View>
       {/* O porquê do botão desligado fica no "Por quê?" ao lado (pedido do dono, 01/12/2026). */}
       <ParDeBotoes larguraMinima={LARGURA_DO_BOTAO_DE_MES}>
         <BotaoComInfo
-          titulo="Mês anterior"
+          titulo={t('Mês anterior')}
           icone="voltar"
           variante="secundario"
           tamanho="medio"
           rotuloAcessivel={
-            noPrimeiroMes ? 'Mês anterior' : `Mês anterior: ${nomeDoMes(somarMes(mes, -1))}`
+            noPrimeiroMes
+              ? t('Mês anterior')
+              : t('Mês anterior: {{mes}}', { mes: nomeDoMes(somarMes(mes, -1), idioma) })
           }
           desabilitado={noPrimeiroMes}
-          motivo={`A comunidade começou a usar o app em ${nomeDoMes(primeiroMes ?? mes)}. Não há números antes disso.`}
+          motivo={t('A comunidade começou a usar o app em {{mes}}. Não há números antes disso.', {
+            mes: nomeDoMes(primeiroMes ?? mes, idioma),
+          })}
           aoPressionar={() => irPara(somarMes(mes, -1))}
         />
         <BotaoComInfo
-          titulo="Próximo mês"
+          titulo={t('Próximo mês')}
           icone="avancar"
           variante="secundario"
           tamanho="medio"
           rotuloAcessivel={
-            noMesAtual ? 'Próximo mês' : `Próximo mês: ${nomeDoMes(somarMes(mes, 1))}`
+            noMesAtual
+              ? t('Próximo mês')
+              : t('Próximo mês: {{mes}}', { mes: nomeDoMes(somarMes(mes, 1), idioma) })
           }
           desabilitado={noMesAtual}
-          motivo="Este é o mês atual. O próximo ainda não começou."
+          motivo={t('Este é o mês atual. O próximo ainda não começou.')}
           aoPressionar={() => irPara(somarMes(mes, 1))}
         />
       </ParDeBotoes>
 
       {consulta.isPending ? (
-        <Esqueleto rotulo="Calculando o resumo">
+        <Esqueleto rotulo={t('Calculando o resumo')}>
           <View style={{ flexDirection: 'row', gap: ESPACO.e12 }}>
             <View style={{ flex: 1 }}>
               <BlocoDeEsqueleto altura={96} />
@@ -204,10 +217,12 @@ export function TelaResumoDoMes({ agora }: { agora?: Date } = {}) {
       ) : ehMesForaDoAlcance(consulta.error) ? (
         <EstadoVazio
           icone="agenda"
-          titulo="Não há resumo deste mês"
-          descricao="O mês ainda não chegou, ou é de antes de a comunidade começar a usar o app."
+          titulo={t('Não há resumo deste mês')}
+          descricao={t(
+            'O mês ainda não chegou, ou é de antes de a comunidade começar a usar o app.',
+          )}
           acao={{
-            titulo: 'Ver o mês mais recente',
+            titulo: t('Ver o mês mais recente'),
             icone: 'agenda',
             variante: 'secundario',
             aoPressionar: () => irPara(null),
@@ -216,16 +231,16 @@ export function TelaResumoDoMes({ agora }: { agora?: Date } = {}) {
       ) : !dados ? (
         <ErroDaTela
           erro={consulta.error}
-          titulo="Não deu para montar o resumo"
+          titulo={t('Não deu para montar o resumo')}
           aoTentarDeNovo={() => void consulta.refetch()}
         />
       ) : semEncontros(dados) ? (
         <EstadoVazio
           icone="agenda"
-          titulo="Nenhum encontro neste mês"
-          descricao="Quando houver encontros com a presença marcada, os números aparecem aqui."
+          titulo={t('Nenhum encontro neste mês')}
+          descricao={t('Quando houver encontros com a presença marcada, os números aparecem aqui.')}
           acao={{
-            titulo: 'Abrir a Agenda',
+            titulo: t('Abrir a Agenda'),
             icone: 'agenda',
             variante: 'secundario',
             aoPressionar: () => router.push('/agenda'),
@@ -246,20 +261,21 @@ const ICONE_DA_CONVOCACAO = {
 } as const
 
 function ConteudoDoResumo({ resumo: r, noMesAtual }: { resumo: ResumoDoMes; noMesAtual: boolean }) {
+  const { t } = useIdioma()
   const c = r.convocacoes
   const ministerios = ministeriosDoResumo(r)
   return (
     <>
       <GradeDeNumeros>
-        {numerosDoResumo(r, noMesAtual).map((n) => (
+        {numerosDoResumo(r, noMesAtual, t).map((n) => (
           <Numero key={n.rotulo} rotulo={n.rotulo} valor={n.valor} />
         ))}
       </GradeDeNumeros>
-      <Secao titulo="Convocações">
+      <Secao titulo={t('Convocações')}>
         <CartaoDeVidro lista>
           <Lista>
-            <LinhaDeLista icone="escalas" titulo="No total" valor={String(c.total)} />
-            {linhasDasConvocacoes(c).map((l) => (
+            <LinhaDeLista icone="escalas" titulo={t('No total')} valor={String(c.total)} />
+            {linhasDasConvocacoes(c, t).map((l) => (
               <LinhaDeLista
                 key={l.chave}
                 icone={ICONE_DA_CONVOCACAO[l.chave]}
@@ -271,15 +287,15 @@ function ConteudoDoResumo({ resumo: r, noMesAtual }: { resumo: ResumoDoMes; noMe
         </CartaoDeVidro>
       </Secao>
       {ministerios.length > 0 ? (
-        <Secao titulo="Por ministério">
+        <Secao titulo={t('Por ministério')}>
           <CartaoDeVidro lista>
             <Lista>
               {ministerios.map((m) => (
                 <LinhaDeLista
                   key={m.ministerioId ?? 'geral'}
                   icone="comunidade"
-                  titulo={m.ministerioId === null ? 'Geral' : m.nome}
-                  descricao={`${m.encontros} ${m.encontros === 1 ? 'encontro' : 'encontros'}, ${m.presencas} ${m.presencas === 1 ? 'presença' : 'presenças'}`}
+                  titulo={m.ministerioId === null ? t('Geral') : m.nome}
+                  descricao={`${t('{{n}} encontro', { n: m.encontros, plural: '{{n}} encontros' })}, ${t('{{n}} presença', { n: m.presencas, plural: '{{n}} presenças' })}`}
                 />
               ))}
             </Lista>
@@ -287,7 +303,7 @@ function ConteudoDoResumo({ resumo: r, noMesAtual }: { resumo: ResumoDoMes; noMe
         </Secao>
       ) : null}
       <Texto variante="legenda" cor="textoSuave">
-        Os números mostram participação, não desempenho.
+        {t('Os números mostram participação, não desempenho.')}
       </Texto>
     </>
   )

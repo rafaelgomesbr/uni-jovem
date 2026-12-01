@@ -2,6 +2,8 @@ import { ESPACO, TIPO } from '@uj/tokens'
 import { useId, useState } from 'react'
 import { Pressable, View } from 'react-native'
 
+import { useIdioma } from '@/i18n'
+
 import { AnelDoCampo, BlocoDoCampo, useEstiloDaCaixa, type EstadoDaCaixa } from './Campo'
 import { comOpacidade } from './cor'
 import { FolhaNaTela } from './FolhaNaTela'
@@ -45,13 +47,14 @@ export function CampoDeEscolha<T extends string>({
   valor,
   aoMudar,
   tituloDaFolha,
-  rotuloDaLista = 'Escolha uma opção',
+  rotuloDaLista,
   ajuda,
   erro,
   apoio,
   desabilitado = false,
 }: PropsDoCampoDeEscolha<T>) {
   const { cores } = useTema()
+  const { t } = useIdioma()
   const id = useId()
   const [aberta, setAberta] = useState(false)
   const escolhida = opcoes.find((o) => o.valor === valor)?.rotulo ?? null
@@ -82,8 +85,8 @@ export function CampoDeEscolha<T extends string>({
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${rotulo}: ${escolhida ?? 'nada escolhido'}`}
-        accessibilityHint={erro ? `Erro: ${erro}` : 'Abre a lista para escolher.'}
+        accessibilityLabel={`${rotulo}: ${escolhida ?? t('nada escolhido')}`}
+        accessibilityHint={erro ? t('Erro: {{erro}}', { erro }) : t('Abre a lista para escolher.')}
         aria-disabled={desabilitado}
         aria-expanded={aberta}
         disabled={desabilitado}
@@ -102,7 +105,7 @@ export function CampoDeEscolha<T extends string>({
             color: corDoValor,
           }}
         >
-          {escolhida ?? 'Escolher'}
+          {escolhida ?? t('Escolher')}
         </Texto>
         <View style={{ paddingRight: ESPACO.e16 }}>
           <Icone
@@ -119,7 +122,7 @@ export function CampoDeEscolha<T extends string>({
         aoFechar={() => setAberta(false)}
       >
         <ListaDeOpcoes
-          rotulo={rotuloDaLista}
+          rotulo={rotuloDaLista ?? t('Escolha uma opção')}
           opcoes={opcoes}
           valor={valor}
           aoMudar={(v, origem) => {

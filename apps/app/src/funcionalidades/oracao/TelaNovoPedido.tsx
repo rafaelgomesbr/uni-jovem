@@ -1,9 +1,12 @@
-import { VISIBILIDADE_PADRAO_DE_ORACAO, type VisibilidadeDeOracao } from '@uj/dominio'
+import { VISIBILIDADE_PADRAO_DE_ORACAO, type Idioma, type VisibilidadeDeOracao } from '@uj/dominio'
 import { ESPACO } from '@uj/tokens'
 import { useState } from 'react'
 import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
+import { paraTraduzir, useIdioma } from '@/i18n'
+import { idiomaAtivo } from '@/i18n/idiomaAtivo'
+import { tradutorPara } from '@/i18n/traduzir'
 import { origemPublica } from '@/servicos/enderecos'
 import { mensagemDoErro } from '@/servicos/erros'
 import { AvisoDeFalha } from '@/ui/Falha'
@@ -39,21 +42,26 @@ import {
  * legal novo: a revisão jurídica está na PH-11. "Entenda como é guardado"
  * continua ao lado, com o detalhe completo.
  */
-export const AVISO_DO_TEXTO =
-  'Só quem você escolher vê o pedido. Ele é guardado em código, mas quem cuida do servidor consegue lê-lo, se precisar. Evite nomes e doenças de outras pessoas sem a permissão delas.'
+export const AVISO_DO_TEXTO = paraTraduzir(
+  'Só quem você escolher vê o pedido. Ele é guardado em código, mas quem cuida do servidor consegue lê-lo, se precisar. Evite nomes e doenças de outras pessoas sem a permissão delas.',
+)
 
-const SEM_INTERNET_PARA_PUBLICAR =
-  'Precisa de internet para publicar. O texto não é guardado no aparelho.'
+const SEM_INTERNET_PARA_PUBLICAR = paraTraduzir(
+  'Precisa de internet para publicar. O texto não é guardado no aparelho.',
+)
 
 /**
  * O estado do interruptor em texto (o sinal além da cor): UMA frase só, a do
  * estado atual (D62). Antes eram duas ao mesmo tempo e pareciam se contradizer.
  * No anonimato, só a autora vê o nome dela; a comunidade e a liderança, não.
  */
-export function estadoDoAnonimato(anonimo: boolean): string {
+export function estadoDoAnonimato(anonimo: boolean, idioma: Idioma = idiomaAtivo()): string {
+  const t = tradutorPara(idioma)
   return anonimo
-    ? 'Ligado: o pedido sai como "Anônimo". Seu nome não aparece para ninguém da comunidade, nem para a liderança; só você sabe que foi você.'
-    : 'Desligado: seu nome aparece junto do pedido, para quem puder lê-lo.'
+    ? t(
+        'Ligado: o pedido sai como "Anônimo". Seu nome não aparece para ninguém da comunidade, nem para a liderança; só você sabe que foi você.',
+      )
+    : t('Desligado: seu nome aparece junto do pedido, para quem puder lê-lo.')
 }
 
 /** "Entenda como é guardado": a seção de oração da política de privacidade. */
@@ -64,10 +72,11 @@ export function entenderComoEGuardado() {
 /** Rota `/oracao/novo`. */
 export function TelaNovoPedido() {
   const { comunidadeAtiva } = useSessao()
+  const { t } = useIdioma()
   if (!comunidadeAtiva) {
     return (
-      <Tela pilha titulo="Pedir oração">
-        <SemComunidade oQue="o novo pedido" />
+      <Tela pilha titulo={t('Pedir oração')}>
+        <SemComunidade oQue={t('o novo pedido')} />
       </Tela>
     )
   }
@@ -92,6 +101,7 @@ function FormularioDoPedido({
   comunidadeId: string
   nomeDaComunidade: string
 }) {
+  const { t, idioma } = useIdioma()
   // Texto só no estado da tela: sair dela descarta, nada vai para o aparelho.
   const [texto, setTexto] = useState('')
   const [visibilidade, setVisibilidade] = useState<VisibilidadeDeOracao>(
@@ -102,7 +112,7 @@ function FormularioDoPedido({
   const [resumoAberto, setResumoAberto] = useState(false)
   const online = useEstaOnline()
   // ADR 0011: só para consulta vence a falta de internet (com a rede de volta, ainda não publicaria).
-  const travaDoEnvio = useTravaDeGravacao(!online, SEM_INTERNET_PARA_PUBLICAR)
+  const travaDoEnvio = useTravaDeGravacao(!online, t(SEM_INTERNET_PARA_PUBLICAR))
   const contagem = useContagemDeLeitores(comunidadeId)
   const criar = useCriarPedido(comunidadeId)
   const trava = useTravaDeEnvio()
@@ -113,7 +123,7 @@ function FormularioDoPedido({
 
   function publicar() {
     if (!texto.trim()) {
-      setErro('Escreva o seu pedido.')
+      setErro(t('Escreva o seu pedido.'))
       return
     }
     setErro(null)
@@ -140,11 +150,11 @@ function FormularioDoPedido({
   return (
     <Tela
       pilha
-      titulo="Pedir oração"
+      titulo={t('Pedir oração')}
       acao={
         <BotaoDoCabecalho
-          titulo="Publicar"
-          rotuloAcessivel="Publicar pedido"
+          titulo={t('Publicar')}
+          rotuloAcessivel={t('Publicar pedido')}
           carregando={criar.isPending}
           desabilitado={travaDoEnvio.travado}
           {...(travaDoEnvio.motivo ? { motivo: travaDoEnvio.motivo } : {})}
@@ -157,13 +167,13 @@ function FormularioDoPedido({
       {criar.error ? (
         <AvisoDeFalha
           erro={criar.error}
-          titulo="Não deu para publicar"
-          mensagem={`${mensagemDoErro(criar.error)} O texto está só nesta tela: não é guardado no aparelho, então tente de novo antes de sair.`}
+          titulo={t('Não deu para publicar')}
+          mensagem={`${mensagemDoErro(criar.error)} ${t('O texto está só nesta tela: não é guardado no aparelho, então tente de novo antes de sair.')}`}
         />
       ) : null}
       <Cartao variante="plano">
         <Campo
-          rotulo="Seu pedido"
+          rotulo={t('Seu pedido')}
           value={texto}
           onChangeText={setTexto}
           erro={erro}
@@ -174,34 +184,34 @@ function FormularioDoPedido({
       </Cartao>
       <Aviso
         tipo="info"
-        acao={{ titulo: 'Entenda como é guardado', aoPressionar: entenderComoEGuardado }}
+        acao={{ titulo: t('Entenda como é guardado'), aoPressionar: entenderComoEGuardado }}
       >
-        <Texto variante="legenda">{AVISO_DO_TEXTO}</Texto>
+        <Texto variante="legenda">{t(AVISO_DO_TEXTO)}</Texto>
       </Aviso>
       <ListaDeOpcoes
-        rotulo="Quem vai ver"
-        opcoes={opcoesDeVisibilidade(contagem)}
+        rotulo={t('Quem vai ver')}
+        opcoes={opcoesDeVisibilidade(contagem, idioma)}
         valor={visibilidade}
         aoMudar={setVisibilidade}
       />
       {/* Quem vê, por extenso, antes de publicar; anunciado quando a escolha muda. */}
       <TextoAnunciado soMudancas variante="legenda" cor="textoSuave">
-        {`${explicarVisibilidade(visibilidade, nomeDaComunidade, contagem)} Você pode mudar isso depois, sempre com confirmação.`}
+        {`${explicarVisibilidade(visibilidade, nomeDaComunidade, contagem, idioma)} ${t('Você pode mudar isso depois, sempre com confirmação.')}`}
       </TextoAnunciado>
       {anonimoPossivel ? (
         <Cartao variante="plano">
           <Interruptor
-            rotulo="Publicar como anônimo"
+            rotulo={t('Publicar como anônimo')}
             ligado={anonimo}
             aoMudar={setAnonimo}
-            descricao={estadoDoAnonimato(anonimo)}
+            descricao={estadoDoAnonimato(anonimo, idioma)}
           />
         </Cartao>
       ) : null}
       <ResumoDaPublicacao
         aberta={resumoAberto}
         aoFechar={() => setResumoAberto(false)}
-        resumo={quemVaiVer(visibilidade, anonimoDeFato, contagem)}
+        resumo={quemVaiVer(visibilidade, anonimoDeFato, contagem, idioma)}
         anonimo={anonimoDeFato}
         aoPublicar={() => {
           setResumoAberto(false)
@@ -230,25 +240,31 @@ function ResumoDaPublicacao({
   anonimo: boolean
   aoPublicar: () => void
 }) {
+  const { t } = useIdioma()
   return (
     // "Voltar" embaixo é a saída; um "Fechar" no topo faria o mesmo (pedido do dono, 30/11/2026,
     // sem redundância).
-    <FolhaNaTela aberta={aberta} titulo="Antes de publicar" aoFechar={aoFechar} semFecharNoTopo>
+    <FolhaNaTela
+      aberta={aberta}
+      titulo={t('Antes de publicar')}
+      aoFechar={aoFechar}
+      semFecharNoTopo
+    >
       <View style={{ gap: ESPACO.e16 }}>
         <Texto variante="tituloItem">{resumo}</Texto>
         <Texto variante="corpo" cor="textoSuave">
-          {AVISO_DO_TEXTO}
+          {t(AVISO_DO_TEXTO)}
         </Texto>
         <Botao
-          titulo="Entenda como é guardado"
+          titulo={t('Entenda como é guardado')}
           variante="terciario"
           alinhado
           aoPressionar={entenderComoEGuardado}
         />
         <ParDeBotoes>
-          <Botao titulo="Voltar" variante="secundario" aoPressionar={aoFechar} />
+          <Botao titulo={t('Voltar')} variante="secundario" aoPressionar={aoFechar} />
           <Botao
-            titulo={anonimo ? 'Publicar como Anônimo' : 'Publicar com meu nome'}
+            titulo={anonimo ? t('Publicar como Anônimo') : t('Publicar com meu nome')}
             aoPressionar={aoPublicar}
           />
         </ParDeBotoes>

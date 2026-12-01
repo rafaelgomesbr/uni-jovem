@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 
 import { useSessao } from '@/estado/sessao'
+import { useIdioma } from '@/i18n'
 import { parametro } from '@/utilidades/parametros'
 import { BarraDeAcao } from '@/ui/BarraDeAcao'
 import { Botao } from '@/ui/Botao'
@@ -22,6 +23,7 @@ import { MissoesDeConfiguracao } from './MissoesDeConfiguracao'
 
 /** Rota `/missao` (`?rever=1` recomeça do início, a partir do Perfil). */
 export function TelaMapaDaMissao() {
+  const { t } = useIdioma()
   const { comunidadeAtiva } = useSessao()
   const rever = parametro(useLocalSearchParams<{ rever?: string }>().rever) === '1'
   const { progresso, salvar } = useProgressoDaMissao()
@@ -30,8 +32,8 @@ export function TelaMapaDaMissao() {
 
   if (!progresso) {
     return (
-      <Tela pilha aurora={1} titulo="Primeiros passos">
-        <Esqueleto rotulo="Abrindo os primeiros passos">
+      <Tela pilha aurora={1} titulo={t('Primeiros passos')}>
+        <Esqueleto rotulo={t('Abrindo os primeiros passos')}>
           <CartaoDeEsqueleto titulo />
         </Esqueleto>
       </Tela>
@@ -67,6 +69,7 @@ function Mapa({
   progresso: ProgressoDaMissao
   salvar: (p: ProgressoDaMissao) => void
 }) {
+  const { t } = useIdioma()
   const { comunidadeAtiva } = useSessao()
   const etapas = ETAPAS_POR_PAPEL[comunidadeAtiva?.papel ?? 'membro']
   const [atual, setAtual] = useState(inicial)
@@ -93,11 +96,11 @@ function Mapa({
       <Tela
         pilha
         aurora={1}
-        titulo="Primeiros passos"
+        titulo={t('Primeiros passos')}
         barraDeAcao={
           <BarraDeAcao>
             <Botao
-              titulo="Ir para o Início"
+              titulo={t('Ir para o Início')}
               tamanho="grande"
               aoPressionar={() => router.replace('/')}
             />
@@ -105,13 +108,13 @@ function Mapa({
         }
       >
         <Celebracao />
-        <Secao titulo="Para deixar tudo pronto">
+        <Secao titulo={t('Para deixar tudo pronto')}>
           <CartaoDeVidro>
             <MissoesDeConfiguracao />
           </CartaoDeVidro>
         </Secao>
         <Botao
-          titulo="Rever os primeiros passos"
+          titulo={t('Rever os primeiros passos')}
           variante="terciario"
           alinhado
           aoPressionar={() => {
@@ -128,14 +131,14 @@ function Mapa({
       pilha
       aurora={1}
       passos={{ atual: atual + 1, total: etapas.length }}
-      titulo={etapa.titulo}
-      descricao={etapa.texto}
+      titulo={t(etapa.titulo)}
+      descricao={t(etapa.texto)}
       acoes={
         <Botao
-          titulo="Pular"
+          titulo={t('Pular')}
           variante="terciario"
-          rotuloAcessivel="Pular os primeiros passos"
-          dica="Dá para rever quando quiser, em Perfil, Ajuda."
+          rotuloAcessivel={t('Pular os primeiros passos')}
+          dica={t('Dá para rever quando quiser, em Perfil, Ajuda.')}
           aoPressionar={() => {
             salvar({ ...progresso, estado: 'pulado', etapa: 0 })
             voltarOu('/')
@@ -147,7 +150,7 @@ function Mapa({
       barraDeAcao={
         <BarraDeAcao>
           <Botao
-            titulo={ultima ? 'Concluir' : 'Próxima etapa'}
+            titulo={ultima ? t('Concluir') : t('Próxima etapa')}
             tamanho="grande"
             aoPressionar={proxima}
           />
@@ -157,29 +160,31 @@ function Mapa({
       {etapa.demo ? (
         <CartaoDeVidro
           opaco
-          sobrancelha="Não muda nada de verdade"
-          extra={<Chip texto="Exemplo" tom="neutro" />}
+          sobrancelha={t('Não muda nada de verdade')}
+          extra={<Chip texto={t('Exemplo')} tom="neutro" />}
         >
           <DemonstracaoDaEtapa key={etapa.id} demo={etapa.demo} />
         </CartaoDeVidro>
       ) : null}
       {atual > 0 ? (
         <Botao
-          titulo="Etapa anterior"
+          titulo={t('Etapa anterior')}
           variante="terciario"
           alinhado
           aoPressionar={() => irPara(atual - 1)}
         />
       ) : null}
-      <Secao titulo="O caminho">
+      <Secao titulo={t('O caminho')}>
         <CartaoDeVidro lista>
           <Lista>
             {etapas.map((e, i) => (
               <LinhaDeLista
                 key={e.id}
                 icone={i < atual ? 'confirmado' : i === atual ? 'avancar' : 'pendente'}
-                titulo={`${i + 1}. ${e.titulo}`}
-                descricao={i < atual ? 'Visto' : i === atual ? 'Você está aqui' : 'A seguir'}
+                titulo={`${i + 1}. ${t(e.titulo)}`}
+                descricao={
+                  i < atual ? t('Visto') : i === atual ? t('Você está aqui') : t('A seguir')
+                }
                 {...(i !== atual ? { aoPressionar: () => irPara(i) } : {})}
               />
             ))}
@@ -196,16 +201,17 @@ function Mapa({
  * ele já aparece no lugar (a regra está dentro do `Sol`). O leitor de tela ouve a frase.
  */
 export function Celebracao() {
-  useAnunciar('Primeiros passos concluídos. Você já conhece o caminho.')
+  const { t } = useIdioma()
+  useAnunciar(t('Primeiros passos concluídos. Você já conhece o caminho.'))
   return (
     <Cartao
       variante="momento"
       pose="radiante"
-      etiqueta="Primeiros passos concluídos"
-      titulo="Tudo pronto"
+      etiqueta={t('Primeiros passos concluídos')}
+      titulo={t('Tudo pronto')}
     >
       <Texto variante="corpo" cor="textoSuave">
-        Você já conhece o caminho. Quando quiser rever, está em Perfil, Ajuda.
+        {t('Você já conhece o caminho. Quando quiser rever, está em Perfil, Ajuda.')}
       </Texto>
     </Cartao>
   )

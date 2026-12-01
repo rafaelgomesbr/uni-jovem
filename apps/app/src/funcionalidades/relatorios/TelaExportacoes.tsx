@@ -4,6 +4,7 @@ import { Fragment, useState } from 'react'
 import { Platform, View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
+import { paraTraduzir, useIdioma } from '@/i18n'
 import {
   TIPOS_DE_EXPORTACAO,
   type Exportacao,
@@ -42,20 +43,20 @@ import {
 import { periodoDosUltimos, SeletorDePeriodo, type Periodo } from './SeletorDePeriodo'
 
 export const NOME_DA_EXPORTACAO: Readonly<Record<TipoDeExportacao, string>> = {
-  presenca: 'Presença',
-  inscricoes: 'Inscrições',
-  escalas: 'Convocações',
-  membros: 'Membros',
+  presenca: paraTraduzir('Presença'),
+  inscricoes: paraTraduzir('Inscrições'),
+  escalas: paraTraduzir('Convocações'),
+  membros: paraTraduzir('Membros'),
 }
 
 const DESCRICAO: Readonly<Record<TipoDeExportacao, string>> = {
-  presenca: 'Quem esteve em cada encontro do período.',
-  inscricoes: 'Inscrições por encontro, com situação e presença.',
-  escalas: 'Quem foi convocado, a situação e as substituições.',
-  membros: 'Pessoas da comunidade, papel e desde quando participam.',
+  presenca: paraTraduzir('Quem esteve em cada encontro do período.'),
+  inscricoes: paraTraduzir('Inscrições por encontro, com situação e presença.'),
+  escalas: paraTraduzir('Quem foi convocado, a situação e as substituições.'),
+  membros: paraTraduzir('Pessoas da comunidade, papel e desde quando participam.'),
 }
 
-const TITULO = 'Exportar CSV'
+const TITULO = paraTraduzir('Exportar CSV')
 
 /**
  * Rota `/relatorios/exportacoes` (3.7.5): o tipo de arquivo numa lista de
@@ -64,19 +65,20 @@ const TITULO = 'Exportar CSV'
  */
 export function TelaExportacoes() {
   const { comunidadeAtiva } = useSessao()
+  const { t } = useIdioma()
   const pode = usePode()
   if (!comunidadeAtiva) {
     return (
-      <Tela pilha titulo={TITULO}>
-        <SemComunidade oQue="as exportações" />
+      <Tela pilha titulo={t(TITULO)}>
+        <SemComunidade oQue={t('as exportações')} />
       </Tela>
     )
   }
   if (!pode('exportacao', 'sem_contatos')) {
     return (
-      <Tela pilha titulo={TITULO}>
-        <Aviso tipo="alerta" titulo="Exportação é da organização">
-          Só organizadores e administradores exportam dados da comunidade.
+      <Tela pilha titulo={t(TITULO)}>
+        <Aviso tipo="alerta" titulo={t('Exportação é da organização')}>
+          {t('Só organizadores e administradores exportam dados da comunidade.')}
         </Aviso>
       </Tela>
     )
@@ -96,6 +98,7 @@ function Exportacoes({
   comunidadeId: string
   comContatosPermitido: boolean
 }) {
+  const { t, idioma } = useIdioma()
   const fuso = useFusoDaComunidade()
   const hoje = hojeNoFuso(fuso)
   const [tipo, setTipo] = useState<TipoDeExportacao>('presenca')
@@ -108,12 +111,12 @@ function Exportacoes({
   return (
     <Tela
       pilha
-      titulo={TITULO}
-      descricao="Cada exportação fica registrada."
+      titulo={t(TITULO)}
+      descricao={t('Cada exportação fica registrada.')}
       acao={
         <BotaoDoCabecalho
-          titulo="Gerar"
-          rotuloAcessivel="Gerar arquivo"
+          titulo={t('Gerar')}
+          rotuloAcessivel={t('Gerar arquivo')}
           carregando={gerar.isPending}
           aoPressionar={() =>
             gerar.mutate({
@@ -126,65 +129,71 @@ function Exportacoes({
       }
     >
       <ListaDeOpcoes
-        rotulo="O que exportar"
+        rotulo={t('O que exportar')}
         valor={tipo}
         aoMudar={setTipo}
-        opcoes={TIPOS_DE_EXPORTACAO.map((t) => ({
-          valor: t,
-          rotulo: NOME_DA_EXPORTACAO[t],
-          descricao: DESCRICAO[t],
+        opcoes={TIPOS_DE_EXPORTACAO.map((tp) => ({
+          valor: tp,
+          rotulo: t(NOME_DA_EXPORTACAO[tp]),
+          descricao: t(DESCRICAO[tp]),
         }))}
       />
       {tipo !== 'membros' ? (
-        <Secao titulo="Período">
+        <Secao titulo={t('Período')}>
           <SeletorDePeriodo hoje={hoje} periodo={periodo} aoMudar={setPeriodo} />
         </Secao>
       ) : null}
       {comContatosPermitido ? (
         <CartaoDeVidro opaco>
           <CaixaDeMarcar
-            rotulo="Incluir e-mail e telefone"
-            descricao="Só para administradores. Use apenas para falar com as pessoas sobre a comunidade e apague o arquivo depois."
+            rotulo={t('Incluir e-mail e telefone')}
+            descricao={t(
+              'Só para administradores. Use apenas para falar com as pessoas sobre a comunidade e apague o arquivo depois.',
+            )}
             marcada={comContatos}
             aoMudar={setComContatos}
           />
         </CartaoDeVidro>
       ) : (
         <Texto variante="legenda" cor="textoSuave">
-          O arquivo sai sem e-mail e telefone. Exportar contatos é só para administradores.
+          {t('O arquivo sai sem e-mail e telefone. Exportar contatos é só para administradores.')}
         </Texto>
       )}
-      <Aviso tipo="info" titulo="O arquivo expira em 24 h">
-        Fica disponível só para você. Depois disso, gere outro.
+      <Aviso tipo="info" titulo={t('O arquivo expira em 24 h')}>
+        {t('Fica disponível só para você. Depois disso, gere outro.')}
       </Aviso>
       {gerar.error ? (
-        <Aviso tipo="erro" titulo="Não deu para gerar o arquivo" anunciar>
+        <Aviso tipo="erro" titulo={t('Não deu para gerar o arquivo')} anunciar>
           {mensagemDoErro(gerar.error)}
         </Aviso>
       ) : null}
       {gerar.isSuccess ? (
         <Aviso tipo="sucesso" anunciar>
-          {`Arquivo pronto: ${gerar.data.linhas} ${gerar.data.linhas === 1 ? 'linha' : 'linhas'}. Baixe na lista abaixo até ${formatarDataEHora(gerar.data.expiraEm)}.`}
+          {t('Arquivo pronto: {{n}} linha. Baixe na lista abaixo até {{quando}}.', {
+            n: gerar.data.linhas,
+            quando: formatarDataEHora(gerar.data.expiraEm, idioma),
+            plural: 'Arquivo pronto: {{n}} linhas. Baixe na lista abaixo até {{quando}}.',
+          })}
         </Aviso>
       ) : null}
 
-      <Secao titulo="Minhas exportações">
+      <Secao titulo={t('Minhas exportações')}>
         {lista.isPending ? (
-          <Esqueleto rotulo="Carregando as exportações">
+          <Esqueleto rotulo={t('Carregando as exportações')}>
             <CartaoDeEsqueleto />
           </Esqueleto>
         ) : lista.error ? (
           <EstadoVazio
             icone={lista.error instanceof SemConexao ? 'semConexao' : 'erro'}
-            titulo="Não deu para carregar as exportações"
+            titulo={t('Não deu para carregar as exportações')}
             descricao={mensagemDoErro(lista.error)}
-            acao={{ titulo: 'Tentar de novo', aoPressionar: () => void lista.refetch() }}
+            acao={{ titulo: t('Tentar de novo'), aoPressionar: () => void lista.refetch() }}
           />
         ) : lista.data.length === 0 ? (
           <EstadoVazio
             icone="documento"
-            titulo="Nenhuma exportação válida"
-            descricao="Os arquivos que você gerar nas últimas 24 horas aparecem aqui."
+            titulo={t('Nenhuma exportação válida')}
+            descricao={t('Os arquivos que você gerar nas últimas 24 horas aparecem aqui.')}
           />
         ) : (
           <ListaDeExportacoes comunidadeId={comunidadeId} exportacoes={lista.data} />
@@ -221,6 +230,7 @@ function LinhaDaExportacao({
   comunidadeId: string
   exportacao: Exportacao
 }) {
+  const { t, idioma } = useIdioma()
   const excluir = useExcluirExportacao(comunidadeId)
   const baixar = useMutation({
     mutationFn: async () =>
@@ -232,10 +242,11 @@ function LinhaDaExportacao({
 
   async function pedirExclusao() {
     const ok = await confirmar({
-      titulo: 'Apagar esta exportação?',
-      mensagem:
+      titulo: t('Apagar esta exportação?'),
+      mensagem: t(
         'O arquivo deixa de existir no servidor. Cópias que você já baixou continuam com você.',
-      confirmar: 'Apagar',
+      ),
+      confirmar: t('Apagar'),
       destrutivo: true,
     })
     if (ok) excluir.mutate(e.id)
@@ -247,48 +258,54 @@ function LinhaDaExportacao({
       <View style={{ gap: ESPACO.e4 }}>
         <Texto variante="tituloItem">{e.nomeArquivo}</Texto>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: ESPACO.e8 }}>
-          {temToken ? <Chip texto="Pronta" tom="sucesso" icone="check" /> : null}
-          <Chip texto={NOME_DA_EXPORTACAO[e.tipo]} tom="neutro" />
-          {e.comContatos ? <Chip texto="Com contatos" tom="alerta" /> : null}
+          {temToken ? <Chip texto={t('Pronta')} tom="sucesso" icone="check" /> : null}
+          <Chip texto={t(NOME_DA_EXPORTACAO[e.tipo])} tom="neutro" />
+          {e.comContatos ? <Chip texto={t('Com contatos')} tom="alerta" /> : null}
         </View>
         <Texto variante="meta" cor="textoSuave">
           {[
-            `${e.linhas} ${e.linhas === 1 ? 'linha' : 'linhas'}`,
+            t('{{n}} linha', { n: e.linhas, plural: '{{n}} linhas' }),
             e.filtros.de && e.filtros.ate
-              ? `de ${formatarData(`${e.filtros.de}T12:00:00Z`)} a ${formatarData(`${e.filtros.ate}T12:00:00Z`)}`
+              ? t('de {{de}} a {{ate}}', {
+                  de: formatarData(`${e.filtros.de}T12:00:00Z`, idioma),
+                  ate: formatarData(`${e.filtros.ate}T12:00:00Z`, idioma),
+                })
               : null,
-            `disponível até ${formatarDataEHora(e.expiraEm)}`,
-            e.downloads ? `baixado ${e.downloads} ${e.downloads === 1 ? 'vez' : 'vezes'}` : null,
+            t('disponível até {{quando}}', { quando: formatarDataEHora(e.expiraEm, idioma) }),
+            e.downloads
+              ? t('baixado {{n}} vez', { n: e.downloads, plural: 'baixado {{n}} vezes' })
+              : null,
           ]
             .filter(Boolean)
             .join(' · ')}
         </Texto>
         {temToken ? null : (
           <Texto variante="legenda" cor="textoSuave">
-            O código para baixar fica só na memória do app, da geração até você fechar o app ou sair
-            da conta; ele nunca é gravado no aparelho. Para baixar de novo, gere outra exportação.
+            {t(
+              'O código para baixar fica só na memória do app, da geração até você fechar o app ou sair da conta; ele nunca é gravado no aparelho. Para baixar de novo, gere outra exportação.',
+            )}
           </Texto>
         )}
       </View>
       {erro ? (
-        <Aviso tipo="erro" titulo="Não deu certo" anunciar>
+        <Aviso tipo="erro" titulo={t('Não deu certo')} anunciar>
           {mensagemDoErro(erro)}
         </Aviso>
       ) : null}
       <ParDeBotoes>
         {temToken ? (
           <Botao
-            titulo={Platform.OS === 'web' ? 'Baixar' : 'Baixar e compartilhar'}
+            titulo={Platform.OS === 'web' ? t('Baixar') : t('Baixar e compartilhar')}
             variante="secundario"
-            rotuloAcessivel={`Baixar ${e.nomeArquivo}`}
+            rotuloAcessivel={t('Baixar {{arquivo}}', { arquivo: e.nomeArquivo })}
             carregando={baixar.isPending}
             aoPressionar={() => baixar.mutate()}
           />
         ) : null}
         <Botao
-          titulo="Apagar"
+          titulo={t('Apagar')}
           variante="destrutivo"
-          rotuloAcessivel={`Apagar ${e.nomeArquivo}`}
+          rotuloAcessivel={t('Apagar {{arquivo}}', { arquivo: e.nomeArquivo })}
           carregando={excluir.isPending}
           aoPressionar={() => void pedirExclusao()}
         />

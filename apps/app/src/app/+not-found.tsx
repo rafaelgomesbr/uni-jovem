@@ -1,5 +1,6 @@
 import { router } from 'expo-router'
 
+import { useIdioma } from '@/i18n'
 import { EstadoVazio } from '@/ui/EstadoVazio'
 import { Tela } from '@/ui/Tela'
 
@@ -10,13 +11,14 @@ import { Tela } from '@/ui/Tela'
  * (o guarda do grupo autenticado), sem laço.
  */
 export default function NaoEncontrado() {
+  const { t } = useIdioma()
   return (
-    <Tela pilha titulo="Não encontrado">
+    <Tela pilha titulo={t('Não encontrado')}>
       <EstadoVazio
         icone="erro"
-        titulo="Página não encontrada"
-        descricao="O endereço pode estar incompleto ou a página mudou de lugar."
-        acao={{ titulo: 'Voltar ao início', aoPressionar: () => router.replace('/') }}
+        titulo={t('Página não encontrada')}
+        descricao={t('O endereço pode estar incompleto ou a página mudou de lugar.')}
+        acao={{ titulo: t('Voltar ao início'), aoPressionar: () => router.replace('/') }}
         telaInteira
       />
     </Tela>

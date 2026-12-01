@@ -1,5 +1,6 @@
 import { router } from 'expo-router'
 
+import { useIdioma } from '@/i18n'
 import { Botao } from '@/ui/Botao'
 import { Cartao } from '@/ui/Cartao'
 import { Tela } from '@/ui/Tela'
@@ -12,17 +13,23 @@ import { Texto } from '@/ui/Texto'
  * Usada pelo código (`Tenho um código`) e pela comunidade encontrada na busca.
  */
 export function PedidoEnviado({ comunidade }: { comunidade: string }) {
+  const { t } = useIdioma()
   return (
-    <Tela pilha titulo="Pedido enviado">
+    <Tela pilha titulo={t('Pedido enviado')}>
       <Cartao
         variante="momento"
         pose="nascendo"
-        etiqueta="Aguardando a liderança"
+        etiqueta={t('Aguardando a liderança')}
         titulo={comunidade}
-        acoes={<Botao titulo="Voltar para o início" aoPressionar={() => router.replace('/')} />}
+        acoes={
+          <Botao titulo={t('Voltar para o início')} aoPressionar={() => router.replace('/')} />
+        }
       >
         <Texto variante="corpo" cor="textoSuave">
-          {`Pedido enviado. A liderança de ${comunidade} vai avaliar. Quando decidirem, o sino do app avisa, e a comunidade aparece para você.`}
+          {t(
+            'Pedido enviado. A liderança de {{comunidade}} vai avaliar. Quando decidirem, o sino do app avisa, e a comunidade aparece para você.',
+            { comunidade },
+          )}
         </Texto>
       </Cartao>
     </Tela>

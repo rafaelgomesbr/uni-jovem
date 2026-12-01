@@ -5,6 +5,7 @@ import { useState } from 'react'
 
 import { CHAVES } from '@/estado/clienteDeConsulta'
 import { useSessao } from '@/estado/sessao'
+import { useIdioma } from '@/i18n'
 import { api } from '@/servicos/api'
 import type { ComunidadeDoVinculo, DetalheDaComunidade, ModoDeEntrada } from '@/servicos/contrato'
 import { NOME_DO_APP } from '@/constantes'
@@ -39,33 +40,39 @@ import { COR_PADRAO, ehCorDaLista, SeletorDeCor, type CorDaComunidade } from './
  * quem pode entrar (ADR 0007), "Aparecer na busca" e o fuso.
  */
 export function TelaConfigurarComunidade() {
+  const { t } = useIdioma()
   const { comunidadeAtiva } = useSessao()
   const pode = usePode()
   const detalhe = useDetalheDaComunidade(comunidadeAtiva?.id ?? null)
 
   if (!comunidadeAtiva) {
     return (
-      <Tela pilha titulo="Configurações">
-        <SemComunidade oQue="as configurações" />
+      <Tela pilha titulo={t('Configurações')}>
+        <SemComunidade oQue={t('as configurações')} />
       </Tela>
     )
   }
   if (!pode('comunidade', 'configurar')) {
     return (
-      <Tela pilha titulo="Configurações" descricao={comunidadeAtiva.nome}>
+      <Tela pilha titulo={t('Configurações')} descricao={comunidadeAtiva.nome}>
         <EstadoVazio
           icone="seguranca"
-          titulo="Só a administração configura a comunidade"
-          descricao="Se algo precisa mudar no nome, na cor, na entrada ou no fuso, fale com uma pessoa administradora."
-          acao={{ titulo: 'Voltar para a Comunidade', aoPressionar: () => voltarOu('/comunidade') }}
+          titulo={t('Só a administração configura a comunidade')}
+          descricao={t(
+            'Se algo precisa mudar no nome, na cor, na entrada ou no fuso, fale com uma pessoa administradora.',
+          )}
+          acao={{
+            titulo: t('Voltar para a Comunidade'),
+            aoPressionar: () => voltarOu('/comunidade'),
+          }}
         />
       </Tela>
     )
   }
   if (detalhe.isPending) {
     return (
-      <Tela pilha titulo="Configurações">
-        <Esqueleto rotulo="Carregando as configurações">
+      <Tela pilha titulo={t('Configurações')}>
+        <Esqueleto rotulo={t('Carregando as configurações')}>
           <CartaoDeEsqueleto />
           <CartaoDeEsqueleto />
         </Esqueleto>
@@ -74,7 +81,7 @@ export function TelaConfigurarComunidade() {
   }
   if (detalhe.error) {
     return (
-      <Tela pilha titulo="Configurações">
+      <Tela pilha titulo={t('Configurações')}>
         <ErroDaTela erro={detalhe.error} aoTentarDeNovo={() => void detalhe.refetch()} />
       </Tela>
     )
@@ -94,6 +101,7 @@ function Formulario({
   /** O vínculo traz a versão do logotipo (D33), que volta nova de `/eu` depois da troca. */
   comunidade: ComunidadeDoVinculo
 }) {
+  const { t } = useIdioma()
   const consultas = useQueryClient()
   const [nome, setNome] = useState(detalhe.nome)
   const [cor, setCor] = useState<CorDaComunidade>(
@@ -126,7 +134,7 @@ function Formulario({
     mutationFn: () => api.patch(`/api/v1/c/${detalhe.id}`, mudancas),
     onSettled: () => trava.soltar(),
     onSuccess: async () => {
-      mostrarToast({ texto: 'Configurações salvas.' })
+      mostrarToast({ texto: t('Configurações salvas.') })
       await Promise.all([
         consultas.invalidateQueries({ queryKey: CHAVES.comunidade(detalhe.id) }),
         // Nome e cor aparecem no cabeçalho e no seletor, que vêm de `/eu`.
@@ -137,7 +145,7 @@ function Formulario({
 
   function enviar() {
     if (nomeLimpo.length < 2) {
-      setErroDoNome('O nome precisa ter pelo menos 2 letras.')
+      setErroDoNome(t('O nome precisa ter pelo menos 2 letras.'))
       return
     }
     setErroDoNome(null)
@@ -148,14 +156,14 @@ function Formulario({
   return (
     <Tela
       pilha
-      titulo="Configurações"
+      titulo={t('Configurações')}
       descricao={detalhe.nome}
       acao={
         <BotaoDoCabecalho
-          titulo="Salvar"
-          rotuloAcessivel={`Salvar configurações de ${detalhe.nome}`}
+          titulo={t('Salvar')}
+          rotuloAcessivel={t('Salvar configurações de {{nome}}', { nome: detalhe.nome })}
           desabilitado={!mudou}
-          motivo="Nada foi alterado ainda."
+          motivo={t('Nada foi alterado ainda.')}
           carregando={salvar.isPending}
           aoPressionar={enviar}
         />
@@ -163,7 +171,7 @@ function Formulario({
     >
       <RolarAoTopoQuando pedido={salvar.isError ? salvar.submittedAt : 0} />
       {salvar.error ? (
-        <AvisoDeFalha erro={salvar.error} titulo="As configurações não foram salvas" />
+        <AvisoDeFalha erro={salvar.error} titulo={t('As configurações não foram salvas')} />
       ) : null}
       <EditorDoLogotipo
         comunidade={{
@@ -177,7 +185,7 @@ function Formulario({
       <AvisoDeComunidadeNova detalhe={detalhe} />
       <CartaoDeVidro opaco intervalo={ESPACO.e16}>
         <Campo
-          rotulo="Nome da comunidade"
+          rotulo={t('Nome da comunidade')}
           value={nome}
           onChangeText={setNome}
           erro={erroDoNome}
@@ -185,10 +193,10 @@ function Formulario({
           maxLength={80}
         />
         <Campo
-          rotulo="Cidade"
+          rotulo={t('Cidade')}
           opcional
           exemplo="Campinas"
-          ajuda="Aparece na busca, junto do nome."
+          ajuda={t('Aparece na busca, junto do nome.')}
           value={cidade}
           onChangeText={setCidade}
           autoCapitalize="words"
@@ -196,9 +204,9 @@ function Formulario({
         />
       </CartaoDeVidro>
       {detalhe.modoEntrada !== undefined ? (
-        <Secao titulo="Quem pode entrar">
+        <Secao titulo={t('Quem pode entrar')}>
           <ListaDeOpcoes
-            rotulo="Modo de entrada"
+            rotulo={t('Modo de entrada')}
             valor={modo}
             aoMudar={setModo}
             opcoes={MODOS_DE_ENTRADA}
@@ -207,14 +215,21 @@ function Formulario({
       ) : null}
       {detalhe.encontravel !== undefined ? (
         <CartaoDeVidro opaco intervalo={ESPACO.e8}>
-          <Interruptor rotulo="Aparecer na busca" ligado={encontravel} aoMudar={setEncontravel} />
+          <Interruptor
+            rotulo={t('Aparecer na busca')}
+            ligado={encontravel}
+            aoMudar={setEncontravel}
+          />
           {/* TC-18.v1, palavra por palavra. */}
           <Texto variante="meta" cor="textoSuave">
-            {`Ligado, quem tem conta no ${NOME_DO_APP} encontra esta comunidade pelo nome e pela cidade, e vê nome, cidade, cor, logotipo e se ela é verificada. Ninguém vê, pela busca, quem participa nem quantas pessoas há. Quem encontrar pode pedir para entrar, e você ou os organizadores decidem.`}
+            {t(
+              'Ligado, quem tem conta no {{app}} encontra esta comunidade pelo nome e pela cidade, e vê nome, cidade, cor, logotipo e se ela é verificada. Ninguém vê, pela busca, quem participa nem quantas pessoas há. Quem encontrar pode pedir para entrar, e você ou os organizadores decidem.',
+              { app: NOME_DO_APP },
+            )}
           </Texto>
           {encontravel && !cidadeLimpa ? (
-            <Aviso tipo="alerta" titulo="Falta a cidade">
-              Informe a cidade para as pessoas acharem a comunidade certa.
+            <Aviso tipo="alerta" titulo={t('Falta a cidade')}>
+              {t('Informe a cidade para as pessoas acharem a comunidade certa.')}
             </Aviso>
           ) : null}
         </CartaoDeVidro>
@@ -222,36 +237,36 @@ function Formulario({
       <CartaoDeVidro lista>
         <LinhaDeLista
           icone="qr"
-          titulo="Código da comunidade"
-          descricao="O código, o QR e o envio pelo WhatsApp"
+          titulo={t('Código da comunidade')}
+          descricao={t('O código, o QR e o envio pelo WhatsApp')}
           aoPressionar={() => router.push('/codigo-da-comunidade')}
         />
       </CartaoDeVidro>
-      <Secao titulo="Cor">
+      <Secao titulo={t('Cor')}>
         <CartaoDeVidro opaco>
           <SeletorDeCor valor={cor} aoMudar={setCor} />
         </CartaoDeVidro>
       </Secao>
-      <Secao titulo="Prévia">
+      <Secao titulo={t('Prévia')}>
         <CartaoDeVidro>
           <IdentidadeDaComunidade
             nome={nomeLimpo || detalhe.nome}
             cor={cor}
-            detalhe="Como a comunidade aparece para todos"
+            detalhe={t('Como a comunidade aparece para todos')}
             logo={logoDaComunidade(comunidade)}
           />
         </CartaoDeVidro>
       </Secao>
       <Secao
-        titulo="Fuso horário"
-        rodape="A agenda e os horários seguem o fuso do lugar dos encontros."
+        titulo={t('Fuso horário')}
+        rodape={t('A agenda e os horários seguem o fuso do lugar dos encontros.')}
       >
         <CartaoDeVidro opaco intervalo={ESPACO.e8}>
           <ListaDeOpcoes
-            rotulo="Fuso"
+            rotulo={t('Fuso')}
             valor={fuso}
             aoMudar={setFuso}
-            opcoes={opcoesDeFuso(detalhe.fuso)}
+            opcoes={opcoesDeFuso(detalhe.fuso, t)}
           />
         </CartaoDeVidro>
       </Secao>
@@ -266,29 +281,30 @@ function Formulario({
  * própria tela de confirmação em dois passos; nada aqui apaga com um toque.
  */
 function ZonaDeCuidado({ ativa }: { ativa: boolean }) {
+  const { t } = useIdioma()
   const pode = usePode()
   const limpar = pode('evento', 'limpar_proximos') && ativa
   const excluir = pode('comunidade', 'excluir') && ativa
   if (!limpar && !excluir) return null
   return (
     <Secao
-      titulo="Cuidado: apaga dados"
-      rodape="Cada uma pede duas confirmações antes de apagar qualquer coisa."
+      titulo={t('Cuidado: apaga dados')}
+      rodape={t('Cada uma pede duas confirmações antes de apagar qualquer coisa.')}
     >
       <CartaoDeVidro lista>
         {limpar ? (
           <LinhaDeLista
             icone="excluir"
-            titulo="Limpar próximos encontros"
-            descricao="Apaga ou cancela todos os encontros que ainda não começaram."
+            titulo={t('Limpar próximos encontros')}
+            descricao={t('Apaga ou cancela todos os encontros que ainda não começaram.')}
             aoPressionar={() => router.push('/limpar-proximos-encontros')}
           />
         ) : null}
         {excluir ? (
           <LinhaDeLista
             icone="excluir"
-            titulo="Excluir esta comunidade"
-            descricao="Some para todos agora e é apagada de vez em 30 dias."
+            titulo={t('Excluir esta comunidade')}
+            descricao={t('Some para todos agora e é apagada de vez em 30 dias.')}
             destrutivo
             aoPressionar={() => router.push('/excluir-comunidade')}
           />

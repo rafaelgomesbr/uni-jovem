@@ -1,6 +1,8 @@
+import type { Idioma } from '@uj/dominio'
 import { ESPACO } from '@uj/tokens'
 import { View } from 'react-native'
 
+import { idiomaAtivo, traduzirPara, useIdioma } from '@/i18n'
 import type { DetalheDoEvento } from '@/servicos/contratoDosEventos'
 import { Chip } from '@/ui/Chip'
 import { Texto } from '@/ui/Texto'
@@ -16,11 +18,17 @@ import { etiquetaDoEncontro } from './regras'
  * 17:00". Cada uma numa linha própria (D78): o horário nunca é cortado no meio ("16:00 às" numa
  * linha e "17:00" na outra, como no Início do build 11).
  */
-export function metaDoEvento(evento: Pick<DetalheDoEvento, 'inicio' | 'fuso' | 'duracaoMin'>) {
+export function metaDoEvento(
+  evento: Pick<DetalheDoEvento, 'inicio' | 'fuso' | 'duracaoMin'>,
+  idioma: Idioma = idiomaAtivo(),
+) {
   const fim = new Date(Date.parse(evento.inicio) + evento.duracaoMin * 60_000).toISOString()
   return {
-    data: dataCurtaDoEncontro(evento.inicio, evento.fuso),
-    horario: `${formatarHora(evento.inicio, evento.fuso)} às ${formatarHora(fim, evento.fuso)}`,
+    data: dataCurtaDoEncontro(evento.inicio, evento.fuso, idioma),
+    horario: traduzirPara(idioma, '{{inicio}} às {{fim}}', {
+      inicio: formatarHora(evento.inicio, evento.fuso),
+      fim: formatarHora(fim, evento.fuso),
+    }),
   }
 }
 
@@ -37,12 +45,16 @@ export function MetaDoEvento({
   /** "Publicando em 9 s": no lugar da situação enquanto a publicação espera. Nunca "Rascunho" dizendo o contrário. */
   publicando?: string | null
 }) {
-  const { data, horario } = metaDoEvento(evento)
+  const { t, idioma } = useIdioma()
+  const { data, horario } = metaDoEvento(evento, idioma)
   return (
     <View style={{ gap: ESPACO.e8 }}>
       <View
         accessible
-        accessibilityLabel={`${falarQuando(evento.inicio, evento.fuso)}, duração de ${formatarDuracao(evento.duracaoMin)}`}
+        accessibilityLabel={t('{{quando}}, duração de {{duracao}}', {
+          quando: falarQuando(evento.inicio, evento.fuso, idioma),
+          duracao: formatarDuracao(evento.duracaoMin),
+        })}
       >
         <Texto variante="corpo" cor="textoSuave" tabular>
           {data}
@@ -60,13 +72,15 @@ export function MetaDoEvento({
           <ChipDoStatus status={evento.status} />
         )}
         <Chip
-          texto={evento.visibilidade === 'publica' ? 'Aberto ao público' : 'Só para a comunidade'}
+          texto={
+            evento.visibilidade === 'publica' ? t('Aberto ao público') : t('Só para a comunidade')
+          }
           tom={evento.visibilidade === 'publica' ? 'info' : 'neutro'}
         />
         {evento.status === 'publicado' ? (
-          <Chip texto={etiquetaDoEncontro(evento)} tom="neutro" />
+          <Chip texto={etiquetaDoEncontro(evento, undefined, idioma)} tom="neutro" />
         ) : null}
-        {evento.serieId ? <Chip texto="Repetição" tom="neutro" icone="repetir" /> : null}
+        {evento.serieId ? <Chip texto={t('Repetição')} tom="neutro" icone="repetir" /> : null}
         {/* Solta na página do encontro: um toque abre a página do ministério. */}
         <EtiquetaDoMinisterio ministerio={evento.ministerio} tocavel />
       </View>

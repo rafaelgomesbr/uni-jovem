@@ -1,5 +1,6 @@
 import { useState } from 'react'
 
+import { useIdioma } from '@/i18n'
 import { Botao } from '@/ui/Botao'
 import { Campo } from '@/ui/Campo'
 import { FolhaNaTela } from '@/ui/FolhaNaTela'
@@ -17,13 +18,14 @@ export function FolhaDoCodigo({
   /** Recebe o código já limpo e em maiúsculas. */
   aoMarcar: (codigo: string) => void
 }) {
+  const { t } = useIdioma()
   const [codigo, setCodigo] = useState('')
   const [erro, setErro] = useState<string | null>(null)
 
   function marcar() {
     const valido = codigoDeEntradaValido(codigo)
     if (!valido) {
-      setErro('O código tem 10 letras (A a F) e números.')
+      setErro(t('O código tem 10 letras (A a F) e números.'))
       return
     }
     setErro(null)
@@ -33,26 +35,26 @@ export function FolhaDoCodigo({
   }
 
   return (
-    <FolhaNaTela aberta={aberta} titulo="Pelo código de entrada" aoFechar={aoFechar}>
+    <FolhaNaTela aberta={aberta} titulo={t('Pelo código de entrada')} aoFechar={aoFechar}>
       <Campo
-        rotulo="Código de entrada"
+        rotulo={t('Código de entrada')}
         value={codigo}
-        onChangeText={(t) => {
-          setCodigo(t)
+        onChangeText={(texto) => {
+          setCodigo(texto)
           setErro(null)
         }}
         erro={erro}
-        ajuda="10 letras e números, como aparece abaixo do QR."
+        ajuda={t('10 letras e números, como aparece abaixo do QR.')}
         autoCapitalize="characters"
         autoCorrect={false}
         maxLength={12}
         onSubmitEditing={marcar}
       />
       <Botao
-        titulo="Marcar presença"
+        titulo={t('Marcar presença')}
         tamanho="grande"
         larguraTotal
-        rotuloAcessivel="Marcar presença pelo código"
+        rotuloAcessivel={t('Marcar presença pelo código')}
         aoPressionar={marcar}
       />
     </FolhaNaTela>
@@ -69,12 +71,13 @@ export function FolhaDoAvulso({
   aoFechar: () => void
   aoRegistrar: (nome: string) => void
 }) {
+  const { t } = useIdioma()
   const [nome, setNome] = useState('')
   const [erro, setErro] = useState<string | null>(null)
 
   function registrar() {
     if (!nome.trim()) {
-      setErro('Escreva o nome de quem chegou.')
+      setErro(t('Escreva o nome de quem chegou.'))
       return
     }
     const escolhido = nome.trim()
@@ -85,26 +88,26 @@ export function FolhaDoAvulso({
   }
 
   return (
-    <FolhaNaTela aberta={aberta} titulo="Chegou sem inscrição" aoFechar={aoFechar}>
+    <FolhaNaTela aberta={aberta} titulo={t('Chegou sem inscrição')} aoFechar={aoFechar}>
       <Campo
-        rotulo="Nome"
-        rotuloAcessivel="Nome de quem chegou"
+        rotulo={t('Nome')}
+        rotuloAcessivel={t('Nome de quem chegou')}
         value={nome}
-        onChangeText={(t) => {
-          setNome(t)
+        onChangeText={(texto) => {
+          setNome(texto)
           setErro(null)
         }}
         erro={erro}
-        ajuda="Para visitantes sem inscrição e sem conta: só o nome."
+        ajuda={t('Para visitantes sem inscrição e sem conta: só o nome.')}
         autoCapitalize="words"
         maxLength={120}
         onSubmitEditing={registrar}
       />
       <Botao
-        titulo="Registrar presença"
+        titulo={t('Registrar presença')}
         tamanho="grande"
         larguraTotal
-        rotuloAcessivel="Registrar presença sem inscrição"
+        rotuloAcessivel={t('Registrar presença sem inscrição')}
         aoPressionar={registrar}
       />
     </FolhaNaTela>

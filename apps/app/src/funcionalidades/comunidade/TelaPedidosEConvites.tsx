@@ -2,6 +2,7 @@ import { useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 
 import { useSessao } from '@/estado/sessao'
+import { useIdioma } from '@/i18n'
 import { Aviso } from '@/ui/Aviso'
 import { Segmentos } from '@/ui/Segmentos'
 import { Tela } from '@/ui/Tela'
@@ -26,11 +27,12 @@ function abaDoParametro(valor: string | null): Aba | null {
  * `?segmento=pedidos`.
  */
 export function TelaPedidosEConvites() {
+  const { t } = useIdioma()
   const { comunidadeAtiva } = useSessao()
   if (!comunidadeAtiva) {
     return (
-      <Tela pilha titulo="Pedidos de entrada">
-        <SemComunidade oQue="os pedidos de entrada" />
+      <Tela pilha titulo={t('Pedidos de entrada')}>
+        <SemComunidade oQue={t('os pedidos de entrada')} />
       </Tela>
     )
   }
@@ -42,6 +44,7 @@ function Conteudo({
 }: {
   comunidade: NonNullable<ReturnType<typeof useSessao>['comunidadeAtiva']>
 }) {
+  const { t } = useIdioma()
   const pode = usePode()
   const verPedidos = pode('pedido_entrada', 'ler')
   const verConvites = pode('convite', 'listar')
@@ -53,9 +56,11 @@ function Conteudo({
   const podeConvidar = pode('convite', 'criar')
   if (!verPedidos && !verConvites) {
     return (
-      <Tela pilha titulo="Pedidos de entrada">
-        <Aviso tipo="alerta" titulo="Pedidos de entrada são da organização">
-          Quem organiza a comunidade decide quem entra. Se alguém quer entrar, peça à liderança.
+      <Tela pilha titulo={t('Pedidos de entrada')}>
+        <Aviso tipo="alerta" titulo={t('Pedidos de entrada são da organização')}>
+          {t(
+            'Quem organiza a comunidade decide quem entra. Se alguém quer entrar, peça à liderança.',
+          )}
         </Aviso>
       </Tela>
     )
@@ -65,10 +70,20 @@ function Conteudo({
   const validos = convites.data?.filter((c) => c.situacao === 'valido').length ?? 0
   const segmentos = [
     ...(verPedidos
-      ? [{ valor: 'pedidos' as const, rotulo: pendentes ? `Pedidos (${pendentes})` : 'Pedidos' }]
+      ? [
+          {
+            valor: 'pedidos' as const,
+            rotulo: pendentes ? t('Pedidos ({{pendentes}})', { pendentes }) : t('Pedidos'),
+          },
+        ]
       : []),
     ...(verConvites
-      ? [{ valor: 'convites' as const, rotulo: validos ? `Convites (${validos})` : 'Convites' }]
+      ? [
+          {
+            valor: 'convites' as const,
+            rotulo: validos ? t('Convites ({{validos}})', { validos }) : t('Convites'),
+          },
+        ]
       : []),
   ]
   const visivel: Aba =
@@ -81,12 +96,12 @@ function Conteudo({
   return (
     <Tela
       pilha
-      titulo="Pedidos de entrada"
-      descricao="Quem pediu para entrar e os convites que você criou."
+      titulo={t('Pedidos de entrada')}
+      descricao={t('Quem pediu para entrar e os convites que você criou.')}
     >
       {segmentos.length > 1 ? (
         <Segmentos
-          rotulo="Pedidos de entrada e convites"
+          rotulo={t('Pedidos de entrada e convites')}
           valor={visivel}
           aoMudar={setAba}
           segmentos={segmentos}

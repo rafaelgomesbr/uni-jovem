@@ -2,6 +2,7 @@ import { ESPACO } from '@uj/tokens'
 import type { ReactNode, Ref } from 'react'
 import { View } from 'react-native'
 
+import { useIdioma } from '@/i18n'
 import type { FaixaEtaria } from '@/servicos/contratoDosModulos'
 import { BarraDeAcao } from '@/ui/BarraDeAcao'
 import { Botao } from '@/ui/Botao'
@@ -59,21 +60,22 @@ export function FaltaPouco({
   extra,
   aoVoltar,
   aoConfirmar,
-  rotuloDoBotao = 'Criar conta',
+  rotuloDoBotao,
   rotuloAcessivelDoBotao,
   refDoTitulo,
   chaveDoPasso = 'idade',
 }: PropsDaFaltaPouco) {
+  const { t } = useIdioma()
   const menor = faixa === 'menos_16'
   const motivo =
     faixa === null
-      ? 'Responda quantos anos você tem.'
+      ? t('Responda quantos anos você tem.')
       : !termos
-        ? 'Para criar a conta, é preciso concordar com os Termos de Uso.'
+        ? t('Para criar a conta, é preciso concordar com os Termos de Uso.')
         : null
   return (
     <QuadroDeAcesso
-      titulo="Falta pouco"
+      titulo={t('Falta pouco')}
       apoio={apoio}
       aoVoltar={aoVoltar}
       chaveDoPasso={chaveDoPasso}
@@ -84,7 +86,7 @@ export function FaltaPouco({
             barraDeAcao: (
               <BarraDeAcao>
                 <Botao
-                  titulo={rotuloDoBotao}
+                  titulo={rotuloDoBotao ?? t('Criar conta')}
                   {...(rotuloAcessivelDoBotao ? { rotuloAcessivel: rotuloAcessivelDoBotao } : {})}
                   tamanho="alto"
                   aoPressionar={aoConfirmar}
@@ -98,8 +100,8 @@ export function FaltaPouco({
     >
       {nome ? (
         <CampoDeAcesso
-          rotulo="Como você se chama?"
-          apoio="É como a sua comunidade vai ver você."
+          rotulo={t('Como você se chama?')}
+          apoio={t('É como a sua comunidade vai ver você.')}
           value={nome.valor}
           onChangeText={nome.aoMudar}
           erro={nome.erro}

@@ -1,5 +1,6 @@
 import { router } from 'expo-router'
 
+import { useIdioma } from '@/i18n'
 import { Botao } from '@/ui/Botao'
 
 import { CartaoDoVersiculo } from '../versiculo/CartaoDoVersiculo'
@@ -15,22 +16,23 @@ import { VazioComSol } from './VazioComSol'
  * dia continua por último (o Início sem comunidade o mostrava e não atrapalha a decisão).
  */
 export function ComecePorAqui() {
+  const { t } = useIdioma()
   return (
     <>
       <MeusPedidos />
       <VazioComSol
-        titulo="Você recebeu um código ou um link?"
-        descricao="Com ele você entra no seu grupo em poucos segundos."
-        acao={{ titulo: 'Tenho um código', aoPressionar: () => router.push('/tenho-um-codigo') }}
+        titulo={t('Você recebeu um código ou um link?')}
+        descricao={t('Com ele você entra no seu grupo em poucos segundos.')}
+        acao={{ titulo: t('Tenho um código'), aoPressionar: () => router.push('/tenho-um-codigo') }}
         rodape={
           <>
             <Botao
-              titulo="Procurar minha comunidade"
+              titulo={t('Procurar minha comunidade')}
               variante="terciario"
               aoPressionar={() => router.push('/procurar-comunidade')}
             />
             <Botao
-              titulo="Criar uma comunidade"
+              titulo={t('Criar uma comunidade')}
               variante="terciario"
               aoPressionar={() => router.push('/criar-comunidade')}
             />

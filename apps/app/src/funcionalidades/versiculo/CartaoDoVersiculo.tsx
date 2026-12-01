@@ -4,6 +4,7 @@ import { router } from 'expo-router'
 import { useEffect, useState } from 'react'
 import { AppState, useWindowDimensions, View } from 'react-native'
 
+import { useIdioma } from '@/i18n'
 import { Acordeao, reiniciarAcordeoesDaSessao } from '@/ui/Acordeao'
 import { Botao } from '@/ui/Botao'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
@@ -72,6 +73,7 @@ interface Props {
 export function CartaoDoVersiculo({ fixoAberto = false }: Props) {
   const v = versiculoDoDia(useHoje())
   const { cores } = useTema()
+  const { t } = useIdioma()
   const { fontScale } = useWindowDimensions()
   const fonteGrande = fontScale >= 1.35
   const texto = semColchetes(v.texto)
@@ -87,17 +89,20 @@ export function CartaoDoVersiculo({ fixoAberto = false }: Props) {
       {fixoAberto ? null : (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: ESPACO.e16 }}>
           <Botao
-            titulo="Ler com calma"
+            titulo={t('Ler com calma')}
             variante="terciario"
             alinhado
-            rotuloAcessivel="Ler o versículo do dia com calma e escolher o horário"
+            rotuloAcessivel={t('Ler o versículo do dia com calma e escolher o horário')}
             aoPressionar={() => router.push('/versiculo')}
           />
           <Botao
-            titulo="Sobre a tradução"
+            titulo={t('Sobre a tradução')}
             variante="terciario"
             alinhado
-            rotuloAcessivel={`Sobre a tradução: ${ATRIBUICAO.traducao}, ${ATRIBUICAO.licenca}`}
+            rotuloAcessivel={t('Sobre a tradução: {{traducao}}, {{licenca}}', {
+              traducao: ATRIBUICAO.traducao,
+              licenca: ATRIBUICAO.licenca,
+            })}
             aoPressionar={() => router.push('/versiculo/traducao')}
           />
         </View>
@@ -107,7 +112,7 @@ export function CartaoDoVersiculo({ fixoAberto = false }: Props) {
 
   if (fixoAberto) {
     return (
-      <CartaoDeVidro sobrancelha="Versículo do dia" intervalo={ESPACO.e8}>
+      <CartaoDeVidro sobrancelha={t('Versículo do dia')} intervalo={ESPACO.e8}>
         {conteudo}
       </CartaoDeVidro>
     )
@@ -116,15 +121,19 @@ export function CartaoDoVersiculo({ fixoAberto = false }: Props) {
   return (
     <Acordeao
       chave="versiculo"
-      rotuloRecolhido={`Versículo do dia, ${v.referencia}. Recolhido. Toque para ler.`}
-      rotuloAberto={`Versículo do dia, ${v.referencia}. Aberto. Toque para recolher.`}
+      rotuloRecolhido={t('Versículo do dia, {{referencia}}. Recolhido. Toque para ler.', {
+        referencia: v.referencia,
+      })}
+      rotuloAberto={t('Versículo do dia, {{referencia}}. Aberto. Toque para recolher.', {
+        referencia: v.referencia,
+      })}
       cabecalho={(aberto) => (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e12 }}>
           <Icone nome="versiculo" cor={cores.textoSuave} tamanho={18} />
           <View style={{ flex: 1 }}>
             {aberto ? (
               <Texto variante="rotulo" cor="textoSuave" accessibilityRole="text">
-                Versículo do dia
+                {t('Versículo do dia')}
               </Texto>
             ) : (
               <>

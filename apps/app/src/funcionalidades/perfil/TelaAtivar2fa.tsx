@@ -4,6 +4,7 @@ import { ESPACO } from '@uj/tokens'
 import { useState } from 'react'
 
 import { CHAVES } from '@/estado/clienteDeConsulta'
+import { useIdioma } from '@/i18n'
 import { api } from '@/servicos/api'
 import type {
   CodigosDeRecuperacao as RespostaDeCodigos,
@@ -24,8 +25,9 @@ import { ConfigurarAutenticador } from '../autenticacao/ConfigurarAutenticador'
 const TOTAL_DE_PASSOS = 3
 
 function ErroDaAcao({ erro }: { erro: unknown }) {
+  const { t } = useIdioma()
   return (
-    <Aviso tipo="erro" titulo="Não deu certo" anunciar>
+    <Aviso tipo="erro" titulo={t('Não deu certo')} anunciar>
       {mensagemDoErro(erro)}
     </Aviso>
   )
@@ -37,6 +39,7 @@ function ErroDaAcao({ erro }: { erro: unknown }) {
  * código, e guardar os códigos de recuperação.
  */
 export function TelaAtivar2fa() {
+  const { t } = useIdioma()
   const consultas = useQueryClient()
   const [senhaAtual, setSenhaAtual] = useState('')
   const [codigo, setCodigo] = useState('')
@@ -54,10 +57,10 @@ export function TelaAtivar2fa() {
 
   if (confirmar.data) {
     return (
-      <Tela pilha passos={{ atual: 3, total: TOTAL_DE_PASSOS }} titulo="Verificação ligada">
+      <Tela pilha passos={{ atual: 3, total: TOTAL_DE_PASSOS }} titulo={t('Verificação ligada')}>
         <CodigosDeRecuperacao
           codigos={confirmar.data.codigosDeRecuperacao}
-          rotuloDeConcluir="Voltar ao perfil"
+          rotuloDeConcluir={t('Voltar ao perfil')}
           aoConcluir={() => voltarOu('/conta/seguranca')}
         />
       </Tela>
@@ -66,19 +69,21 @@ export function TelaAtivar2fa() {
 
   if (!iniciar.data) {
     const continuar = () => {
-      setErro(senhaAtual ? null : 'Informe sua senha atual.')
+      setErro(senhaAtual ? null : t('Informe sua senha atual.'))
       if (senhaAtual) iniciar.mutate()
     }
     return (
       <Tela
         pilha
         passos={{ atual: 1, total: TOTAL_DE_PASSOS }}
-        titulo="Código extra ao entrar"
-        descricao="Além da senha, um código do app autenticador passa a ser pedido ao entrar (verificação em duas etapas). Primeiro, confirme sua senha."
+        titulo={t('Código extra ao entrar')}
+        descricao={t(
+          'Além da senha, um código do app autenticador passa a ser pedido ao entrar (verificação em duas etapas). Primeiro, confirme sua senha.',
+        )}
         barraDeAcao={
           <BarraDeAcao>
             <Botao
-              titulo="Continuar"
+              titulo={t('Continuar')}
               tamanho="grande"
               carregando={iniciar.isPending}
               aoPressionar={continuar}
@@ -88,7 +93,7 @@ export function TelaAtivar2fa() {
       >
         <CartaoDeVidro opaco>
           <Campo
-            rotulo="Senha atual"
+            rotulo={t('Senha atual')}
             senha
             value={senhaAtual}
             onChangeText={setSenhaAtual}
@@ -107,7 +112,7 @@ export function TelaAtivar2fa() {
 
   function enviar() {
     const ok = /^\d{6}$/.test(codigo.trim())
-    setErro(ok ? null : 'Digite os 6 números que aparecem no app autenticador.')
+    setErro(ok ? null : t('Digite os 6 números que aparecem no app autenticador.'))
     if (ok) confirmar.mutate()
   }
 
@@ -115,11 +120,11 @@ export function TelaAtivar2fa() {
     <Tela
       pilha
       passos={{ atual: 2, total: TOTAL_DE_PASSOS }}
-      titulo="Autenticador"
+      titulo={t('Autenticador')}
       barraDeAcao={
         <BarraDeAcao>
           <Botao
-            titulo="Ligar a verificação"
+            titulo={t('Ligar a verificação')}
             tamanho="grande"
             aoPressionar={enviar}
             carregando={confirmar.isPending}
@@ -128,9 +133,9 @@ export function TelaAtivar2fa() {
       }
     >
       <ConfigurarAutenticador uri={iniciar.data.uri} segredo={iniciar.data.segredo} />
-      <CartaoDeVidro sobrancelha="Confirme o código" opaco intervalo={ESPACO.e16}>
+      <CartaoDeVidro sobrancelha={t('Confirme o código')} opaco intervalo={ESPACO.e16}>
         <Campo
-          rotulo="Código do app autenticador"
+          rotulo={t('Código do app autenticador')}
           value={codigo}
           onChangeText={setCodigo}
           erro={erro}

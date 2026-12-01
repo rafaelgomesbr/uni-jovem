@@ -2,6 +2,7 @@ import { linksAbriveisDaMusica } from '@uj/dominio'
 import { router, useLocalSearchParams } from 'expo-router'
 
 import { useSessao } from '@/estado/sessao'
+import { useIdioma } from '@/i18n'
 import { BarraDeAcao } from '@/ui/BarraDeAcao'
 import { Botao, BotaoIcone, ParDeBotoes } from '@/ui/Botao'
 import { Cartao } from '@/ui/Cartao'
@@ -34,6 +35,7 @@ const CAMINHO = '/meu-repertorio/[eventoId]/[itemId]' as const
  * Os ajustes de tom, capotraste e letra valem só nesta leitura.
  */
 export function TelaCifraDoRepertorio() {
+  const { t } = useIdioma()
   const { comunidadeAtiva } = useSessao()
   const params = useLocalSearchParams<{ eventoId: string; itemId: string; palco?: string }>()
   const eventoId = parametro(params.eventoId)
@@ -43,15 +45,15 @@ export function TelaCifraDoRepertorio() {
 
   if (!comunidadeAtiva || !eventoId || !itemId) {
     return (
-      <Tela pilha titulo="Cifra">
+      <Tela pilha titulo={t('Cifra')}>
         <SemComunidade oQue="a cifra" />
       </Tela>
     )
   }
   if (situacao.tipo === 'carregando') {
     return (
-      <Tela pilha titulo="Cifra">
-        <Esqueleto rotulo="Carregando a cifra">
+      <Tela pilha titulo={t('Cifra')}>
+        <Esqueleto rotulo={t('Carregando a cifra')}>
           <CartaoDeEsqueleto titulo />
           <CartaoDeEsqueleto />
         </Esqueleto>
@@ -60,10 +62,10 @@ export function TelaCifraDoRepertorio() {
   }
   if (situacao.tipo === 'erro') {
     return (
-      <Tela pilha titulo="Cifra">
+      <Tela pilha titulo={t('Cifra')}>
         <ErroDaTela
           erro={situacao.erro}
-          titulo="A cifra não abriu"
+          titulo={t('A cifra não abriu')}
           aoTentarDeNovo={situacao.tentarDeNovo}
         />
       </Tela>
@@ -71,12 +73,12 @@ export function TelaCifraDoRepertorio() {
   }
   if (situacao.tipo === 'sem_copia') {
     return (
-      <Tela pilha titulo="Cifra">
+      <Tela pilha titulo={t('Cifra')}>
         <EstadoVazio
           icone="semConexao"
-          titulo="Este repertório ainda não está no seu aparelho"
-          descricao="Conecte-se à internet para ver a cifra e baixar o repertório."
-          acao={{ titulo: 'Tentar de novo', aoPressionar: situacao.tentarDeNovo }}
+          titulo={t('Este repertório ainda não está no seu aparelho')}
+          descricao={t('Conecte-se à internet para ver a cifra e baixar o repertório.')}
+          acao={{ titulo: t('Tentar de novo'), aoPressionar: situacao.tentarDeNovo }}
         />
       </Tela>
     )
@@ -86,13 +88,15 @@ export function TelaCifraDoRepertorio() {
   const posicao = encontro ? encontro.itens.findIndex((i) => i.id === itemId) : -1
   if (!encontro || posicao < 0) {
     return (
-      <Tela pilha titulo="Cifra">
+      <Tela pilha titulo={t('Cifra')}>
         <EstadoVazio
           icone="musica"
-          titulo="Esta música saiu do seu repertório"
-          descricao="O repertório pode ter mudado ou o encontro já passou. Volte para a lista e escolha de novo."
+          titulo={t('Esta música saiu do seu repertório')}
+          descricao={t(
+            'O repertório pode ter mudado ou o encontro já passou. Volte para a lista e escolha de novo.',
+          )}
           acao={{
-            titulo: 'Ver meu repertório',
+            titulo: t('Ver meu repertório'),
             aoPressionar: () => router.replace('/meu-repertorio'),
           }}
         />
@@ -122,6 +126,7 @@ function MusicaAberta({
   posicao: number
   abertoNoPalco: boolean
 }) {
+  const { t } = useIdioma()
   const ajustes = useAjustesDaCifra()
   const [palco, setPalco] = useState(abertoNoPalco)
   const item = encontro.itens[posicao]!
@@ -168,17 +173,21 @@ function MusicaAberta({
     <Tela
       pilha
       titulo={item.titulo}
-      descricao={`Música ${posicao + 1} de ${total} · ${encontro.evento.titulo}`}
+      descricao={t('Música {{posicao}} de {{total}} · {{encontro}}', {
+        posicao: posicao + 1,
+        total,
+        encontro: encontro.evento.titulo,
+      })}
       {...(encontro.baixado
         ? {
-            abaixoDoTitulo: <Chip situacao="aceitou" texto="Baixado para usar sem internet" />,
+            abaixoDoTitulo: <Chip situacao="aceitou" texto={t('Baixado para usar sem internet')} />,
           }
         : {})}
       acoes={
         <BotaoIcone
           icone="musica"
-          texto="Palco"
-          rotulo="Abrir o Modo palco"
+          texto={t('Palco')}
+          rotulo={t('Abrir o Modo palco')}
           aoPressionar={() => setPalco(true)}
         />
       }
@@ -186,17 +195,17 @@ function MusicaAberta({
         <BarraDeAcao>
           <ParDeBotoes>
             <Botao
-              titulo="Anterior"
+              titulo={t('Anterior')}
               variante="secundario"
               tamanho="grande"
-              rotuloAcessivel="Música anterior"
+              rotuloAcessivel={t('Música anterior')}
               desabilitado={!anterior}
               aoPressionar={() => anterior && ir(anterior.id)}
             />
             <Botao
-              titulo="Próxima"
+              titulo={t('Próxima')}
               tamanho="grande"
-              rotuloAcessivel="Próxima música"
+              rotuloAcessivel={t('Próxima música')}
               desabilitado={!proxima}
               aoPressionar={() => proxima && ir(proxima.id)}
             />
@@ -228,16 +237,16 @@ function MusicaAberta({
       )}
       {/* Links do Drive e do YouTube (D80): só como texto no pacote, abrir exige internet. */}
       {temLinks ? (
-        <Cartao sobrancelha="Links">
+        <Cartao sobrancelha={t('Links')}>
           <LinksDaMusica links={item.links} musica={item.titulo} online={online} />
         </Cartao>
       ) : null}
       {item.link ? (
         <Botao
-          titulo="Abrir o link da música"
+          titulo={t('Abrir o link da música')}
           variante="secundario"
           icone="externo"
-          rotuloAcessivel={`Abrir o link de ${item.titulo}`}
+          rotuloAcessivel={t('Abrir o link de {{musica}}', { musica: item.titulo })}
           aoPressionar={() => void abrirLink(item.link!)}
         />
       ) : null}

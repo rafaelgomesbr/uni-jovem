@@ -6,6 +6,7 @@ import { useState, type ReactNode } from 'react'
 import { Platform, View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
+import { paraTraduzir, traduzirAgora, useIdioma, type Traduzir } from '@/i18n'
 import { api } from '@/servicos/api'
 import {
   ENTENDE_MINISTERIO,
@@ -39,15 +40,27 @@ import {
 } from './ResultadoDoMinisterio'
 
 const SITUACAO: Readonly<Record<Exclude<SituacaoDaPrevia, 'valido'>, [string, string]>> = {
-  expirado: ['Este convite venceu', 'Peça um convite novo a quem administra a comunidade.'],
-  revogado: ['Este convite foi cancelado', 'Peça um convite novo a quem administra a comunidade.'],
-  usado: ['Este convite já foi usado', 'Cada convite vale para uma pessoa. Peça um convite novo.'],
+  expirado: [
+    paraTraduzir('Este convite venceu'),
+    paraTraduzir('Peça um convite novo a quem administra a comunidade.'),
+  ],
+  revogado: [
+    paraTraduzir('Este convite foi cancelado'),
+    paraTraduzir('Peça um convite novo a quem administra a comunidade.'),
+  ],
+  usado: [
+    paraTraduzir('Este convite já foi usado'),
+    paraTraduzir('Cada convite vale para uma pessoa. Peça um convite novo.'),
+  ],
   // "Indisponível" junta motivos que a API não detalha (igreja pausada, ministério arquivado, quem
   // criou perdeu a liderança): a frase vale para todos e diz o único passo que resolve.
-  indisponivel: ['Este convite não vale mais', 'Peça um novo a quem mandou o link.'],
+  indisponivel: [
+    paraTraduzir('Este convite não vale mais'),
+    paraTraduzir('Peça um novo a quem mandou o link.'),
+  ],
   inexistente: [
-    'Convite não encontrado',
-    'Confira se o link chegou inteiro. Se continuar, peça um convite novo.',
+    paraTraduzir('Convite não encontrado'),
+    paraTraduzir('Confira se o link chegou inteiro. Se continuar, peça um convite novo.'),
   ],
 }
 
@@ -68,26 +81,38 @@ export function tokenDaConsulta(valor: string | string[] | undefined, plataforma
 
 /** No convite de ministério, quem manda um novo é quem convidou (pode ser o líder, não o admin). */
 const SITUACAO_DO_MINISTERIO: Partial<Record<Exclude<SituacaoDaPrevia, 'valido'>, string>> = {
-  expirado: 'Peça um convite novo a quem mandou o link.',
-  revogado: 'Quem convidou cancelou este link. Peça um convite novo a essa pessoa.',
-  usado: 'O link já recebeu todas as pessoas que podia. Peça um convite novo a quem mandou.',
+  expirado: paraTraduzir('Peça um convite novo a quem mandou o link.'),
+  revogado: paraTraduzir('Quem convidou cancelou este link. Peça um convite novo a essa pessoa.'),
+  usado: paraTraduzir(
+    'O link já recebeu todas as pessoas que podia. Peça um convite novo a quem mandou.',
+  ),
 }
 
 /** Título e descrição do convite que não serve, em linguagem humana. */
 export function textosDaSituacao(
   situacao: Exclude<SituacaoDaPrevia, 'valido'>,
   deMinisterio: boolean,
+  t: Traduzir = traduzirAgora,
 ): [string, string] {
   const [titulo, descricao] = SITUACAO[situacao]
-  return [titulo, (deMinisterio ? SITUACAO_DO_MINISTERIO[situacao] : undefined) ?? descricao]
+  return [t(titulo), t((deMinisterio ? SITUACAO_DO_MINISTERIO[situacao] : undefined) ?? descricao)]
 }
 
 /** A frase do ministério na prévia, e a da liderança quando o convite é de líder. */
-export function frasesDoMinisterioNoConvite(ministerio: MinisterioDoConvite, igreja: string) {
+export function frasesDoMinisterioNoConvite(
+  ministerio: MinisterioDoConvite,
+  igreja: string,
+  t: Traduzir = traduzirAgora,
+) {
   return {
-    convite: `Convite para o ministério ${ministerio.nome} da ${igreja}`,
+    convite: t('Convite para o ministério {{ministerio}} da {{igreja}}', {
+      ministerio: ministerio.nome,
+      igreja,
+    }),
     lider:
-      ministerio.funcao === 'lider' ? `Você vai ser líder do ministério ${ministerio.nome}.` : null,
+      ministerio.funcao === 'lider'
+        ? t('Você vai ser líder do ministério {{ministerio}}.', { ministerio: ministerio.nome })
+        : null,
   }
 }
 
@@ -107,8 +132,16 @@ export function CartaoDaConvocacao({
   convocacao: ConvocacaoDoConvite
   compacto?: boolean
 }) {
-  const rotulo = `${fraseDaConvocacao(convocacao)}, na ${comunidade.nome}.`
-  const quando = `${diaDaConvocacao(convocacao.inicio, convocacao.fuso)}, às ${horaDaConvocacao(convocacao.inicio, convocacao.fuso)}, ${comoNaFuncao(convocacao.funcao)}`
+  const { t, idioma } = useIdioma()
+  const rotulo = t('{{frase}}, na {{nome}}.', {
+    frase: fraseDaConvocacao(convocacao, t, idioma),
+    nome: comunidade.nome,
+  })
+  const quando = t('{{dia}}, às {{hora}}, {{como}}', {
+    dia: diaDaConvocacao(convocacao.inicio, convocacao.fuso, idioma),
+    hora: horaDaConvocacao(convocacao.inicio, convocacao.fuso, idioma),
+    como: comoNaFuncao(convocacao.funcao, t),
+  })
   const corpo = (
     <>
       <Texto variante="corpo" peso="medio">
@@ -127,7 +160,7 @@ export function CartaoDaConvocacao({
       <Cartao>
         <View accessible accessibilityLabel={rotulo} style={{ gap: ESPACO.e8 }}>
           <Texto variante="legenda" cor="textoSuave">
-            Você foi convocado para
+            {t('Você foi convocado para')}
           </Texto>
           <Texto variante="tituloItem">{convocacao.titulo}</Texto>
           {corpo}
@@ -139,14 +172,14 @@ export function CartaoDaConvocacao({
     <Cartao
       variante="momento"
       pose="nascendo"
-      etiqueta="Você foi convocado para"
+      etiqueta={t('Você foi convocado para')}
       titulo={convocacao.titulo}
       rotuloAcessivel={rotulo}
     >
       {/* O título já foi lido no cabeçalho do cartão: aqui, o resto da frase de uma vez. */}
       <View
         accessible
-        accessibilityLabel={`${quando}, na ${comunidade.nome}.`}
+        accessibilityLabel={t('{{quando}}, na {{nome}}.', { quando, nome: comunidade.nome })}
         style={{ gap: ESPACO.e12 }}
       >
         {corpo}
@@ -168,22 +201,25 @@ function DecisaoDaConvocacao({
   aoAceitar: () => void
   aoNaoPoder: () => void
 }) {
+  const { t } = useIdioma()
   return (
     <Tela
       pilha
       semVoltar
       aurora={1}
-      titulo="Você foi convocado"
-      descricao="Toque em Aceitar para confirmar que vai. Se ainda não tiver conta, você cria uma agora."
+      titulo={t('Você foi convocado')}
+      descricao={t(
+        'Toque em Aceitar para confirmar que vai. Se ainda não tiver conta, você cria uma agora.',
+      )}
       barraDeAcao={
         <BarraDeAcao>
           <Botao
-            titulo="Não posso ir"
+            titulo={t('Não posso ir')}
             variante="secundario"
             tamanho="grande"
             aoPressionar={aoNaoPoder}
           />
-          <Botao titulo="Aceitar" tamanho="grande" aoPressionar={aoAceitar} />
+          <Botao titulo={t('Aceitar')} tamanho="grande" aoPressionar={aoAceitar} />
         </BarraDeAcao>
       }
     >
@@ -217,19 +253,29 @@ export function CartaoDoConvite({
   ministerio = null,
   compacto = false,
 }: PropsDoCartaoDoConvite) {
-  const doMinisterio = ministerio ? frasesDoMinisterioNoConvite(ministerio, comunidade.nome) : null
+  const { t } = useIdioma()
+  const doMinisterio = ministerio
+    ? frasesDoMinisterioNoConvite(ministerio, comunidade.nome, t)
+    : null
   const nomeDoPapel = ministerio
     ? ministerio.funcao === 'lider'
-      ? 'Líder do ministério'
-      : 'Membro do ministério'
-    : NOME_DO_PAPEL[papel]
+      ? t('Líder do ministério')
+      : t('Membro do ministério')
+    : t(NOME_DO_PAPEL[papel])
   const rotulo = doMinisterio
-    ? `Você foi convidado. ${doMinisterio.convite}.${doMinisterio.lider ? ` ${doMinisterio.lider}` : ''}`
-    : `Você foi convidado para ${comunidade.nome}, como ${nomeDoPapel}.${emailDestinoMascarado ? ` Convite para ${emailDestinoMascarado}.` : ''}`
+    ? t('Você foi convidado. {{convite}}.', { convite: doMinisterio.convite }) +
+      (doMinisterio.lider ? ` ${doMinisterio.lider}` : '')
+    : t('Você foi convidado para {{nome}}, como {{papel}}.', {
+        nome: comunidade.nome,
+        papel: nomeDoPapel,
+      }) +
+      (emailDestinoMascarado
+        ? ` ${t('Convite para {{email}}.', { email: emailDestinoMascarado })}`
+        : '')
   const linhasDoMinisterio = doMinisterio ? (
     <>
       <Texto variante="corpo" peso="medio">
-        {`Convite para o ministério ${ministerio!.nome} da ${comunidade.nome}`}
+        {doMinisterio.convite}
       </Texto>
       {doMinisterio.lider ? <Texto variante="corpo">{doMinisterio.lider}</Texto> : null}
     </>
@@ -243,7 +289,7 @@ export function CartaoDoConvite({
             <Avatar nome={comunidade.nome} cor={comunidade.cor} lado={44} decorativo />
             <View style={{ flex: 1 }}>
               <Texto variante="legenda" cor="textoSuave">
-                Você foi convidado para
+                {t('Você foi convidado para')}
               </Texto>
               <Texto variante="tituloItem" accessibilityRole="text">
                 {comunidade.nome}
@@ -254,7 +300,7 @@ export function CartaoDoConvite({
           {linhasDoMinisterio}
           {emailDestinoMascarado ? (
             <Texto variante="legenda" cor="textoSuave">
-              Convite para {emailDestinoMascarado}
+              {t('Convite para {{email}}', { email: emailDestinoMascarado })}
             </Texto>
           ) : null}
         </View>
@@ -265,7 +311,7 @@ export function CartaoDoConvite({
     <Cartao
       variante="momento"
       pose="nascendo"
-      etiqueta="Você foi convidado para"
+      etiqueta={t('Você foi convidado para')}
       titulo={comunidade.nome}
       rotuloAcessivel={rotulo}
     >
@@ -277,7 +323,7 @@ export function CartaoDoConvite({
         {linhasDoMinisterio}
         {emailDestinoMascarado ? (
           <Texto variante="legenda" cor="textoSuave">
-            Convite para {emailDestinoMascarado}
+            {t('Convite para {{email}}', { email: emailDestinoMascarado })}
           </Texto>
         ) : null}
       </View>
@@ -292,9 +338,10 @@ export function CartaoDoConvite({
  */
 export function TelaConvite() {
   const tokenDoLink = useTokenDoFragmento()
-  const { t } = useLocalSearchParams<{ t?: string }>()
+  const { t } = useIdioma()
+  const { t: tokenDaUrl } = useLocalSearchParams<{ t?: string }>()
   const [tokenGuardado] = useState(lerConviteEmEspera)
-  const token = tokenDoLink ?? tokenDaConsulta(t, Platform.OS) ?? tokenGuardado
+  const token = tokenDoLink ?? tokenDaConsulta(tokenDaUrl, Platform.OS) ?? tokenGuardado
   const sessao = useSessao()
   const conectado = sessao.estado === 'autenticado'
   // Conta nova por convite de ministério que virou pedido: a tela do pedido fica, mesmo com a
@@ -318,7 +365,7 @@ export function TelaConvite() {
   })
 
   const sair = {
-    titulo: conectado ? 'Ir para o Início' : 'Ir para entrar',
+    titulo: conectado ? t('Ir para o Início') : t('Ir para entrar'),
     aoPressionar: () => {
       // Sair do convite que não serve esquece o token em espera: com ele guardado, toda entrada
       // seguinte nesta sessão do app voltaria para este mesmo convite (o grupo público redireciona).
@@ -335,8 +382,10 @@ export function TelaConvite() {
       <Tela pilha semVoltar={!conectado} aurora={1}>
         <EstadoVazio
           icone="link"
-          titulo="Link de convite incompleto"
-          descricao="Abra de novo o link que você recebeu. Ele precisa chegar inteiro, do começo ao fim."
+          titulo={t('Link de convite incompleto')}
+          descricao={t(
+            'Abra de novo o link que você recebeu. Ele precisa chegar inteiro, do começo ao fim.',
+          )}
           telaInteira
           acao={sair}
         />
@@ -347,7 +396,7 @@ export function TelaConvite() {
   if (consulta.isPending) {
     return (
       <Tela pilha semVoltar={!conectado} aurora={1}>
-        <Esqueleto rotulo="Abrindo o convite">
+        <Esqueleto rotulo={t('Abrindo o convite')}>
           <CartaoDeEsqueleto titulo />
         </Esqueleto>
       </Tela>
@@ -390,6 +439,7 @@ export function TelaConvite() {
     const [titulo, descricao] = textosDaSituacao(
       convite.situacao === 'valido' ? 'inexistente' : convite.situacao,
       deMinisterio,
+      t,
     )
     return (
       <Tela pilha semVoltar={!conectado} aurora={1}>
@@ -418,7 +468,7 @@ export function TelaConvite() {
         <AceitarComConta
           token={token}
           comunidade={nome}
-          papel={NOME_DO_PAPEL[papel]}
+          papel={t(NOME_DO_PAPEL[papel])}
           cartaoDoConvite={
             <CartaoDaConvocacao comunidade={comunidadeDoConvite} convocacao={convocacao} />
           }
@@ -462,7 +512,7 @@ export function TelaConvite() {
     <AceitarComConta
       token={token}
       comunidade={nome}
-      papel={NOME_DO_PAPEL[papel]}
+      papel={t(NOME_DO_PAPEL[papel])}
       cartaoDoConvite={cartao}
       ministerio={ministerio}
       jaDaIgreja={ministerio !== null && daSessao.length === 1}

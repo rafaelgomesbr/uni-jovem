@@ -16,6 +16,8 @@ import Animated, {
 } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
 
+import { useIdioma } from '@/i18n'
+
 import { usePreferenciasDeAcessibilidade } from './acessibilidade'
 import { Botao, ParDeBotoes } from './Botao'
 import { decisaoDoDeslize, limitarArrasto, repousoDaDecisao } from './decisaoDoDeslize'
@@ -73,13 +75,16 @@ export function DeslizarParaResponder({
   inicio,
   aoAceitar,
   aoRecusar,
-  rotuloDeAceitar = 'Aceitar',
-  rotuloDeRecusar = 'Não posso ir',
+  rotuloDeAceitar: aceitarPedido,
+  rotuloDeRecusar: recusarPedido,
   desabilitado = false,
   motivo,
   aoPressionar,
 }: PropsDoDeslizarParaResponder) {
   const { cores } = useTema()
+  const { t } = useIdioma()
+  const rotuloDeAceitar = aceitarPedido ?? t('Aceitar')
+  const rotuloDeRecusar = recusarPedido ?? t('Não posso ir')
   const { reduzirMovimento, aumentarContraste } = usePreferenciasDeAcessibilidade()
   const x = useSharedValue(0)
   const largura = useSharedValue(1)

@@ -7,6 +7,7 @@ import { Pressable, View } from 'react-native'
 
 import { CHAVES } from '@/estado/clienteDeConsulta'
 import { useSessao } from '@/estado/sessao'
+import { useIdioma } from '@/i18n'
 import type { ComunidadeDoVinculo } from '@/servicos/contrato'
 import { Avatar } from '@/ui/Avatar'
 import { Botao } from '@/ui/Botao'
@@ -42,6 +43,7 @@ function fechar() {
  * aqui (D70): a linha "Comunidades" do Perfil abre esta folha.
  */
 export function TelaTrocarComunidade() {
+  const { t } = useIdioma()
   const { comunidades, comunidadeAtiva, trocarComunidade, conta } = useSessao()
   const consultas = useQueryClient()
   const sair = useSairDaComunidade(comunidadeAtiva)
@@ -50,23 +52,23 @@ export function TelaTrocarComunidade() {
     const jaEra = c.id === comunidadeAtiva?.id
     await trocarComunidade(c.id)
     fechar()
-    if (!jaEra) mostrarToast({ texto: `Agora em ${c.nome}` })
+    if (!jaEra) mostrarToast({ texto: t('Agora em {{nome}}', { nome: c.nome }) })
   }
 
   // Sem `flex: 1` na raiz: a folha nativa tem a altura do conteúdo (`opcoesDaFolha`). O fundo vem
   // do `contentStyle` da rota.
   return (
-    <Folha titulo="Trocar de comunidade" aoFechar={fechar}>
+    <Folha titulo={t('Trocar de comunidade')} aoFechar={fechar}>
       <Texto variante="corpo" cor="textoSuave">
-        O que você vê e faz no app vale para a comunidade escolhida.
+        {t('O que você vê e faz no app vale para a comunidade escolhida.')}
       </Texto>
       {comunidades.length === 0 ? (
         <EstadoVazio
           icone="comunidade"
-          titulo="Nenhuma comunidade ainda"
-          descricao="Quando você aceitar um convite, a comunidade aparece aqui."
+          titulo={t('Nenhuma comunidade ainda')}
+          descricao={t('Quando você aceitar um convite, a comunidade aparece aqui.')}
           acao={{
-            titulo: 'Verificar de novo',
+            titulo: t('Verificar de novo'),
             icone: 'sincronizar',
             aoPressionar: () => void consultas.invalidateQueries({ queryKey: CHAVES.eu }),
           }}
@@ -74,7 +76,7 @@ export function TelaTrocarComunidade() {
       ) : (
         // Cartão com o padding de 18 dele: o texto das linhas fica na coluna do cartão (x=38).
         <CartaoDeVidro opaco intervalo={0} style={{ paddingVertical: ESPACO.e4 }}>
-          <View accessibilityRole="radiogroup" aria-label="Suas comunidades">
+          <View accessibilityRole="radiogroup" aria-label={t('Suas comunidades')}>
             {comunidades.map((c, i) => (
               <Fragment key={c.id}>
                 {i > 0 ? <Separador /> : null}
@@ -92,17 +94,17 @@ export function TelaTrocarComunidade() {
         <Lista>
           <LinhaDeLista
             icone="link"
-            titulo="Entrar em outra comunidade"
-            descricao="Código, convite ou busca pelo nome."
+            titulo={t('Entrar em outra comunidade')}
+            descricao={t('Código, convite ou busca pelo nome.')}
             aoPressionar={() => router.push('/comece-por-aqui')}
           />
           <LinhaDeLista
             icone="adicionar"
-            titulo="Criar comunidade"
+            titulo={t('Criar comunidade')}
             descricao={
               conta?.criador
-                ? 'Pela Plataforma, com o convite para quem vai administrar.'
-                : 'Você vira o administrador.'
+                ? t('Pela Plataforma, com o convite para quem vai administrar.')
+                : t('Você vira o administrador.')
             }
             aoPressionar={() =>
               router.push(conta?.criador ? '/plataforma/nova' : '/criar-comunidade')
@@ -110,16 +112,18 @@ export function TelaTrocarComunidade() {
           />
         </Lista>
       </CartaoDeVidro>
-      {sair.erro ? <AvisoDeFalha erro={sair.erro} titulo="Você continua na comunidade" /> : null}
+      {sair.erro ? (
+        <AvisoDeFalha erro={sair.erro} titulo={t('Você continua na comunidade')} />
+      ) : null}
       <ComunidadesEmExclusao />
       {comunidadeAtiva ? (
         <CartaoDeVidro lista opaco>
           <LinhaDeLista
             icone="sair"
-            titulo={`Sair de ${comunidadeAtiva.nome}`}
-            {...(sair.saindo ? { descricao: 'Saindo da comunidade' } : {})}
+            titulo={t('Sair de {{nome}}', { nome: comunidadeAtiva.nome })}
+            {...(sair.saindo ? { descricao: t('Saindo da comunidade') } : {})}
             destrutivo
-            dica="Apaga só o seu vínculo com esta comunidade. Sua conta continua existindo."
+            dica={t('Apaga só o seu vínculo com esta comunidade. Sua conta continua existindo.')}
             {...(sair.saindo ? {} : { aoPressionar: () => void sair.pedirParaSair() })}
           />
         </CartaoDeVidro>
@@ -134,6 +138,7 @@ export function TelaTrocarComunidade() {
  * nenhuma, a seção nem aparece; erro de rede não atrapalha o resto da folha (só some a seção).
  */
 function ComunidadesEmExclusao() {
+  const { t } = useIdioma()
   const lista = useComunidadesEmExclusao()
   const desfazer = useDesfazerExclusao()
   const online = useEstaOnline()
@@ -141,26 +146,28 @@ function ComunidadesEmExclusao() {
   if (comunidades.length === 0) return null
   return (
     <View style={{ gap: ESPACO.e8 }}>
-      <Texto variante="sobrancelha">Em exclusão</Texto>
+      <Texto variante="sobrancelha">{t('Em exclusão')}</Texto>
       <CartaoDeVidro opaco intervalo={ESPACO.e16}>
         {comunidades.map((c) => (
           <View key={c.id} style={{ gap: ESPACO.e8 }}>
             <Texto variante="tituloItem">{c.nome}</Texto>
             <Texto variante="corpo" cor="textoSuave">
-              {`Será apagada de vez em ${dataDoApagamento(c.apagadaEm)}. Até lá, ninguém consegue usá-la.`}
+              {t('Será apagada de vez em {{data}}. Até lá, ninguém consegue usá-la.', {
+                data: dataDoApagamento(c.apagadaEm),
+              })}
             </Texto>
             <Botao
-              titulo="Desfazer a exclusão"
-              rotuloAcessivel={`Desfazer a exclusão de ${c.nome}`}
+              titulo={t('Desfazer a exclusão')}
+              rotuloAcessivel={t('Desfazer a exclusão de {{nome}}', { nome: c.nome })}
               variante="secundario"
               tamanho="medio"
               carregando={desfazer.isPending && desfazer.variables === c.id}
               desabilitado={!online || desfazer.isPending}
-              {...(online ? {} : { motivo: 'Precisa de internet para desfazer.' })}
+              {...(online ? {} : { motivo: t('Precisa de internet para desfazer.') })}
               aoPressionar={() =>
                 desfazer.mutate(c.id, {
                   onSuccess: () => {
-                    mostrarToast({ texto: `${c.nome} voltou ao normal.` })
+                    mostrarToast({ texto: t('{{nome}} voltou ao normal.', { nome: c.nome }) })
                     void lista.refetch()
                   },
                 })
@@ -169,7 +176,7 @@ function ComunidadesEmExclusao() {
           </View>
         ))}
         {desfazer.error ? (
-          <AvisoDeFalha erro={desfazer.error} titulo="A exclusão não foi desfeita" />
+          <AvisoDeFalha erro={desfazer.error} titulo={t('A exclusão não foi desfeita')} />
         ) : null}
       </CartaoDeVidro>
     </View>
@@ -199,16 +206,21 @@ function OpcaoDeComunidade({
   ativa: boolean
   aoEscolher: () => void
 }) {
+  const { t } = useIdioma()
   const { cores } = useTema()
-  const papel = NOME_DO_PAPEL[comunidade.papel]
-  const estado = NOME_DO_ESTADO_DA_COMUNIDADE[comunidade.estado]
+  const papel = t(NOME_DO_PAPEL[comunidade.papel])
+  const estado = t(NOME_DO_ESTADO_DA_COMUNIDADE[comunidade.estado])
   return (
     <Pressable
       accessibilityRole="radio"
       aria-checked={ativa}
-      accessibilityLabel={`${comunidade.nome}. Seu papel: ${papel}.${
-        comunidade.estado !== 'ativa' ? ` ${estado}.` : ''
-      }${ativa ? ' Comunidade ativa agora.' : ''}`}
+      accessibilityLabel={[
+        t('{{nome}}. Seu papel: {{papel}}.', { nome: comunidade.nome, papel }),
+        comunidade.estado !== 'ativa' ? `${estado}.` : null,
+        ativa ? t('Comunidade ativa agora.') : null,
+      ]
+        .filter(Boolean)
+        .join(' ')}
       onPress={aoEscolher}
       style={({ pressed }) => ({
         minHeight: ALTURA.linha,
@@ -234,7 +246,7 @@ function OpcaoDeComunidade({
       <View style={{ flex: 1, gap: ESPACO.e4 }}>
         <Texto variante="tituloItem">{comunidade.nome}</Texto>
         <Texto variante="meta" cor="textoSuave">
-          {ativa ? `${papel} · em uso agora` : papel}
+          {ativa ? t('{{papel}} · em uso agora', { papel }) : papel}
         </Texto>
         {comunidade.estado !== 'ativa' ? (
           <Chip

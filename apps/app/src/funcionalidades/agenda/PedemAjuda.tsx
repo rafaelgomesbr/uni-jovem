@@ -1,6 +1,7 @@
 import { ALTURA, ESPACO, TIPO } from '@uj/tokens'
 import { View } from 'react-native'
 
+import { useIdioma } from '@/i18n'
 import { Botao } from '@/ui/Botao'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { AvisoDeFalha } from '@/ui/Falha'
@@ -27,17 +28,18 @@ export function PedemAjuda({
   semInternet: boolean
 }) {
   const { cores } = useTema()
+  const { t, idioma } = useIdioma()
   const fuso = useFusoDaComunidade()
   const pedidos = useSubstituicoes(comunidadeId)
   const { assumidos, assumir } = useAssumirComDesfazer(comunidadeId)
-  const trava = useTravaDeGravacao(semInternet, 'Precisa de internet para responder.')
+  const trava = useTravaDeGravacao(semInternet, t('Precisa de internet para responder.'))
 
   if (pedidos.isPending) return null
   if (pedidos.error) {
     return (
       <AvisoDeFalha
         erro={pedidos.error}
-        titulo="Não deu para ver quem pede ajuda"
+        titulo={t('Não deu para ver quem pede ajuda')}
         aoTentarDeNovo={() => void pedidos.refetch()}
       />
     )
@@ -48,14 +50,14 @@ export function PedemAjuda({
   return (
     <View style={{ gap: ESPACO.e8 }}>
       <Texto variante="secao" accessibilityRole="header">
-        {`Pedem ajuda (${visiveis.length})`}
+        {t('Pedem ajuda ({{n}})', { n: visiveis.length })}
       </Texto>
       <CartaoDeVidro lista>
         {visiveis.map((s) => {
           const nome = s.etapa
             ? `${s.etapa} · ${primeiraMaiuscula(s.funcao)}`
             : primeiraMaiuscula(s.funcao)
-          const descricao = `${dataCurtaDoEncontro(s.evento.inicio, fuso)} · ${s.evento.titulo}`
+          const descricao = `${dataCurtaDoEncontro(s.evento.inicio, fuso, idioma)} · ${s.evento.titulo}`
           return (
             <View
               key={s.id}
@@ -77,16 +79,19 @@ export function PedemAjuda({
                 <Texto variante="apoio">{descricao}</Texto>
                 {s.motivo ? (
                   <Texto variante="legenda" cor="textoSuave">
-                    {`Motivo: ${s.motivo}`}
+                    {t('Motivo: {{motivo}}', { motivo: s.motivo })}
                   </Texto>
                 ) : null}
                 <View style={{ marginTop: ESPACO.e8 }}>
                   <Botao
-                    titulo="Assumir"
+                    titulo={t('Assumir')}
                     tamanho="medio"
                     desabilitado={trava.travado}
                     {...(trava.motivo ? { dica: trava.motivo } : {})}
-                    rotuloAcessivel={`Assumir ${nome}, ${falarQuando(s.evento.inicio, fuso)}`}
+                    rotuloAcessivel={t('Assumir {{parte}}, {{quando}}', {
+                      parte: nome,
+                      quando: falarQuando(s.evento.inicio, fuso, idioma),
+                    })}
                     aoPressionar={() =>
                       assumir({
                         id: s.id,

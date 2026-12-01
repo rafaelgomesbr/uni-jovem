@@ -4,6 +4,7 @@ import * as ImagePicker from 'expo-image-picker'
 
 import { NOME_DO_APP } from '@/constantes'
 import { CHAVES } from '@/estado/clienteDeConsulta'
+import { paraTraduzir, traduzirAgora } from '@/i18n'
 import { api } from '@/servicos/api'
 import type { ComunidadeDoVinculo, Conta, Membro, RespostaEu } from '@/servicos/contrato'
 import { ErroLocal } from '@/servicos/erros'
@@ -68,8 +69,10 @@ export function logoDaComunidade(
 
 export type OrigemDaImagem = 'camera' | 'galeria'
 
-export const MENSAGEM_SEM_CAMERA = `O ${NOME_DO_APP} não tem acesso à câmera. Libere nos Ajustes do aparelho ou escolha da galeria.`
-const MENSAGEM_SEM_PREPARO = 'Não conseguimos preparar esta imagem. Tente outra foto.'
+export const MENSAGEM_SEM_CAMERA = paraTraduzir(
+  'O {{app}} não tem acesso à câmera. Libere nos Ajustes do aparelho ou escolha da galeria.',
+)
+const MENSAGEM_SEM_PREPARO = paraTraduzir('Não conseguimos preparar esta imagem. Tente outra foto.')
 
 /** Recorte central em quadrado (a web não tem o editor do sistema) e redução para até 512. */
 async function prepararImagem(asset: ImagePicker.ImagePickerAsset): Promise<string> {
@@ -121,7 +124,10 @@ export async function escolherImagem(
   let resultado: ImagePicker.ImagePickerResult
   if (origem === 'camera') {
     const permissao = await ImagePicker.requestCameraPermissionsAsync()
-    if (!permissao.granted) throw new ErroLocal(MENSAGEM_SEM_CAMERA)
+    // A frase tem o nome do app: chega pronta (o `ErroLocal` só traduz frase sem variável).
+    if (!permissao.granted) {
+      throw new ErroLocal(traduzirAgora(MENSAGEM_SEM_CAMERA, { app: NOME_DO_APP }))
+    }
     resultado = await ImagePicker.launchCameraAsync({
       ...opcoes,
       cameraType: camera === 'frente' ? ImagePicker.CameraType.front : ImagePicker.CameraType.back,

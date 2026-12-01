@@ -8,6 +8,7 @@ import { View } from 'react-native'
 import { NOME_DO_APP } from '@/constantes'
 import { CHAVES } from '@/estado/clienteDeConsulta'
 import { useSessao } from '@/estado/sessao'
+import { paraTraduzir, traduzirAgora, useIdioma, type Traduzir } from '@/i18n'
 import { api } from '@/servicos/api'
 import type { ComunidadeDoVinculo, ConviteCriado } from '@/servicos/contrato'
 import { Acordeao } from '@/ui/Acordeao'
@@ -27,16 +28,12 @@ import { RolarAoTopoQuando, Tela } from '@/ui/Tela'
 import { Texto } from '@/ui/Texto'
 
 import { SemComunidade } from '../navegacao/SemComunidade'
-import { comecoDaMensagem, LinkCompartilhavel } from './LinkCompartilhavel'
+import { LinkCompartilhavel } from './LinkCompartilhavel'
 import { usePode } from './permissoes'
 
 type Validade = '1' | '3' | '7'
 
-const VALIDADES = [
-  { valor: '1', rotulo: '1 dia' },
-  { valor: '3', rotulo: '3 dias' },
-  { valor: '7', rotulo: '7 dias' },
-] as const
+const VALIDADES = ['1', '3', '7'] as const
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -48,16 +45,18 @@ export function papeisConcedidosPor(meuPapel: Papel): Papel[] {
 /** "Convidar como", em palavras comuns: o que cada papel faz na igreja de quem convida. */
 const OPCAO_DO_PAPEL: Readonly<Record<Papel, { rotulo: string; descricao: string }>> = {
   membro: {
-    rotulo: 'Membro',
-    descricao: 'Participa, vê a agenda e responde quando é chamado para servir.',
+    rotulo: paraTraduzir('Membro'),
+    descricao: paraTraduzir('Participa, vê a agenda e responde quando é chamado para servir.'),
   },
   organizador: {
-    rotulo: 'Organizador (coordena a igreja com você)',
-    descricao: 'Monta os encontros, chama as pessoas e cuida das tarefas.',
+    rotulo: paraTraduzir('Organizador (coordena a igreja com você)'),
+    descricao: paraTraduzir('Monta os encontros, chama as pessoas e cuida das tarefas.'),
   },
   admin: {
-    rotulo: 'Administrador (cuida de tudo com você)',
-    descricao: 'Além de coordenar, configura a comunidade, convida pessoas e muda papéis.',
+    rotulo: paraTraduzir('Administrador (cuida de tudo com você)'),
+    descricao: paraTraduzir(
+      'Além de coordenar, configura a comunidade, convida pessoas e muda papéis.',
+    ),
   },
 }
 
@@ -69,35 +68,69 @@ export function mensagemDoConvite(
   papel: Papel,
   comunidade: string,
   quemConvida?: string | null,
+  t: Traduzir = traduzirAgora,
 ): string {
-  const para =
-    papel === 'organizador'
-      ? `para coordenar a igreja ${comunidade}`
-      : papel === 'admin'
-        ? `para administrar a igreja ${comunidade}`
-        : `para participar da igreja ${comunidade}`
-  return `${comecoDaMensagem(quemConvida)} ${para} no app ${NOME_DO_APP}. Toque no link para entrar (se ainda não tiver o app, o link mostra como baixar):`
+  // Frase inteira por caso (D102): com e sem o nome de quem convida, para cada papel.
+  const nome = quemConvida?.trim()
+  const opcoes = { nome: nome ?? '', comunidade, app: NOME_DO_APP }
+  if (papel === 'organizador') {
+    return nome
+      ? t(
+          '{{nome}} convidou você para coordenar a igreja {{comunidade}} no app {{app}}. Toque no link para entrar (se ainda não tiver o app, o link mostra como baixar):',
+          opcoes,
+        )
+      : t(
+          'Você foi convidado ou convidada para coordenar a igreja {{comunidade}} no app {{app}}. Toque no link para entrar (se ainda não tiver o app, o link mostra como baixar):',
+          opcoes,
+        )
+  }
+  if (papel === 'admin') {
+    return nome
+      ? t(
+          '{{nome}} convidou você para administrar a igreja {{comunidade}} no app {{app}}. Toque no link para entrar (se ainda não tiver o app, o link mostra como baixar):',
+          opcoes,
+        )
+      : t(
+          'Você foi convidado ou convidada para administrar a igreja {{comunidade}} no app {{app}}. Toque no link para entrar (se ainda não tiver o app, o link mostra como baixar):',
+          opcoes,
+        )
+  }
+  return nome
+    ? t(
+        '{{nome}} convidou você para participar da igreja {{comunidade}} no app {{app}}. Toque no link para entrar (se ainda não tiver o app, o link mostra como baixar):',
+        opcoes,
+      )
+    : t(
+        'Você foi convidado ou convidada para participar da igreja {{comunidade}} no app {{app}}. Toque no link para entrar (se ainda não tiver o app, o link mostra como baixar):',
+        opcoes,
+      )
 }
 
 export function TelaConvidar() {
+  const { t } = useIdioma()
   const { comunidadeAtiva } = useSessao()
   const pode = usePode()
 
   if (!comunidadeAtiva) {
     return (
-      <Tela pilha titulo="Convidar">
-        <SemComunidade oQue="os convites" />
+      <Tela pilha titulo={t('Convidar')}>
+        <SemComunidade oQue={t('os convites')} />
       </Tela>
     )
   }
   if (!pode('convite', 'criar') || papeisConcedidosPor(comunidadeAtiva.papel).length === 0) {
     return (
-      <Tela pilha titulo="Convidar">
+      <Tela pilha titulo={t('Convidar')}>
         <EstadoVazio
           icone="seguranca"
-          titulo="Convites são criados pela administração"
-          descricao="Só quem administra a comunidade pode convidar pessoas. Fale com uma pessoa administradora."
-          acao={{ titulo: 'Voltar para a Comunidade', aoPressionar: () => voltarOu('/comunidade') }}
+          titulo={t('Convites são criados pela administração')}
+          descricao={t(
+            'Só quem administra a comunidade pode convidar pessoas. Fale com uma pessoa administradora.',
+          )}
+          acao={{
+            titulo: t('Voltar para a Comunidade'),
+            aoPressionar: () => voltarOu('/comunidade'),
+          }}
         />
       </Tela>
     )
@@ -114,6 +147,7 @@ export function TelaConvidar() {
  * Copiar, Compartilhar e o QR; a mensagem do WhatsApp diz o papel.
  */
 function FormularioDeConvite({ comunidade }: { comunidade: ComunidadeDoVinculo }) {
+  const { t } = useIdioma()
   const consultas = useQueryClient()
   const { conta } = useSessao()
   const parametros = useLocalSearchParams<{ papel?: string; email?: string }>()
@@ -151,7 +185,7 @@ function FormularioDeConvite({ comunidade }: { comunidade: ComunidadeDoVinculo }
 
   function enviar() {
     if (emailLimpo && !EMAIL.test(emailLimpo)) {
-      setErroDoEmail('Confira o e-mail: ele precisa ter o formato nome@exemplo.com.')
+      setErroDoEmail(t('Confira o e-mail: ele precisa ter o formato nome@exemplo.com.'))
       return
     }
     setErroDoEmail(null)
@@ -165,21 +199,21 @@ function FormularioDeConvite({ comunidade }: { comunidade: ComunidadeDoVinculo }
     return (
       <Tela
         pilha
-        titulo="Convite criado"
-        descricao="Mande o link agora: por segurança, ele só aparece uma vez."
+        titulo={t('Convite criado')}
+        descricao={t('Mande o link agora: por segurança, ele só aparece uma vez.')}
         refDoTitulo={tituloRef}
       >
         <LinkCompartilhavel
-          titulo={`Convite para ${comunidade.nome}`}
-          papel={NOME_DO_PAPEL[papel]}
+          titulo={t('Convite para {{nome}}', { nome: comunidade.nome })}
+          papel={t(NOME_DO_PAPEL[papel])}
           link={criar.data.link}
           expiraEm={criar.data.expiraEm}
           emailDestino={emailLimpo || null}
           mostrarQr
-          mensagem={mensagemDoConvite(papel, comunidade.nome, conta?.nome)}
+          mensagem={mensagemDoConvite(papel, comunidade.nome, conta?.nome, t)}
         />
         <Botao
-          titulo="Criar outro convite"
+          titulo={t('Criar outro convite')}
           variante="secundario"
           icone="convidar"
           aoPressionar={() => {
@@ -195,56 +229,61 @@ function FormularioDeConvite({ comunidade }: { comunidade: ComunidadeDoVinculo }
   return (
     <Tela
       pilha
-      titulo="Convidar"
-      descricao={`Um link para uma pessoa entrar em ${comunidade.nome}.`}
+      titulo={t('Convidar')}
+      descricao={t('Um link para uma pessoa entrar em {{nome}}.', { nome: comunidade.nome })}
       refDoTitulo={tituloRef}
       acao={
         <BotaoDoCabecalho
-          titulo="Criar"
-          rotuloAcessivel={`Criar o convite para ${comunidade.nome}`}
+          titulo={t('Criar')}
+          rotuloAcessivel={t('Criar o convite para {{nome}}', { nome: comunidade.nome })}
           carregando={criar.isPending}
           aoPressionar={enviar}
         />
       }
     >
       <RolarAoTopoQuando pedido={criar.isError ? criar.submittedAt : 0} />
-      {criar.error ? <AvisoDeFalha erro={criar.error} titulo="O convite não foi criado" /> : null}
+      {criar.error ? (
+        <AvisoDeFalha erro={criar.error} titulo={t('O convite não foi criado')} />
+      ) : null}
       {concedidos.length > 1 ? (
         <ListaDeOpcoes
-          rotulo="Convidar como"
+          rotulo={t('Convidar como')}
           valor={papel}
           aoMudar={setPapel}
           opcoes={concedidos.map((p) => ({
             valor: p,
-            rotulo: OPCAO_DO_PAPEL[p].rotulo,
-            descricao: OPCAO_DO_PAPEL[p].descricao,
+            rotulo: t(OPCAO_DO_PAPEL[p].rotulo),
+            descricao: t(OPCAO_DO_PAPEL[p].descricao),
           }))}
         />
       ) : null}
       <Texto variante="corpo" cor="textoSuave">
-        {resumoDoConvite(papel, validade, emailLimpo)}
+        {resumoDoConvite(papel, validade, emailLimpo, t)}
       </Texto>
       <Acordeao
         chave="convidar-mais-opcoes"
-        rotuloRecolhido="Mais opções: validade e e-mail. Recolhido, toque para ver."
-        rotuloAberto="Mais opções: validade e e-mail. Aberto, toque para recolher."
-        cabecalho={() => <Texto variante="tituloItem">Mais opções</Texto>}
+        rotuloRecolhido={t('Mais opções: validade e e-mail. Recolhido, toque para ver.')}
+        rotuloAberto={t('Mais opções: validade e e-mail. Aberto, toque para recolher.')}
+        cabecalho={() => <Texto variante="tituloItem">{t('Mais opções')}</Texto>}
       >
         <View style={{ gap: ESPACO.e16 }}>
-          <Secao titulo="Validade" rodape="O máximo são 7 dias.">
+          <Secao titulo={t('Validade')} rodape={t('O máximo são 7 dias.')}>
             <Segmentos
-              rotulo="Validade do link"
-              segmentos={VALIDADES}
+              rotulo={t('Validade do link')}
+              segmentos={VALIDADES.map((v) => ({
+                valor: v,
+                rotulo: t('1 dia', { n: Number(v), plural: '{{n}} dias' }),
+              }))}
               valor={validade}
               aoMudar={setValidade}
             />
           </Secao>
-          <Secao titulo="Para quem (opcional)">
+          <Secao titulo={t('Para quem (opcional)')}>
             <CartaoDeVidro opaco intervalo={ESPACO.e8}>
               <Campo
-                rotulo="E-mail"
+                rotulo={t('E-mail')}
                 opcional
-                ajuda="Com e-mail, o convite fica preso a ele: só essa pessoa consegue usar."
+                ajuda={t('Com e-mail, o convite fica preso a ele: só essa pessoa consegue usar.')}
                 value={email}
                 onChangeText={setEmail}
                 erro={erroDoEmail}
@@ -256,16 +295,16 @@ function FormularioDeConvite({ comunidade }: { comunidade: ComunidadeDoVinculo }
               />
               {emailLimpo ? (
                 <Interruptor
-                  rotulo="Enviar também por e-mail"
+                  rotulo={t('Enviar também por e-mail')}
                   descricao={
-                    enviarPorEmail ? 'Ligado: o link vai também para o e-mail' : 'Desligado'
+                    enviarPorEmail ? t('Ligado: o link vai também para o e-mail') : t('Desligado')
                   }
                   ligado={enviarPorEmail}
                   aoMudar={setEnviarPorEmail}
                 />
               ) : (
                 <Texto variante="legenda" cor="textoSuave">
-                  Sem e-mail, vale para quem abrir o link primeiro.
+                  {t('Sem e-mail, vale para quem abrir o link primeiro.')}
                 </Texto>
               )}
             </CartaoDeVidro>
@@ -277,8 +316,17 @@ function FormularioDeConvite({ comunidade }: { comunidade: ComunidadeDoVinculo }
 }
 
 /** O que o botão vai criar, em uma frase: "Entra como Membro. O link vale 7 dias, para quem abrir primeiro." */
-export function resumoDoConvite(papel: Papel, validade: Validade, email: string): string {
-  const dias = validade === '1' ? '1 dia' : `${validade} dias`
-  const para = email ? `só para ${email}` : 'para quem abrir primeiro'
-  return `Entra como ${NOME_DO_PAPEL[papel]}. O link vale ${dias}, ${para}.`
+export function resumoDoConvite(
+  papel: Papel,
+  validade: Validade,
+  email: string,
+  t: Traduzir = traduzirAgora,
+): string {
+  const dias = t('1 dia', { n: Number(validade), plural: '{{n}} dias' })
+  const para = email ? t('só para {{email}}', { email }) : t('para quem abrir primeiro')
+  return t('Entra como {{papel}}. O link vale {{dias}}, {{para}}.', {
+    papel: t(NOME_DO_PAPEL[papel]),
+    dias,
+    para,
+  })
 }

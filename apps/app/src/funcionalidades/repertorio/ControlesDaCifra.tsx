@@ -1,3 +1,4 @@
+import { useIdioma } from '@/i18n'
 import { Botao, ParDeBotoes } from '@/ui/Botao'
 
 import {
@@ -27,10 +28,11 @@ interface PropsDeUmPar {
 
 /** "Descer tom" e "Subir tom": cada toque anda meio tom, e o tom escrito ao lado acompanha na hora. */
 export function BotoesDoTom({ aoDescer, aoSubir, desabilitado = false, dica }: PropsDeUmPar) {
+  const { t } = useIdioma()
   return (
     <ParDeBotoes>
       <Botao
-        titulo={ROTULO_DESCER_TOM}
+        titulo={t(ROTULO_DESCER_TOM)}
         icone="descer"
         variante="secundario"
         tamanho="medio"
@@ -39,7 +41,7 @@ export function BotoesDoTom({ aoDescer, aoSubir, desabilitado = false, dica }: P
         aoPressionar={aoDescer}
       />
       <Botao
-        titulo={ROTULO_SUBIR_TOM}
+        titulo={t(ROTULO_SUBIR_TOM)}
         icone="subir"
         variante="secundario"
         tamanho="medio"
@@ -66,10 +68,11 @@ export function BotoesDaCasa({
   noMaximo,
   desabilitado = false,
 }: PropsDaCasa) {
+  const { t } = useIdioma()
   return (
     <ParDeBotoes>
       <Botao
-        titulo={ROTULO_DESCER_CASA}
+        titulo={t(ROTULO_DESCER_CASA)}
         icone="descer"
         variante="secundario"
         tamanho="medio"
@@ -77,7 +80,7 @@ export function BotoesDaCasa({
         aoPressionar={aoDescer}
       />
       <Botao
-        titulo={ROTULO_SUBIR_CASA}
+        titulo={t(ROTULO_SUBIR_CASA)}
         icone="subir"
         variante="secundario"
         tamanho="medio"
@@ -104,17 +107,18 @@ export function BotoesDaLetra({
   noMaximo,
   desabilitado = false,
 }: PropsDaLetra) {
+  const { t } = useIdioma()
   return (
     <ParDeBotoes>
       <Botao
-        titulo={ROTULO_LETRA_MENOR}
+        titulo={t(ROTULO_LETRA_MENOR)}
         variante="secundario"
         tamanho="medio"
         desabilitado={desabilitado || noMinimo}
         aoPressionar={aoMenor}
       />
       <Botao
-        titulo={ROTULO_LETRA_MAIOR}
+        titulo={t(ROTULO_LETRA_MAIOR)}
         variante="secundario"
         tamanho="medio"
         desabilitado={desabilitado || noMaximo}

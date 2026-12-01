@@ -3,8 +3,10 @@
  * linha. A banda é uma seção da mesma lista. A mesma pessoa pode ter vários papéis: aparece uma
  * vez por seção, com todos os papéis dela ali. Contas puras, sem tela.
  */
-import { ehConvocacaoDeLouvor, normalizarFuncaoDaBanda } from '@uj/dominio'
+import { ehConvocacaoDeLouvor, normalizarFuncaoDaBanda, type Idioma } from '@uj/dominio'
 
+import { idiomaAtivo } from '@/i18n/idiomaAtivo'
+import { paraTraduzir, traduzirPara } from '@/i18n/traduzir'
 import type { Atribuicao, EstadoDaAtribuicao, Etapa } from '@/servicos/contratoDosEventos'
 
 type EtapaDaLista = Pick<Etapa, 'id' | 'titulo'>
@@ -40,6 +42,22 @@ function primeiraMaiuscula(texto: string): string {
   return texto.charAt(0).toLocaleUpperCase('pt-BR') + texto.slice(1)
 }
 
+/**
+ * As funções padrão da banda (`FUNCOES_DA_BANDA` de `@uj/dominio`, que não depende do app),
+ * marcadas aqui para o extrator. A função escrita à mão (fora da lista) não se traduz.
+ */
+export const NOMES_DAS_FUNCOES_DA_BANDA = [
+  paraTraduzir('Vocal'),
+  paraTraduzir('Violão'),
+  paraTraduzir('Guitarra'),
+  paraTraduzir('Teclado'),
+  paraTraduzir('Baixo'),
+  paraTraduzir('Bateria'),
+  paraTraduzir('Projeção'),
+  paraTraduzir('Som'),
+  paraTraduzir('Outro'),
+] as const
+
 /** A convocação é da banda (função de banda, em qualquer etapa, ou qualquer função na etapa do Louvor)? */
 export function ehDaBanda(
   a: Pick<Atribuicao, 'funcao' | 'etapaId'>,
@@ -53,16 +71,17 @@ export function ehDaBanda(
 export function rotuloDoPapel(
   a: Pick<Atribuicao, 'funcao' | 'etapaId'>,
   etapas: readonly EtapaDaLista[],
+  idioma: Idioma = idiomaAtivo(),
 ): string {
   if (ehDaBanda(a, etapas)) {
     const padrao = normalizarFuncaoDaBanda(a.funcao)
-    return padrao === 'Outro' ? primeiraMaiuscula(a.funcao.trim()) : padrao
+    return padrao === 'Outro' ? primeiraMaiuscula(a.funcao.trim()) : traduzirPara(idioma, padrao)
   }
   const base =
     a.funcao === 'responsável'
-      ? 'Quem conduz'
+      ? traduzirPara(idioma, 'Quem conduz')
       : a.funcao === 'integrante'
-        ? 'Quem ajuda'
+        ? traduzirPara(idioma, 'Quem ajuda')
         : primeiraMaiuscula(a.funcao.trim())
   const etapa = etapas.find((e) => e.id === a.etapaId)
   return etapa ? `${base} (${etapa.titulo})` : base
@@ -81,32 +100,38 @@ export function estadoCombinado(estados: readonly EstadoDaAtribuicao[]): EstadoD
 }
 
 const TEXTO_CURTO: Readonly<Record<EstadoDaAtribuicao, string>> = {
-  confirmada: 'aceitou',
-  pendente: 'aguardando',
-  recusada: 'não pode ir',
-  substituicao_pedida: 'pediu troca',
+  confirmada: paraTraduzir('aceitou'),
+  pendente: paraTraduzir('aguardando'),
+  recusada: paraTraduzir('não pode ir'),
+  substituicao_pedida: paraTraduzir('pediu troca'),
 }
 
 /**
  * Os papéis em uma frase: "Vocal, Violão". Se a pessoa tem situações diferentes nos papéis,
  * cada um diz a sua: "Vocal (aguardando), Violão (aceitou)".
  */
-export function descricaoDosPapeis(pessoa: Pick<PessoaNaLista, 'papeis'>): string {
+export function descricaoDosPapeis(
+  pessoa: Pick<PessoaNaLista, 'papeis'>,
+  idioma: Idioma = idiomaAtivo(),
+): string {
   const iguais = new Set(pessoa.papeis.map((p) => p.estado)).size <= 1
   return pessoa.papeis
-    .map((p) => (iguais ? p.rotulo : `${p.rotulo} (${TEXTO_CURTO[p.estado]})`))
+    .map((p) =>
+      iguais ? p.rotulo : `${p.rotulo} (${traduzirPara(idioma, TEXTO_CURTO[p.estado])})`,
+    )
     .join(', ')
 }
 
 function agrupar(
   atribuicoes: readonly (Atribuicao & { emEspera?: boolean })[],
   etapas: readonly EtapaDaLista[],
+  idioma: Idioma,
 ): PessoaNaLista[] {
   const porPessoa = new Map<string, PessoaNaLista>()
   for (const a of atribuicoes) {
     const papel: PapelDaPessoa = {
       id: a.id,
-      rotulo: rotuloDoPapel(a, etapas),
+      rotulo: rotuloDoPapel(a, etapas, idioma),
       funcao: a.funcao,
       etapaId: a.etapaId,
       estado: a.estado,
@@ -149,10 +174,12 @@ const ORDEM_DA_BANDA = [
 export function montarQuemVai(
   atribuicoes: readonly (Atribuicao & { emEspera?: boolean })[],
   etapas: readonly EtapaDaLista[],
+  idioma: Idioma = idiomaAtivo(),
 ): QuemVai {
   const banda = agrupar(
     atribuicoes.filter((a) => ehDaBanda(a, etapas)),
     etapas,
+    idioma,
   )
   const indice = (p: PessoaNaLista) =>
     Math.min(
@@ -167,6 +194,7 @@ export function montarQuemVai(
     equipe: agrupar(
       atribuicoes.filter((a) => !ehDaBanda(a, etapas)),
       etapas,
+      idioma,
     ),
   }
 }
@@ -181,9 +209,18 @@ export function primeiroNome(nome: string): string {
  * "Bateria: já tem Bruno." / "Violão: já têm Ana e Bruno." Nulo se ninguém (ainda) tem a função.
  * Quem recusou não conta.
  */
-export function jaTemNaFuncao(rotulo: string, nomes: readonly string[]): string | null {
+export function jaTemNaFuncao(
+  rotulo: string,
+  nomes: readonly string[],
+  idioma: Idioma = idiomaAtivo(),
+): string | null {
   if (nomes.length === 0) return null
-  const lista =
-    nomes.length === 1 ? nomes[0]! : `${nomes.slice(0, -1).join(', ')} e ${nomes.at(-1)}`
-  return `${rotulo}: já ${nomes.length === 1 ? 'tem' : 'têm'} ${lista}.`
+  if (nomes.length === 1) {
+    return traduzirPara(idioma, '{{funcao}}: já tem {{nome}}.', { funcao: rotulo, nome: nomes[0]! })
+  }
+  const lista = traduzirPara(idioma, '{{a}} e {{b}}', {
+    a: nomes.slice(0, -1).join(', '),
+    b: nomes.at(-1)!,
+  })
+  return traduzirPara(idioma, '{{funcao}}: já têm {{nomes}}.', { funcao: rotulo, nomes: lista })
 }

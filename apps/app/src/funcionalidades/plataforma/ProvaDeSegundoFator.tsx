@@ -6,6 +6,7 @@ import { Modal, ScrollView, View } from 'react-native'
 
 import { LARGURA_MAXIMA_DO_CONTEUDO } from '@/constantes'
 import { useSessao } from '@/estado/sessao'
+import { useIdioma } from '@/i18n'
 import { api } from '@/servicos/api'
 import { ehErroDaApi } from '@/servicos/erros'
 import { usePreferenciasDeAcessibilidade } from '@/ui/acessibilidade'
@@ -40,6 +41,7 @@ interface PropsDaProva {
  */
 export function ProvaDeSegundoFator({ aoConfirmar, aoCancelar, motivo }: PropsDaProva) {
   const { conta } = useSessao()
+  const { t } = useIdioma()
   const [codigo, setCodigo] = useState('')
   const [erro, setErro] = useState<string | null>(null)
   const provar = useMutation({
@@ -54,7 +56,7 @@ export function ProvaDeSegundoFator({ aoConfirmar, aoCancelar, motivo }: PropsDa
 
   function enviar() {
     if (codigo.replace(/\s/g, '').length < 6) {
-      setErro('Digite os 6 números do app autenticador (ou um código de recuperação).')
+      setErro(t('Digite os 6 números do app autenticador (ou um código de recuperação).'))
       return
     }
     setErro(null)
@@ -62,24 +64,25 @@ export function ProvaDeSegundoFator({ aoConfirmar, aoCancelar, motivo }: PropsDa
   }
 
   const cancelar = aoCancelar ? (
-    <Botao titulo="Agora não" variante="terciario" alinhado aoPressionar={aoCancelar} />
+    <Botao titulo={t('Agora não')} variante="terciario" alinhado aoPressionar={aoCancelar} />
   ) : null
 
   if (conta && !conta.doisFatores) {
     return (
       <Cartao
-        sobrancelha="Segurança"
-        titulo="Ligue o código extra ao entrar"
+        sobrancelha={t('Segurança')}
+        titulo={t('Ligue o código extra ao entrar')}
         acoes={
           <View style={{ gap: ESPACO.e8, alignItems: 'flex-start' }}>
-            <Botao titulo="Ativar agora" aoPressionar={() => router.push('/ativar-2fa')} />
+            <Botao titulo={t('Ativar agora')} aoPressionar={() => router.push('/ativar-2fa')} />
             {cancelar}
           </View>
         }
       >
         <Texto variante="corpo" cor="textoSuave">
-          Ações da plataforma pedem um código do app autenticador. Ligue o código extra ao entrar
-          (verificação em duas etapas) e volte aqui.
+          {t(
+            'Ações da plataforma pedem um código do app autenticador. Ligue o código extra ao entrar (verificação em duas etapas) e volte aqui.',
+          )}
         </Texto>
       </Cartao>
     )
@@ -87,22 +90,29 @@ export function ProvaDeSegundoFator({ aoConfirmar, aoCancelar, motivo }: PropsDa
 
   return (
     <Cartao
-      sobrancelha="Confirme que é você"
-      titulo="Código do autenticador"
+      sobrancelha={t('Confirme que é você')}
+      titulo={t('Código do autenticador')}
       acoes={
         <View style={{ gap: ESPACO.e8, alignItems: 'flex-start' }}>
-          <Botao titulo="Confirmar" carregando={provar.isPending} aoPressionar={enviar} />
+          <Botao titulo={t('Confirmar')} carregando={provar.isPending} aoPressionar={enviar} />
           {cancelar}
         </View>
       }
     >
       <View style={{ gap: ESPACO.e8 }}>
         <Texto variante="corpo" cor="textoSuave">
-          {`${motivo ? `${motivo}, digite` : 'Digite'} o código de 6 números do seu app autenticador. Ações da plataforma sempre pedem o código, mesmo com a sessão aberta.`}
+          {motivo
+            ? t(
+                '{{motivo}}, digite o código de 6 números do seu app autenticador. Ações da plataforma sempre pedem o código, mesmo com a sessão aberta.',
+                { motivo },
+              )
+            : t(
+                'Digite o código de 6 números do seu app autenticador. Ações da plataforma sempre pedem o código, mesmo com a sessão aberta.',
+              )}
         </Texto>
         <Campo
-          rotulo="Código do app autenticador"
-          ajuda="São 6 números. Sem o celular, use um dos seus códigos de recuperação."
+          rotulo={t('Código do app autenticador')}
+          ajuda={t('São 6 números. Sem o celular, use um dos seus códigos de recuperação.')}
           value={codigo}
           onChangeText={setCodigo}
           erro={erro}
@@ -114,7 +124,7 @@ export function ProvaDeSegundoFator({ aoConfirmar, aoCancelar, motivo }: PropsDa
           onSubmitEditing={enviar}
         />
         {provar.error ? (
-          <AvisoDeFalha erro={provar.error} titulo="O código não foi aceito" />
+          <AvisoDeFalha erro={provar.error} titulo={t('O código não foi aceito')} />
         ) : null}
       </View>
     </Cartao>

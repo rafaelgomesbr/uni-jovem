@@ -1,7 +1,8 @@
-import type { StatusDoEvento } from '@uj/dominio'
+import type { Idioma, StatusDoEvento } from '@uj/dominio'
 import { ESPACO, RAIO } from '@uj/tokens'
 import { Pressable, View } from 'react-native'
 
+import { idiomaAtivo, traduzirPara, useIdioma } from '@/i18n'
 import { usePreferenciasDeAcessibilidade } from '@/ui/acessibilidade'
 import { Chip } from '@/ui/Chip'
 import { Icone } from '@/ui/Icone'
@@ -11,8 +12,8 @@ import { Texto } from '@/ui/Texto'
 import { useTema } from '@/ui/tema'
 import {
   dataDoInstante,
-  DIAS_CURTOS,
   diaDaSemana,
+  diasCurtos,
   falarQuando,
   formatarDuracao,
   formatarHora,
@@ -43,14 +44,20 @@ interface PropsDaLinha {
 }
 
 /** O que o leitor de tela diz de um evento (lista, cartão de destaque do Início). */
-export function rotuloFaladoDoEvento(evento: EventoDaLinha, fuso: string): string {
+export function rotuloFaladoDoEvento(
+  evento: EventoDaLinha,
+  fuso: string,
+  idioma: Idioma = idiomaAtivo(),
+): string {
   return [
     evento.titulo,
-    NOME_DO_STATUS[evento.status],
-    falarQuando(evento.inicio, fuso),
-    `duração de ${formatarDuracao(evento.duracaoMin)}`,
-    evento.localNome ? `local: ${evento.localNome}` : null,
-    evento.serieId ? 'faz parte de uma repetição' : null,
+    traduzirPara(idioma, NOME_DO_STATUS[evento.status]),
+    falarQuando(evento.inicio, fuso, idioma),
+    traduzirPara(idioma, 'duração de {{duracao}}', {
+      duracao: formatarDuracao(evento.duracaoMin),
+    }),
+    evento.localNome ? traduzirPara(idioma, 'local: {{local}}', { local: evento.localNome }) : null,
+    evento.serieId ? traduzirPara(idioma, 'faz parte de uma repetição') : null,
   ]
     .filter(Boolean)
     .join(', ')
@@ -58,8 +65,9 @@ export function rotuloFaladoDoEvento(evento: EventoDaLinha, fuso: string): strin
 
 /** Situação em chip, só quando não está publicado (2.12.12). */
 export function ChipDoStatus({ status }: { status: StatusDoEvento }) {
+  const { t } = useIdioma()
   const tom = TOM_DO_STATUS[status]
-  return tom ? <Chip texto={NOME_DO_STATUS[status]} tom={tom} /> : null
+  return tom ? <Chip texto={t(NOME_DO_STATUS[status])} tom={tom} /> : null
 }
 
 /** À direita da linha: o chip da situação e o ícone de repetir (série). */
@@ -84,7 +92,8 @@ export function linhaDoEventoNaLista({
   fuso,
   aoPressionar,
   selecionado,
-}: Omit<PropsDaLinha, 'soHora'>) {
+  idioma = idiomaAtivo(),
+}: Omit<PropsDaLinha, 'soHora'> & { idioma?: Idioma }) {
   const dia = dataDoInstante(evento.inicio, fuso)
   const descricao = [
     formatarHora(evento.inicio, fuso),
@@ -93,14 +102,20 @@ export function linhaDoEventoNaLista({
   ]
     .filter(Boolean)
     .join(' · ')
-  const falado = [rotuloFaladoDoEvento(evento, fuso), selecionado ? 'aberto ao lado' : null]
+  const falado = [
+    rotuloFaladoDoEvento(evento, fuso, idioma),
+    selecionado ? traduzirPara(idioma, 'aberto ao lado') : null,
+  ]
     .filter(Boolean)
     .join(', ')
   const temChip = TOM_DO_STATUS[evento.status] !== null
   return (
     <LinhaDeLista
       key={evento.id}
-      data={{ dia: String(Number(dia.slice(8, 10))), mes: DIAS_CURTOS[diaDaSemana(dia)] ?? '' }}
+      data={{
+        dia: String(Number(dia.slice(8, 10))),
+        mes: diasCurtos(idioma)[diaDaSemana(dia)] ?? '',
+      }}
       titulo={evento.titulo}
       descricao={descricao}
       rotuloAcessivel={falado}
@@ -120,14 +135,20 @@ export function linhaDoEventoNaLista({
 export function LinhaDoEvento({ evento, fuso, aoPressionar, selecionado, soHora }: PropsDaLinha) {
   const { cores } = useTema()
   const { aumentarContraste } = usePreferenciasDeAcessibilidade()
-  const quando = soHora ? formatarHora(evento.inicio, fuso) : formatarQuando(evento.inicio, fuso)
+  const { t, idioma } = useIdioma()
+  const quando = soHora
+    ? formatarHora(evento.inicio, fuso)
+    : formatarQuando(evento.inicio, fuso, idioma)
   const detalhes = [
     quando,
     formatarDuracao(evento.duracaoMin),
     evento.localNome ?? null,
-    evento.serieId ? 'Repete' : null,
+    evento.serieId ? t('Repete') : null,
   ].filter(Boolean)
-  const falado = [rotuloFaladoDoEvento(evento, fuso), selecionado ? 'aberto ao lado' : null]
+  const falado = [
+    rotuloFaladoDoEvento(evento, fuso, idioma),
+    selecionado ? t('aberto ao lado') : null,
+  ]
     .filter(Boolean)
     .join(', ')
 

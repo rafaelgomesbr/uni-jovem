@@ -2,6 +2,7 @@ import { ALTURA, ESPACO, RITMO } from '@uj/tokens'
 import { router } from 'expo-router'
 import { Pressable, View } from 'react-native'
 
+import { useIdioma, type Traduzir } from '@/i18n'
 import type { EncontroDoDia } from '@/servicos/contratoV3'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { Chip } from '@/ui/Chip'
@@ -25,14 +26,30 @@ interface Props {
   idDoCartao: string
 }
 
-/** A palavra da situação do encontro dentro do dia, para o chip e para o leitor de tela. */
-function situacaoDaLinha(e: EncontroDoDia, doCartao: boolean): string | null {
-  if (e.status === 'cancelado') return NOME_DO_STATUS.cancelado
-  if (e.status === 'adiado') return NOME_DO_STATUS.adiado
-  if (e.status === 'rascunho') return NOME_DO_STATUS.rascunho
-  if (e.situacao === 'agora') return 'Agora'
-  if (e.situacao === 'terminou') return 'Terminou'
-  return doCartao ? 'Próximo' : null
+type Situacao = 'cancelado' | 'adiado' | 'rascunho' | 'agora' | 'terminou' | 'proximo'
+
+/** A situação do encontro dentro do dia, para o chip e para o leitor de tela. */
+function situacaoDaLinha(e: EncontroDoDia, doCartao: boolean): Situacao | null {
+  if (e.status === 'cancelado' || e.status === 'adiado' || e.status === 'rascunho') return e.status
+  if (e.situacao === 'agora') return 'agora'
+  if (e.situacao === 'terminou') return 'terminou'
+  return doCartao ? 'proximo' : null
+}
+
+/** A palavra da situação, no idioma da tela. */
+function palavraDaSituacao(s: Situacao, t: Traduzir): string {
+  switch (s) {
+    case 'cancelado':
+    case 'adiado':
+    case 'rascunho':
+      return t(NOME_DO_STATUS[s])
+    case 'agora':
+      return t('Agora')
+    case 'terminou':
+      return t('Terminou')
+    case 'proximo':
+      return t('Próximo')
+  }
 }
 
 /**
@@ -43,6 +60,7 @@ function situacaoDaLinha(e: EncontroDoDia, doCartao: boolean): string | null {
  * 2 ou mais (quem chama decide); com um só o cartão basta.
  */
 export function EncontrosDoDia({ titulo, encontros, idDoCartao }: Props) {
+  const { idioma } = useIdioma()
   const ativos = encontros.filter((e) => e.status !== 'cancelado')
   return (
     <Secao titulo={titulo} estilo="titulo">
@@ -53,7 +71,7 @@ export function EncontrosDoDia({ titulo, encontros, idDoCartao }: Props) {
               key={e.id}
               encontro={e}
               doCartao={e.id === idDoCartao}
-              aviso={e.status === 'cancelado' ? null : avisoDeHorario(e, ativos)}
+              aviso={e.status === 'cancelado' ? null : avisoDeHorario(e, ativos, idioma)}
             />
           ))}
         </Lista>
@@ -72,22 +90,24 @@ function LinhaDoDia({
   aviso: string | null
 }) {
   const { cores, solido } = useTema()
+  const { t, idioma } = useIdioma()
   const inicio = formatarHora(e.inicio, e.fuso)
   const fim = formatarHora(e.fim, e.fuso)
   const situacao = situacaoDaLinha(e, doCartao)
-  const voce = textoDaSuaParte(e.suaParte)
+  const palavra = situacao ? palavraDaSituacao(situacao, t) : null
+  const voce = textoDaSuaParte(e.suaParte, idioma)
   // "Terminou" e "Próximo" são palavras na mesma linha do papel ("Próximo · Você: Louvor"); só o que
   // pede atenção (Agora, Adiado, Cancelado, Rascunho) ganha chip. Menos blocos por linha (D79).
-  const soTexto = situacao === 'Terminou' || situacao === 'Próximo'
+  const soTexto = situacao === 'terminou' || situacao === 'proximo'
   const chipDaSituacao = soTexto ? null : situacao
-  const linhaDoPapel = [soTexto ? situacao : null, voce].filter(Boolean).join(' · ') || null
+  const linhaDoPapel = [soTexto ? palavra : null, voce].filter(Boolean).join(' · ') || null
   const pendente = e.suaParte.some((p) => p.estado === 'pendente') && e.status !== 'rascunho'
   const falado = [
-    `${inicio} às ${fim}`,
+    t('{{inicio}} às {{fim}}', { inicio, fim }),
     e.titulo,
-    situacao,
+    palavra,
     voce,
-    pendente ? 'Aguardando sua resposta' : null,
+    pendente ? t('Aguardando sua resposta') : null,
     aviso,
   ]
     .filter(Boolean)
@@ -98,7 +118,7 @@ function LinhaDoDia({
       testID={`encontro-do-dia-${e.id}`}
       accessibilityRole="button"
       accessibilityLabel={falado}
-      accessibilityHint="Abre o encontro."
+      accessibilityHint={t('Abre o encontro.')}
       onPress={() => router.push({ pathname: '/evento/[eventoId]', params: { eventoId: e.id } })}
       style={({ pressed }) => ({
         flexDirection: 'row',
@@ -128,9 +148,9 @@ function LinhaDoDia({
               marginTop: ESPACO.e4,
             }}
           >
-            {chipDaSituacao ? <ChipDaSituacao situacao={chipDaSituacao} /> : null}
+            {chipDaSituacao ? <ChipDaSituacao situacao={chipDaSituacao} t={t} /> : null}
             {linhaDoPapel ? <Texto variante="apoio">{linhaDoPapel}</Texto> : null}
-            {pendente ? <Chip situacao="aguardando" texto="Aguardando sua resposta" /> : null}
+            {pendente ? <Chip situacao="aguardando" texto={t('Aguardando sua resposta')} /> : null}
           </View>
         ) : null}
         {aviso ? <AvisoDeHorario texto={aviso} /> : null}
@@ -142,10 +162,10 @@ function LinhaDoDia({
   )
 }
 
-function ChipDaSituacao({ situacao }: { situacao: string }) {
-  if (situacao === 'Agora') return <Chip situacao="aoVivo" texto="Agora" />
-  if (situacao === NOME_DO_STATUS.rascunho) return <Chip situacao="rascunho" />
-  if (situacao === NOME_DO_STATUS.cancelado)
-    return <Chip tom="erro" icone="fechar" texto={situacao} />
-  return <Chip tom="alerta" icone="relogio" texto={situacao} />
+function ChipDaSituacao({ situacao, t }: { situacao: Situacao; t: Traduzir }) {
+  const texto = palavraDaSituacao(situacao, t)
+  if (situacao === 'agora') return <Chip situacao="aoVivo" texto={texto} />
+  if (situacao === 'rascunho') return <Chip situacao="rascunho" />
+  if (situacao === 'cancelado') return <Chip tom="erro" icone="fechar" texto={texto} />
+  return <Chip tom="alerta" icone="relogio" texto={texto} />
 }

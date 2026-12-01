@@ -2,9 +2,22 @@
  * Vários dias de uma vez no Novo encontro (D78): as regras puras do calendário de seleção múltipla,
  * dos atalhos, do resumo "3 encontros: sex 12, sáb 13, dom 14" e da hora de cada dia. Sem tela.
  */
-import { MAXIMO_DE_ENCONTROS_EM_LOTE, rotuloCurtoDoDia, tituloPadraoDoEncontro } from '@uj/dominio'
+import {
+  MAXIMO_DE_ENCONTROS_EM_LOTE,
+  rotuloCurtoDoDia,
+  tituloPadraoDoEncontro,
+  type Idioma,
+} from '@uj/dominio'
 
-import { diaDaSemana, formatarDataPorExtenso, somarDias, type DataLocal } from '@/utilidades/datas'
+import { idiomaAtivo } from '@/i18n/idiomaAtivo'
+import { traduzirPara } from '@/i18n/traduzir'
+import {
+  diaDaSemana,
+  diasCurtos,
+  formatarDataPorExtenso,
+  somarDias,
+  type DataLocal,
+} from '@/utilidades/datas'
 
 export { MAXIMO_DE_ENCONTROS_EM_LOTE }
 
@@ -48,13 +61,31 @@ export function diasDoAtalho(atalho: AtalhoDeDias, hoje: DataLocal): DataLocal[]
  * O que o app vai criar, numa frase que a pessoa confere antes de salvar:
  * "Domingo, 29 de novembro" (um dia) ou "3 encontros: sex 12, sáb 13, dom 14".
  */
-export function resumoDosDias(dias: readonly DataLocal[]): string {
-  if (dias.length === 0) return 'Nenhum dia escolhido.'
+export function resumoDosDias(dias: readonly DataLocal[], idioma: Idioma = idiomaAtivo()): string {
+  if (dias.length === 0) return traduzirPara(idioma, 'Nenhum dia escolhido.')
   if (dias.length === 1) {
-    const um = formatarDataPorExtenso(dias[0]!, false)
+    const um = formatarDataPorExtenso(dias[0]!, false, idioma)
     return `${um.charAt(0).toUpperCase()}${um.slice(1)}`
   }
-  return `${dias.length} encontros: ${dias.map(rotuloCurtoDoDia).join(', ')}`
+  return traduzirPara(idioma, '{{n}} encontros: {{dias}}', {
+    n: dias.length,
+    dias: listaCurtaDosDias(dias, idioma),
+  })
+}
+
+/**
+ * "sex 12, sáb 13, dom 14". A sigla vem de `@uj/dominio`, em português; nos outros idiomas, a do
+ * próprio idioma.
+ */
+export function listaCurtaDosDias(
+  dias: readonly DataLocal[],
+  idioma: Idioma = idiomaAtivo(),
+): string {
+  const curto = (d: DataLocal) =>
+    idioma === 'pt-BR'
+      ? rotuloCurtoDoDia(d)
+      : `${diasCurtos(idioma)[diaDaSemana(d)]} ${Number(d.slice(8, 10))}`
+  return dias.map(curto).join(', ')
 }
 
 /** A hora de um dia: a própria, se a pessoa ajustou; senão, a de todos. */
@@ -84,7 +115,14 @@ export function sugestaoDeTitulo(dias: readonly DataLocal[]): string {
 }
 
 /** A frase de ajuda do campo de título em branco: o que acontece se a pessoa não escrever nada. */
-export function ajudaDoTituloEmBranco(dias: readonly DataLocal[]): string {
-  if (dias.length <= 1) return `Em branco, o título é "${sugestaoDeTitulo(dias)}".`
-  return 'Em branco, cada encontro leva o nome do próprio dia.'
+export function ajudaDoTituloEmBranco(
+  dias: readonly DataLocal[],
+  idioma: Idioma = idiomaAtivo(),
+): string {
+  if (dias.length <= 1) {
+    return traduzirPara(idioma, 'Em branco, o título é "{{titulo}}".', {
+      titulo: sugestaoDeTitulo(dias),
+    })
+  }
+  return traduzirPara(idioma, 'Em branco, cada encontro leva o nome do próprio dia.')
 }

@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { useWindowDimensions, View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
+import { paraTraduzir, useIdioma } from '@/i18n'
 import { mensagemDoErro } from '@/servicos/erros'
 import { copiarTexto } from '@/utilidades/compartilhar'
 import { confirmar } from '@/utilidades/confirmar'
@@ -27,7 +28,6 @@ import { AlteracoesDescartadas } from './AlteracoesDescartadas'
 import { suaVersao, versaoDoServidor } from './comparacao'
 import { textoParaCopiar } from './fila'
 import {
-  contar,
   diaEMesNoAparelho,
   horaNoAparelho,
   quandoNoAparelho,
@@ -38,12 +38,15 @@ import { MENSAGEM_DA_WEB } from './mensagens'
 import { useOffline, type Offline } from './ProvedorOffline'
 import type { OperacaoNaFila } from './tipos'
 
+const MOTIVO_PADRAO_DA_RECUSA = paraTraduzir('O servidor não aceitou esta alteração.')
+
 /**
  * Rota `/pendencias` (3.7.6): o estado da sincronização num cartão de
  * destaque com "Sincronizar agora"; depois conflitos, recusadas, o que
  * aguarda envio e o que está guardado neste aparelho.
  */
 export function TelaPendencias() {
+  const { t } = useIdioma()
   const offline = useOffline()
   const { comunidadeAtiva } = useSessao()
   // Resolver, descartar ou remover tira o item da tela: o foco volta para o título.
@@ -54,13 +57,13 @@ export function TelaPendencias() {
     <Tela
       pilha
       refDoTitulo={tituloRef}
-      titulo="Uso sem internet"
-      descricao="O que foi feito sem internet e ainda não chegou ao servidor."
+      titulo={t('Uso sem internet')}
+      descricao={t('O que foi feito sem internet e ainda não chegou ao servidor.')}
     >
       <AlteracoesDescartadas />
       {!offline.disponivel ? (
-        <Aviso tipo="info" titulo="Uso sem internet não funciona aqui">
-          {offline.motivoIndisponivel ?? MENSAGEM_DA_WEB}
+        <Aviso tipo="info" titulo={t('Uso sem internet não funciona aqui')}>
+          {t(offline.motivoIndisponivel ?? MENSAGEM_DA_WEB)}
         </Aviso>
       ) : comunidadeAtiva ? (
         <Pendencias
@@ -110,6 +113,7 @@ function Pendencias({
   nomeDaComunidade: string
   pedirFoco: PedirFoco
 }) {
+  const { t, idioma } = useIdioma()
   const conflitos = offline.operacoes.filter((o) => o.estado === 'conflito')
   const recusadas = offline.operacoes.filter((o) => o.estado === 'rejeitada')
   const aguardando = offline.operacoes.filter((o) => o.estado === 'pendente')
@@ -124,8 +128,10 @@ function Pendencias({
       />
       {conflitos.length ? (
         <Secao
-          titulo={`Conflitos a resolver (${conflitos.length})`}
-          rodape="Isto mudou no servidor enquanto você estava sem conexão. Compare e escolha qual versão vale; nada é decidido sem você."
+          titulo={t('Conflitos a resolver ({{n}})', { n: conflitos.length })}
+          rodape={t(
+            'Isto mudou no servidor enquanto você estava sem conexão. Compare e escolha qual versão vale; nada é decidido sem você.',
+          )}
         >
           {conflitos.map((op) => (
             <Conflito key={op.chave} op={op} offline={offline} pedirFoco={pedirFoco} />
@@ -133,7 +139,7 @@ function Pendencias({
         </Secao>
       ) : null}
       {recusadas.length ? (
-        <Secao titulo={`Recusadas pelo servidor (${recusadas.length})`}>
+        <Secao titulo={t('Recusadas pelo servidor ({{n}})', { n: recusadas.length })}>
           {recusadas.map((op) => (
             <Recusada key={op.chave} op={op} offline={offline} pedirFoco={pedirFoco} />
           ))}
@@ -141,11 +147,11 @@ function Pendencias({
       ) : null}
       {aguardando.length ? (
         <Secao
-          titulo={`Aguardando envio (${aguardando.length})`}
+          titulo={t('Aguardando envio ({{n}})', { n: aguardando.length })}
           rodape={
             offline.online
-              ? 'Vão para o servidor na próxima sincronização.'
-              : 'Ficam guardadas neste aparelho e vão sozinhas quando a internet voltar.'
+              ? t('Vão para o servidor na próxima sincronização.')
+              : t('Ficam guardadas neste aparelho e vão sozinhas quando a internet voltar.')
           }
         >
           <CartaoDeVidro lista>
@@ -155,9 +161,15 @@ function Pendencias({
                   key={op.chave}
                   icone="relogio"
                   titulo={op.descricao}
-                  descricao={`Feita em ${quandoNoAparelho(op.criadaEm)}${op.tentativas ? ' · já tentamos enviar' : ''}`}
-                  extra={<Chip texto={seloDaOperacao(op)} tom="alerta" />}
-                  rotuloAcessivel={`${op.descricao}. ${seloDaOperacao(op)}. Feita em ${quandoNoAparelho(op.criadaEm)}`}
+                  descricao={
+                    op.tentativas
+                      ? t('Feita em {{quando}} · já tentamos enviar', {
+                          quando: quandoNoAparelho(op.criadaEm, idioma),
+                        })
+                      : t('Feita em {{quando}}', { quando: quandoNoAparelho(op.criadaEm, idioma) })
+                  }
+                  extra={<Chip texto={seloDaOperacao(op, t)} tom="alerta" />}
+                  rotuloAcessivel={`${op.descricao}. ${seloDaOperacao(op, t)}. ${t('Feita em {{quando}}', { quando: quandoNoAparelho(op.criadaEm, idioma) })}`}
                 />
               ))}
             </Lista>
@@ -168,10 +180,12 @@ function Pendencias({
       {nada ? (
         <EstadoVazio
           icone="confirmado"
-          titulo="Nada pendente"
-          descricao="Tudo o que você fez já está no servidor. Para usar um encontro sem internet, abra o encontro, role até Outras coisas e toque em Baixar para usar sem internet."
+          titulo={t('Nada pendente')}
+          descricao={t(
+            'Tudo o que você fez já está no servidor. Para usar um encontro sem internet, abra o encontro, role até Outras coisas e toque em Baixar para usar sem internet.',
+          )}
           acao={{
-            titulo: 'Ver a agenda',
+            titulo: t('Ver a agenda'),
             icone: 'programacoes',
             aoPressionar: () => router.push({ pathname: '/agenda', params: { vista: 'lista' } }),
           }}
@@ -195,36 +209,45 @@ function Sincronizacao({
   nomeDaComunidade: string
   pendentes: number
 }) {
+  const { t } = useIdioma()
   const [pediu, setPediu] = useState(false)
   const { online, fase, erro, ultimaSincronizacao, validoAte } = offline
   const titulo = !online
-    ? 'Sem conexão'
+    ? t('Sem conexão')
     : pendentes
-      ? contar(pendentes, 'alteração pendente', 'alterações pendentes')
-      : 'Tudo sincronizado'
+      ? t('{{n}} alteração pendente', { n: pendentes, plural: '{{n}} alterações pendentes' })
+      : t('Tudo sincronizado')
   const detalhes = [
     ultimaSincronizacao
-      ? `Última às ${horaNoAparelho(ultimaSincronizacao)} de ${diaEMesNoAparelho(ultimaSincronizacao)}.`
-      : `Ainda não houve sincronização neste aparelho para ${nomeDaComunidade}.`,
+      ? t('Última às {{hora}} de {{dia}}.', {
+          hora: horaNoAparelho(ultimaSincronizacao),
+          dia: diaEMesNoAparelho(ultimaSincronizacao),
+        })
+      : t('Ainda não houve sincronização neste aparelho para {{comunidade}}.', {
+          comunidade: nomeDaComunidade,
+        }),
     online
-      ? 'As alterações vão sozinhas: ao abrir o app, ao voltar para ele e quando a rede volta.'
-      : 'O que você fizer fica guardado neste aparelho e vai quando a internet voltar.',
+      ? t('As alterações vão sozinhas: ao abrir o app, ao voltar para ele e quando a rede volta.')
+      : t('O que você fizer fica guardado neste aparelho e vai quando a internet voltar.'),
     validoAte
-      ? `Uso sem internet válido até ${diaEMesNoAparelho(validoAte)} às ${horaNoAparelho(validoAte)}; cada sincronização renova o prazo.`
+      ? t('Uso sem internet válido até {{dia}} às {{hora}}; cada sincronização renova o prazo.', {
+          dia: diaEMesNoAparelho(validoAte),
+          hora: horaNoAparelho(validoAte),
+        })
       : null,
   ]
   return (
     <>
       <CartaoDeDestaque
-        sobrancelha="Sincronização"
+        sobrancelha={t('Sincronização')}
         titulo={titulo}
         acoes={
           <Botao
-            titulo="Sincronizar agora"
+            titulo={t('Sincronizar agora')}
             icone="sincronizar"
             carregando={fase === 'sincronizando'}
             desabilitado={!online}
-            motivo="Sem conexão. A sincronização acontece sozinha quando a internet voltar."
+            motivo={t('Sem conexão. A sincronização acontece sozinha quando a internet voltar.')}
             aoPressionar={() => {
               setPediu(true)
               void offline.sincronizarAgora()
@@ -233,9 +256,9 @@ function Sincronizacao({
         }
       >
         <View style={{ gap: ESPACO.e4 }}>
-          {detalhes.filter(Boolean).map((t) => (
-            <Texto key={t} variante="legenda" cor="textoSuave">
-              {t}
+          {detalhes.filter(Boolean).map((linha) => (
+            <Texto key={linha} variante="legenda" cor="textoSuave">
+              {linha}
             </Texto>
           ))}
         </View>
@@ -243,16 +266,19 @@ function Sincronizacao({
       {fase === 'falha' && erro ? (
         <Aviso
           tipo="erro"
-          titulo="Falha ao sincronizar"
+          titulo={t('Falha ao sincronizar')}
           anunciar
-          acao={{ titulo: 'Tentar de novo', aoPressionar: () => void offline.sincronizarAgora() }}
+          acao={{
+            titulo: t('Tentar de novo'),
+            aoPressionar: () => void offline.sincronizarAgora(),
+          }}
         >
           {erro}
         </Aviso>
       ) : null}
       {pediu && fase === 'concluido' ? (
         <Aviso tipo="sucesso" anunciar>
-          Sincronização concluída.
+          {t('Sincronização concluída.')}
         </Aviso>
       ) : null}
     </>
@@ -298,6 +324,7 @@ function Conflito({
   offline: Offline
   pedirFoco: PedirFoco
 }) {
+  const { t } = useIdioma()
   const { fontScale } = useWindowDimensions()
   const acao = useAcaoLocal(pedirFoco)
   const ocupado = acao.isPending && acao.variables?.chave === op.chave
@@ -307,41 +334,43 @@ function Conflito({
       acoes={
         <ParDeBotoes>
           <Botao
-            titulo="Ficar com a do servidor"
+            titulo={t('Ficar com a do servidor')}
             variante="secundario"
-            rotuloAcessivel={`Ficar com a do servidor: ${op.descricao}`}
+            rotuloAcessivel={t('Ficar com a do servidor: {{alteracao}}', {
+              alteracao: op.descricao,
+            })}
             desabilitado={ocupado}
             aoPressionar={() =>
               acao.mutate({
                 chave: op.chave,
                 executar: () => offline.descartar(op.chave),
-                feito: 'Conflito resolvido: ficou a versão do servidor.',
+                feito: t('Conflito resolvido: ficou a versão do servidor.'),
               })
             }
           />
           <Botao
-            titulo="Aplicar a minha"
+            titulo={t('Aplicar a minha')}
             variante="secundario"
-            rotuloAcessivel={`Aplicar a minha: ${op.descricao}`}
+            rotuloAcessivel={t('Aplicar a minha: {{alteracao}}', { alteracao: op.descricao })}
             carregando={ocupado}
             aoPressionar={() =>
               acao.mutate({
                 chave: op.chave,
                 executar: () => offline.refazer(op.chave),
-                feito: 'Conflito resolvido: sua versão vai para o servidor.',
+                feito: t('Conflito resolvido: sua versão vai para o servidor.'),
               })
             }
           />
         </ParDeBotoes>
       }
     >
-      {op.mensagem ? <Texto variante="corpo">{op.mensagem}</Texto> : null}
+      {op.mensagem ? <Texto variante="corpo">{t(op.mensagem)}</Texto> : null}
       <View style={{ flexDirection: fontScale >= 1.35 ? 'column' : 'row', gap: ESPACO.e12 }}>
-        <Versao titulo="Sua versão (neste aparelho)" linhas={suaVersao(op)} />
-        <Versao titulo="Versão atual do servidor" linhas={versaoDoServidor(op)} />
+        <Versao titulo={t('Sua versão (neste aparelho)')} linhas={suaVersao(op, t)} />
+        <Versao titulo={t('Versão atual do servidor')} linhas={versaoDoServidor(op, t)} />
       </View>
       {acao.error && acao.variables?.chave === op.chave ? (
-        <Aviso tipo="erro" titulo="Não deu certo" anunciar>
+        <Aviso tipo="erro" titulo={t('Não deu certo')} anunciar>
           {mensagemDoErro(acao.error)}
         </Aviso>
       ) : null}
@@ -358,22 +387,25 @@ function Recusada({
   offline: Offline
   pedirFoco: PedirFoco
 }) {
+  const { t, idioma } = useIdioma()
   const acao = useAcaoLocal(pedirFoco)
   const [copiado, setCopiado] = useState(false)
   const ocupado = acao.isPending && acao.variables?.chave === op.chave
 
   async function descartar() {
     const ok = await confirmar({
-      titulo: 'Descartar esta alteração?',
-      mensagem: `"${op.descricao}" sai deste aparelho e não é enviada.`,
-      confirmar: 'Descartar',
+      titulo: t('Descartar esta alteração?'),
+      mensagem: t('"{{alteracao}}" sai deste aparelho e não é enviada.', {
+        alteracao: op.descricao,
+      }),
+      confirmar: t('Descartar'),
       destrutivo: true,
     })
     if (ok) {
       acao.mutate({
         chave: op.chave,
         executar: () => offline.descartar(op.chave),
-        feito: 'Alteração descartada.',
+        feito: t('Alteração descartada.'),
       })
     }
   }
@@ -381,34 +413,34 @@ function Recusada({
   return (
     <CartaoDeVidro
       titulo={op.descricao}
-      extra={<Chip texto="Recusada" tom="erro" />}
+      extra={<Chip texto={t('Recusada')} tom="erro" />}
       acoes={
         <View style={{ gap: ESPACO.e12 }}>
           <ParDeBotoes>
             <Botao
-              titulo="Refazer"
+              titulo={t('Refazer')}
               variante="secundario"
-              rotuloAcessivel={`Refazer: ${op.descricao}`}
+              rotuloAcessivel={t('Refazer: {{alteracao}}', { alteracao: op.descricao })}
               carregando={ocupado}
               aoPressionar={() =>
                 acao.mutate({
                   chave: op.chave,
                   executar: () => offline.refazer(op.chave),
-                  feito: 'Alteração enviada de novo para a fila.',
+                  feito: t('Alteração enviada de novo para a fila.'),
                 })
               }
             />
             <Botao
-              titulo="Copiar"
+              titulo={t('Copiar')}
               variante="secundario"
-              rotuloAcessivel={`Copiar: ${op.descricao}`}
-              aoPressionar={() => void copiarTexto(textoParaCopiar(op)).then(setCopiado)}
+              rotuloAcessivel={t('Copiar: {{alteracao}}', { alteracao: op.descricao })}
+              aoPressionar={() => void copiarTexto(textoParaCopiar(op, t)).then(setCopiado)}
             />
           </ParDeBotoes>
           <Botao
-            titulo="Descartar"
+            titulo={t('Descartar')}
             variante="destrutivo"
-            rotuloAcessivel={`Descartar: ${op.descricao}`}
+            rotuloAcessivel={t('Descartar: {{alteracao}}', { alteracao: op.descricao })}
             desabilitado={ocupado}
             aoPressionar={() => void descartar()}
           />
@@ -416,18 +448,18 @@ function Recusada({
       }
     >
       <Texto variante="corpo">
-        Motivo: {op.mensagem ?? 'O servidor não aceitou esta alteração.'}
+        {t('Motivo: {{motivo}}', { motivo: t(op.mensagem ?? MOTIVO_PADRAO_DA_RECUSA) })}
       </Texto>
       <Texto variante="meta" cor="textoSuave">
-        Feita em {quandoNoAparelho(op.criadaEm)}
+        {t('Feita em {{quando}}', { quando: quandoNoAparelho(op.criadaEm, idioma) })}
       </Texto>
       {copiado ? (
         <Aviso tipo="sucesso" anunciar>
-          Copiado.
+          {t('Copiado.')}
         </Aviso>
       ) : null}
       {acao.error && acao.variables?.chave === op.chave ? (
-        <Aviso tipo="erro" titulo="Não deu certo" anunciar>
+        <Aviso tipo="erro" titulo={t('Não deu certo')} anunciar>
           {mensagemDoErro(acao.error)}
         </Aviso>
       ) : null}
@@ -437,12 +469,16 @@ function Recusada({
 
 /** "Guardado neste aparelho" (3.7.6): cada programação abre o detalhe e pode sair do aparelho. */
 function Preparados({ offline, pedirFoco }: { offline: Offline; pedirFoco: PedirFoco }) {
+  const { t } = useIdioma()
   const acao = useAcaoLocal(pedirFoco)
   if (!offline.pacotes.length) return null
   return (
     <Secao
-      titulo="Guardado neste aparelho"
-      rodape={`${contar(offline.pacotes.length, 'encontro guardado', 'encontros guardados')}, cifrados, para usar sem internet.`}
+      titulo={t('Guardado neste aparelho')}
+      rodape={t('{{n}} encontro guardado, cifrado, para usar sem internet.', {
+        n: offline.pacotes.length,
+        plural: '{{n}} encontros guardados, cifrados, para usar sem internet.',
+      })}
     >
       <CartaoDeVidro lista opaco>
         <Lista>
@@ -451,7 +487,7 @@ function Preparados({ offline, pedirFoco }: { offline: Offline; pedirFoco: Pedir
               key={p.eventoId}
               icone="guardadoNoAparelho"
               titulo={p.titulo}
-              descricao={textoDoPreparo(p.baixadoEm, offline.validoAte ?? p.validoAte)}
+              descricao={textoDoPreparo(p.baixadoEm, offline.validoAte ?? p.validoAte, t)}
               aoPressionar={() =>
                 router.push({ pathname: '/evento/[eventoId]', params: { eventoId: p.eventoId } })
               }
@@ -459,9 +495,9 @@ function Preparados({ offline, pedirFoco }: { offline: Offline; pedirFoco: Pedir
             <LinhaDeLista
               key={`${p.eventoId}-remover`}
               icone="excluir"
-              titulo="Remover deste aparelho"
+              titulo={t('Remover deste aparelho')}
               destrutivo
-              rotuloAcessivel={`Remover deste aparelho: ${p.titulo}`}
+              rotuloAcessivel={t('Remover deste aparelho: {{encontro}}', { encontro: p.titulo })}
               aoPressionar={
                 acao.isPending && acao.variables?.chave === p.eventoId
                   ? undefined
@@ -469,7 +505,7 @@ function Preparados({ offline, pedirFoco }: { offline: Offline; pedirFoco: Pedir
                       acao.mutate({
                         chave: p.eventoId,
                         executar: () => offline.removerPacote(p.eventoId),
-                        feito: `${p.titulo} saiu deste aparelho.`,
+                        feito: t('{{encontro}} saiu deste aparelho.', { encontro: p.titulo }),
                       })
               }
             />,

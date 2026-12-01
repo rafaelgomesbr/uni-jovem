@@ -4,6 +4,7 @@ import { useId } from 'react'
 import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
+import { paraTraduzir, useIdioma } from '@/i18n'
 import { BlocoDoCampo, Campo } from '@/ui/Campo'
 import { ListaDeOpcoes } from '@/ui/ListaDeOpcoes'
 import { PilulasDeFiltro } from '@/ui/PilulasDeFiltro'
@@ -40,28 +41,29 @@ interface PropsDoCampo {
  * campo que vem depois depende da escolha.
  */
 export function CampoDePessoa({ def, campo, valores, aoMudar, erros }: PropsDoCampo) {
+  const { t } = useIdioma()
   const { comunidadeAtiva } = useSessao()
   const quem = quemE(valores)
-  const deFora = def.pessoa?.deFora ?? 'Pessoa de fora'
+  const deFora = t(def.pessoa?.deFora ?? 'Pessoa de fora')
   return (
     <View style={{ gap: ESPACO.e12 }}>
       <ListaDeOpcoes<QuemE>
-        rotulo={`Quem é ${def.artigo} ${def.singular}?`}
+        rotulo={t(def.pessoa?.pergunta ?? paraTraduzir('Quem é?'))}
         valor={quem}
         aoMudar={(v) => aoMudar({ ...valores, [CAMPO_DE_QUEM]: v })}
         opcoes={[
           {
             valor: 'comunidade',
-            rotulo: 'Alguém da comunidade',
-            descricao: 'Escolha na lista de pessoas.',
+            rotulo: t('Alguém da comunidade'),
+            descricao: t('Escolha na lista de pessoas.'),
           },
-          { valor: 'fora', rotulo: deFora, descricao: 'Escreva o nome.' },
+          { valor: 'fora', rotulo: deFora, descricao: t('Escreva o nome.') },
         ]}
       />
       {quem === 'comunidade' && comunidadeAtiva ? (
         <PessoaDaComunidade
           comunidadeId={comunidadeAtiva.id}
-          rotulo={`Escolha ${def.artigo} ${def.singular}`}
+          rotulo={t(def.pessoa?.escolha ?? paraTraduzir('Escolha a pessoa'))}
           vinculoId={valores[CAMPO_DO_VINCULO] || null}
           erro={erros[campo.campo] ?? null}
           aoEscolher={(vinculoId, nome) =>
@@ -70,9 +72,9 @@ export function CampoDePessoa({ def, campo, valores, aoMudar, erros }: PropsDoCa
         />
       ) : (
         <Campo
-          rotulo={campo.rotulo}
+          rotulo={t(campo.rotulo)}
           value={valores[campo.campo] ?? ''}
-          onChangeText={(t) => aoMudar({ ...valores, [campo.campo]: t })}
+          onChangeText={(texto) => aoMudar({ ...valores, [campo.campo]: texto })}
           erro={erros[campo.campo] ?? null}
           autoCapitalize="words"
           maxLength={campo.max}
@@ -126,34 +128,36 @@ function PessoaDaComunidade({
  * sempre (`instrumentos text[]`).
  */
 export function CampoDeInstrumentos({ campo, valores, aoMudar, erros }: PropsDoCampo) {
+  const { t } = useIdioma()
   const marcadas = lerPilulas(valores[campo.campo])
   const id = useId()
   return (
     <View style={{ gap: ESPACO.e12 }}>
       <BlocoDoCampo
-        rotulo={campo.rotulo}
+        rotulo={t(campo.rotulo)}
         opcional
         idDoRotulo={`${id}-rotulo`}
         idDaAjuda={`${id}-ajuda`}
         idDoErro={`${id}-erro`}
-        ajuda={campo.ajuda}
+        {...(campo.ajuda ? { ajuda: t(campo.ajuda) } : {})}
       >
         <PilulasDeFiltro
-          rotulo={campo.rotulo}
+          rotulo={t(campo.rotulo)}
           multipla
           sangrar={false}
           quebrar
-          pilulas={FUNCOES_DA_BANDA.map((f) => ({ valor: f, rotulo: f }))}
+          // O valor fica em português (é o que se grava); só o rótulo muda (chaves em `chavesFixas.ts`).
+          pilulas={FUNCOES_DA_BANDA.map((f) => ({ valor: f, rotulo: t(f) }))}
           selecionadas={marcadas}
           aoMudar={(novas) => aoMudar({ ...valores, [campo.campo]: escreverPilulas(novas) })}
         />
       </BlocoDoCampo>
       {marcadas.includes(INSTRUMENTO_OUTRO) ? (
         <Campo
-          rotulo="Qual instrumento?"
-          ajuda="Se forem vários, separe por vírgula."
+          rotulo={t('Qual instrumento?')}
+          ajuda={t('Se forem vários, separe por vírgula.')}
           value={valores[CAMPO_DO_OUTRO_INSTRUMENTO] ?? ''}
-          onChangeText={(t) => aoMudar({ ...valores, [CAMPO_DO_OUTRO_INSTRUMENTO]: t })}
+          onChangeText={(texto) => aoMudar({ ...valores, [CAMPO_DO_OUTRO_INSTRUMENTO]: texto })}
           erro={erros[CAMPO_DO_OUTRO_INSTRUMENTO] ?? null}
           maxLength={400}
         />

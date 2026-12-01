@@ -7,6 +7,7 @@ import { View } from 'react-native'
 
 import { CHAVES } from '@/estado/clienteDeConsulta'
 import { useSessao } from '@/estado/sessao'
+import { useIdioma } from '@/i18n'
 import { api } from '@/servicos/api'
 import type { ComunidadeDoVinculo, Membro } from '@/servicos/contrato'
 import { participacoesAtivas, participacoesGuardadas } from '@/servicos/contratoDasPontas'
@@ -56,6 +57,7 @@ import {
 import { usePode } from './permissoes'
 
 export function TelaMembro() {
+  const { t } = useIdioma()
   const { vinculoId } = useLocalSearchParams<{ vinculoId: string }>()
   const { comunidadeAtiva } = useSessao()
   const membros = useMembros(comunidadeAtiva?.id ?? null)
@@ -63,15 +65,15 @@ export function TelaMembro() {
 
   if (!comunidadeAtiva) {
     return (
-      <Tela pilha titulo="Pessoa">
-        <SemComunidade oQue="as pessoas" />
+      <Tela pilha titulo={t('Pessoa')}>
+        <SemComunidade oQue={t('as pessoas')} />
       </Tela>
     )
   }
   if (membros.isPending) {
     return (
-      <Tela pilha titulo="Pessoa">
-        <Esqueleto rotulo="Carregando a pessoa">
+      <Tela pilha titulo={t('Pessoa')}>
+        <Esqueleto rotulo={t('Carregando a pessoa')}>
           <CartaoDeEsqueleto titulo />
           <CartaoDeEsqueleto />
         </Esqueleto>
@@ -80,19 +82,22 @@ export function TelaMembro() {
   }
   if (membros.error) {
     return (
-      <Tela pilha titulo="Pessoa">
+      <Tela pilha titulo={t('Pessoa')}>
         <ErroDaTela erro={membros.error} aoTentarDeNovo={() => void membros.refetch()} />
       </Tela>
     )
   }
   if (!membro) {
     return (
-      <Tela pilha titulo="Pessoa">
+      <Tela pilha titulo={t('Pessoa')}>
         <EstadoVazio
           icone="comunidade"
-          titulo="Pessoa não encontrada"
-          descricao="Ela pode ter saído da comunidade."
-          acao={{ titulo: 'Voltar para a Comunidade', aoPressionar: () => voltarOu('/comunidade') }}
+          titulo={t('Pessoa não encontrada')}
+          descricao={t('Ela pode ter saído da comunidade.')}
+          acao={{
+            titulo: t('Voltar para a Comunidade'),
+            aoPressionar: () => voltarOu('/comunidade'),
+          }}
         />
       </Tela>
     )
@@ -122,6 +127,7 @@ function EditarMembro({
   todas: readonly Membro[]
   comunidade: ComunidadeDoVinculo
 }) {
+  const { t, idioma } = useIdioma()
   const pode = usePode()
   const { verFrequenciaDe } = usePermissoesDaFrequencia()
   const { conta } = useSessao()
@@ -151,7 +157,8 @@ function EditarMembro({
         await chamadasDosMinisterios.tirarLider(comunidade.id, id, membro.vinculoId)
       }
     },
-    onSuccess: () => mostrarToast({ texto: `${nome} não lidera mais nenhum ministério.` }),
+    onSuccess: () =>
+      mostrarToast({ texto: t('{{nome}} não lidera mais nenhum ministério.', { nome }) }),
     onSettled: () => invalidarMinisterios(),
   })
 
@@ -161,13 +168,21 @@ function EditarMembro({
    */
   async function oferecerTirarLiderancas() {
     const lidera = ministeriosQueLidera(membro)
-    const texto = textoDaLiderancaQueFica(membro)
+    const texto = textoDaLiderancaQueFica(membro, t)
     if (lidera.length === 0 || !texto) return
     const ok = await confirmar({
-      titulo: 'Tirar também as lideranças?',
-      mensagem: `${texto} Quer tirar ${lidera.length === 1 ? 'essa liderança' : 'essas lideranças'} também? ${nome} continua no ministério como membro.`,
-      confirmar: lidera.length === 1 ? 'Tirar a liderança' : 'Tirar as lideranças',
-      cancelar: 'Manter líder',
+      titulo: t('Tirar também as lideranças?'),
+      mensagem: `${texto} ${t(
+        'Quer tirar essa liderança também? {{nome}} continua no ministério como membro.',
+        {
+          nome,
+          n: lidera.length,
+          plural:
+            'Quer tirar essas lideranças também? {{nome}} continua no ministério como membro.',
+        },
+      )}`,
+      confirmar: lidera.length === 1 ? t('Tirar a liderança') : t('Tirar as lideranças'),
+      cancelar: t('Manter líder'),
       destrutivo: true,
     })
     if (ok) tirarLiderancas.mutate(lidera.map((m) => m.id))
@@ -196,12 +211,18 @@ function EditarMembro({
   const whatsapp = membro.whatsapp?.replace(/\D/g, '') ?? ''
 
   function salvarPapel() {
-    const liderancaQueFica = papel === 'membro' ? textoDaLiderancaQueFica(membro) : null
+    const liderancaQueFica = papel === 'membro' ? textoDaLiderancaQueFica(membro, t) : null
+    const novo = t(NOME_DO_PAPEL[papel])
     void pedir(
-      { corpo: { papel }, feito: `${nome} agora é ${NOME_DO_PAPEL[papel]}.` },
-      `Mudar o papel de ${nome}?`,
-      `${nome} passa de ${NOME_DO_PAPEL[membro.papel]} para ${NOME_DO_PAPEL[papel]} em ${comunidade.nome}.${liderancaQueFica ? ` ${liderancaQueFica}` : ''}`,
-      `Tornar ${NOME_DO_PAPEL[papel]}`,
+      { corpo: { papel }, feito: t('{{nome}} agora é {{papel}}.', { nome, papel: novo }) },
+      t('Mudar o papel de {{nome}}?', { nome }),
+      t('{{nome}} passa de {{antes}} para {{depois}} em {{comunidade}}.', {
+        nome,
+        antes: t(NOME_DO_PAPEL[membro.papel]),
+        depois: novo,
+        comunidade: comunidade.nome,
+      }) + (liderancaQueFica ? ` ${liderancaQueFica}` : ''),
+      t('Tornar {{papel}}', { papel: novo }),
       false,
     )
   }
@@ -210,15 +231,15 @@ function EditarMembro({
     <Tela
       pilha
       titulo={nome}
-      descricao={`Na comunidade desde ${formatarData(membro.desde)}`}
+      descricao={t('Na comunidade desde {{data}}', { data: formatarData(membro.desde, idioma) })}
       {...(podeMudarPapel
         ? {
             acao: (
               <BotaoDoCabecalho
-                titulo="Salvar"
-                rotuloAcessivel="Salvar papel"
+                titulo={t('Salvar')}
+                rotuloAcessivel={t('Salvar papel')}
                 desabilitado={papel === membro.papel}
-                motivo="Escolha um papel diferente do atual."
+                motivo={t('Escolha um papel diferente do atual.')}
                 carregando={alterar.isPending && alterar.variables?.corpo.papel !== undefined}
                 aoPressionar={salvarPapel}
               />
@@ -235,27 +256,30 @@ function EditarMembro({
           decorativo
         />
         <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: ESPACO.e8 }}>
-          <Chip texto={NOME_DO_PAPEL[membro.papel]} tom={CHIP_DO_PAPEL[membro.papel].tom} />
+          <Chip texto={t(NOME_DO_PAPEL[membro.papel])} tom={CHIP_DO_PAPEL[membro.papel].tom} />
           {membro.estado !== 'ativo' ? (
             <Chip
-              texto={NOME_DO_ESTADO_DO_VINCULO[membro.estado]}
+              texto={t(NOME_DO_ESTADO_DO_VINCULO[membro.estado])}
               tom={CHIP_DO_ESTADO_DO_VINCULO[membro.estado].tom}
             />
           ) : null}
-          {oracao ? <Chip texto="Oração" tom="quente" /> : null}
+          {oracao ? <Chip texto={t('Oração')} tom="quente" /> : null}
         </View>
       </View>
 
       {ultimoAdmin ? (
-        <Aviso tipo="alerta" titulo="A comunidade precisa de um administrador" anunciar>
-          {`${nome} é a única pessoa administradora ativa de ${comunidade.nome}. Antes de mudar o papel ou tirar essa pessoa, torne outra pessoa administradora.`}
+        <Aviso tipo="alerta" titulo={t('A comunidade precisa de um administrador')} anunciar>
+          {t(
+            '{{nome}} é a única pessoa administradora ativa de {{comunidade}}. Antes de mudar o papel ou tirar essa pessoa, torne outra pessoa administradora.',
+            { nome, comunidade: comunidade.nome },
+          )}
         </Aviso>
       ) : alterar.error ? (
-        <AvisoDeFalha erro={alterar.error} titulo="A mudança não foi salva" />
+        <AvisoDeFalha erro={alterar.error} titulo={t('A mudança não foi salva')} />
       ) : null}
 
       {verContato && (membro.email || membro.whatsapp) ? (
-        <CartaoDeVidro sobrancelha="Contato" lista>
+        <CartaoDeVidro sobrancelha={t('Contato')} lista>
           <Lista>
             {membro.email ? (
               <LinhaDeLista
@@ -264,13 +288,13 @@ function EditarMembro({
                 extra={
                   <BotaoIcone
                     icone="copiar"
-                    rotulo="Copiar o e-mail"
+                    rotulo={t('Copiar o e-mail')}
                     aoPressionar={async () => {
                       const ok = await copiarTexto(membro.email!)
                       mostrarToast(
                         ok
-                          ? { texto: 'E-mail copiado.' }
-                          : { texto: 'Não foi possível copiar.', tipo: 'erro' },
+                          ? { texto: t('E-mail copiado.') }
+                          : { texto: t('Não foi possível copiar.'), tipo: 'erro' },
                       )
                     }}
                   />
@@ -281,11 +305,11 @@ function EditarMembro({
               <LinhaDeLista
                 icone="aparelho"
                 titulo={membro.whatsapp}
-                descricao="WhatsApp"
+                descricao={t('WhatsApp')}
                 extra={
                   <BotaoIcone
                     icone="externo"
-                    rotulo="Abrir o WhatsApp"
+                    rotulo={t('Abrir o WhatsApp')}
                     aoPressionar={() => void abrirLink(`https://wa.me/${whatsapp}`)}
                   />
                 }
@@ -307,22 +331,22 @@ function EditarMembro({
       ) : null}
 
       {tirarLiderancas.error ? (
-        <AvisoDeFalha erro={tirarLiderancas.error} titulo="A liderança não foi tirada" />
+        <AvisoDeFalha erro={tirarLiderancas.error} titulo={t('A liderança não foi tirada')} />
       ) : null}
 
       {podeMudarPapel ? (
         <ListaDeOpcoes
-          rotulo="Papel"
+          rotulo={t('Papel')}
           valor={papel}
           aoMudar={setPapel}
           opcoes={PAPEIS.map((p) => {
             const permitido = podeConcederPapel(comunidade.papel, p)
             return {
               valor: p,
-              rotulo: NOME_DO_PAPEL[p],
+              rotulo: t(NOME_DO_PAPEL[p]),
               descricao: permitido
-                ? DESCRICAO_DO_PAPEL[p]
-                : 'Acima do seu papel: você só concede papéis até o seu nível.',
+                ? t(DESCRICAO_DO_PAPEL[p])
+                : t('Acima do seu papel: você só concede papéis até o seu nível.'),
               desabilitada: !permitido,
             }
           })}
@@ -332,11 +356,11 @@ function EditarMembro({
       {pode('vinculo', 'designar_equipe_oracao') && membro.estado === 'ativo' ? (
         <CartaoDeVidro opaco>
           <Interruptor
-            rotulo="Equipe de oração"
+            rotulo={t('Equipe de oração')}
             descricao={
               oracao
-                ? 'Ligado: vê os pedidos enviados para a equipe'
-                : "Desligado. Pedidos de 'Somente eu' nunca aparecem para a equipe"
+                ? t('Ligado: vê os pedidos enviados para a equipe')
+                : t("Desligado. Pedidos de 'Somente eu' nunca aparecem para a equipe")
             }
             ligado={oracao}
             desabilitado={alterar.isPending}
@@ -344,8 +368,8 @@ function EditarMembro({
               alterar.mutate({
                 corpo: { equipeDeOracao: ligado },
                 feito: ligado
-                  ? `${nome} entrou na equipe de oração.`
-                  : `${nome} saiu da equipe de oração.`,
+                  ? t('{{nome}} entrou na equipe de oração.', { nome })
+                  : t('{{nome}} saiu da equipe de oração.', { nome }),
               })
             }
           />
@@ -354,23 +378,26 @@ function EditarMembro({
 
       {pode('vinculo', 'desativar') ? (
         <Secao
-          titulo="Situação"
-          rodape="A comunidade sempre precisa de pelo menos uma pessoa administradora ativa."
+          titulo={t('Situação')}
+          rodape={t('A comunidade sempre precisa de pelo menos uma pessoa administradora ativa.')}
         >
           <CartaoDeVidro lista opaco>
             <Lista>
               {membro.estado === 'ativo' ? (
                 <LinhaDeLista
                   icone="pausar"
-                  titulo={`Desativar ${nome}`}
-                  descricao="Tira o acesso; dá para reativar depois"
+                  titulo={t('Desativar {{nome}}', { nome })}
+                  descricao={t('Tira o acesso; dá para reativar depois')}
                   semSeta
                   aoPressionar={() =>
                     void pedir(
-                      { corpo: { estado: 'desativado' }, feito: `${nome} foi desativado.` },
-                      `Desativar ${nome}?`,
-                      mensagemDaDesativacao(membro, comunidade.nome),
-                      'Desativar',
+                      {
+                        corpo: { estado: 'desativado' },
+                        feito: t('{{nome}} foi desativado.', { nome }),
+                      },
+                      t('Desativar {{nome}}?', { nome }),
+                      mensagemDaDesativacao(membro, comunidade.nome, t),
+                      t('Desativar'),
                       true,
                     )
                   }
@@ -378,26 +405,30 @@ function EditarMembro({
               ) : (
                 <LinhaDeLista
                   icone="repetir"
-                  titulo={`Reativar ${nome}`}
+                  titulo={t('Reativar {{nome}}', { nome })}
                   descricao={
                     membro.estado === 'desativado'
                       ? (membro.ministerios ?? []).length > 0
-                        ? 'Devolve o acesso com o mesmo papel e os mesmos ministérios'
-                        : 'Devolve o acesso com o mesmo papel'
-                      : 'Se a reativação for recusada, mande um convite novo'
+                        ? t('Devolve o acesso com o mesmo papel e os mesmos ministérios')
+                        : t('Devolve o acesso com o mesmo papel')
+                      : t('Se a reativação for recusada, mande um convite novo')
                   }
                   semSeta
                   aoPressionar={() =>
                     void pedir(
-                      { corpo: { estado: 'ativo' }, feito: `${nome} foi reativado.` },
-                      `Reativar ${nome}?`,
+                      { corpo: { estado: 'ativo' }, feito: t('{{nome}} foi reativado.', { nome }) },
+                      t('Reativar {{nome}}?', { nome }),
                       [
-                        `${nome} volta a ter acesso a ${comunidade.nome} como ${NOME_DO_PAPEL[membro.papel]}.`,
-                        textoDaVoltaAosMinisterios(membro),
+                        t('{{nome}} volta a ter acesso a {{comunidade}} como {{papel}}.', {
+                          nome,
+                          comunidade: comunidade.nome,
+                          papel: t(NOME_DO_PAPEL[membro.papel]),
+                        }),
+                        textoDaVoltaAosMinisterios(membro, t),
                       ]
                         .filter(Boolean)
                         .join(' '),
-                      'Reativar',
+                      t('Reativar'),
                       false,
                     )
                   }
@@ -406,15 +437,21 @@ function EditarMembro({
               {pode('vinculo', 'remover') && membro.estado !== 'removido' ? (
                 <LinhaDeLista
                   icone="excluir"
-                  titulo="Remover da comunidade"
+                  titulo={t('Remover da comunidade')}
                   destrutivo
-                  dica="Para voltar, a pessoa vai precisar de um convite novo."
+                  dica={t('Para voltar, a pessoa vai precisar de um convite novo.')}
                   aoPressionar={() =>
                     void pedir(
-                      { corpo: { estado: 'removido' }, feito: `${nome} foi removido.` },
-                      `Remover ${nome} de ${comunidade.nome}?`,
-                      mensagemDaRemocao(membro, todas),
-                      'Remover',
+                      {
+                        corpo: { estado: 'removido' },
+                        feito: t('{{nome}} foi removido.', { nome }),
+                      },
+                      t('Remover {{nome}} de {{comunidade}}?', {
+                        nome,
+                        comunidade: comunidade.nome,
+                      }),
+                      mensagemDaRemocao(membro, todas, t),
+                      t('Remover'),
                       true,
                     )
                   }
@@ -425,7 +462,7 @@ function EditarMembro({
         </Secao>
       ) : (
         <Texto variante="legenda" cor="textoSuave">
-          A comunidade sempre precisa de pelo menos uma pessoa administradora ativa.
+          {t('A comunidade sempre precisa de pelo menos uma pessoa administradora ativa.')}
         </Texto>
       )}
     </Tela>
@@ -438,12 +475,13 @@ function EditarMembro({
  * à parte, com "Guardado" escrito: não são participação ativa. Sem nenhum, a seção não aparece.
  */
 function MinisteriosDaPessoa({ membro }: { membro: Membro }) {
+  const { t } = useIdioma()
   const ativos = emOrdemDeLideranca(participacoesAtivas(membro.ministerios))
   const guardados = emOrdemDeLideranca(participacoesGuardadas(membro.ministerios))
   return (
     <>
       {ativos.length > 0 ? (
-        <Secao titulo="Ministérios">
+        <Secao titulo={t('Ministérios')}>
           <CartaoDeVidro lista>
             <Lista>
               {ativos.map((m) => (
@@ -455,8 +493,8 @@ function MinisteriosDaPessoa({ membro }: { membro: Membro }) {
       ) : null}
       {guardados.length > 0 ? (
         <Secao
-          titulo="Ministérios guardados"
-          rodape="A pessoa está desativada. Se for reativada, volta a estes ministérios."
+          titulo={t('Ministérios guardados')}
+          rodape={t('A pessoa está desativada. Se for reativada, volta a estes ministérios.')}
         >
           <CartaoDeVidro lista>
             <Lista>
@@ -478,17 +516,22 @@ function LinhaDoMinisterioDaPessoa({
   ministerio: MinisterioDaPessoa
   guardado?: boolean
 }) {
-  const funcao = m.funcao === 'lider' ? 'Líder' : 'Membro'
+  const { t } = useIdioma()
+  const funcao = m.funcao === 'lider' ? t('Líder') : t('Membro')
   return (
     <LinhaDeLista
       icone="comunidade"
       titulo={m.nome}
-      {...(guardado ? { descricao: `${funcao}, guardado até a reativação` } : {})}
+      {...(guardado ? { descricao: t('{{funcao}}, guardado até a reativação', { funcao }) } : {})}
       {...(m.funcao === 'lider' && !guardado
-        ? { extra: <Chip texto="Líder" tom="quente" icone="missao" /> }
+        ? { extra: <Chip texto={t('Líder')} tom="quente" icone="missao" /> }
         : {})}
-      rotuloAcessivel={`${m.nome}. ${funcao}${guardado ? ', guardado até a reativação' : ''}`}
-      dica="Abre o ministério"
+      rotuloAcessivel={
+        guardado
+          ? `${m.nome}. ${t('{{funcao}}, guardado até a reativação', { funcao })}`
+          : `${m.nome}. ${funcao}`
+      }
+      dica={t('Abre o ministério')}
       aoPressionar={() =>
         router.push({
           pathname: '/ministerios/[ministerioId]',

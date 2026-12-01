@@ -1,6 +1,8 @@
-import { ehConvocacaoDeLouvor } from '@uj/dominio'
+import { ehConvocacaoDeLouvor, type Idioma } from '@uj/dominio'
 import type { MomentoDoDia } from '@uj/tokens'
 
+import { idiomaAtivo } from '@/i18n/idiomaAtivo'
+import { tradutorPara } from '@/i18n/traduzir'
 import type { MomentoDoInicio, ParteDoMomento } from '@/servicos/contratoV3'
 import { formatarHora } from '@/utilidades/datas'
 
@@ -9,7 +11,8 @@ import { dataCurta, diaEMes, diasAte } from './quando'
 /**
  * A lógica do cartão do momento (seções 3.1 e 3.2 do UX, D68), sem tela: o que o relógio, o
  * papel e a parte da pessoa decidem. Funções puras, para testar cada linha das tabelas sem
- * montar nada. Os textos que não dependem do relógio ficam nos componentes.
+ * montar nada. Os textos que não dependem do relógio ficam nos componentes. As que escrevem texto
+ * recebem o `idioma` no fim (D102): a tela passa o de `useIdioma()`, para refazer o texto na troca.
  */
 
 /** O momento do dia que a `Tela` e o sol usam: o relógio do encontro, ou "fim" depois dele. */
@@ -35,11 +38,28 @@ export function descreverParte(p: Pick<ParteDoMomento, 'funcao' | 'etapaTitulo'>
   return p.etapaTitulo ? `${p.etapaTitulo} · ${p.funcao}` : p.funcao
 }
 
+function nomeDoLugar(p: Pick<ParteDoMomento, 'funcao' | 'etapaTitulo'>): string {
+  const onde = p.etapaTitulo ?? p.funcao
+  return onde.charAt(0).toLocaleUpperCase('pt-BR') + onde.slice(1)
+}
+
 /** "no Louvor", "em Recepção": o lugar da pessoa, para frases como "Que bom ter você no Louvor." */
 export function emOnde(p: Pick<ParteDoMomento, 'funcao' | 'etapaTitulo'>): string {
-  const onde = p.etapaTitulo ?? p.funcao
-  const nome = onde.charAt(0).toLocaleUpperCase('pt-BR') + onde.slice(1)
+  const nome = nomeDoLugar(p)
   return nome === 'Louvor' ? 'no Louvor' : `em ${nome}`
+}
+
+/** "Que bom ter você no Louvor.": o encanto do primeiro "Aceitar", com o lugar da pessoa. */
+export function textoDoAceite(
+  p: Pick<ParteDoMomento, 'funcao' | 'etapaTitulo'>,
+  idioma: Idioma = idiomaAtivo(),
+): string {
+  const t = tradutorPara(idioma)
+  const onde = nomeDoLugar(p)
+  // O nome do lugar é da comunidade e não se traduz; só o "no" do Louvor muda a frase em português.
+  return onde === 'Louvor'
+    ? t('Que bom ter você no {{onde}}.', { onde })
+    : t('Que bom ter você em {{onde}}.', { onde })
 }
 
 /** A pessoa toca no louvor neste encontro (convocação de louvor confirmada)? */
@@ -68,9 +88,10 @@ export function estaNoLouvor(
 }
 
 /** Tempo até o início em linguagem curta: "EM 3 H", "EM 40 MIN". */
-function tempoCurto(minutos: number): string {
-  if (minutos < 60) return `EM ${Math.max(1, Math.round(minutos))} MIN`
-  return `EM ${Math.round(minutos / 60)} H`
+function tempoCurto(minutos: number, idioma: Idioma): string {
+  const t = tradutorPara(idioma)
+  if (minutos < 60) return t('EM {{n}} MIN', { n: Math.max(1, Math.round(minutos)) })
+  return t('EM {{n}} H', { n: Math.round(minutos / 60) })
 }
 
 /**
@@ -78,36 +99,47 @@ function tempoCurto(minutos: number): string {
  * `HOJE · EM 3 H`, `ACONTECENDO AGORA`, `TERMINOU`. O rascunho (só a organização) ganha o
  * prefixo `RASCUNHO · `.
  */
-export function etiquetaDoMomento(m: MomentoDoInicio): string {
+export function etiquetaDoMomento(m: MomentoDoInicio, idioma: Idioma = idiomaAtivo()): string {
+  const t = tradutorPara(idioma)
   const evento = m.evento
-  if (!evento) return m.recemTerminado ? 'TERMINOU' : 'NADA MARCADO'
+  if (!evento) return m.recemTerminado ? t('TERMINOU') : t('NADA MARCADO')
   let texto: string
   switch (m.estado) {
     case 'acontecendo':
-      texto = 'ACONTECENDO AGORA'
+      texto = t('ACONTECENDO AGORA')
       break
     case 'terminou':
-      texto = 'TERMINOU'
+      texto = t('TERMINOU')
       break
     case 'vespera':
-      texto = `AMANHÃ · ${formatarHora(evento.inicio, evento.fuso)}`
+      texto = t('AMANHÃ · {{hora}}', { hora: formatarHora(evento.inicio, evento.fuso) })
       break
     case 'no_dia':
-      texto = `HOJE · ${tempoCurto(m.minutosParaInicio ?? 0)}`
+      texto = t('HOJE · {{tempo}}', { tempo: tempoCurto(m.minutosParaInicio ?? 0, idioma) })
       break
     default: {
       const dias = diasAte(evento.inicio, evento.fuso, new Date(m.agora))
-      texto = dias <= 1 ? 'AMANHÃ' : `EM ${dias} DIAS`
+      texto = dias <= 1 ? t('AMANHÃ') : t('EM {{n}} DIAS', { n: dias })
     }
   }
-  return evento.status === 'rascunho' ? `RASCUNHO · ${texto}` : texto
+  return evento.status === 'rascunho' ? t('RASCUNHO · {{texto}}', { texto }) : texto
 }
 
 /**
  * Quando a cópia que a tela mostra foi salva: "hoje, 14:32" (ou "21/11, 14:32" se foi em outro
  * dia). É o que a etiqueta "Última versão" e a faixa "Sem internet" dizem. Hora do aparelho.
  */
-export function quandoFoiSalva(salvaEm: number, agora: Date = new Date()): string {
+export function quandoFoiSalva(
+  salvaEm: number,
+  agora: Date = new Date(),
+  idioma: Idioma = idiomaAtivo(),
+): string {
+  const c = copiaSalva(salvaEm, agora)
+  const t = tradutorPara(idioma)
+  return c.mesmoDia ? t('hoje, {{hora}}', { hora: c.hora }) : c.dataEHora
+}
+
+function copiaSalva(salvaEm: number, agora: Date) {
   const quando = new Date(salvaEm)
   const dois = (n: number) => String(n).padStart(2, '0')
   const hora = `${dois(quando.getHours())}:${dois(quando.getMinutes())}`
@@ -115,9 +147,27 @@ export function quandoFoiSalva(salvaEm: number, agora: Date = new Date()): strin
     quando.getFullYear() === agora.getFullYear() &&
     quando.getMonth() === agora.getMonth() &&
     quando.getDate() === agora.getDate()
-  return mesmoDia
-    ? `hoje, ${hora}`
-    : `${dois(quando.getDate())}/${dois(quando.getMonth() + 1)}, ${hora}`
+  return {
+    mesmoDia,
+    hora,
+    dataEHora: `${dois(quando.getDate())}/${dois(quando.getMonth() + 1)}, ${hora}`,
+  }
+}
+
+/**
+ * A faixa "Sem internet" do Início: "...salva às 14:32." no mesmo dia, "...salva em 21/11, 09:05."
+ * em outro. Frase inteira por idioma (a preposição muda com o dia).
+ */
+export function textoDaCopiaSemInternet(
+  salvaEm: number,
+  agora: Date = new Date(),
+  idioma: Idioma = idiomaAtivo(),
+): string {
+  const t = tradutorPara(idioma)
+  const c = copiaSalva(salvaEm, agora)
+  return c.mesmoDia
+    ? t('Sem internet. Você vê a última versão, salva às {{hora}}.', { hora: c.hora })
+    : t('Sem internet. Você vê a última versão, salva em {{quando}}.', { quando: c.dataEHora })
 }
 
 /**
@@ -127,10 +177,15 @@ export function quandoFoiSalva(salvaEm: number, agora: Date = new Date()): strin
 export function textoDoObrigado(
   r: { inicio: string; fuso: string },
   agora: Date = new Date(),
+  idioma: Idioma = idiomaAtivo(),
 ): string {
+  const t = tradutorPara(idioma)
   const dias = diasAte(r.inicio, r.fuso, agora)
-  const quando = dias === 0 ? 'hoje' : dias === -1 ? 'ontem' : `em ${diaEMes(r.inicio, r.fuso)}`
-  return quando.endsWith('.') ? `Obrigado por servir ${quando}` : `Obrigado por servir ${quando}.`
+  if (dias === 0) return t('Obrigado por servir hoje.')
+  if (dias === -1) return t('Obrigado por servir ontem.')
+  // "21 nov." já termina em ponto: a frase não ganha outro.
+  const dia = diaEMes(r.inicio, r.fuso, idioma).replace(/\.$/, '')
+  return t('Obrigado por servir em {{dia}}.', { dia })
 }
 
 /**
@@ -144,15 +199,19 @@ export function textoDoObrigado(
 export function textoDaDespedida(
   r: { titulo: string; inicio: string; fuso: string; presentes: number | null },
   agora: Date = new Date(),
+  idioma: Idioma = idiomaAtivo(),
 ): string {
+  const t = tradutorPara(idioma)
   const dias = diasAte(r.inicio, r.fuso, agora)
-  const quando =
-    dias === 0 ? 'de hoje' : dias === -1 ? 'de ontem' : `de ${diaEMes(r.inicio, r.fuso)}`
-  const presentes =
-    r.presentes !== null && r.presentes > 0
-      ? ` ${r.presentes} ${r.presentes === 1 ? 'presente' : 'presentes'}.`
-      : ''
-  return `O encontro ${quando} terminou.${presentes}`
+  const terminou =
+    dias === 0
+      ? t('O encontro de hoje terminou.')
+      : dias === -1
+        ? t('O encontro de ontem terminou.')
+        : t('O encontro de {{dia}} terminou.', { dia: diaEMes(r.inicio, r.fuso, idioma) })
+  if (r.presentes === null || r.presentes <= 0) return terminou
+  const n = r.presentes
+  return `${terminou} ${t('{{n}} presente.', { n, plural: '{{n}} presentes.' })}`
 }
 
 // ------------------------------------------------------------------ o que o botão faz
@@ -312,8 +371,14 @@ export interface EntradaDoQueFalta {
 }
 
 /** "Falta: bateria", "Falta: bateria, teclado": a banda que ainda não tem quem toque. */
-export function textoDaFuncaoQueFalta(funcoes: readonly string[]): string {
-  return `Falta: ${funcoes.map((f) => f.toLocaleLowerCase('pt-BR')).join(', ')}`
+export function textoDaFuncaoQueFalta(
+  funcoes: readonly string[],
+  idioma: Idioma = idiomaAtivo(),
+): string {
+  const t = tradutorPara(idioma)
+  return t('Falta: {{funcoes}}', {
+    funcoes: funcoes.map((f) => f.toLocaleLowerCase('pt-BR')).join(', '),
+  })
 }
 
 /**
@@ -322,24 +387,28 @@ export function textoDaFuncaoQueFalta(funcoes: readonly string[]): string {
  * ninguém, o repertório vazio. Sem nada faltando, uma frase só de "tudo certo". "Todos responderam"
  * aparece uma vez (aqui), nunca de novo no resumo nem nos detalhes.
  */
-export function frasesDoQueFalta(e: EntradaDoQueFalta): FraseDoQueFalta[] {
+export function frasesDoQueFalta(
+  e: EntradaDoQueFalta,
+  idioma: Idioma = idiomaAtivo(),
+): FraseDoQueFalta[] {
+  const t = tradutorPara(idioma)
   const frases: FraseDoQueFalta[] = []
   if (e.convocados === 0) {
-    frases.push({ texto: 'Ninguém foi convocado ainda.', alerta: false })
+    frases.push({ texto: t('Ninguém foi convocado ainda.'), alerta: false })
   } else if (e.lembrou) {
     frases.push({ texto: e.lembrou, alerta: false })
   } else if (e.pendentes === 0) {
-    frases.push({ texto: 'Todos responderam ✓', alerta: false })
+    frases.push({ texto: t('Todos responderam ✓'), alerta: false })
   } else {
     frases.push({
-      texto: e.quemFalta || 'Quem falta já foi lembrado hoje.',
+      texto: e.quemFalta || t('Quem falta já foi lembrado hoje.'),
       alerta: false,
     })
   }
   if (e.faltaFuncao.length > 0) {
-    frases.push({ texto: textoDaFuncaoQueFalta(e.faltaFuncao), alerta: true })
+    frases.push({ texto: textoDaFuncaoQueFalta(e.faltaFuncao, idioma), alerta: true })
   }
-  if (e.semMusicas) frases.push({ texto: 'O repertório está vazio.', alerta: true })
+  if (e.semMusicas) frases.push({ texto: t('O repertório está vazio.'), alerta: true })
   return frases.slice(0, 2)
 }
 
@@ -360,13 +429,19 @@ export function posicaoNoDia(m: MomentoDoInicio): { indice: number; total: numbe
  * O título do bloco da lista: "Hoje: 3 encontros", "Amanhã: 2 encontros" ou, mais longe, o dia
  * ("Dom., 29 de nov.: 2 encontros"). `null` com menos de 2 encontros (o cartão basta).
  */
-export function tituloDoBlocoDoDia(m: MomentoDoInicio): string | null {
+export function tituloDoBlocoDoDia(
+  m: MomentoDoInicio,
+  idioma: Idioma = idiomaAtivo(),
+): string | null {
+  const t = tradutorPara(idioma)
   const lista = m.doDia ?? []
   if (!m.evento || lista.length < 2) return null
   const dias = diasAte(m.evento.inicio, m.evento.fuso, new Date(m.agora))
-  const dia =
-    dias === 0 ? 'Hoje' : dias === 1 ? 'Amanhã' : dataCurta(m.evento.inicio, m.evento.fuso)
-  return `${dia}: ${lista.length} encontros`
+  const n = lista.length
+  if (dias === 0) return t('Hoje: {{n}} encontros', { n })
+  if (dias === 1) return t('Amanhã: {{n}} encontros', { n })
+  const dia = dataCurta(m.evento.inicio, m.evento.fuso, idioma)
+  return t('{{dia}}: {{n}} encontros', { dia, n })
 }
 
 /**
@@ -374,14 +449,18 @@ export function tituloDoBlocoDoDia(m: MomentoDoInicio): string | null {
  * "Montar o repertório" já diz que o repertório está vazio; "Convocar bateria" já diz que falta a
  * bateria: repetir em frase era texto demais. O que sobra, num selo pequeno.
  */
-export function seloDoCartaoDoLider(e: {
-  primaria: AcaoDoMomento
-  faltaFuncao: readonly string[]
-  semMusicas: boolean
-}): string | null {
+export function seloDoCartaoDoLider(
+  e: {
+    primaria: AcaoDoMomento
+    faltaFuncao: readonly string[]
+    semMusicas: boolean
+  },
+  idioma: Idioma = idiomaAtivo(),
+): string | null {
   if (e.faltaFuncao.length > 0 && e.primaria !== 'convocarFuncao') {
-    return textoDaFuncaoQueFalta(e.faltaFuncao)
+    return textoDaFuncaoQueFalta(e.faltaFuncao, idioma)
   }
-  if (e.semMusicas && e.primaria !== 'repertorio') return 'Sem músicas'
+  const t = tradutorPara(idioma)
+  if (e.semMusicas && e.primaria !== 'repertorio') return t('Sem músicas')
   return null
 }

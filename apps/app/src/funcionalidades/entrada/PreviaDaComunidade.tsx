@@ -1,6 +1,7 @@
 import { ESPACO } from '@uj/tokens'
 import { View } from 'react-native'
 
+import { traduzirAgora, useIdioma, type Traduzir } from '@/i18n'
 import type { PreviaDoCodigo } from '@/servicos/contratoV3'
 import { Avatar } from '@/ui/Avatar'
 import { Cartao } from '@/ui/Cartao'
@@ -11,8 +12,8 @@ import { falarQuando, formatarQuando, fusoDoAparelho } from '@/utilidades/datas'
 export type ComunidadeDaPrevia = PreviaDoCodigo['comunidade']
 
 /** "1 pessoa", "15 pessoas". */
-export function pessoasDaPrevia(total: number): string {
-  return total === 1 ? '1 pessoa' : `${total} pessoas`
+export function pessoasDaPrevia(total: number, t: Traduzir = traduzirAgora): string {
+  return t('1 pessoa', { n: total, plural: '{{n}} pessoas' })
 }
 
 /**
@@ -23,36 +24,43 @@ export function pessoasDaPrevia(total: number): string {
  * Nenhum dado de pessoa aparece aqui: só o que o próprio código já revelaria.
  */
 export function PreviaDaComunidade({ comunidade }: { comunidade: ComunidadeDaPrevia }) {
+  const { t, idioma } = useIdioma()
   const proximo = comunidade.proximoEncontro
   const fuso = proximo?.fuso ?? fusoDoAparelho()
   return (
     <Cartao
       variante="momento"
       pose="nascendo"
-      etiqueta="Convite"
-      titulo={`Você foi convidado para ${comunidade.nome}`}
-      rotuloAcessivel={`Convite. Você foi convidado para ${comunidade.nome}. ${pessoasDaPrevia(comunidade.pessoas)}.`}
+      etiqueta={t('Convite')}
+      titulo={t('Você foi convidado para {{nome}}', { nome: comunidade.nome })}
+      rotuloAcessivel={t('Convite. Você foi convidado para {{nome}}. {{pessoas}}.', {
+        nome: comunidade.nome,
+        pessoas: pessoasDaPrevia(comunidade.pessoas, t),
+      })}
     >
       <View style={{ gap: ESPACO.e12 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e12 }}>
           <Avatar nome={comunidade.nome} cor={comunidade.cor} lado={44} decorativo />
-          <Texto variante="tituloItem">{pessoasDaPrevia(comunidade.pessoas)}</Texto>
+          <Texto variante="tituloItem">{pessoasDaPrevia(comunidade.pessoas, t)}</Texto>
         </View>
         {proximo ? (
           <View
             accessible
-            accessibilityLabel={`Próximo encontro: ${proximo.titulo}. ${falarQuando(proximo.inicio, fuso)}`}
+            accessibilityLabel={t('Próximo encontro: {{titulo}}. {{quando}}', {
+              titulo: proximo.titulo,
+              quando: falarQuando(proximo.inicio, fuso, idioma),
+            })}
           >
-            <Texto variante="sobrancelha">Próximo encontro</Texto>
+            <Texto variante="sobrancelha">{t('Próximo encontro')}</Texto>
             <Texto variante="tituloItem">{proximo.titulo}</Texto>
             <Texto variante="meta" cor="textoSuave">
-              {formatarQuando(proximo.inicio, fuso)}
+              {formatarQuando(proximo.inicio, fuso, idioma)}
             </Texto>
           </View>
         ) : null}
         {comunidade.modoEntrada === 'codigo_com_aprovacao' ? (
           <View style={{ alignItems: 'flex-start' }}>
-            <Chip texto="A liderança aprova a entrada" tom="neutro" icone="relogio" />
+            <Chip texto={t('A liderança aprova a entrada')} tom="neutro" icone="relogio" />
           </View>
         ) : null}
       </View>

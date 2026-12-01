@@ -3,6 +3,7 @@ import { useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 
 import { useSessao } from '@/estado/sessao'
+import { useIdioma } from '@/i18n'
 import { api } from '@/servicos/api'
 import { AvisoDeFalha } from '@/ui/Falha'
 import { parametro } from '@/utilidades/parametros'
@@ -29,10 +30,11 @@ type Para = 'aberta' | 'pessoa'
 /** Rota `/escalas/substituicao/[atribuicaoId]`: "Preciso de alguém no meu lugar" (D69). */
 export function TelaPedirSubstituicao() {
   const { comunidadeAtiva } = useSessao()
+  const { t } = useIdioma()
   const atribuicaoId = parametro(useLocalSearchParams<{ atribuicaoId: string }>().atribuicaoId)
   if (!comunidadeAtiva || !atribuicaoId) {
     return (
-      <Tela pilha modal titulo="Preciso de alguém no meu lugar">
+      <Tela pilha modal titulo={t('Preciso de alguém no meu lugar')}>
         <SemComunidade oQue="a sua parte" />
       </Tela>
     )
@@ -54,6 +56,7 @@ function PedirSubstituicao({
   comunidadeId: string
   atribuicaoId: string
 }) {
+  const { t, idioma } = useIdioma()
   const fuso = useFusoDaComunidade()
   const eu = useMeuVinculo()
   const escalas = useMinhasEscalas(comunidadeId)
@@ -75,7 +78,7 @@ function PedirSubstituicao({
       }),
     onSuccess: async () => {
       mostrarToast({
-        texto: 'Pedido enviado. Você continua na sua parte até alguém assumir.',
+        texto: t('Pedido enviado. Você continua na sua parte até alguém assumir.'),
       })
       await invalidar()
       voltarOu('/agenda')
@@ -85,7 +88,7 @@ function PedirSubstituicao({
 
   function enviar() {
     if (para === 'pessoa' && !pessoa) {
-      setErro('Escolha para quem vai o pedido, ou deixe para qualquer pessoa da comunidade.')
+      setErro(t('Escolha para quem vai o pedido, ou deixe para qualquer pessoa da comunidade.'))
       return
     }
     setErro(null)
@@ -96,12 +99,14 @@ function PedirSubstituicao({
     <Tela
       pilha
       modal
-      titulo="Preciso de alguém no meu lugar"
-      descricao="Você continua na sua parte até alguém assumir. Quem assumir fica no seu lugar."
+      titulo={t('Preciso de alguém no meu lugar')}
+      descricao={t(
+        'Você continua na sua parte até alguém assumir. Quem assumir fica no seu lugar.',
+      )}
       acao={
         <BotaoDoCabecalho
-          titulo="Enviar"
-          rotuloAcessivel="Enviar pedido"
+          titulo={t('Enviar')}
+          rotuloAcessivel={t('Enviar pedido')}
           carregando={pedir.isPending}
           desabilitado={consulta.travado}
           {...(consulta.motivo ? { motivo: consulta.motivo } : {})}
@@ -114,7 +119,7 @@ function PedirSubstituicao({
       {pedir.error ? <AvisoDeFalha erro={pedir.error} /> : null}
       {escala ? (
         <CartaoDeVidro
-          sobrancelha={`${dataCurtaDoEncontro(escala.eventoInicio, fuso)}`}
+          sobrancelha={dataCurtaDoEncontro(escala.eventoInicio, fuso, idioma)}
           comecaComTitulo
         >
           <Texto variante="tituloItem">{nomeDaParte(escala)}</Texto>
@@ -124,7 +129,7 @@ function PedirSubstituicao({
         </CartaoDeVidro>
       ) : null}
       <ListaDeOpcoes
-        rotulo="Para quem"
+        rotulo={t('Para quem')}
         valor={para}
         aoMudar={(v) => {
           setPara(v)
@@ -133,13 +138,13 @@ function PedirSubstituicao({
         opcoes={[
           {
             valor: 'aberta',
-            rotulo: 'Qualquer pessoa da comunidade',
-            descricao: 'Quem puder primeiro assume o seu lugar.',
+            rotulo: t('Qualquer pessoa da comunidade'),
+            descricao: t('Quem puder primeiro assume o seu lugar.'),
           },
           {
             valor: 'pessoa',
-            rotulo: 'Escolher uma pessoa',
-            descricao: 'Só a pessoa escolhida pode assumir.',
+            rotulo: t('Escolher uma pessoa'),
+            descricao: t('Só a pessoa escolhida pode assumir.'),
           },
         ]}
       />
@@ -147,7 +152,7 @@ function PedirSubstituicao({
         <CartaoDeVidro opaco>
           <SeletorDePessoa
             comunidadeId={comunidadeId}
-            rotulo="Pessoa"
+            rotulo={t('Pessoa')}
             valor={pessoa}
             aoMudar={(v) => {
               setPessoa(v)
@@ -159,9 +164,9 @@ function PedirSubstituicao({
       ) : null}
       <CartaoDeVidro opaco>
         <Campo
-          rotulo="Motivo"
+          rotulo={t('Motivo')}
           opcional
-          ajuda="Quem pode assumir lê esta mensagem."
+          ajuda={t('Quem pode assumir lê esta mensagem.')}
           value={motivo}
           onChangeText={setMotivo}
           multiline
@@ -170,7 +175,7 @@ function PedirSubstituicao({
         />
       </CartaoDeVidro>
       {erro ? (
-        <Aviso tipo="erro" titulo="Falta escolher" anunciar>
+        <Aviso tipo="erro" titulo={t('Falta escolher')} anunciar>
           {erro}
         </Aviso>
       ) : null}

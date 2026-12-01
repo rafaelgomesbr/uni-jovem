@@ -1,6 +1,7 @@
 import { NOME_DO_ENCONTRO_GERAL, type FuncaoNoMinisterio } from '@uj/dominio'
 
-import { paraTraduzir } from '@/i18n/traduzir'
+import { traduzirAgora } from '@/i18n/idiomaAtivo'
+import { paraTraduzir, type Traduzir } from '@/i18n/traduzir'
 import type { MinisterioDoEncontro } from '@/servicos/contratoDosMinisterios'
 import type { TomDoChip } from '@/ui/Chip'
 import type { NomeDoIcone } from '@/ui/Icone'
@@ -8,28 +9,39 @@ import type { NomeDoIcone } from '@/ui/Icone'
 /**
  * Ministérios (ADR 0010): as regras de tela, sem React, para testar à parte. As palavras são as
  * da igreja: "Ministério", "Líder do ministério", "Geral (toda a igreja)", "Pessoas do ministério".
+ *
+ * D102: as funções recebem o `t` da tela (sem ele, traduzem no idioma desta hora).
  */
 
 /** O valor da opção "Geral (toda a igreja)" nas listas de escolha (o encontro sem ministério). */
 export const GERAL = 'geral'
 
 /** "Ninguém ainda", "1 pessoa", "5 pessoas". */
-export function textoDasPessoas(n: number): string {
-  if (n === 0) return 'Ninguém ainda'
-  return n === 1 ? '1 pessoa' : `${n} pessoas`
+export function textoDasPessoas(n: number, t: Traduzir = traduzirAgora): string {
+  if (n === 0) return t('Ninguém ainda')
+  return t('1 pessoa', { n, plural: '{{n}} pessoas' })
 }
 
 /** "Juntos" em português: "Ana", "Ana e Beto", "Ana, Beto e Caio". */
-export function nomesEmFrase(nomes: readonly string[]): string {
+export function nomesEmFrase(nomes: readonly string[], t: Traduzir = traduzirAgora): string {
   if (nomes.length <= 1) return nomes[0] ?? ''
-  return `${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}`
+  return t('{{primeiros}} e {{ultimo}}', {
+    primeiros: nomes.slice(0, -1).join(', '),
+    ultimo: nomes[nomes.length - 1]!,
+  })
 }
 
 /** "Líder: Júlia Ramos", "Líderes: Júlia Ramos e Paulo Lima", "Sem líder ainda". */
-export function textoDosLideres(lideres: readonly { nome: string }[]): string {
-  if (lideres.length === 0) return 'Sem líder ainda'
-  const nomes = nomesEmFrase(lideres.map((l) => l.nome))
-  return lideres.length === 1 ? `Líder: ${nomes}` : `Líderes: ${nomes}`
+export function textoDosLideres(
+  lideres: readonly { nome: string }[],
+  t: Traduzir = traduzirAgora,
+): string {
+  if (lideres.length === 0) return t('Sem líder ainda')
+  const nomes = nomesEmFrase(
+    lideres.map((l) => l.nome),
+    t,
+  )
+  return t('Líder: {{nomes}}', { nomes, n: lideres.length, plural: 'Líderes: {{nomes}}' })
 }
 
 /** O selo de quem está no ministério: texto, tom e ícone (a cor nunca é o único sinal). */
@@ -45,8 +57,11 @@ export function seloDaMinhaFuncao(
 }
 
 /** O nome que a etiqueta do encontro mostra: o do ministério ou "Geral (toda a igreja)". */
-export function nomeDoMinisterioDoEncontro(ministerio: MinisterioDoEncontro | null | undefined) {
-  return ministerio?.nome ?? NOME_DO_ENCONTRO_GERAL
+export function nomeDoMinisterioDoEncontro(
+  ministerio: MinisterioDoEncontro | null | undefined,
+  t: Traduzir = traduzirAgora,
+) {
+  return ministerio?.nome ?? t(NOME_DO_ENCONTRO_GERAL)
 }
 
 export interface OpcaoDeMinisterio {
@@ -66,23 +81,32 @@ export function escolhaDoMinisterio({
   ministerios,
   lidero,
   atual,
+  t = traduzirAgora,
 }: {
   organiza: boolean
   ministerios: readonly { id: string; nome: string }[]
   lidero: readonly string[]
   /** O ministério que o encontro já tem (editar, cópia); `null` é Geral; `undefined`, encontro novo. */
   atual?: { id: string; nome: string } | null
+  /** O `t` da tela (D102). */
+  t?: Traduzir
 }): { mostrar: boolean; opcoes: OpcaoDeMinisterio[]; padrao: string | null } {
   const meus = organiza ? ministerios : ministerios.filter((m) => lidero.includes(m.id))
   const opcoes: OpcaoDeMinisterio[] = [
     ...(organiza
-      ? [{ valor: GERAL, rotulo: NOME_DO_ENCONTRO_GERAL, descricao: 'Só a organização cuida dele' }]
+      ? [
+          {
+            valor: GERAL,
+            rotulo: t(NOME_DO_ENCONTRO_GERAL),
+            descricao: t('Só a organização cuida dele'),
+          },
+        ]
       : []),
     ...meus.map((m) => ({ valor: m.id, rotulo: m.nome })),
   ]
   // O encontro que já é de um ministério que saiu da lista (arquivado) continua mostrando o dele.
   if (atual && !opcoes.some((o) => o.valor === atual.id)) {
-    opcoes.push({ valor: atual.id, rotulo: atual.nome, descricao: 'Ministério arquivado' })
+    opcoes.push({ valor: atual.id, rotulo: atual.nome, descricao: t('Ministério arquivado') })
   }
   const padrao =
     atual !== undefined
@@ -152,14 +176,22 @@ export function filtrarPorMinisterio<E extends { ministerio?: { id: string } | n
 
 /** "Acrescentando Bruno ao ministério Música." e as outras frases da contagem do Desfazer. */
 export const frasesDoMinisterio = {
-  acrescentando: (pessoa: string, ministerio: string) =>
-    `Acrescentando ${pessoa} ao ministério ${ministerio}. ${pessoa} recebe um aviso.`,
-  tirando: (pessoa: string, ministerio: string) => `Tirando ${pessoa} do ministério ${ministerio}.`,
-  nomeando: (pessoa: string, ministerio: string) =>
-    `${pessoa} vai ser líder do ministério ${ministerio}. ${pessoa} recebe um aviso.`,
-  tirandoLider: (pessoa: string) => `${pessoa} deixa de ser líder e continua no ministério.`,
-  tirandoLiderGuardado: (pessoa: string) =>
-    `${pessoa} deixa de ser líder. Se voltar, volta ao ministério como membro.`,
+  acrescentando: (pessoa: string, ministerio: string, t: Traduzir = traduzirAgora) =>
+    t('Acrescentando {{pessoa}} ao ministério {{ministerio}}. {{pessoa}} recebe um aviso.', {
+      pessoa,
+      ministerio,
+    }),
+  tirando: (pessoa: string, ministerio: string, t: Traduzir = traduzirAgora) =>
+    t('Tirando {{pessoa}} do ministério {{ministerio}}.', { pessoa, ministerio }),
+  nomeando: (pessoa: string, ministerio: string, t: Traduzir = traduzirAgora) =>
+    t('{{pessoa}} vai ser líder do ministério {{ministerio}}. {{pessoa}} recebe um aviso.', {
+      pessoa,
+      ministerio,
+    }),
+  tirandoLider: (pessoa: string, t: Traduzir = traduzirAgora) =>
+    t('{{pessoa}} deixa de ser líder e continua no ministério.', { pessoa }),
+  tirandoLiderGuardado: (pessoa: string, t: Traduzir = traduzirAgora) =>
+    t('{{pessoa}} deixa de ser líder. Se voltar, volta ao ministério como membro.', { pessoa }),
 }
 
 /**
@@ -169,14 +201,23 @@ export const frasesDoMinisterio = {
 export function mensagemDeSairDoMinisterio(
   ministerio: string,
   { lider, ultimoLider }: { lider: boolean; ultimoLider: boolean },
+  t: Traduzir = traduzirAgora,
 ): string {
   if (!lider) {
-    return `Você deixa de participar do ministério ${ministerio}. Para voltar, toque em Quero participar.`
+    return t(
+      'Você deixa de participar do ministério {{ministerio}}. Para voltar, toque em Quero participar.',
+      { ministerio },
+    )
   }
-  const semLider = ultimoLider
-    ? ' Você é o único líder: o ministério fica sem líder, e a organização será avisada.'
-    : ''
-  return `Você deixa de ser líder e de organizar os encontros do ministério ${ministerio}.${semLider} Para voltar, fale com a organização.`
+  return ultimoLider
+    ? t(
+        'Você deixa de ser líder e de organizar os encontros do ministério {{ministerio}}. Você é o único líder: o ministério fica sem líder, e a organização será avisada. Para voltar, fale com a organização.',
+        { ministerio },
+      )
+    : t(
+        'Você deixa de ser líder e de organizar os encontros do ministério {{ministerio}}. Para voltar, fale com a organização.',
+        { ministerio },
+      )
 }
 
 /**
@@ -187,14 +228,39 @@ export function fraseDaTrocaDeMinisterio(
   de: string | null,
   para: string | null,
   { varios = false }: { varios?: boolean } = {},
+  t: Traduzir = traduzirAgora,
 ): string {
-  const alvo = varios ? 'destes encontros' : 'deste encontro'
-  const fica = varios ? 'Eles ficam' : 'Ele fica'
+  const n = varios ? 2 : 1
   if (de && para) {
-    return `Os líderes de ${de} deixam de cuidar ${alvo} e os de ${para} passam a cuidar.`
+    return t(
+      'Os líderes de {{de}} deixam de cuidar deste encontro e os de {{para}} passam a cuidar.',
+      {
+        de,
+        para,
+        n,
+        plural:
+          'Os líderes de {{de}} deixam de cuidar destes encontros e os de {{para}} passam a cuidar.',
+      },
+    )
   }
-  if (para) return `Os líderes de ${para} passam a cuidar ${alvo}, junto com a organização.`
-  if (de) return `Os líderes de ${de} deixam de cuidar ${alvo}. ${fica} só com a organização.`
+  if (para) {
+    return t('Os líderes de {{para}} passam a cuidar deste encontro, junto com a organização.', {
+      para,
+      n,
+      plural: 'Os líderes de {{para}} passam a cuidar destes encontros, junto com a organização.',
+    })
+  }
+  if (de) {
+    return t(
+      'Os líderes de {{de}} deixam de cuidar deste encontro. Ele fica só com a organização.',
+      {
+        de,
+        n,
+        plural:
+          'Os líderes de {{de}} deixam de cuidar destes encontros. Eles ficam só com a organização.',
+      },
+    )
+  }
   return ''
 }
 
@@ -202,14 +268,29 @@ export function fraseDaTrocaDeMinisterio(
  * Trocar o ministério de uma repetição (D92): a API passa TODAS as próximas datas para o ministério
  * novo, inclusive as editadas à parte. A pergunta diz isso, para ninguém achar que alguma fica.
  */
-export function fraseDasDatasDaTroca(escopo: 'serie' | 'a_partir_de', para: string | null): string {
-  const destino = para ? `o ministério ${para}` : `o ${NOME_DO_ENCONTRO_GERAL}`
-  const quais =
-    escopo === 'serie' ? 'Todas as próximas datas da repetição' : 'Esta data e as próximas'
-  return `${quais} passam para ${destino}, inclusive as que foram editadas à parte.`
+export function fraseDasDatasDaTroca(
+  escopo: 'serie' | 'a_partir_de',
+  para: string | null,
+  t: Traduzir = traduzirAgora,
+): string {
+  const destino = para
+    ? t('o ministério {{nome}}', { nome: para })
+    : t('o {{nome}}', { nome: t(NOME_DO_ENCONTRO_GERAL) })
+  return escopo === 'serie'
+    ? t(
+        'Todas as próximas datas da repetição passam para {{destino}}, inclusive as que foram editadas à parte.',
+        { destino },
+      )
+    : t(
+        'Esta data e as próximas passam para {{destino}}, inclusive as que foram editadas à parte.',
+        { destino },
+      )
 }
 
 /** "Há 1 encontro marcado para frente." e o plural, para a pergunta de arquivar. */
-export function fraseDosEncontrosFuturos(n: number): string {
-  return n === 1 ? 'Há 1 encontro marcado para frente.' : `Há ${n} encontros marcados para frente.`
+export function fraseDosEncontrosFuturos(n: number, t: Traduzir = traduzirAgora): string {
+  return t('Há 1 encontro marcado para frente.', {
+    n,
+    plural: 'Há {{n}} encontros marcados para frente.',
+  })
 }

@@ -4,6 +4,7 @@ import { router } from 'expo-router'
 import { useEffect, useRef, useState } from 'react'
 import { View } from 'react-native'
 
+import { paraTraduzir, useIdioma } from '@/i18n'
 import { NOTIFICACOES_DISPONIVEIS } from '@/servicos/notificacoesDoSistema'
 import { AvisoDeFalha } from '@/ui/Falha'
 import { abrirLink } from '@/utilidades/compartilhar'
@@ -22,8 +23,9 @@ import { PermissaoDoSistema } from '../notificacoes/PermissaoDoSistema'
 import { CartaoDoVersiculo, useHoje } from './CartaoDoVersiculo'
 
 /** TC-10.v1. */
-export const TEXTO_DO_VERSICULO =
-  'O versículo do dia é agendado no seu aparelho. Nada sobre ele é enviado ao servidor. Você pode desligar ou mudar o horário quando quiser.'
+export const TEXTO_DO_VERSICULO = paraTraduzir(
+  'O versículo do dia é agendado no seu aparelho. Nada sobre ele é enviado ao servidor. Você pode desligar ou mudar o horário quando quiser.',
+)
 
 /**
  * Quanto esperar depois do último giro do seletor para salvar: a roda do iOS
@@ -38,31 +40,32 @@ const ESPERA_PARA_SALVAR_MS = 600
  * e "Sobre a tradução".
  */
 export function TelaVersiculo() {
+  const { t } = useIdioma()
   const prefs = usePreferenciasDaConta()
   return (
-    <Tela pilha titulo="Versículo do dia" descricao={TEXTO_DO_VERSICULO}>
+    <Tela pilha titulo={t('Versículo do dia')} descricao={t(TEXTO_DO_VERSICULO)}>
       <CartaoDoVersiculo fixoAberto />
       {prefs.isPending ? (
-        <Esqueleto rotulo="Carregando a sua preferência">
+        <Esqueleto rotulo={t('Carregando a sua preferência')}>
           <CartaoDeEsqueleto />
         </Esqueleto>
       ) : prefs.error ? (
         <AvisoDeFalha
           erro={prefs.error}
-          titulo="Não deu para carregar a sua preferência"
+          titulo={t('Não deu para carregar a sua preferência')}
           aoTentarDeNovo={() => void prefs.refetch()}
         />
       ) : (
         <Preferencia ativo={prefs.data.versiculo.ativo} hora={prefs.data.versiculo.hora} />
       )}
-      <Secao titulo="Sobre a tradução">
+      <Secao titulo={t('Sobre a tradução')}>
         <CartaoDeVidro lista>
           <LinhaDeLista
             icone="documento"
             titulo={ATRIBUICAO.traducao}
             descricao="CC BY 4.0"
             rotuloAcessivel={`${ATRIBUICAO.traducao}. ${ATRIBUICAO.licenca}`}
-            dica="Abre o crédito completo da tradução."
+            dica={t('Abre o crédito completo da tradução.')}
             aoPressionar={() => router.push('/versiculo/traducao')}
           />
         </CartaoDeVidro>
@@ -72,6 +75,7 @@ export function TelaVersiculo() {
 }
 
 function Preferencia({ ativo, hora }: { ativo: boolean; hora: string }) {
+  const { t } = useIdioma()
   const salvar = useSalvarVersiculo()
   // O horário escolhido que ainda não voltou do servidor: o campo mostra ele, não o antigo.
   const [pendente, setPendente] = useState<string | null>(null)
@@ -98,7 +102,7 @@ function Preferencia({ ativo, hora }: { ativo: boolean; hora: string }) {
         {
           onSuccess: () => {
             setPendente((p) => (p === nova ? null : p))
-            mostrarToast({ texto: `Horário salvo: ${nova}.` })
+            mostrarToast({ texto: t('Horário salvo: {{hora}}.', { hora: nova }) })
           },
         },
       )
@@ -110,11 +114,14 @@ function Preferencia({ ativo, hora }: { ativo: boolean; hora: string }) {
       <CartaoDeVidro opaco intervalo={0}>
         <Lista>
           <Interruptor
-            rotulo="Receber todo dia"
+            rotulo={t('Receber todo dia')}
             descricao={
               ativo
-                ? `Ligado, todo dia às ${pendente ?? hora}. Vale para a sua conta, em todas as comunidades.`
-                : 'Desligado. Vale para a sua conta, em todas as comunidades.'
+                ? t(
+                    'Ligado, todo dia às {{hora}}. Vale para a sua conta, em todas as comunidades.',
+                    { hora: pendente ?? hora },
+                  )
+                : t('Desligado. Vale para a sua conta, em todas as comunidades.')
             }
             ligado={ativo}
             desabilitado={salvar.isPending}
@@ -124,7 +131,7 @@ function Preferencia({ ativo, hora }: { ativo: boolean; hora: string }) {
                 {
                   onSuccess: () =>
                     mostrarToast({
-                      texto: v ? 'Versículo do dia ligado.' : 'Versículo do dia desligado.',
+                      texto: v ? t('Versículo do dia ligado.') : t('Versículo do dia desligado.'),
                     }),
                 },
               )
@@ -132,21 +139,23 @@ function Preferencia({ ativo, hora }: { ativo: boolean; hora: string }) {
           />
           <View style={{ paddingVertical: ESPACO.e12 }}>
             <CampoDeHora
-              rotulo="Horário"
+              rotulo={t('Horário')}
               valor={pendente ?? hora}
               aoMudar={escolherHora}
-              ajuda="No fuso do aparelho. Se você viajar, o app reagenda sozinho."
+              ajuda={t('No fuso do aparelho. Se você viajar, o app reagenda sozinho.')}
             />
           </View>
         </Lista>
       </CartaoDeVidro>
       {salvar.error ? <AvisoDeFalha erro={salvar.error} /> : null}
-      <Secao titulo="Neste aparelho">
+      <Secao titulo={t('Neste aparelho')}>
         {NOTIFICACOES_DISPONIVEIS ? (
           <PermissaoDoSistema ligadoNoApp={ativo} />
         ) : (
           <Texto variante="corpo" cor="textoSuave">
-            Na web o versículo aparece só no Início. A notificação diária chega no app do celular.
+            {t(
+              'Na web o versículo aparece só no Início. A notificação diária chega no app do celular.',
+            )}
           </Texto>
         )}
       </Secao>
@@ -159,9 +168,10 @@ function Preferencia({ ativo, hora }: { ativo: boolean; hora: string }) {
  * 4.0, em `leitura` num cartão de vidro, e as linhas com os links externos.
  */
 export function TelaSobreATraducao() {
+  const { t } = useIdioma()
   const hoje = useHoje()
   return (
-    <Tela pilha titulo="Sobre a tradução">
+    <Tela pilha titulo={t('Sobre a tradução')}>
       <CartaoDeVidro>
         <Texto variante="leitura" selectable>
           {ATRIBUICAO.texto}
@@ -171,14 +181,14 @@ export function TelaSobreATraducao() {
         <Lista>
           <LinhaDeLista
             icone="documento"
-            titulo="Ver a licença"
+            titulo={t('Ver a licença')}
             descricao={ATRIBUICAO.licenca}
             externo
             aoPressionar={() => void abrirLink(ATRIBUICAO.linkDaLicenca)}
           />
           <LinhaDeLista
             icone="versiculo"
-            titulo="Conhecer a Bíblia Livre"
+            titulo={t('Conhecer a Bíblia Livre')}
             descricao={`${ATRIBUICAO.autores}, ${ATRIBUICAO.versao}`}
             externo
             aoPressionar={() => void abrirLink(ATRIBUICAO.linkDaTraducao)}
@@ -186,8 +196,9 @@ export function TelaSobreATraducao() {
         </Lista>
       </CartaoDeVidro>
       <Texto variante="legenda" cor="textoSuave">
-        Hoje: {versiculoDoDia(hoje).referencia}. Os 366 versículos do plano são citados sem
-        alteração.
+        {t('Hoje: {{referencia}}. Os 366 versículos do plano são citados sem alteração.', {
+          referencia: versiculoDoDia(hoje).referencia,
+        })}
       </Texto>
     </Tela>
   )

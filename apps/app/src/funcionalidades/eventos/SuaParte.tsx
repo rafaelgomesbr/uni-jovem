@@ -4,6 +4,7 @@ import { ESPACO } from '@uj/tokens'
 import { router } from 'expo-router'
 import { View } from 'react-native'
 
+import { useIdioma } from '@/i18n'
 import { api } from '@/servicos/api'
 import type { Atribuicao, DetalheDoEvento } from '@/servicos/contratoDosEventos'
 import { Botao, ParDeBotoes } from '@/ui/Botao'
@@ -60,6 +61,7 @@ function CartaoDaParte({
   comunidadeId: string
   atribuicao: Atribuicao
 }) {
+  const { t } = useIdioma()
   const online = useEstaOnline()
   const otimistas = useRespostasOtimistas()
   const { aceitar, recusar } = useResponderComDesfazer(comunidadeId)
@@ -87,38 +89,38 @@ function CartaoDaParte({
   }
   // Em rascunho a convocação ainda não saiu: não há o que responder.
   const respondivel = evento.status === 'publicado'
-  const trava = useTravaDeGravacao(!online, 'Precisa de internet para responder.')
+  const trava = useTravaDeGravacao(!online, t('Precisa de internet para responder.'))
   // Pedir alguém no lugar e cancelar o pedido não esperam a internet (a tela avisa), só a consulta.
   const travaDaConsulta = useTravaDeGravacao()
 
   const chip =
     estado === 'pendente' ? (
-      <Chip situacao="aguardando" texto="Aguardando sua resposta" />
+      <Chip situacao="aguardando" texto={t('Aguardando sua resposta')} />
     ) : estado === 'confirmada' ? (
       <Chip situacao="aceitou" />
     ) : estado === 'recusada' ? (
       <Chip situacao="naoPode" />
     ) : (
-      <Chip texto="Pediu troca" tom="info" icone="trocar" />
+      <Chip texto={t('Pediu troca')} tom="info" icone="trocar" />
     )
 
   const acoes =
     estado === 'pendente' && respondivel ? (
       <ParDeBotoes>
         <Botao
-          titulo="Não posso ir"
+          titulo={t('Não posso ir')}
           variante="secundario"
           desabilitado={trava.travado}
           {...(trava.motivo ? { motivo: trava.motivo } : {})}
-          rotuloAcessivel={`Não posso ir: ${nome}`}
+          rotuloAcessivel={t('Não posso ir: {{parte}}', { parte: nome })}
           aoPressionar={() => recusar(parte)}
         />
         <Botao
-          titulo="Aceitar"
+          titulo={t('Aceitar')}
           desabilitado={trava.travado}
           // O motivo aparece uma vez, sob o par; aqui ele vai só para o leitor de tela.
           {...(trava.motivo ? { dica: trava.motivo } : {})}
-          rotuloAcessivel={`Aceitar: ${nome}`}
+          rotuloAcessivel={t('Aceitar: {{parte}}', { parte: nome })}
           aoPressionar={() => aceitar(parte)}
         />
       </ParDeBotoes>
@@ -126,14 +128,14 @@ function CartaoDaParte({
       <View style={{ gap: ESPACO.e8, alignItems: 'flex-start' }}>
         {toca ? (
           <Botao
-            titulo="Abrir o repertório"
+            titulo={t('Abrir o repertório')}
             icone="musica"
             variante="secundario"
             aoPressionar={() => router.push('/meu-repertorio')}
           />
         ) : null}
         <Botao
-          titulo="Preciso de alguém no meu lugar"
+          titulo={t('Preciso de alguém no meu lugar')}
           variante="terciario"
           alinhado
           desabilitado={travaDaConsulta.travado}
@@ -148,7 +150,7 @@ function CartaoDaParte({
       </View>
     ) : estado === 'substituicao_pedida' && pedidoAberto ? (
       <Botao
-        titulo="Cancelar o pedido"
+        titulo={t('Cancelar o pedido')}
         variante="secundario"
         desabilitado={travaDaConsulta.travado}
         {...(travaDaConsulta.motivo ? { motivo: travaDaConsulta.motivo } : {})}
@@ -157,7 +159,7 @@ function CartaoDaParte({
       />
     ) : estado === 'recusada' ? (
       <Botao
-        titulo="Mudei de ideia: aceitar"
+        titulo={t('Mudei de ideia: aceitar')}
         variante="terciario"
         alinhado
         desabilitado={trava.travado}
@@ -168,7 +170,7 @@ function CartaoDaParte({
 
   return (
     <CartaoDeVidro
-      sobrancelha="Sua parte"
+      sobrancelha={t('Sua parte')}
       extra={chip}
       comecaComTitulo
       {...(acoes ? { acoes } : {})}
@@ -176,17 +178,17 @@ function CartaoDaParte({
       <Texto variante="tituloItem">{nome}</Texto>
       {estado === 'pendente' && !respondivel ? (
         <Texto variante="meta" cor="textoSuave">
-          Você poderá responder quando o encontro for publicado.
+          {t('Você poderá responder quando o encontro for publicado.')}
         </Texto>
       ) : null}
       {estado === 'recusada' ? (
         <Texto variante="meta" cor="textoSuave">
-          Você avisou que não pode. A liderança será avisada.
+          {t('Você avisou que não pode. A liderança será avisada.')}
         </Texto>
       ) : null}
       {estado === 'substituicao_pedida' ? (
         <Texto variante="meta" cor="textoSuave">
-          Você pediu alguém no seu lugar. Você continua na sua parte até alguém assumir.
+          {t('Você pediu alguém no seu lugar. Você continua na sua parte até alguém assumir.')}
         </Texto>
       ) : null}
       {cancelarPedido.error ? <AvisoDeFalha erro={cancelarPedido.error} /> : null}

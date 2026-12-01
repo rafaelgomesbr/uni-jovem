@@ -2,6 +2,8 @@ import { Image } from 'expo-image'
 
 import { NOME_DO_APP } from '@/constantes'
 
+import { useIdioma } from '@/i18n'
+
 import ICONE from '../../assets/images/icon.png'
 
 /** Lado e raio do ícone do app nas telas de entrada (56, raio 16) e de bloqueio (72, raio 20). */
@@ -19,13 +21,14 @@ export function IconeDoApp({
   decorativo?: boolean
 }) {
   const { lado, raio } = MEDIDAS[tamanho]
+  const { t } = useIdioma()
   return (
     <Image
       source={ICONE}
       style={{ width: lado, height: lado, borderRadius: raio }}
       accessible={!decorativo}
       {...(decorativo ? { importantForAccessibility: 'no' as const } : {})}
-      accessibilityLabel={`Ícone do ${NOME_DO_APP}`}
+      accessibilityLabel={t('Ícone do {{app}}', { app: NOME_DO_APP })}
       accessibilityIgnoresInvertColors
       contentFit="cover"
     />

@@ -46,6 +46,7 @@ import type {
   SessaoAberta,
 } from '@/servicos/contrato'
 import type { FaixaEtaria } from '@/servicos/contratoDosModulos'
+import { paraTraduzir } from '@/i18n/traduzir'
 import { ErroDaApi, MENSAGEM_MUITA_GENTE, SemConexao } from '@/servicos/erros'
 import { aoFicarSoParaConsulta } from '@/servicos/sinalDeSoConsulta'
 
@@ -180,7 +181,9 @@ export function ProvedorDeSessao({
 
   const buscarEu = () => {
     if (encerrada.current) {
-      return Promise.reject(new ErroDaApi(401, 'nao_autenticado', 'Entre para continuar.'))
+      return Promise.reject(
+        new ErroDaApi(401, 'nao_autenticado', paraTraduzir('Entre para continuar.')),
+      )
     }
     return cliente.get<RespostaEu>('/api/v1/eu').then(async (dados) => {
       // Guarda para abrir sem internet; resposta que chega depois de sair não volta ao disco.
@@ -424,7 +427,7 @@ export function ProvedorDeSessao({
         throw new ErroDaApi(
           400,
           'sem_cadastro_pendente',
-          'Comece de novo pelo botão do Google ou da Apple.',
+          paraTraduzir('Comece de novo pelo botão do Google ou da Apple.'),
         )
       }
       const sessao = await cliente.post<SessaoAberta>(
@@ -447,7 +450,11 @@ export function ProvedorDeSessao({
     },
     async confirmarSegundoFator(codigo) {
       if (!desafio) {
-        throw new ErroDaApi(400, 'sem_desafio', 'Entre de novo com seu e-mail e senha.')
+        throw new ErroDaApi(
+          400,
+          'sem_desafio',
+          paraTraduzir('Entre de novo com seu e-mail e senha.'),
+        )
       }
       const sessao = await cliente.post<SessaoAberta>(
         '/api/auth/segundo-fator',

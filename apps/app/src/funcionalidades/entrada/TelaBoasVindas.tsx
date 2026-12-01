@@ -5,6 +5,7 @@ import { View } from 'react-native'
 
 import { gravarPreferenciaLocal } from '@/estado/preferenciaLocal'
 import { useSessao } from '@/estado/sessao'
+import { paraTraduzir, useIdioma } from '@/i18n'
 import { abrirAjustes } from '@/servicos/notificacoesDoSistema'
 import { Avatar } from '@/ui/Avatar'
 import { Botao } from '@/ui/Botao'
@@ -23,9 +24,10 @@ import {
 } from '../notificacoes/PedidoDeNotificacoes'
 import { pedirPermissaoEmContexto, usePermissaoDoSistema } from '../notificacoes/permissao'
 
-export const AVISOS_LIGADOS = 'Avisos ligados.'
-export const FALHA_AO_LIGAR_OS_AVISOS =
-  'Não deu para ligar os avisos. Você pode ligar depois em Perfil, Ajustes de notificação.'
+export const AVISOS_LIGADOS = paraTraduzir('Avisos ligados.')
+export const FALHA_AO_LIGAR_OS_AVISOS = paraTraduzir(
+  'Não deu para ligar os avisos. Você pode ligar depois em Perfil, Ajustes de notificação.',
+)
 
 interface PropsDasBoasVindas {
   /** O nome da comunidade em que a pessoa acabou de entrar. */
@@ -55,6 +57,7 @@ interface PropsDasBoasVindas {
  * "Abrir os ajustes"; na web (sem notificação), "Ir para o Início".
  */
 export function BoasVindas({ comunidade, cor, lider = false, ministerio }: PropsDasBoasVindas) {
+  const { t } = useIdioma()
   const { conta } = useSessao()
   const permissao = usePermissaoDoSistema()
   const [pedindo, setPedindo] = useState(false)
@@ -100,8 +103,8 @@ export function BoasVindas({ comunidade, cor, lider = false, ministerio }: Props
       const resultado = await pedirPermissaoEmContexto()
       mostrarToast(
         resultado === 'concedida'
-          ? { texto: AVISOS_LIGADOS }
-          : { texto: FALHA_AO_LIGAR_OS_AVISOS, tipo: 'erro' },
+          ? { texto: t(AVISOS_LIGADOS) }
+          : { texto: t(FALHA_AO_LIGAR_OS_AVISOS), tipo: 'erro' },
       )
     } finally {
       setPedindo(false)
@@ -110,30 +113,47 @@ export function BoasVindas({ comunidade, cor, lider = false, ministerio }: Props
   }
 
   const principal = lider
-    ? { titulo: 'Marcar o primeiro encontro', aoPressionar: () => router.replace('/evento/novo') }
+    ? {
+        titulo: t('Marcar o primeiro encontro'),
+        aoPressionar: () => router.replace('/evento/novo'),
+      }
     : permissao === 'concedida'
       ? ministerio
-        ? { titulo: `Abrir o ministério ${ministerio.nome}`, aoPressionar: seguir }
-        : { titulo: 'Ver o próximo encontro', aoPressionar: seguir }
+        ? {
+            titulo: t('Abrir o ministério {{nome}}', { nome: ministerio.nome }),
+            aoPressionar: seguir,
+          }
+        : { titulo: t('Ver o próximo encontro'), aoPressionar: seguir }
       : permissao === 'indisponivel'
         ? ministerio
-          ? { titulo: `Abrir o ministério ${ministerio.nome}`, aoPressionar: seguir }
-          : { titulo: 'Ir para o Início', aoPressionar: seguir }
+          ? {
+              titulo: t('Abrir o ministério {{nome}}', { nome: ministerio.nome }),
+              aoPressionar: seguir,
+            }
+          : { titulo: t('Ir para o Início'), aoPressionar: seguir }
         : permissao === 'negada'
-          ? { titulo: 'Abrir os ajustes', aoPressionar: () => void abrirOsAjustes() }
-          : { titulo: 'Ligar os avisos', aoPressionar: () => void ligar() }
+          ? { titulo: t('Abrir os ajustes'), aoPressionar: () => void abrirOsAjustes() }
+          : { titulo: t('Ligar os avisos'), aoPressionar: () => void ligar() }
   const comAgoraNao = !lider && permissao !== 'concedida' && permissao !== 'indisponivel'
 
   return (
-    <Tela pilha semVoltar titulo={nome ? `Tudo pronto, ${nome}.` : 'Tudo pronto.'} momento="dia">
+    <Tela
+      pilha
+      semVoltar
+      titulo={nome ? t('Tudo pronto, {{nome}}.', { nome }) : t('Tudo pronto.')}
+      momento="dia"
+    >
       <Cartao
         variante="momento"
         momento="dia"
-        etiqueta="Bem-vindo"
+        etiqueta={t('Bem-vindo')}
         titulo={
           ministerio
-            ? `Você entrou em ${comunidade} e no ministério ${ministerio.nome}.`
-            : `Você entrou em ${comunidade}.`
+            ? t('Você entrou em {{comunidade}} e no ministério {{nome}}.', {
+                comunidade,
+                nome: ministerio.nome,
+              })
+            : t('Você entrou em {{comunidade}}.', { comunidade })
         }
         acoes={
           <View style={{ gap: ESPACO.e8 }}>
@@ -145,7 +165,11 @@ export function BoasVindas({ comunidade, cor, lider = false, ministerio }: Props
               aoPressionar={principal.aoPressionar}
             />
             {comAgoraNao ? (
-              <Botao titulo="Agora não" variante="terciario" aoPressionar={() => void agoraNao()} />
+              <Botao
+                titulo={t('Agora não')}
+                variante="terciario"
+                aoPressionar={() => void agoraNao()}
+              />
             ) : null}
           </View>
         }
@@ -154,8 +178,12 @@ export function BoasVindas({ comunidade, cor, lider = false, ministerio }: Props
           <Avatar nome={comunidade} {...(cor ? { cor } : {})} lado={56} decorativo />
           <Texto variante="corpo" cor="textoSuave">
             {lider
-              ? 'Marque o primeiro encontro e chame a equipe. Quem for chamado recebe o aviso no celular.'
-              : 'Quando a liderança marcar um encontro ou chamar você para servir, a gente avisa pelo celular.'}
+              ? t(
+                  'Marque o primeiro encontro e chame a equipe. Quem for chamado recebe o aviso no celular.',
+                )
+              : t(
+                  'Quando a liderança marcar um encontro ou chamar você para servir, a gente avisa pelo celular.',
+                )}
           </Texto>
         </View>
       </Cartao>
@@ -165,6 +193,7 @@ export function BoasVindas({ comunidade, cor, lider = false, ministerio }: Props
 
 /** Rota `/boas-vindas`: o nome da comunidade vem no parâmetro `comunidade`; sem ele, a ativa. */
 export function TelaBoasVindas() {
+  const { t } = useIdioma()
   const { comunidadeAtiva } = useSessao()
   const parametros = useLocalSearchParams<{
     comunidade?: string | string[]
@@ -172,7 +201,7 @@ export function TelaBoasVindas() {
     ministerioId?: string | string[]
     ministerio?: string | string[]
   }>()
-  const nome = parametro(parametros.comunidade) ?? comunidadeAtiva?.nome ?? 'a sua comunidade'
+  const nome = parametro(parametros.comunidade) ?? comunidadeAtiva?.nome ?? t('a sua comunidade')
   const ministerioId = parametro(parametros.ministerioId)
   const nomeDoMinisterio = parametro(parametros.ministerio)
   return (

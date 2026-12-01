@@ -1,23 +1,25 @@
 import type { Papel } from '@uj/dominio'
 import type { Paleta } from '@uj/tokens'
 
+import { paraTraduzir } from '@/i18n/traduzir'
 import type { ConviteDaComunidade, EstadoDaComunidade, EstadoDoVinculo } from '@/servicos/contrato'
 import type { TomDoChip } from '@/ui/Chip'
 import type { NomeDoIcone } from '@/ui/Icone'
 
+/** Os nomes ficam em português (D102); quem mostra traduz com `t(...)`. */
 export const NOME_DO_ESTADO_DA_COMUNIDADE: Readonly<Record<EstadoDaComunidade, string>> = {
-  ativa: 'Ativa',
-  suspensa: 'Suspensa (somente leitura)',
-  arquivada: 'Arquivada',
-  exclusao_agendada: 'Exclusão agendada',
+  ativa: paraTraduzir('Ativa'),
+  suspensa: paraTraduzir('Suspensa (somente leitura)'),
+  arquivada: paraTraduzir('Arquivada'),
+  exclusao_agendada: paraTraduzir('Exclusão agendada'),
 }
 
 /** Em chip: uma ou duas palavras (2.12.12). */
 export const NOME_CURTO_DO_ESTADO_DA_COMUNIDADE: Readonly<Record<EstadoDaComunidade, string>> = {
-  ativa: 'Ativa',
-  suspensa: 'Suspensa',
-  arquivada: 'Arquivada',
-  exclusao_agendada: 'Exclusão agendada',
+  ativa: paraTraduzir('Ativa'),
+  suspensa: paraTraduzir('Suspensa'),
+  arquivada: paraTraduzir('Arquivada'),
+  exclusao_agendada: paraTraduzir('Exclusão agendada'),
 }
 
 export const COR_DO_ESTADO_DA_COMUNIDADE: Readonly<Record<EstadoDaComunidade, keyof Paleta>> = {
@@ -37,9 +39,9 @@ export const CHIP_DO_ESTADO_DA_COMUNIDADE: Readonly<
 }
 
 export const NOME_DO_ESTADO_DO_VINCULO: Readonly<Record<EstadoDoVinculo, string>> = {
-  ativo: 'Ativo',
-  desativado: 'Desativado',
-  removido: 'Removido',
+  ativo: paraTraduzir('Ativo'),
+  desativado: paraTraduzir('Desativado'),
+  removido: paraTraduzir('Removido'),
 }
 
 export const CHIP_DO_ESTADO_DO_VINCULO: Readonly<
@@ -51,9 +53,9 @@ export const CHIP_DO_ESTADO_DO_VINCULO: Readonly<
 }
 
 export const DESCRICAO_DO_PAPEL: Readonly<Record<Papel, string>> = {
-  admin: 'Configura a comunidade, convida pessoas e altera papéis.',
-  organizador: 'Monta os encontros, convoca as pessoas e cuida das tarefas.',
-  membro: 'Participa, vê a agenda, responde às convocações e faz inscrições.',
+  admin: paraTraduzir('Configura a comunidade, convida pessoas e altera papéis.'),
+  organizador: paraTraduzir('Monta os encontros, convoca as pessoas e cuida das tarefas.'),
+  membro: paraTraduzir('Participa, vê a agenda, responde às convocações e faz inscrições.'),
 }
 
 /** Papel em chip (quadro 08): Administrador quente, Organizador info, Membro neutro. */
@@ -67,10 +69,10 @@ type SituacaoDoConviteDaLista = ConviteDaComunidade['situacao']
 
 /** Nome da situação do convite na tela (quadro 08b). Revogado aparece como "Cancelado". */
 export const NOME_DA_SITUACAO_DO_CONVITE: Readonly<Record<SituacaoDoConviteDaLista, string>> = {
-  valido: 'Válido',
-  expirado: 'Vencido',
-  revogado: 'Cancelado',
-  usado: 'Usado',
+  valido: paraTraduzir('Válido'),
+  expirado: paraTraduzir('Vencido'),
+  revogado: paraTraduzir('Cancelado'),
+  usado: paraTraduzir('Usado'),
 }
 
 export const CHIP_DA_SITUACAO_DO_CONVITE: Readonly<

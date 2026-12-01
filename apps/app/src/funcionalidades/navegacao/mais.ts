@@ -1,5 +1,6 @@
 import type { Href } from 'expo-router'
 
+import { useIdioma } from '@/i18n'
 import type { NomeDoIcone } from '@/ui/Icone'
 
 import { usePode } from '../comunidade/permissoes'
@@ -24,56 +25,57 @@ export interface GrupoDoMais {
  */
 export function useGruposDoMais(): GrupoDoMais[] {
   const pode = usePode()
+  const { t } = useIdioma()
   // "Quem está sumido" (F23): a organização e quem lidera um ministério, com caminho fixo aqui.
   const { verSumidos } = usePermissoesDaFrequencia()
   // "Louvor" é de toda a comunidade (D73): o repertório e a banda do encontro são de leitura para todos.
   const comunidade: ItemDoMais[] = [
     {
       href: '/avisos',
-      rotulo: 'Avisos',
-      descricao: 'Recados da organização.',
+      rotulo: t('Avisos'),
+      descricao: t('Recados da organização.'),
       icone: 'aviso',
     },
     {
       href: '/ministerios',
-      rotulo: 'Ministérios',
-      descricao: 'Os grupos da igreja, quem lidera e quem participa.',
+      rotulo: t('Ministérios'),
+      descricao: t('Os grupos da igreja, quem lidera e quem participa.'),
       icone: 'comunidade',
     },
     ...(verSumidos
       ? [
           {
             href: '/quem-esta-sumido' as const,
-            rotulo: 'Quem está sumido',
-            descricao: 'Quem faltou aos últimos encontros. Vale uma mensagem.',
+            rotulo: t('Quem está sumido'),
+            descricao: t('Quem faltou aos últimos encontros. Vale uma mensagem.'),
             icone: 'pessoa' as const,
           },
         ]
       : []),
     {
       href: '/oracao',
-      rotulo: 'Pedidos de oração',
-      descricao: 'Cada pedido mostra quem pode ler.',
+      rotulo: t('Pedidos de oração'),
+      descricao: t('Cada pedido mostra quem pode ler.'),
       icone: 'oracao',
     },
     {
       href: '/sugestoes',
-      rotulo: 'Sugestões',
+      rotulo: t('Sugestões'),
       descricao: pode('sugestao', 'moderar')
-        ? 'Ideias da comunidade para analisar e responder.'
-        : 'Mande uma ideia, se quiser sem mostrar seu nome.',
+        ? t('Ideias da comunidade para analisar e responder.')
+        : t('Mande uma ideia, se quiser sem mostrar seu nome.'),
       icone: 'sugestao',
     },
     {
       href: '/louvor',
-      rotulo: 'Louvor',
-      descricao: 'Repertório do encontro e quem toca.',
+      rotulo: t('Louvor'),
+      descricao: t('Repertório do encontro e quem toca.'),
       icone: 'musica',
     },
     {
       href: '/conteudos',
-      rotulo: 'Biblioteca',
-      descricao: 'Músicas, músicos e palestrantes da comunidade.',
+      rotulo: t('Biblioteca'),
+      descricao: t('Músicas, músicos e palestrantes da comunidade.'),
       icone: 'conteudo',
     },
   ]
@@ -82,8 +84,8 @@ export function useGruposDoMais(): GrupoDoMais[] {
       ? [
           {
             href: '/relatorios' as const,
-            rotulo: 'Relatórios',
-            descricao: 'Presença, inscrições, convocações e atividade; exportar CSV.',
+            rotulo: t('Relatórios'),
+            descricao: t('Presença, inscrições, convocações e atividade; exportar CSV.'),
             icone: 'relatorio' as const,
           },
         ]
@@ -92,8 +94,8 @@ export function useGruposDoMais(): GrupoDoMais[] {
       ? [
           {
             href: '/locais' as const,
-            rotulo: 'Locais',
-            descricao: 'Editar e arquivar os locais dos encontros.',
+            rotulo: t('Locais'),
+            descricao: t('Editar e arquivar os locais dos encontros.'),
             icone: 'local' as const,
           },
         ]
@@ -102,8 +104,8 @@ export function useGruposDoMais(): GrupoDoMais[] {
       ? [
           {
             href: '/modelos' as const,
-            rotulo: 'Modelos',
-            descricao: 'Modelos de encontro da comunidade.',
+            rotulo: t('Modelos'),
+            descricao: t('Modelos de encontro da comunidade.'),
             icone: 'modelo' as const,
           },
         ]
@@ -112,15 +114,15 @@ export function useGruposDoMais(): GrupoDoMais[] {
       ? [
           {
             href: '/denuncias' as const,
-            rotulo: 'Denúncias',
-            descricao: 'Conteúdos apontados como problema.',
+            rotulo: t('Denúncias'),
+            descricao: t('Conteúdos apontados como problema.'),
             icone: 'denuncia' as const,
           },
         ]
       : []),
   ]
   return [
-    { titulo: 'Comunidade', itens: comunidade },
-    ...(organizacao.length ? [{ titulo: 'Organização', itens: organizacao }] : []),
+    { titulo: t('Comunidade'), itens: comunidade },
+    ...(organizacao.length ? [{ titulo: t('Organização'), itens: organizacao }] : []),
   ]
 }

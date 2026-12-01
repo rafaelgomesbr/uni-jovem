@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query'
 import { ESPACO } from '@uj/tokens'
 import { View } from 'react-native'
 
+import { paraTraduzir, useIdioma } from '@/i18n'
 import { mensagemDoErro } from '@/servicos/erros'
 import { Aviso } from '@/ui/Aviso'
 import { Botao } from '@/ui/Botao'
@@ -13,7 +14,7 @@ import { mostrarToast } from '@/ui/Toast'
 import { quandoNoAparelho, diaEMesNoAparelho } from '../offline/formatos'
 import { useOffline } from '../offline/ProvedorOffline'
 
-export const TEXTO_PRONTO_SEM_INTERNET = 'Pronto para tocar sem internet'
+export const TEXTO_PRONTO_SEM_INTERNET = paraTraduzir('Pronto para tocar sem internet')
 
 /**
  * "Usar sem internet" do repertório (fatia 2 do modo músico, D71): baixa o repertório e as cifras
@@ -23,6 +24,7 @@ export const TEXTO_PRONTO_SEM_INTERNET = 'Pronto para tocar sem internet'
  * funciona.
  */
 export function UsoSemInternet({ eventoId }: { eventoId: string }) {
+  const { t, idioma } = useIdioma()
   const offline = useOffline()
   const guardado = offline.repertorios.find((r) => r.eventoId === eventoId) ?? null
   const baixar = useMutation({
@@ -33,25 +35,25 @@ export function UsoSemInternet({ eventoId }: { eventoId: string }) {
       mostrarToast({
         texto:
           resultado === 'faltam_pdfs'
-            ? 'As cifras chegaram, mas falta baixar algum PDF. Toque em "Baixar o que falta".'
+            ? t('As cifras chegaram, mas falta baixar algum PDF. Toque em "Baixar o que falta".')
             : resultado === 'em_dia'
-              ? 'Já está na versão mais nova. Abre sem internet.'
+              ? t('Já está na versão mais nova. Abre sem internet.')
               : resultado === 'atualizado'
-                ? 'Repertório atualizado neste aparelho.'
-                : `${TEXTO_PRONTO_SEM_INTERNET}.`,
+                ? t('Repertório atualizado neste aparelho.')
+                : t('Pronto para tocar sem internet.'),
       }),
   })
   const remover = useMutation({
     mutationFn: () => offline.removerRepertorio(eventoId),
     networkMode: 'always',
-    onSuccess: () => mostrarToast({ texto: 'O repertório saiu deste aparelho.' }),
+    onSuccess: () => mostrarToast({ texto: t('O repertório saiu deste aparelho.') }),
   })
 
   if (!offline.disponivel) {
     return (
-      <Cartao sobrancelha="Usar sem internet">
+      <Cartao sobrancelha={t('Usar sem internet')}>
         <Texto variante="corpo" cor="textoSuave">
-          No navegador, nada fica guardado. Para tocar sem internet, use o app no celular.
+          {t('No navegador, nada fica guardado. Para tocar sem internet, use o app no celular.')}
         </Texto>
       </Cartao>
     )
@@ -63,12 +65,12 @@ export function UsoSemInternet({ eventoId }: { eventoId: string }) {
   const pronto = guardado !== null && faltam <= 0
   return (
     <Cartao
-      sobrancelha="Usar sem internet"
+      sobrancelha={t('Usar sem internet')}
       extra={
         pronto ? (
-          <Chip situacao="aceitou" texto="Baixado" />
+          <Chip situacao="aceitou" texto={t('Baixado')} />
         ) : guardado ? (
-          <Chip tom="alerta" texto="Falta baixar" icone="relogio" />
+          <Chip tom="alerta" texto={t('Falta baixar')} icone="relogio" />
         ) : undefined
       }
     >
@@ -76,37 +78,46 @@ export function UsoSemInternet({ eventoId }: { eventoId: string }) {
         <View style={{ gap: ESPACO.e4 }}>
           <Texto variante="tituloItem">
             {pronto
-              ? TEXTO_PRONTO_SEM_INTERNET
-              : `Quase pronto: ${faltam === 1 ? 'falta 1 PDF' : `faltam ${faltam} PDFs`}`}
+              ? t(TEXTO_PRONTO_SEM_INTERNET)
+              : t('Quase pronto: falta {{n}} PDF', {
+                  n: faltam,
+                  plural: 'Quase pronto: faltam {{n}} PDFs',
+                })}
           </Texto>
           <Texto variante="apoio">
-            {`Baixado em ${quandoNoAparelho(guardado.baixadoEm)}. Vale até ${diaEMesNoAparelho(offline.validoAte ?? guardado.validoAte)}.`}
+            {t('Baixado em {{quando}}. Vale até {{dia}}.', {
+              quando: quandoNoAparelho(guardado.baixadoEm, idioma),
+              dia: diaEMesNoAparelho(offline.validoAte ?? guardado.validoAte),
+            })}
           </Texto>
           {pronto && guardado.pdfs > 0 ? (
             <Texto variante="apoio">
-              {guardado.pdfs === 1
-                ? 'Inclui 1 PDF, que também abre sem internet.'
-                : `Inclui ${guardado.pdfs} PDFs, que também abrem sem internet.`}
+              {t('Inclui {{n}} PDF, que também abre sem internet.', {
+                n: guardado.pdfs,
+                plural: 'Inclui {{n}} PDFs, que também abrem sem internet.',
+              })}
             </Texto>
           ) : null}
           {!pronto ? (
             <Texto variante="apoio">
-              As cifras em texto já abrem sem internet, mas o PDF ainda não está neste aparelho.
-              Conecte-se e toque em "Baixar o que falta".
+              {t(
+                'As cifras em texto já abrem sem internet, mas o PDF ainda não está neste aparelho. Conecte-se e toque em "Baixar o que falta".',
+              )}
             </Texto>
           ) : null}
           <Texto variante="apoio">
-            Fica guardado cifrado neste aparelho e sai quando você sai da comunidade.
+            {t('Fica guardado cifrado neste aparelho e sai quando você sai da comunidade.')}
           </Texto>
         </View>
       ) : (
         <Texto variante="corpo" cor="textoSuave">
-          Baixe as músicas e as cifras do encontro com Wi-Fi. Elas abrem aqui e no Modo palco mesmo
-          sem internet, e ficam guardadas cifradas neste aparelho. Os PDFs das músicas vão junto.
+          {t(
+            'Baixe as músicas e as cifras do encontro com Wi-Fi. Elas abrem aqui e no Modo palco mesmo sem internet, e ficam guardadas cifradas neste aparelho. Os PDFs das músicas vão junto.',
+          )}
         </Texto>
       )}
       {erro ? (
-        <Aviso tipo="erro" titulo="Não deu certo" anunciar>
+        <Aviso tipo="erro" titulo={t('Não deu certo')} anunciar>
           {mensagemDoErro(erro)}
         </Aviso>
       ) : null}
@@ -114,22 +125,22 @@ export function UsoSemInternet({ eventoId }: { eventoId: string }) {
         <Botao
           titulo={
             !guardado
-              ? 'Deixar pronto sem internet'
+              ? t('Deixar pronto sem internet')
               : pronto
-                ? 'Atualizar agora'
-                : 'Baixar o que falta'
+                ? t('Atualizar agora')
+                : t('Baixar o que falta')
           }
           icone={guardado ? 'sincronizar' : 'baixar'}
           variante="secundario"
           tamanho="medio"
           carregando={baixar.isPending}
           desabilitado={!offline.online}
-          motivo="Baixar exige conexão com a internet."
+          motivo={t('Baixar exige conexão com a internet.')}
           aoPressionar={() => baixar.mutate()}
         />
         {guardado ? (
           <Botao
-            titulo="Tirar do aparelho"
+            titulo={t('Tirar do aparelho')}
             variante="secundario"
             tamanho="medio"
             carregando={remover.isPending}

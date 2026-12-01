@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 
+import { useIdioma } from '@/i18n'
 import { api } from '@/servicos/api'
 import { BarraDeAcao } from '@/ui/BarraDeAcao'
 import { Botao } from '@/ui/Botao'
@@ -20,6 +21,7 @@ import { parametro } from '@/utilidades/parametros'
  */
 export function TelaRecuperarSenha() {
   // A entrada manda o e-mail que a pessoa já digitou (D63): ela não digita de novo.
+  const { t } = useIdioma()
   const parametros = useLocalSearchParams<{ email?: string | string[] }>()
   const [email, setEmail] = useState(() => parametro(parametros.email) ?? '')
   const [erro, setErro] = useState<string | null>(null)
@@ -35,7 +37,7 @@ export function TelaRecuperarSenha() {
 
   function enviar() {
     if (!email.trim()) {
-      setErro('Informe o e-mail da sua conta.')
+      setErro(t('Informe o e-mail da sua conta.'))
       return
     }
     setErro(null)
@@ -44,15 +46,15 @@ export function TelaRecuperarSenha() {
 
   if (recuperar.data) {
     return (
-      <Tela pilha aurora={1} titulo="Recuperar a senha">
+      <Tela pilha aurora={1} titulo={t('Recuperar a senha')}>
         <Cartao
           variante="momento"
           pose="nascendo"
-          etiqueta="Link enviado"
-          titulo="Confira seu e-mail"
+          etiqueta={t('Link enviado')}
+          titulo={t('Confira seu e-mail')}
           acoes={
             <Botao
-              titulo="Voltar para entrar"
+              titulo={t('Voltar para entrar')}
               variante="secundario"
               aoPressionar={() => router.replace('/entrar')}
             />
@@ -70,12 +72,14 @@ export function TelaRecuperarSenha() {
     <Tela
       pilha
       aurora={1}
-      titulo="Recuperar a senha"
-      descricao="Enviamos um link para o seu e-mail. Ele vale por 30 minutos e só pode ser usado uma vez."
+      titulo={t('Recuperar a senha')}
+      descricao={t(
+        'Enviamos um link para o seu e-mail. Ele vale por 30 minutos e só pode ser usado uma vez.',
+      )}
       barraDeAcao={
         <BarraDeAcao>
           <Botao
-            titulo="Enviar link"
+            titulo={t('Enviar link')}
             tamanho="grande"
             aoPressionar={enviar}
             carregando={recuperar.isPending}
@@ -85,7 +89,7 @@ export function TelaRecuperarSenha() {
     >
       <CartaoDeVidro>
         <Campo
-          rotulo="E-mail da conta"
+          rotulo={t('E-mail da conta')}
           value={email}
           onChangeText={setEmail}
           erro={erro}

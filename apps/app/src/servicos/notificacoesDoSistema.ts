@@ -12,6 +12,7 @@ import * as Notifications from 'expo-notifications'
 import { Linking, Platform } from 'react-native'
 
 import { PREFIXO, type VersiculoAgendado } from '@/funcionalidades/versiculo/plano'
+import { traduzirAgora } from '@/i18n/idiomaAtivo'
 
 export type EstadoDaPermissao = 'concedida' | 'negada' | 'nao_perguntada' | 'indisponivel'
 
@@ -68,14 +69,14 @@ export async function abrirAjustes(): Promise<void> {
 async function prepararCanais() {
   if (Platform.OS !== 'android') return
   await Notifications.setNotificationChannelAsync(CANAL_DO_VERSICULO, {
-    name: 'Versículo do dia',
-    description: 'Um versículo por dia, no horário que você escolher.',
+    name: traduzirAgora('Versículo do dia'),
+    description: traduzirAgora('Um versículo por dia, no horário que você escolher.'),
     importance: Notifications.AndroidImportance.DEFAULT,
   })
   // Avisos enviados pelo servidor (convocações, lembretes): o FCM aponta para este canal.
   await Notifications.setNotificationChannelAsync(CANAL_DOS_AVISOS, {
-    name: 'Avisos do grupo',
-    description: 'Convocações, lembretes e avisos da sua comunidade.',
+    name: traduzirAgora('Avisos do grupo'),
+    description: traduzirAgora('Convocações, lembretes e avisos da sua comunidade.'),
     importance: Notifications.AndroidImportance.HIGH,
   })
 }

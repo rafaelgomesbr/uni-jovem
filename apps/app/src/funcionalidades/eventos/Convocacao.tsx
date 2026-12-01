@@ -12,6 +12,7 @@ import { useState } from 'react'
 import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
+import { paraTraduzir, traduzirAgora, useIdioma, type Traduzir } from '@/i18n'
 import { api } from '@/servicos/api'
 import { participacoesAtivas } from '@/servicos/contratoDasPontas'
 import {
@@ -66,79 +67,105 @@ import {
  */
 
 /** Aviso fixo do Quem vai enquanto o encontro é rascunho (membro não vê rascunho). */
-export const AVISO_DE_RASCUNHO = 'Rascunho: ninguém recebe a convocação até você publicar.'
+export const AVISO_DE_RASCUNHO = paraTraduzir(
+  'Rascunho: ninguém recebe a convocação até você publicar.',
+)
 
 /**
  * O texto depois de convocar diz o que de fato aconteceu: só o encontro
  * publicado e futuro dispara o aviso no celular (0011 e 0023).
  */
-export function textoDepoisDeConvocar(evento: Pick<DetalheDoEvento, 'status' | 'inicio'>): string {
+export function textoDepoisDeConvocar(
+  evento: Pick<DetalheDoEvento, 'status' | 'inicio'>,
+  t: Traduzir = traduzirAgora,
+): string {
   if (evento.status === 'rascunho') {
-    return 'Salvo. A pessoa recebe a convocação quando você publicar.'
+    return t('Salvo. A pessoa recebe a convocação quando você publicar.')
   }
   if (evento.status === 'publicado' && new Date(evento.inicio).getTime() > Date.now()) {
-    return 'Convocação enviada. A resposta aparece aqui.'
+    return t('Convocação enviada. A resposta aparece aqui.')
   }
-  return 'Convocação salva. A resposta aparece aqui.'
+  return t('Convocação salva. A resposta aparece aqui.')
 }
 
 /**
  * O retorno de "Convocar" (D86): quem organiza e se convoca já está confirmado, sem aviso para si.
  * `outros` são as demais pessoas convocadas; `nomeDoOutro`, o primeiro nome quando é uma só.
  */
-export function textoDepoisDeConvocarEmLote(p: {
-  outros: number
-  nomeDoOutro: string | null
-  incluiVoce: boolean
-  emPalavras: string
-  avisa: boolean
-}): string {
-  const voce = p.incluiVoce ? `Você já está confirmado em ${p.emPalavras}.` : null
-  if (p.outros === 0) return `Pronto. ${voce ?? ''}`.trim()
+export function textoDepoisDeConvocarEmLote(
+  p: {
+    outros: number
+    nomeDoOutro: string | null
+    incluiVoce: boolean
+    emPalavras: string
+    avisa: boolean
+  },
+  t: Traduzir = traduzirAgora,
+): string {
+  const voce = p.incluiVoce
+    ? t('Você já está confirmado em {{papel}}.', { papel: p.emPalavras })
+    : null
+  if (p.outros === 0) return voce ? `${t('Pronto.')} ${voce}` : t('Pronto.')
   const um = p.outros === 1
-  const quem = um && p.nomeDoOutro ? p.nomeDoOutro : quantasPessoas(p.outros)
+  const quem = um && p.nomeDoOutro ? p.nomeDoOutro : quantasPessoas(p.outros, t)
+  const frase = { n: p.outros, quem, papel: p.emPalavras }
   if (p.avisa) {
     return [
-      'Pronto.',
+      t('Pronto.'),
       voce,
-      `${quem} ${um ? 'foi' : 'foram'} convocad${um ? 'a' : 'as'} para ${p.emPalavras} e ${um ? 'recebeu o aviso' : 'receberam o aviso'}.`,
+      t('{{quem}} foi convocada para {{papel}} e recebeu o aviso.', {
+        ...frase,
+        plural: '{{quem}} foram convocadas para {{papel}} e receberam o aviso.',
+      }),
     ]
       .filter(Boolean)
       .join(' ')
   }
   return voce
-    ? `Salvo. ${voce} ${quem} ${um ? 'recebe' : 'recebem'} a convocação quando você publicar.`
-    : `Salvo. Ninguém foi avisado ainda: ${quem} ${um ? 'recebe' : 'recebem'} a convocação quando você publicar.`
+    ? t('Salvo. {{voce}} {{quem}} recebe a convocação quando você publicar.', {
+        ...frase,
+        voce,
+        plural: 'Salvo. {{voce}} {{quem}} recebem a convocação quando você publicar.',
+      })
+    : t('Salvo. Ninguém foi avisado ainda: {{quem}} recebe a convocação quando você publicar.', {
+        ...frase,
+        plural:
+          'Salvo. Ninguém foi avisado ainda: {{quem}} recebem a convocação quando você publicar.',
+      })
 }
 
 /** "1 pessoa" ou "3 pessoas". */
-export function quantasPessoas(n: number): string {
-  return `${n} ${n === 1 ? 'pessoa' : 'pessoas'}`
+export function quantasPessoas(n: number, t: Traduzir = traduzirAgora): string {
+  return t('{{n}} pessoa', { n, plural: '{{n}} pessoas' })
 }
-
-const PARTES_DO_RESUMO: readonly {
-  estado: EstadoDaAtribuicao
-  um: string
-  varios: string
-}[] = [
-  { estado: 'confirmada', um: 'aceitou', varios: 'aceitaram' },
-  { estado: 'pendente', um: 'aguardando', varios: 'aguardando' },
-  { estado: 'recusada', um: 'não pode ir', varios: 'não podem ir' },
-  { estado: 'substituicao_pedida', um: 'pediu troca', varios: 'pediram troca' },
-]
 
 /**
  * "5 convocados: 3 aceitaram, 1 aguardando, 1 não pode ir". Só as partes com
  * alguém; nulo quando ninguém foi convocado.
  */
-export function resumoDosConvocados(atribuicoes: readonly Pick<Atribuicao, 'estado'>[]) {
+export function resumoDosConvocados(
+  atribuicoes: readonly Pick<Atribuicao, 'estado'>[],
+  t: Traduzir = traduzirAgora,
+) {
   const total = atribuicoes.length
   if (total === 0) return null
-  const partes = PARTES_DO_RESUMO.map(({ estado, um, varios }) => {
-    const n = atribuicoes.filter((a) => a.estado === estado).length
-    return n > 0 ? `${n} ${n === 1 ? um : varios}` : null
-  }).filter((p): p is string => p !== null)
-  return `${total} ${total === 1 ? 'convocado' : 'convocados'}: ${partes.join(', ')}`
+  const quantos = (estado: EstadoDaAtribuicao) =>
+    atribuicoes.filter((a) => a.estado === estado).length
+  const aceitaram = quantos('confirmada')
+  const aguardando = quantos('pendente')
+  const naoPodem = quantos('recusada')
+  const pediram = quantos('substituicao_pedida')
+  const partes = [
+    aceitaram > 0 && t('{{n}} aceitou', { n: aceitaram, plural: '{{n}} aceitaram' }),
+    aguardando > 0 && t('{{n}} aguardando', { n: aguardando }),
+    naoPodem > 0 && t('{{n}} não pode ir', { n: naoPodem, plural: '{{n}} não podem ir' }),
+    pediram > 0 && t('{{n}} pediu troca', { n: pediram, plural: '{{n}} pediram troca' }),
+  ].filter((x): x is string => typeof x === 'string')
+  return t('{{n}} convocado: {{partes}}', {
+    n: total,
+    partes: partes.join(', '),
+    plural: '{{n}} convocados: {{partes}}',
+  })
 }
 
 /** Quantas pessoas, sem repetir, tem a convocação (quem aceita duas partes conta uma vez). */
@@ -153,38 +180,49 @@ function semAcento(texto: string): string {
   return texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 }
 
-function descreverSugestao(funcao: string, vezes: number, disponivel: boolean | null): string {
+function descreverSugestao(
+  funcao: string,
+  vezes: number,
+  disponivel: boolean | null,
+  t: Traduzir,
+): string {
   const partes = [
     vezes > 0
-      ? `serviu em ${funcao.toLowerCase()} ${vezes === 1 ? '1 vez' : `${vezes} vezes`}`
+      ? t('serviu em {{funcao}} {{n}} vez', {
+          funcao: t(funcao).toLowerCase(),
+          n: vezes,
+          plural: 'serviu em {{funcao}} {{n}} vezes',
+        })
       : null,
-    disponivel ? 'disponível neste dia' : null,
+    disponivel ? t('disponível neste dia') : null,
   ].filter(Boolean)
   return partes.join(' · ')
 }
 
 /** "quem conduz" e "quem ajuda": o nome das funções padrão do encontro, como o líder as escolhe. */
-export function rotuloDaFuncao(funcao: string): string {
-  if (funcao === 'responsável') return 'quem conduz'
-  if (funcao === 'integrante') return 'quem ajuda'
-  return funcao.toLocaleLowerCase('pt-BR')
+export function rotuloDaFuncao(funcao: string, t: Traduzir = traduzirAgora): string {
+  if (funcao === 'responsável') return t('quem conduz')
+  if (funcao === 'integrante') return t('quem ajuda')
+  return t(funcao).toLocaleLowerCase('pt-BR')
 }
 
 /** Onde a pessoa serve: o encontro inteiro ou o título da etapa. */
 export function nomeDoBloco(
   etapaId: string | null,
   etapas: readonly Pick<Etapa, 'id' | 'titulo'>[],
+  t: Traduzir = traduzirAgora,
 ) {
-  if (etapaId === null) return 'Encontro inteiro'
-  return etapas.find((e) => e.id === etapaId)?.titulo ?? 'Outra etapa'
+  if (etapaId === null) return t('Encontro inteiro')
+  return etapas.find((e) => e.id === etapaId)?.titulo ?? t('Outra etapa')
 }
 
 /** "Encontro inteiro (quem ajuda)", "Louvor (violão)": o bloco e a função, para dizer onde já está. */
 export function ondeJaEsta(
   a: Pick<Atribuicao, 'etapaId' | 'funcao'>,
   etapas: readonly Pick<Etapa, 'id' | 'titulo'>[],
+  t: Traduzir = traduzirAgora,
 ): string {
-  return `${nomeDoBloco(a.etapaId, etapas)} (${rotuloDaFuncao(a.funcao)})`
+  return `${nomeDoBloco(a.etapaId, etapas, t)} (${rotuloDaFuncao(a.funcao, t)})`
 }
 
 // ------------------------------------------------------------------ o papel
@@ -196,9 +234,9 @@ export type Papel =
   { tipo: 'banda'; funcao: FuncaoDaBanda } | { tipo: 'equipe'; funcao: FuncaoDaEquipe }
 
 const PAPEIS_DA_EQUIPE: readonly { valor: FuncaoDaEquipe; rotulo: string }[] = [
-  { valor: 'responsável', rotulo: 'Quem conduz' },
-  { valor: 'integrante', rotulo: 'Quem ajuda' },
-  { valor: 'outra', rotulo: 'Outra função' },
+  { valor: 'responsável', rotulo: paraTraduzir('Quem conduz') },
+  { valor: 'integrante', rotulo: paraTraduzir('Quem ajuda') },
+  { valor: 'outra', rotulo: paraTraduzir('Outra função') },
 ]
 
 function papelInicial(
@@ -231,9 +269,11 @@ function nomeDoPapel(papel: Papel | null, outra: string): string {
 }
 
 /** Como o papel aparece nos títulos: "Violão", "ajudar", "Som da igreja". */
-function papelEmPalavras(papel: Papel, nome: string): string {
-  if (papel.tipo === 'equipe' && papel.funcao === 'responsável') return 'conduzir'
-  if (papel.tipo === 'equipe' && papel.funcao === 'integrante') return 'ajudar'
+function papelEmPalavras(papel: Papel, nome: string, t: Traduzir): string {
+  if (papel.tipo === 'equipe' && papel.funcao === 'responsável') return t('conduzir')
+  if (papel.tipo === 'equipe' && papel.funcao === 'integrante') return t('ajudar')
+  // As funções padrão da banda se traduzem; a escrita à mão fica como a pessoa escreveu.
+  if (papel.tipo === 'banda' && papel.funcao !== 'Outro') return t(nome)
   return nome
 }
 
@@ -247,10 +287,11 @@ function destinoDaConvocacao(
   papel: Papel | null,
   etapaId: string | null,
   etapas: readonly Pick<Etapa, 'id' | 'titulo'>[],
+  t: Traduzir,
 ): string {
   const etapa = etapas.find((e) => e.id === etapaId)
-  if (papel?.tipo === 'banda') return 'o Louvor'
-  return etapa ? etapa.titulo : 'o encontro'
+  if (papel?.tipo === 'banda') return t('o Louvor')
+  return etapa ? etapa.titulo : t('o encontro')
 }
 
 /**
@@ -285,6 +326,7 @@ export function FolhaDeConvocar({
   semPapelInicial?: boolean
 }) {
   const { cores } = useTema()
+  const { t, idioma } = useIdioma()
   const invalidar = useInvalidarEventos(comunidadeId)
   const segundos = useSegundosDoDesfazer()
   const inicio = semPapelInicial ? { papel: null, outra: '' } : papelInicial(funcaoInicial, etapa)
@@ -368,9 +410,9 @@ export function FolhaDeConvocar({
     ),
   ]
   const rotuloDoPapelEscolhido = pronta
-    ? rotuloDoPapel({ funcao: nomeDaFuncao, etapaId }, evento.etapas)
+    ? rotuloDoPapel({ funcao: nomeDaFuncao, etapaId }, evento.etapas, idioma)
     : ''
-  const jaTem = pronta ? jaTemNaFuncao(rotuloDoPapelEscolhido, quemTem) : null
+  const jaTem = pronta ? jaTemNaFuncao(rotuloDoPapelEscolhido, quemTem, idioma) : null
 
   const termo = semAcento(busca.trim())
   const passaNaBusca = (nome: string) => !termo || semAcento(nome).includes(termo)
@@ -396,7 +438,7 @@ export function FolhaDeConvocar({
     ...sugeridasDoMinisterio.map((s) => ({
       vinculoId: s.vinculoId,
       nome: s.nome,
-      apoio: descreverSugestao(nomeDaFuncao, s.vezes, s.disponivelNoDia),
+      apoio: descreverSugestao(nomeDaFuncao, s.vezes, s.disponivelNoDia, t),
     })),
     ...(pessoas.pessoas ?? [])
       .filter(
@@ -434,7 +476,7 @@ export function FolhaDeConvocar({
     if (alvo.length === 0 || !pronta) return
     const n = alvo.length
     const corpo = { funcao: nomeDaFuncao, etapaId, vinculoIds: alvo.map((a) => a.vinculoId) }
-    const emPalavras = papelEmPalavras(papel, nomeDaFuncao)
+    const emPalavras = papelEmPalavras(papel, nomeDaFuncao, t)
     const avisa = avisaAoConvocar(evento)
     const incluiVoce = meuVinculo !== undefined && corpo.vinculoIds.includes(meuVinculo)
     const outros = alvo.filter((a) => a.vinculoId !== meuVinculo)
@@ -448,22 +490,32 @@ export function FolhaDeConvocar({
       tirarConvocadosEmEspera(chaves)
       chaves = []
       mostrarToast({
-        texto: textoDepoisDeConvocarEmLote({
-          outros: outros.length,
-          nomeDoOutro: outros.length === 1 ? primeiroNome(outros[0]!.nome) : null,
-          incluiVoce,
-          emPalavras,
-          avisa,
-        }),
+        texto: textoDepoisDeConvocarEmLote(
+          {
+            outros: outros.length,
+            nomeDoOutro: outros.length === 1 ? primeiroNome(outros[0]!.nome) : null,
+            incluiVoce,
+            emPalavras,
+            avisa,
+          },
+          t,
+        ),
       })
     }
 
     mostrarDesfazer({
       texto:
         incluiVoce && n === 1
-          ? `Confirmando você em ${emPalavras}.`
-          : `Convocando ${quantasPessoas(n)} para ${emPalavras}.`,
-      textoDaFalha: `Não deu para convocar para ${emPalavras}. Ninguém foi avisado. Toque em Tentar de novo.`,
+          ? t('Confirmando você em {{papel}}.', { papel: emPalavras })
+          : t('Convocando {{n}} pessoa para {{papel}}.', {
+              n,
+              papel: emPalavras,
+              plural: 'Convocando {{n}} pessoas para {{papel}}.',
+            }),
+      textoDaFalha: t(
+        'Não deu para convocar para {{papel}}. Ninguém foi avisado. Toque em Tentar de novo.',
+        { papel: emPalavras },
+      ),
       aoDesfazer: () => {
         tirarConvocadosEmEspera(chaves)
         chaves = []
@@ -481,25 +533,31 @@ export function FolhaDeConvocar({
 
   const n = marcadas.length
   const titulo =
-    papel && pronta ? `Convocar para ${papelEmPalavras(papel, nomeDaFuncao)}` : 'Convocar pessoas'
-  const destino = destinoDaConvocacao(papel, etapaId, evento.etapas)
+    papel && pronta
+      ? t('Convocar para {{papel}}', { papel: papelEmPalavras(papel, nomeDaFuncao, t) })
+      : t('Convocar pessoas')
+  const destino = destinoDaConvocacao(papel, etapaId, evento.etapas, t)
 
   function linhaDaPessoa(vinculoId: string, nome: string, apoio: string) {
     const igual = existentes.find((a) => a.vinculoId === vinculoId && naMesmaFuncao(a))
     const outros = existentes.filter((a) => a.vinculoId === vinculoId && a !== igual)
     const travada = igual
-      ? `Já está como ${rotuloDoPapel(igual, evento.etapas)}${
-          igual.estado === 'recusada' ? '. Avisou que não pode ir' : ''
-        }`
+      ? igual.estado === 'recusada'
+        ? t('Já está como {{papel}}. Avisou que não pode ir', {
+            papel: rotuloDoPapel(igual, evento.etapas, idioma),
+          })
+        : t('Já está como {{papel}}', { papel: rotuloDoPapel(igual, evento.etapas, idioma) })
       : jaPelaApi.has(vinculoId)
-        ? 'Já está nesta função'
+        ? t('Já está nesta função')
         : naoPodem.has(vinculoId)
-          ? 'Avisou que não pode neste dia'
+          ? t('Avisou que não pode neste dia')
           : null
     // Quem já está em outro bloco ou função continua marcável, com o aviso de onde já está.
     const jaEsta =
       !travada && outros.length > 0
-        ? `Já está em: ${[...new Set(outros.map((a) => ondeJaEsta(a, evento.etapas)))].join('; ')}`
+        ? t('Já está em: {{onde}}', {
+            onde: [...new Set(outros.map((a) => ondeJaEsta(a, evento.etapas, t)))].join('; '),
+          })
         : ''
     const descricao = travada ?? ([apoio, jaEsta].filter(Boolean).join(' · ') || null)
     const marcada = marcadas.includes(vinculoId)
@@ -524,41 +582,51 @@ export function FolhaDeConvocar({
   }
 
   const botao = !papel
-    ? 'Escolha o que a pessoa vai fazer'
+    ? t('Escolha o que a pessoa vai fazer')
     : !pronta
-      ? 'Diga a função'
+      ? t('Diga a função')
       : n === 0
-        ? 'Marque quem convocar'
-        : `Convocar ${quantasPessoas(n)} para ${destino}`
+        ? t('Marque quem convocar')
+        : t('Convocar {{n}} pessoa para {{destino}}', {
+            n,
+            destino,
+            plural: 'Convocar {{n}} pessoas para {{destino}}',
+          })
   const marcouVoce = meuVinculo !== undefined && marcadas.includes(meuVinculo)
   const legendaDosOutros =
     evento.status === 'rascunho'
-      ? AVISO_DE_RASCUNHO
+      ? t(AVISO_DE_RASCUNHO)
       : avisaAoConvocar(evento)
-        ? `${n === 1 ? 'A pessoa será avisada' : 'Elas serão avisadas'} depois da contagem. ${frasePraDesfazer(segundos)}`
-        : 'Este encontro já passou ou não está no ar: a convocação fica salva, sem aviso.'
+        ? t('A pessoa será avisada depois da contagem. {{desfazer}}', {
+            n,
+            desfazer: frasePraDesfazer(segundos, t),
+            plural: 'Elas serão avisadas depois da contagem. {{desfazer}}',
+          })
+        : t('Este encontro já passou ou não está no ar: a convocação fica salva, sem aviso.')
   // D86: quem organiza e se marca não precisa responder à própria convocação.
   const legenda = !marcouVoce
     ? legendaDosOutros
     : n === 1
-      ? `Você entra já confirmado, sem aviso para responder. ${frasePraDesfazer(segundos)}`
-      : `Você entra já confirmado. ${legendaDosOutros}`
+      ? t('Você entra já confirmado, sem aviso para responder. {{desfazer}}', {
+          desfazer: frasePraDesfazer(segundos, t),
+        })
+      : t('Você entra já confirmado. {{legenda}}', { legenda: legendaDosOutros })
 
   return (
     <FolhaNaTela aberta={aberta} titulo={titulo} aoFechar={aoFechar}>
       <Texto variante="tituloItem" nivel={3} accessibilityRole="header">
-        O que a pessoa vai fazer
+        {t('O que a pessoa vai fazer')}
       </Texto>
       {mostraEquipe ? (
         <View style={{ gap: ESPACO.e8 }}>
           <Texto variante="meta" cor="textoSuave">
-            Na equipe
+            {t('Na equipe')}
           </Texto>
           <PilulasDeFiltro
-            rotulo="Função na equipe"
+            rotulo={t('Função na equipe')}
             sangrar={false}
             quebrar
-            pilulas={PAPEIS_DA_EQUIPE.map((p) => ({ valor: p.valor, rotulo: p.rotulo }))}
+            pilulas={PAPEIS_DA_EQUIPE.map((p) => ({ valor: p.valor, rotulo: t(p.rotulo) }))}
             selecionadas={papel?.tipo === 'equipe' ? [papel.funcao] : []}
             aoMudar={(v) => v[0] && escolherPapel({ tipo: 'equipe', funcao: v[0] })}
           />
@@ -567,13 +635,13 @@ export function FolhaDeConvocar({
       {mostraBanda ? (
         <View style={{ gap: ESPACO.e8 }}>
           <Texto variante="meta" cor="textoSuave">
-            Na banda
+            {t('Na banda')}
           </Texto>
           <PilulasDeFiltro
-            rotulo="Função na banda"
+            rotulo={t('Função na banda')}
             sangrar={false}
             quebrar
-            pilulas={FUNCOES_DA_BANDA.map((f) => ({ valor: f, rotulo: f }))}
+            pilulas={FUNCOES_DA_BANDA.map((f) => ({ valor: f, rotulo: t(f) }))}
             selecionadas={papel?.tipo === 'banda' ? [papel.funcao] : []}
             aoMudar={(v) => v[0] && escolherPapel({ tipo: 'banda', funcao: v[0] })}
           />
@@ -581,11 +649,13 @@ export function FolhaDeConvocar({
       ) : null}
       {pedeNome ? (
         <Campo
-          rotulo="Nome da função"
+          rotulo={t('Nome da função')}
           value={outra}
           onChangeText={setOutra}
           exemplo={
-            papel?.tipo === 'banda' ? 'Regência, percussão, backing' : 'Som, recepção, fotografia'
+            papel?.tipo === 'banda'
+              ? t('Regência, percussão, backing')
+              : t('Som, recepção, fotografia')
           }
           maxLength={60}
         />
@@ -600,13 +670,13 @@ export function FolhaDeConvocar({
       {!pronta ? (
         <Texto variante="corpo" cor="textoSuave">
           {papel
-            ? 'Diga a função para ver quem convocar.'
-            : 'Escolha o que a pessoa vai fazer para ver quem convocar.'}
+            ? t('Diga a função para ver quem convocar.')
+            : t('Escolha o que a pessoa vai fazer para ver quem convocar.')}
         </Texto>
       ) : (
         <>
           <CampoDeBusca
-            rotulo="Buscar pelo nome"
+            rotulo={t('Buscar pelo nome')}
             valor={busca}
             aoMudar={setBusca}
             autoCapitalize="words"
@@ -614,21 +684,24 @@ export function FolhaDeConvocar({
           {sugestoes.error ? (
             <AvisoDeFalha
               erro={sugestoes.error}
-              titulo="Não deu para ver as sugestões"
+              titulo={t('Não deu para ver as sugestões')}
               aoTentarDeNovo={() => void sugestoes.refetch()}
             />
           ) : null}
           {pessoas.error ? (
             <AvisoDeFalha
               erro={pessoas.error}
-              titulo="As pessoas não carregaram"
+              titulo={t('As pessoas não carregaram')}
               aoTentarDeNovo={() => void pessoas.refetch()}
             />
           ) : null}
           {ministerioDoEncontro && doMinisterio.length > 0 ? (
             <View style={{ gap: ESPACO.e8 }}>
               <Texto variante="tituloItem" nivel={3} accessibilityRole="header">
-                {`Do ministério ${ministerioDoEncontro.nome} (${doMinisterio.length})`}
+                {t('Do ministério {{nome}} ({{n}})', {
+                  nome: ministerioDoEncontro.nome,
+                  n: doMinisterio.length,
+                })}
               </Texto>
               <CartaoDeVidro lista opaco>
                 <Lista>
@@ -640,7 +713,7 @@ export function FolhaDeConvocar({
           {sugeridas.length > 0 ? (
             <View style={{ gap: ESPACO.e8 }}>
               <Texto variante="tituloItem" nivel={3} accessibilityRole="header">
-                Sugeridas
+                {t('Sugeridas')}
               </Texto>
               <CartaoDeVidro lista opaco>
                 <Lista>
@@ -648,7 +721,7 @@ export function FolhaDeConvocar({
                     linhaDaPessoa(
                       s.vinculoId,
                       s.nome,
-                      descreverSugestao(nomeDaFuncao, s.vezes, s.disponivelNoDia),
+                      descreverSugestao(nomeDaFuncao, s.vezes, s.disponivelNoDia, t),
                     ),
                   )}
                 </Lista>
@@ -657,11 +730,13 @@ export function FolhaDeConvocar({
           ) : null}
           <View style={{ gap: ESPACO.e8 }}>
             <Texto variante="tituloItem" nivel={3} accessibilityRole="header">
-              {`${sugeridas.length > 0 || doMinisterio.length > 0 ? 'Outras pessoas' : 'Todas as pessoas'} (${outras.length})`}
+              {sugeridas.length > 0 || doMinisterio.length > 0
+                ? t('Outras pessoas ({{n}})', { n: outras.length })
+                : t('Todas as pessoas ({{n}})', { n: outras.length })}
             </Texto>
             {outras.length === 0 && !pessoas.isPending ? (
               <Texto variante="corpo" cor="textoSuave">
-                {termo ? 'Ninguém com esse nome.' : 'Não há mais ninguém para escolher.'}
+                {termo ? t('Ninguém com esse nome.') : t('Não há mais ninguém para escolher.')}
               </Texto>
             ) : (
               <CartaoDeVidro lista opaco>
@@ -684,7 +759,7 @@ export function FolhaDeConvocar({
       </Texto>
       {n >= MAXIMO_POR_LOTE ? (
         <Texto variante="legenda" cor="textoSuave">
-          {`No máximo ${MAXIMO_POR_LOTE} pessoas de uma vez.`}
+          {t('No máximo {{n}} pessoas de uma vez.', { n: MAXIMO_POR_LOTE })}
         </Texto>
       ) : null}
       {/* ADR 0012: só o encontro publicado que ainda vai acontecer recebe resposta pelo link. */}
@@ -708,8 +783,9 @@ export function FolhaDeConvocar({
 // ------------------------------------------------------------------ quem ainda não tem o app
 
 /** O que o cartão do link diz sobre quem pode usar. */
-export const QUEM_PODE_USAR_O_LINK_DE_CONVOCACAO =
-  'Vale para uma pessoa. Ela toca no link, diz se vai e, se aceitar, cria a conta e fica confirmada.'
+export const QUEM_PODE_USAR_O_LINK_DE_CONVOCACAO = paraTraduzir(
+  'Vale para uma pessoa. Ela toca no link, diz se vai e, se aceitar, cria a conta e fica confirmada.',
+)
 
 /**
  * "Convidar quem ainda não tem o app" (ADR 0012): para a função escolhida na folha, um link de
@@ -739,6 +815,7 @@ function ConvidarSemApp({
   aoCriar: () => void
   aoCancelado: () => void
 }) {
+  const { t, idioma } = useIdioma()
   const cancelar = useMutation({
     mutationFn: (conviteId: string) =>
       api
@@ -748,7 +825,7 @@ function ConvidarSemApp({
           if (!(ehErroDaApi(e) && e.status === 404)) throw e
         }),
     onSuccess: () => {
-      mostrarToast({ texto: 'Link cancelado. Ninguém mais responde por ele.' })
+      mostrarToast({ texto: t('Link cancelado. Ninguém mais responde por ele.') })
       aoCancelado()
     },
   })
@@ -758,25 +835,25 @@ function ConvidarSemApp({
       <View style={{ gap: ESPACO.e8 }}>
         <LinkCompartilhavel
           titulo={evento.titulo}
-          papel={`Convocação ${comoNaFuncao(funcao)}`}
+          papel={t('Convocação {{como}}', { como: comoNaFuncao(funcao, t) })}
           destino={evento.titulo}
           link={criado.link}
           expiraEm={criado.expiraEm}
-          mensagem={mensagemDaConvocacaoSemApp(convocacao, quemConvida)}
-          quemPodeUsar={QUEM_PODE_USAR_O_LINK_DE_CONVOCACAO}
+          mensagem={mensagemDaConvocacaoSemApp(convocacao, quemConvida, t, idioma)}
+          quemPodeUsar={t(QUEM_PODE_USAR_O_LINK_DE_CONVOCACAO)}
           mostrarQr
         />
         {cancelar.error ? (
-          <Aviso tipo="erro" titulo="Não deu para cancelar o link" anunciar>
+          <Aviso tipo="erro" titulo={t('Não deu para cancelar o link')} anunciar>
             {mensagemDoErro(cancelar.error)}
           </Aviso>
         ) : null}
         <Botao
-          titulo="Cancelar este link"
+          titulo={t('Cancelar este link')}
           variante="secundario"
           larguraTotal
           carregando={cancelar.isPending}
-          dica="Quem tocar no link depois disso não consegue responder."
+          dica={t('Quem tocar no link depois disso não consegue responder.')}
           aoPressionar={() => cancelar.mutate(criado.id)}
         />
       </View>
@@ -785,17 +862,17 @@ function ConvidarSemApp({
   return (
     <View style={{ gap: ESPACO.e8 }}>
       {erro ? (
-        <Aviso tipo="erro" titulo="Não deu para criar o convite" anunciar>
+        <Aviso tipo="erro" titulo={t('Não deu para criar o convite')} anunciar>
           {mensagemDoErro(erro)}
         </Aviso>
       ) : null}
       <Botao
-        titulo="Convidar quem ainda não tem o app"
+        titulo={t('Convidar quem ainda não tem o app')}
         variante="secundario"
         icone="convidar"
         larguraTotal
         carregando={criando}
-        dica="Cria um link para uma pessoa baixar o app e responder a esta convocação."
+        dica={t('Cria um link para uma pessoa baixar o app e responder a esta convocação.')}
         aoPressionar={aoCriar}
       />
     </View>
@@ -810,6 +887,7 @@ function ConvidarSemApp({
  * do app). Falhou: ela volta à lista e a faixa oferece "Tentar de novo".
  */
 export function useTirarDaConvocacao(evento: DetalheDoEvento, comunidadeId: string) {
+  const { t } = useIdioma()
   const invalidar = useInvalidarEventos(comunidadeId)
 
   /** Tira os papéis dados (só os que o servidor já conhece). */
@@ -821,9 +899,12 @@ export function useTirarDaConvocacao(evento: DetalheDoEvento, comunidadeId: stri
     mostrarDesfazer({
       texto:
         papeis.length === 1
-          ? `${nome} saiu da convocação: ${papeis[0]!.rotulo}.`
-          : `${nome} saiu da convocação.`,
-      textoDaFalha: `Não deu para tirar ${nome}. A pessoa continua na lista. Toque em Tentar de novo.`,
+          ? t('{{nome}} saiu da convocação: {{papel}}.', { nome, papel: papeis[0]!.rotulo })
+          : t('{{nome}} saiu da convocação.', { nome }),
+      textoDaFalha: t(
+        'Não deu para tirar {{nome}}. A pessoa continua na lista. Toque em Tentar de novo.',
+        { nome },
+      ),
       aoDesfazer: () => devolverRemovidas(ids),
       aoFalhar: () => devolverRemovidas(ids),
       aoConfirmar: async () => {

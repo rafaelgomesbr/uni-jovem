@@ -1,9 +1,15 @@
-import { detectarFormato, linksAbriveisDaMusica, type LinkDaMusica } from '@uj/dominio'
+import {
+  detectarFormato,
+  FUNCOES_DA_BANDA,
+  linksAbriveisDaMusica,
+  type LinkDaMusica,
+} from '@uj/dominio'
 import { ESPACO } from '@uj/tokens'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 
 import { useSessao } from '@/estado/sessao'
+import { useIdioma } from '@/i18n'
 import { podeAnexarPdf } from '@/servicos/contratoDasPontas'
 import type { ResumoDoPdf } from '@/servicos/contratoDoPdf'
 import type { Musica, TipoDeConteudo } from '@/servicos/contratoDosModulos'
@@ -75,22 +81,23 @@ export function TelaConteudo({ novo = false }: { novo?: boolean }) {
   const params = useLocalSearchParams<{ tipo: string; itemId?: string }>()
   const tipo = parametro(params.tipo)
   const itemId = novo ? null : parametro(params.itemId)
+  const { t } = useIdioma()
   const { comunidadeAtiva } = useSessao()
   if (!comunidadeAtiva) {
     return (
-      <Tela pilha titulo="Biblioteca">
+      <Tela pilha titulo={t('Biblioteca')}>
         <SemComunidade oQue="a biblioteca" />
       </Tela>
     )
   }
   if (!ehTipoDeConteudo(tipo)) {
     return (
-      <Tela pilha titulo="Biblioteca">
+      <Tela pilha titulo={t('Biblioteca')}>
         <EstadoVazio
           icone="erro"
-          titulo="Não encontramos isto"
-          descricao="Pode ter sido removido. Volte para a Biblioteca e escolha de novo."
-          acao={{ titulo: 'Ver a Biblioteca', aoPressionar: () => router.replace('/conteudos') }}
+          titulo={t('Não encontramos isto')}
+          descricao={t('Pode ter sido removido. Volte para a Biblioteca e escolha de novo.')}
+          acao={{ titulo: t('Ver a Biblioteca'), aoPressionar: () => router.replace('/conteudos') }}
         />
       </Tela>
     )
@@ -99,7 +106,7 @@ export function TelaConteudo({ novo = false }: { novo?: boolean }) {
   if (novo) return <Novo comunidadeId={comunidadeAtiva.id} def={def} />
   if (!itemId)
     return (
-      <Tela pilha titulo="Biblioteca">
+      <Tela pilha titulo={t('Biblioteca')}>
         {null}
       </Tela>
     )
@@ -116,16 +123,18 @@ function Novo({ comunidadeId, def }: { comunidadeId: string; def: DefinicaoDoTip
 }
 
 function SoAOrganizacaoCadastra({ titulo, musica = false }: { titulo: string; musica?: boolean }) {
+  const { t } = useIdioma()
   return (
     <Tela pilha titulo={titulo}>
       {musica ? (
-        <Aviso tipo="alerta" titulo="Peça à organização para cadastrar a música">
-          Quem cadastra música nova é a organização ou quem lidera um ministério. Você pode
-          consultar a biblioteca.
+        <Aviso tipo="alerta" titulo={t('Peça à organização para cadastrar a música')}>
+          {t(
+            'Quem cadastra música nova é a organização ou quem lidera um ministério. Você pode consultar a biblioteca.',
+          )}
         </Aviso>
       ) : (
-        <Aviso tipo="alerta" titulo="Só a organização cadastra">
-          Organizadores e administradores cadastram conteúdos. Você pode consultar a lista.
+        <Aviso tipo="alerta" titulo={t('Só a organização cadastra')}>
+          {t('Organizadores e administradores cadastram conteúdos. Você pode consultar a lista.')}
         </Aviso>
       )}
     </Tela>
@@ -133,15 +142,16 @@ function SoAOrganizacaoCadastra({ titulo, musica = false }: { titulo: string; mu
 }
 
 function NovoConteudo({ comunidadeId, def }: { comunidadeId: string; def: DefinicaoDoTipo }) {
+  const { t } = useIdioma()
   const pode = usePode()
   const [valores, setValores] = useState<Valores>({})
   const [erros, setErros] = useState<Record<string, string>>({})
   const criar = useCriarConteudo(comunidadeId, def.tipo)
-  const titulo = `Nov${def.artigo} ${def.singular}`
+  const titulo = t(def.frases.novo)
   if (!pode('conteudo', 'gerenciar')) return <SoAOrganizacaoCadastra titulo={titulo} />
 
   function salvar() {
-    const r = montarCorpo(def, valores)
+    const r = montarCorpo(def, valores, t)
     if ('erros' in r) {
       setErros(r.erros)
       return
@@ -153,9 +163,7 @@ function NovoConteudo({ comunidadeId, def }: { comunidadeId: string; def: Defini
     )
     criar.mutate(corpo, {
       onSuccess: (criado) => {
-        mostrarToast({
-          texto: `${def.artigo === 'a' ? 'Nova' : 'Novo'} ${def.singular} salv${def.artigo}`,
-        })
+        mostrarToast({ texto: t(def.frases.salvo) })
         router.replace({
           pathname: '/conteudos/[tipo]/[itemId]',
           params: { tipo: def.tipo, itemId: criado.id },
@@ -168,10 +176,12 @@ function NovoConteudo({ comunidadeId, def }: { comunidadeId: string; def: Defini
     <Tela
       pilha
       titulo={titulo}
-      acao={<BotaoDoCabecalho titulo="Salvar" carregando={criar.isPending} aoPressionar={salvar} />}
+      acao={
+        <BotaoDoCabecalho titulo={t('Salvar')} carregando={criar.isPending} aoPressionar={salvar} />
+      }
     >
       <RolarAoTopoQuando pedido={criar.isError ? criar.submittedAt : 0} />
-      {criar.error ? <Erro titulo="Não deu para salvar" erro={criar.error} /> : null}
+      {criar.error ? <Erro titulo={t('Não deu para salvar')} erro={criar.error} /> : null}
       <CartaoDeVidro opaco intervalo={ESPACO.e16}>
         <Formulario def={def} valores={valores} aoMudar={setValores} erros={erros} />
       </CartaoDeVidro>
@@ -180,13 +190,14 @@ function NovoConteudo({ comunidadeId, def }: { comunidadeId: string; def: Defini
 }
 
 function NovaMusica({ comunidadeId, def }: { comunidadeId: string; def: DefinicaoDoTipo }) {
+  const { t } = useIdioma()
   const podeCadastrar = usePodeCadastrarMusica()
   // Escolher quem toca é editar a música: só a organização (o líder cadastra e usa no repertório).
   const gerencia = usePode()('conteudo', 'gerenciar')
   const form = useFormularioDeMusica()
   const criar = useCriarConteudo(comunidadeId, def.tipo)
   const anexar = useAnexarPdf(comunidadeId)
-  const titulo = `Nov${def.artigo} ${def.singular}`
+  const titulo = t(def.frases.novo)
   if (!podeCadastrar) return <SoAOrganizacaoCadastra titulo={titulo} musica />
 
   function salvar() {
@@ -202,14 +213,14 @@ function NovaMusica({ comunidadeId, def }: { comunidadeId: string; def: Definica
     } catch {
       return // `criar.error` mostra o motivo na tela.
     }
-    let texto = `${def.artigo === 'a' ? 'Nova' : 'Novo'} ${def.singular} salv${def.artigo}`
+    let texto = t(def.frases.salvo)
     if (form.pdf) {
       try {
         await anexar.mutateAsync({ musicaId: criado.id, pdf: form.pdf })
       } catch {
         // A música já existe: não se perde o trabalho. A tela da música abre a seguir, e o texto diz
         // onde anexar de novo: "Editar" para a organização, "Anexar PDF" para o líder (C1).
-        texto = textoDoPdfQueNaoFoi({ gerencia, jaNaMusica: true })
+        texto = textoDoPdfQueNaoFoi({ gerencia, jaNaMusica: true }, t)
       }
     }
     mostrarToast({ texto })
@@ -225,19 +236,19 @@ function NovaMusica({ comunidadeId, def }: { comunidadeId: string; def: Definica
       titulo={titulo}
       descricao={
         gerencia
-          ? 'Depois de salvar, você escolhe quem toca esta música.'
-          : 'Ela entra na biblioteca da comunidade. Editar ou apagar depois é com a organização.'
+          ? t('Depois de salvar, você escolhe quem toca esta música.')
+          : t('Ela entra na biblioteca da comunidade. Editar ou apagar depois é com a organização.')
       }
       acao={
         <BotaoDoCabecalho
-          titulo="Salvar"
+          titulo={t('Salvar')}
           carregando={criar.isPending || anexar.isPending}
           aoPressionar={salvar}
         />
       }
     >
       <RolarAoTopoQuando pedido={criar.isError ? criar.submittedAt : 0} />
-      {criar.error ? <Erro titulo="Não deu para salvar" erro={criar.error} /> : null}
+      {criar.error ? <Erro titulo={t('Não deu para salvar')} erro={criar.error} /> : null}
       <CamposDaMusicaNova form={form} enviandoPdf={anexar.isPending} />
     </Tela>
   )
@@ -252,6 +263,7 @@ function Item({
   def: DefinicaoDoTipo
   itemId: string
 }) {
+  const { t } = useIdioma()
   const pode = usePode()
   const item = useConteudo(comunidadeId, def.tipo, itemId)
   const [editando, setEditando] = useState(false)
@@ -260,8 +272,8 @@ function Item({
   const [palco, setPalco] = useState(false)
   if (item.isPending) {
     return (
-      <Tela pilha titulo={def.plural}>
-        <Esqueleto rotulo={`Carregando ${def.artigo} ${def.singular}`}>
+      <Tela pilha titulo={t(def.plural)}>
+        <Esqueleto rotulo={t(def.frases.carregandoUm)}>
           <LinhaDeEsqueleto altura={88} />
           <LinhaDeEsqueleto altura={56} />
           <LinhaDeEsqueleto altura={56} />
@@ -271,10 +283,10 @@ function Item({
   }
   if (item.error) {
     return (
-      <Tela pilha titulo={def.plural}>
+      <Tela pilha titulo={t(def.plural)}>
         <ErroDaTela
           erro={item.error}
-          titulo={`Não deu para abrir ${def.artigo} ${def.singular}`}
+          titulo={t(def.frases.naoAbriu)}
           aoTentarDeNovo={() => void item.refetch()}
         />
       </Tela>
@@ -326,8 +338,8 @@ function Item({
             acoes: (
               <BotaoIcone
                 icone="musica"
-                texto="Palco"
-                rotulo="Abrir o Modo palco"
+                texto={t('Palco')}
+                rotulo={t('Abrir o Modo palco')}
                 aoPressionar={() => setPalco(true)}
               />
             ),
@@ -337,15 +349,15 @@ function Item({
         ? {
             acao: (
               <BotaoDoCabecalho
-                titulo="Editar"
-                rotuloAcessivel={`Editar ${def.artigo} ${def.singular}`}
+                titulo={t('Editar')}
+                rotuloAcessivel={t(def.frases.editar)}
                 aoPressionar={() => setEditando(true)}
               />
             ),
           }
         : {})}
     >
-      {estaArquivado(def, registro) ? <Chip texto={def.arquivo.selo} tom="neutro" /> : null}
+      {estaArquivado(def, registro) ? <Chip texto={t(def.arquivo.selo)} tom="neutro" /> : null}
       {/* Quem gerencia escolhe os músicos no cartão próprio; para os demais, é uma linha dos detalhes. */}
       <Leitura
         comunidadeId={comunidadeId}
@@ -365,6 +377,7 @@ function Item({
  * com o mesmo aceite de direitos, sem "Remover" (apagar continua com a organização).
  */
 function PdfDoLider({ comunidadeId, musica }: { comunidadeId: string; musica: Musica }) {
+  const { t } = useIdioma()
   const anexar = useAnexarPdf(comunidadeId)
   const [erro, setErro] = useState<string | null>(null)
   const [confirmada, setConfirmada] = useState(false)
@@ -382,7 +395,7 @@ function PdfDoLider({ comunidadeId, musica }: { comunidadeId: string; musica: Mu
     anexar.mutate(
       { musicaId: musica.id, pdf: r.pdf },
       {
-        onSuccess: () => mostrarToast({ texto: atual ? 'PDF trocado' : 'PDF anexado' }),
+        onSuccess: () => mostrarToast({ texto: atual ? t('PDF trocado') : t('PDF anexado') }),
         onError: (e) => setErro(mensagemDoErro(e)),
       },
     )
@@ -400,7 +413,7 @@ function PdfDoLider({ comunidadeId, musica }: { comunidadeId: string; musica: Mu
         if (sim) setErroDaConfirmacao(null)
       }}
       erroDaConfirmacao={erroDaConfirmacao}
-      aoSemAceite={() => setErroDaConfirmacao(MENSAGEM_DE_CONFIRMAR_O_PDF)}
+      aoSemAceite={() => setErroDaConfirmacao(t(MENSAGEM_DE_CONFIRMAR_O_PDF))}
       aoEscolher={() => void escolher()}
     />
   )
@@ -429,6 +442,7 @@ function Leitura({
   /** Tom e capotraste desta leitura, os mesmos do Modo palco. */
   ajustes: AjustesDaCifra
 }) {
+  const { t } = useIdioma()
   // Os links têm a seção própria, com os botões "Abrir no YouTube" e "Abrir no Drive" (D80).
   const preenchidos = def.campos.filter(
     (c) =>
@@ -438,7 +452,7 @@ function Leitura({
   const textos = preenchidos.filter((c) => c.multilinha)
   const quemToca = musica
   // Músico e palestrante: "Alguém da comunidade" ou "Pessoa de fora" (D100).
-  const quemE = textoDeQuemE(def, registro)
+  const quemE = textoDeQuemE(def, registro, t)
   // PDF anexado (D76): primeiro na tela, porque é o que o músico abre. A cifra em texto, se houver,
   // vem logo abaixo: as duas opções ficam à mão.
   const pdf =
@@ -456,7 +470,7 @@ function Leitura({
     def.tipo === 'musicas' ? (registro['links'] as LinkDaMusica[] | undefined) : undefined
   const cartaoDosLinks =
     linksAbriveisDaMusica(links).length > 0 ? (
-      <CartaoDeVidro sobrancelha="Links">
+      <CartaoDeVidro sobrancelha={t('Links')}>
         <LinksDaMusica links={links} musica={String(registro[def.principal] ?? '')} />
       </CartaoDeVidro>
     ) : null
@@ -475,7 +489,7 @@ function Leitura({
     }
     return (
       <Texto variante="corpo" cor="textoSuave">
-        Sem mais detalhes cadastrados.
+        {t('Sem mais detalhes cadastrados.')}
       </Texto>
     )
   }
@@ -485,27 +499,27 @@ function Leitura({
       {cartaoDoPdf}
       {cartaoDosLinks}
       {detalhes.length || quemToca || linkAntigo || quemE ? (
-        <Secao titulo="Detalhes">
+        <Secao titulo={t('Detalhes')}>
           <CartaoDeVidro lista>
             <Lista>
-              {quemE ? <LinhaDeLista key="quem-e" titulo="Quem é" valor={quemE} /> : null}
+              {quemE ? <LinhaDeLista key="quem-e" titulo={t('Quem é')} valor={quemE} /> : null}
               {detalhes.map((c) => {
                 const texto = textoParaMostrar(c, registro[c.campo])
                 const comUnidade = c.formato === 'numero' ? `${texto} ${c.unidade ?? 'min'}` : texto
                 return ehCurto(c) ? (
-                  <LinhaDeLista key={c.campo} titulo={c.rotulo} valor={comUnidade} />
+                  <LinhaDeLista key={c.campo} titulo={t(c.rotulo)} valor={comUnidade} />
                 ) : (
-                  <LinhaDeLista key={c.campo} titulo={c.rotulo} descricao={comUnidade} />
+                  <LinhaDeLista key={c.campo} titulo={t(c.rotulo)} descricao={comUnidade} />
                 )
               })}
               {linkAntigo ? (
                 <LinhaDeLista
                   key="link-antigo"
                   icone="link"
-                  titulo="Abrir o link antigo"
+                  titulo={t('Abrir o link antigo')}
                   descricao={linkAntigo}
                   externo
-                  rotuloAcessivel={`Abrir o link antigo: ${linkAntigo}`}
+                  rotuloAcessivel={t('Abrir o link antigo: {{link}}', { link: linkAntigo })}
                   aoPressionar={() => void abrirLink(linkAntigo)}
                 />
               ) : null}
@@ -513,11 +527,11 @@ function Leitura({
                 <LinhaDeLista
                   key="quem-toca"
                   icone="pessoa"
-                  titulo="Quem toca"
+                  titulo={t('Quem toca')}
                   descricao={
                     quemToca.musicos.length
                       ? quemToca.musicos.map((m) => m.nome).join(', ')
-                      : 'Ninguém marcado para tocar esta música ainda.'
+                      : t('Ninguém marcado para tocar esta música ainda.')
                   }
                 />
               ) : null}
@@ -540,7 +554,7 @@ function Leitura({
             }
           />
         ) : (
-          <CartaoDeVidro key={c.campo} sobrancelha={c.rotulo}>
+          <CartaoDeVidro key={c.campo} sobrancelha={t(c.rotulo)}>
             <Texto variante="leitura" selectable>
               {textoDoCampo(registro[c.campo])}
             </Texto>
@@ -566,6 +580,7 @@ function Edicao({
   registro: Record<string, unknown>
   aoTerminar: () => void
 }) {
+  const { t } = useIdioma()
   const [valores, setValores] = useState<Valores>(() => valoresIniciais(def, registro))
   const cifraSalva = def.tipo === 'musicas' ? textoDoCampo(registro['cifra']) : null
   const [erros, setErros] = useState<Record<string, string>>({})
@@ -587,8 +602,8 @@ function Edicao({
     editar.isPending && !!editar.variables && def.arquivo.campo in editar.variables.corpo
 
   function salvar() {
-    const r = montarCorpo(def, valores)
-    const direitos = conferirDireitos(def, valores, cifraSalva)
+    const r = montarCorpo(def, valores, t)
+    const direitos = conferirDireitos(def, valores, cifraSalva, t)
     if ('erros' in r || 'erros' in direitos) {
       setErros({ ...('erros' in r ? r.erros : {}), ...('erros' in direitos ? direitos.erros : {}) })
       return
@@ -598,7 +613,7 @@ function Edicao({
       { id, versao, corpo: { ...r.corpo, ...direitos.corpo } },
       {
         onSuccess: () => {
-          mostrarToast({ texto: 'Alterações salvas' })
+          mostrarToast({ texto: t('Alterações salvas') })
           aoTerminar()
         },
       },
@@ -617,7 +632,7 @@ function Edicao({
     anexar.mutate(
       { musicaId: id, pdf: r.pdf },
       {
-        onSuccess: () => mostrarToast({ texto: pdfAtual ? 'PDF trocado' : 'PDF anexado' }),
+        onSuccess: () => mostrarToast({ texto: pdfAtual ? t('PDF trocado') : t('PDF anexado') }),
         onError: (e) => setErroDoPdf(mensagemDoErro(e)),
       },
     )
@@ -626,15 +641,16 @@ function Edicao({
   async function pedirRemocaoDoPdf() {
     setErroDoPdf(null)
     const ok = await confirmar({
-      titulo: 'Remover o PDF?',
-      mensagem:
+      titulo: t('Remover o PDF?'),
+      mensagem: t(
         'O PDF sai desta música para toda a comunidade. A cifra em texto continua, se houver. Para voltar a ter o PDF, será preciso anexá-lo de novo.',
-      confirmar: 'Remover o PDF',
+      ),
+      confirmar: t('Remover o PDF'),
       destrutivo: true,
     })
     if (!ok) return
     removerPdf.mutate(id, {
-      onSuccess: () => mostrarToast({ texto: 'PDF removido' }),
+      onSuccess: () => mostrarToast({ texto: t('PDF removido') }),
       onError: (e) => setErroDoPdf(mensagemDoErro(e)),
     })
   }
@@ -643,7 +659,7 @@ function Edicao({
   function removerLinkAntigo() {
     editar.mutate(
       { id, versao, corpo: { link: null } },
-      { onSuccess: () => mostrarToast({ texto: 'Link antigo removido' }) },
+      { onSuccess: () => mostrarToast({ texto: t('Link antigo removido') }) },
     )
   }
 
@@ -655,9 +671,7 @@ function Edicao({
       {
         onSuccess: () =>
           mostrarToast({
-            texto: arquivado
-              ? 'De volta à lista'
-              : `Marcad${def.artigo} como ${def.arquivo.selo.toLowerCase()}`,
+            texto: arquivado ? t('De volta à lista') : t(def.frases.arquivado),
           }),
       },
     )
@@ -665,9 +679,9 @@ function Edicao({
 
   async function pedirExclusao() {
     const ok = await confirmar({
-      titulo: `Excluir ${nome}?`,
-      mensagem: `${def.artigo === 'a' ? 'A' : 'O'} ${def.singular} some da lista para todos. Se só não for mais usad${def.artigo}, prefira "${def.arquivo.arquivarRotulo.toLowerCase()}".`,
-      confirmar: 'Excluir',
+      titulo: t('Excluir {{nome}}?', { nome }),
+      mensagem: t(def.frases.excluir),
+      confirmar: t('Excluir'),
       destrutivo: true,
     })
     if (ok) excluir.mutate(id, { onSuccess: () => voltarOu('/conteudos') })
@@ -677,18 +691,18 @@ function Edicao({
     <Tela
       pilha
       titulo={nome}
-      descricao={`Editando ${def.artigo} ${def.singular}`}
+      descricao={t(def.frases.editando)}
       acao={
         <BotaoDoCabecalho
-          titulo="Salvar"
-          rotuloAcessivel="Salvar alterações"
+          titulo={t('Salvar')}
+          rotuloAcessivel={t('Salvar alterações')}
           carregando={editar.isPending && !alternando}
           aoPressionar={salvar}
         />
       }
     >
       <RolarAoTopoQuando pedido={editar.isError ? editar.submittedAt : 0} />
-      {editar.error ? <Erro titulo="Não deu para salvar" erro={editar.error} /> : null}
+      {editar.error ? <Erro titulo={t('Não deu para salvar')} erro={editar.error} /> : null}
       <CartaoDeVidro opaco intervalo={ESPACO.e16}>
         <Formulario
           def={def}
@@ -699,14 +713,15 @@ function Edicao({
         />
       </CartaoDeVidro>
       {linkAntigo ? (
-        <CartaoDeVidro opaco sobrancelha="Link antigo" intervalo={ESPACO.e12}>
+        <CartaoDeVidro opaco sobrancelha={t('Link antigo')} intervalo={ESPACO.e12}>
           <Texto variante="corpo">{linkAntigo}</Texto>
           <Texto variante="meta" cor="textoSuave">
-            Esta música tem um link de antes dos links do Drive e do YouTube. Ele continua aqui só
-            para ler. Remova quando quiser.
+            {t(
+              'Esta música tem um link de antes dos links do Drive e do YouTube. Ele continua aqui só para ler. Remova quando quiser.',
+            )}
           </Texto>
           <Botao
-            titulo="Remover o link antigo"
+            titulo={t('Remover o link antigo')}
             icone="excluir"
             variante="secundario"
             tamanho="medio"
@@ -727,7 +742,7 @@ function Edicao({
           }
           erroDaConfirmacao={erros[CAMPO_DA_CONFIRMACAO] ?? null}
           aoSemAceite={() =>
-            setErros({ ...erros, [CAMPO_DA_CONFIRMACAO]: MENSAGEM_DE_CONFIRMAR_O_PDF })
+            setErros({ ...erros, [CAMPO_DA_CONFIRMACAO]: t(MENSAGEM_DE_CONFIRMAR_O_PDF) })
           }
           avisoJaNaTela={(valores['cifra'] ?? '').trim() !== ''}
           caixaJaNaTela={exigeConfirmarDireitos(def, valores, cifraSalva)}
@@ -737,27 +752,27 @@ function Edicao({
       ) : null}
       {/* Sair da edição sem salvar e continuar na leitura (o "Voltar" sai da tela). */}
       <Botao
-        titulo="Cancelar"
+        titulo={t('Cancelar')}
         variante="secundario"
         tamanho="grande"
         larguraTotal
         desabilitado={editar.isPending}
         aoPressionar={aoTerminar}
       />
-      {excluir.error ? <Erro titulo="Não deu para excluir" erro={excluir.error} /> : null}
+      {excluir.error ? <Erro titulo={t('Não deu para excluir')} erro={excluir.error} /> : null}
       <CartaoDeVidro lista opaco>
         <Lista>
           <LinhaDeLista
             icone={arquivado ? 'confirmado' : 'material'}
-            titulo={arquivado ? def.arquivo.reativarRotulo : def.arquivo.arquivarRotulo}
+            titulo={t(arquivado ? def.arquivo.reativarRotulo : def.arquivo.arquivarRotulo)}
             semSeta
             aoPressionar={editar.isPending ? undefined : alternarArquivo}
           />
           <LinhaDeLista
             icone="excluir"
-            titulo="Excluir"
+            titulo={t('Excluir')}
             destrutivo
-            rotuloAcessivel={`Excluir ${nome}`}
+            rotuloAcessivel={t('Excluir {{nome}}', { nome })}
             aoPressionar={excluir.isPending ? undefined : () => void pedirExclusao()}
           />
         </Lista>
@@ -768,6 +783,7 @@ function Edicao({
 
 /** Quem toca a música: a organização marca os músicos cadastrados e salva. */
 function QuemToca({ comunidadeId, musica }: { comunidadeId: string; musica: Musica }) {
+  const { t } = useIdioma()
   const musicos = useConteudos(comunidadeId, 'musicos' satisfies TipoDeConteudo)
   const [marcados, setMarcados] = useState<string[]>(() => musica.musicos.map((m) => m.id))
   const definir = useDefinirMusicos(comunidadeId)
@@ -777,7 +793,7 @@ function QuemToca({ comunidadeId, musica }: { comunidadeId: string; musica: Musi
 
   if (musicos.isPending) {
     return (
-      <Esqueleto rotulo="Carregando os músicos">
+      <Esqueleto rotulo={t('Carregando os músicos')}>
         <LinhasDeEsqueleto />
       </Esqueleto>
     )
@@ -786,9 +802,9 @@ function QuemToca({ comunidadeId, musica }: { comunidadeId: string; musica: Musi
     return (
       <Aviso
         tipo={musicos.error instanceof SemConexao ? 'alerta' : 'erro'}
-        titulo="Não deu para carregar os músicos"
+        titulo={t('Não deu para carregar os músicos')}
         anunciar
-        acao={{ titulo: 'Tentar de novo', aoPressionar: () => void musicos.refetch() }}
+        acao={{ titulo: t('Tentar de novo'), aoPressionar: () => void musicos.refetch() }}
       >
         {mensagemDoErro(musicos.error)}
       </Aviso>
@@ -798,10 +814,10 @@ function QuemToca({ comunidadeId, musica }: { comunidadeId: string; musica: Musi
     return (
       <EstadoVazio
         icone="pessoa"
-        titulo="Quem toca"
-        descricao="Cadastre os músicos da comunidade para marcar quem toca esta música."
+        titulo={t('Quem toca')}
+        descricao={t('Cadastre os músicos da comunidade para marcar quem toca esta música.')}
         acao={{
-          titulo: 'Adicionar músico',
+          titulo: t('Adicionar músico'),
           icone: 'adicionar',
           variante: 'secundario',
           aoPressionar: () =>
@@ -812,20 +828,20 @@ function QuemToca({ comunidadeId, musica }: { comunidadeId: string; musica: Musi
   }
   return (
     <CartaoDeVidro
-      sobrancelha="Quem toca"
+      sobrancelha={t('Quem toca')}
       opaco
       intervalo={0}
       acoes={
         <Botao
-          titulo="Salvar quem toca"
+          titulo={t('Salvar quem toca')}
           variante="secundario"
           desabilitado={!mudou}
-          motivo="Marque ou desmarque alguém para salvar."
+          motivo={t('Marque ou desmarque alguém para salvar.')}
           carregando={definir.isPending}
           aoPressionar={() =>
             definir.mutate(
               { musicaId: musica.id, musicoIds: marcados },
-              { onSuccess: () => mostrarToast({ texto: 'Quem toca foi salvo' }) },
+              { onSuccess: () => mostrarToast({ texto: t('Quem toca foi salvo') }) },
             )
           }
         />
@@ -835,14 +851,22 @@ function QuemToca({ comunidadeId, musica }: { comunidadeId: string; musica: Musi
         <CaixaDeMarcar
           key={m.id}
           rotulo={m.nomeDoMembro ?? m.nome}
-          {...(m.instrumentos?.length ? { descricao: m.instrumentos.join(', ') } : {})}
+          {...(m.instrumentos?.length
+            ? {
+                descricao: m.instrumentos
+                  .map((i) => ((FUNCOES_DA_BANDA as readonly string[]).includes(i) ? t(i) : i))
+                  .join(', '),
+              }
+            : {})}
           marcada={marcados.includes(m.id)}
           aoMudar={(sim) =>
             setMarcados((atual) => (sim ? [...atual, m.id] : atual.filter((x) => x !== m.id)))
           }
         />
       ))}
-      {definir.error ? <Erro titulo="Não deu para salvar quem toca" erro={definir.error} /> : null}
+      {definir.error ? (
+        <Erro titulo={t('Não deu para salvar quem toca')} erro={definir.error} />
+      ) : null}
     </CartaoDeVidro>
   )
 }

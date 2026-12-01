@@ -2,6 +2,7 @@ import { ALTURA, BORDA, ESPACO, RAIO } from '@uj/tokens'
 import { Children, type ReactNode } from 'react'
 import { useWindowDimensions, View } from 'react-native'
 
+import { useIdioma } from '@/i18n'
 import { usePreferenciasDeAcessibilidade } from '@/ui/acessibilidade'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { Texto } from '@/ui/Texto'
@@ -23,6 +24,7 @@ export interface Barra {
  */
 export function GraficoDeBarras({ titulo, barras }: { titulo: string; barras: readonly Barra[] }) {
   const { cores, solido } = useTema()
+  const { t } = useIdioma()
   const { aumentarContraste } = usePreferenciasDeAcessibilidade()
   const maximo = Math.max(1, ...barras.map((b) => b.valor))
   return (
@@ -30,7 +32,7 @@ export function GraficoDeBarras({ titulo, barras }: { titulo: string; barras: re
       <View accessibilityRole="summary" accessibilityLabel={titulo} style={{ gap: ESPACO.e12 }}>
         {barras.length === 0 ? (
           <Texto variante="corpo" cor="textoSuave">
-            Nada para mostrar neste período.
+            {t('Nada para mostrar neste período.')}
           </Texto>
         ) : (
           barras.map((b, i) => {

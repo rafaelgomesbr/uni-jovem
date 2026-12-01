@@ -71,7 +71,7 @@ function BotaoGoogleConfigurado({
   useEffect(() => aoResponder(), [resposta])
 
   const inativo = desabilitado || !pedido || carregando
-  const motivoFinal = !pedido ? 'Preparando a entrada com o Google.' : motivo
+  const motivoFinal = !pedido ? t('Preparando a entrada com o Google.') : motivo
   return (
     <BotaoDeAcesso
       marca="google"

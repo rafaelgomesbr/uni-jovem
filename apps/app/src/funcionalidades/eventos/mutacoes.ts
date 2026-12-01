@@ -1,5 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 
+import { useIdioma } from '@/i18n'
 import { api } from '@/servicos/api'
 import { confirmar } from '@/utilidades/confirmar'
 
@@ -24,14 +25,16 @@ export function useMudancaNoEvento<V>(
 
 /** Remover um item, sempre com confirmação. `caminho` é relativo ao evento (ex.: `tarefas/ID`). */
 export function useRemocaoNoEvento(comunidadeId: string, eventoId: string) {
+  const { t } = useIdioma()
   const mutacao = useMudancaNoEvento(comunidadeId, eventoId, (base, caminho: string) =>
     api.delete(`${base}/${caminho}`),
   )
-  async function pedir(caminho: string, oQue: string) {
+  /** `pergunta`: a frase inteira, já traduzida ("Remover a tarefa "Som"?"). */
+  async function pedir(caminho: string, pergunta: string) {
     const ok = await confirmar({
-      titulo: `Remover ${oQue}?`,
-      mensagem: 'Isto sai do encontro para todos. Não dá para desfazer.',
-      confirmar: 'Remover',
+      titulo: pergunta,
+      mensagem: t('Isto sai do encontro para todos. Não dá para desfazer.'),
+      confirmar: t('Remover'),
       destrutivo: true,
     })
     if (ok) mutacao.mutate(caminho)

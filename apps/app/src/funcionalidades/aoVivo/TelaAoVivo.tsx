@@ -7,6 +7,7 @@ import { useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { useSessao } from '@/estado/sessao'
+import { paraTraduzir, useIdioma } from '@/i18n'
 import type { ComandoDoAoVivo, EtapaAoVivo, RetratoAoVivo } from '@/servicos/contratoDosEventos'
 import { ehErroDaApi, mensagemDoErro, SemConexao } from '@/servicos/erros'
 import { Aviso } from '@/ui/Aviso'
@@ -89,6 +90,7 @@ export function AoVivo({ comunidadeId, eventoId }: { comunidadeId: string; event
 }
 
 function AoVivoDoEncontro({ comunidadeId, eventoId }: { comunidadeId: string; eventoId: string }) {
+  const { t } = useIdioma()
   const { retrato, conexao, comandar } = useAoVivo(comunidadeId, eventoId)
   const online = useEstaOnline()
   const local = useAoVivoLocal(eventoId, retrato.data ?? null)
@@ -114,8 +116,8 @@ function AoVivoDoEncontro({ comunidadeId, eventoId }: { comunidadeId: string; ev
   if (semRede) return <SemPacote eventoId={eventoId} />
   if (retrato.isPending) {
     return (
-      <Tela pilha aurora={0} titulo="Ao vivo">
-        <Esqueleto rotulo="Carregando o andamento">
+      <Tela pilha aurora={0} titulo={t('Ao vivo')}>
+        <Esqueleto rotulo={t('Carregando o andamento')}>
           <EsqueletoDoMomento />
           <LinhaDeEsqueleto altura={56} />
           <LinhaDeEsqueleto altura={56} />
@@ -125,10 +127,10 @@ function AoVivoDoEncontro({ comunidadeId, eventoId }: { comunidadeId: string; ev
   }
   if (retrato.error) {
     return (
-      <Tela pilha aurora={0} titulo="Ao vivo">
+      <Tela pilha aurora={0} titulo={t('Ao vivo')}>
         <ErroDaTela
           erro={retrato.error}
-          titulo="Não deu para conectar."
+          titulo={t('Não deu para conectar.')}
           aoTentarDeNovo={() => void retrato.refetch()}
         />
       </Tela>
@@ -152,6 +154,7 @@ function AoVivoDoEncontro({ comunidadeId, eventoId }: { comunidadeId: string; ev
 
 /** Sem internet e sem o encontro baixado: não há andamento para mostrar nem para conduzir. */
 function SemPacote({ eventoId }: { eventoId: string }) {
+  const { t } = useIdioma()
   const offline = useOffline()
   const baixar = useMutation({
     mutationFn: () => offline.prepararEvento(eventoId),
@@ -161,14 +164,14 @@ function SemPacote({ eventoId }: { eventoId: string }) {
     <Tela
       pilha
       aurora={0}
-      titulo="Ao vivo"
-      acoes={<Chip situacao="aguardando" texto="Sem conexão" icone="semConexao" />}
+      titulo={t('Ao vivo')}
+      acoes={<Chip situacao="aguardando" texto={t('Sem conexão')} icone="semConexao" />}
     >
       <VazioComSol
-        titulo="Sem internet e sem o encontro no aparelho."
-        descricao="Para conduzir sem internet, baixe o encontro antes. Faça isso com Wi-Fi."
+        titulo={t('Sem internet e sem o encontro no aparelho.')}
+        descricao={t('Para conduzir sem internet, baixe o encontro antes. Faça isso com Wi-Fi.')}
         acao={{
-          titulo: baixar.isPending ? 'Baixando...' : 'Baixar o encontro',
+          titulo: baixar.isPending ? t('Baixando...') : t('Baixar o encontro'),
           icone: 'baixar',
           aoPressionar: () => {
             if (offline.online && offline.disponivel) baixar.mutate()
@@ -177,16 +180,16 @@ function SemPacote({ eventoId }: { eventoId: string }) {
       />
       {!offline.online ? (
         <Texto variante="legenda" cor="textoSuave">
-          Baixar exige conexão com a internet.
+          {t('Baixar exige conexão com a internet.')}
         </Texto>
       ) : null}
       {!offline.disponivel ? (
-        <Aviso tipo="info" titulo="Só no app do celular">
-          {offline.motivoIndisponivel ?? 'Nada fica guardado neste aparelho.'}
+        <Aviso tipo="info" titulo={t('Só no app do celular')}>
+          {offline.motivoIndisponivel ?? t('Nada fica guardado neste aparelho.')}
         </Aviso>
       ) : null}
       {baixar.error ? (
-        <Aviso tipo="erro" titulo="Não deu certo" anunciar>
+        <Aviso tipo="erro" titulo={t('Não deu certo')} anunciar>
           {mensagemDoErro(baixar.error)}
         </Aviso>
       ) : null}
@@ -215,9 +218,9 @@ interface PropsDoPainel {
 }
 
 const CHIP_DA_CONEXAO = {
-  ao_vivo: { texto: 'Conectado', tom: 'sucesso', icone: 'check' },
-  reconectando: { texto: 'Reconectando', tom: 'alerta', icone: 'sincronizar' },
-  so_neste_aparelho: { texto: 'Sem conexão', tom: 'alerta', icone: 'semConexao' },
+  ao_vivo: { texto: paraTraduzir('Conectado'), tom: 'sucesso', icone: 'check' },
+  reconectando: { texto: paraTraduzir('Reconectando'), tom: 'alerta', icone: 'sincronizar' },
+  so_neste_aparelho: { texto: paraTraduzir('Sem conexão'), tom: 'alerta', icone: 'semConexao' },
 } as const
 
 const POSE_POR_SITUACAO: Readonly<Record<RetratoAoVivo['situacao'], PoseDoSol>> = {
@@ -237,6 +240,7 @@ const POSE_POR_SITUACAO: Readonly<Record<RetratoAoVivo['situacao'], PoseDoSol>> 
  * segundo); a troca de etapa, sim, é anunciada.
  */
 function Painel({ r, conexao, comandar, enviando, erro, eventoId }: PropsDoPainel) {
+  const { t, idioma } = useIdioma()
   const pode = usePode()
   const { comunidadeAtiva } = useSessao()
   // O mesmo encontro que a rota já carregou (vem do cache; sem internet, a cópia do aparelho): o
@@ -254,7 +258,7 @@ function Painel({ r, conexao, comandar, enviando, erro, eventoId }: PropsDoPaine
   const [encerrando, setEncerrando] = useState(false)
   // Relógio do aparelho corrigido pelo do servidor (o que vale é o andamento compartilhado).
   const desvioMs = r.recebidoEm === undefined ? 0 : Date.parse(r.agora) - r.recebidoEm
-  const t = calcularTempo(r, agora + desvioMs)
+  const tempo = calcularTempo(r, agora + desvioMs)
   const conduz = pode('ao_vivo', 'conduzir')
   const local = conexao === 'so_neste_aparelho'
   const outroConduz = !local && r.condutor !== null && !r.souCondutor
@@ -262,24 +266,28 @@ function Painel({ r, conexao, comandar, enviando, erro, eventoId }: PropsDoPaine
   const encerrado = r.situacao === 'encerrado' || (encerrando && !erro)
 
   // Avisa o leitor de tela quando a etapa muda (o resto da tela não é lido sozinho).
-  const tituloAtual = t.atual?.titulo
+  const tituloAtual = tempo.atual?.titulo
   useAnunciar(
-    tituloAtual && !encerrado ? `Agora: ${tituloAtual}` : encerrado ? 'Encontro encerrado' : null,
+    tituloAtual && !encerrado
+      ? t('Agora: {{etapa}}', { etapa: tituloAtual })
+      : encerrado
+        ? t('Encontro encerrado')
+        : null,
   )
   // Perder e recuperar a conexão muda o que a tela mostra: o leitor de tela fica sabendo.
   useAnunciar(
     conexao === 'ao_vivo'
-      ? 'Conexão de volta. Atualizando em tempo real.'
+      ? t('Conexão de volta. Atualizando em tempo real.')
       : local
-        ? 'Sem conexão. Você pode continuar. As mudanças vão quando a internet voltar.'
-        : 'Sem conexão. Tentando de novo.',
+        ? t('Sem conexão. Você pode continuar. As mudanças vão quando a internet voltar.')
+        : t('Sem conexão. Tentando de novo.'),
     { soMudancas: true },
   )
 
   function encerrar() {
     setEncerrando(true)
     mostrarDesfazer({
-      texto: 'Encerrando o ao vivo para quem acompanha.',
+      texto: t('Encerrando o ao vivo para quem acompanha.'),
       aoDesfazer: () => setEncerrando(false),
       aoConfirmar: () => comandar('encerrar'),
     })
@@ -295,56 +303,67 @@ function Painel({ r, conexao, comandar, enviando, erro, eventoId }: PropsDoPaine
 
   async function assumir() {
     const ok = await confirmar({
-      titulo: 'Assumir a condução?',
+      titulo: t('Assumir a condução?'),
       mensagem: outroConduz
-        ? `${r.condutor?.nome ?? 'Outra pessoa'} está conduzindo agora. Ao assumir, os comandos passam a ser seus e a troca fica registrada.`
-        : 'Os comandos passam a ser seus. Só uma pessoa conduz por vez.',
-      confirmar: 'Assumir a condução',
+        ? r.condutor?.nome
+          ? t(
+              '{{nome}} está conduzindo agora. Ao assumir, os comandos passam a ser seus e a troca fica registrada.',
+              { nome: r.condutor.nome },
+            )
+          : t(
+              'Outra pessoa está conduzindo agora. Ao assumir, os comandos passam a ser seus e a troca fica registrada.',
+            )
+        : t('Os comandos passam a ser seus. Só uma pessoa conduz por vez.'),
+      confirmar: t('Assumir a condução'),
     })
     if (ok) comandar('assumir', outroConduz)
   }
 
   async function liberar() {
     const ok = await confirmar({
-      titulo: 'Liberar a condução?',
-      mensagem: 'O andamento continua; outra pessoa da organização pode assumir.',
-      confirmar: 'Liberar',
+      titulo: t('Liberar a condução?'),
+      mensagem: t('O andamento continua; outra pessoa da organização pode assumir.'),
+      confirmar: t('Liberar'),
     })
     if (ok) comandar('liberar')
   }
 
   const recusa = (c: ControleDoAoVivo) =>
     outroConduz
-      ? 'Outra pessoa está conduzindo. Assuma a condução para mudar o andamento.'
+      ? t('Outra pessoa está conduzindo. Assuma a condução para mudar o andamento.')
       : controles.includes(c)
-        ? motivoDaRecusa(r, c)
-        : 'Disponível com o encontro em andamento.'
+        ? motivoDaRecusa(r, c, idioma)
+        : t('Disponível com o encontro em andamento.')
 
   const acoesDoMenu = conduz
     ? [
         !local &&
           !r.souCondutor &&
           !encerrado && {
-            titulo: 'Assumir a condução',
+            titulo: t('Assumir a condução'),
             icone: 'trocar' as const,
             descricao: outroConduz
-              ? `${r.condutor?.nome ?? 'Outra pessoa'} está conduzindo agora`
-              : 'Os comandos passam a ser seus',
+              ? r.condutor?.nome
+                ? t('{{nome}} está conduzindo agora', { nome: r.condutor.nome })
+                : t('Outra pessoa está conduzindo agora')
+              : t('Os comandos passam a ser seus'),
             aoPressionar: () => void assumir(),
           },
         !local &&
           r.souCondutor &&
           !encerrado && {
-            titulo: 'Liberar a condução',
+            titulo: t('Liberar a condução'),
             icone: 'sair' as const,
             aoPressionar: () => void liberar(),
           },
         controles.includes('encerrar') &&
           !encerrado && {
-            titulo: 'Encerrar o ao vivo',
+            titulo: t('Encerrar o ao vivo'),
             icone: 'encerrar' as const,
             destrutiva: true,
-            descricao: `Avisa quem acompanha. ${frasePraDesfazer(segundosDoDesfazer)}`,
+            descricao: t('Avisa quem acompanha. {{desfazer}}', {
+              desfazer: frasePraDesfazer(segundosDoDesfazer, t),
+            }),
             motivo: outroConduz ? recusa('encerrar') : null,
             aoPressionar: () => executar('encerrar'),
           },
@@ -355,12 +374,12 @@ function Painel({ r, conexao, comandar, enviando, erro, eventoId }: PropsDoPaine
   const chip = CHIP_DA_CONEXAO[conexao]
   const cabecalho = (
     <>
-      <Chip texto={chip.texto} tom={chip.tom} icone={chip.icone} />
+      <Chip texto={t(chip.texto)} tom={chip.tom} icone={chip.icone} />
       {temMenu ? (
         <BotaoIcone
           icone="maisAcoes"
-          texto="Mais"
-          rotulo="Mais ações"
+          texto={t('Mais')}
+          rotulo={t('Mais ações')}
           circular
           aoPressionar={() => setMenu(true)}
         />
@@ -368,18 +387,20 @@ function Painel({ r, conexao, comandar, enviando, erro, eventoId }: PropsDoPaine
     </>
   )
 
-  const ultima = t.indiceAtual === t.total - 1
-  const nomeDaProxima = t.proxima?.titulo
+  const ultima = tempo.indiceAtual === tempo.total - 1
+  const nomeDaProxima = tempo.proxima?.titulo
   const barra =
     !conduz || encerrado || r.etapas.length === 0 ? null : outroConduz ? (
       <BarraDeControle>
         <View style={{ flex: 1 }}>
           <Texto variante="corpo">
-            {`${r.condutor?.nome ?? 'Outra pessoa'} está conduzindo. Você está acompanhando.`}
+            {r.condutor?.nome
+              ? t('{{nome}} está conduzindo. Você está acompanhando.', { nome: r.condutor.nome })
+              : t('Outra pessoa está conduzindo. Você está acompanhando.')}
           </Texto>
         </View>
         <Botao
-          titulo="Assumir a condução"
+          titulo={t('Assumir a condução')}
           variante="terciario"
           carregando={enviando === 'assumir'}
           aoPressionar={() => void assumir()}
@@ -390,11 +411,11 @@ function Painel({ r, conexao, comandar, enviando, erro, eventoId }: PropsDoPaine
         <View style={{ flexDirection: 'row', alignItems: 'stretch', gap: ESPACO.e8 }}>
           {r.situacao === 'em_andamento' ? (
             <Botao
-              titulo="Etapa anterior"
+              titulo={t('Etapa anterior')}
               icone="etapaAnterior"
               variante="secundario"
               tamanho="alto"
-              rotuloAcessivel="Voltar uma etapa"
+              rotuloAcessivel={t('Voltar uma etapa')}
               desabilitado={recusa('voltar') !== null || enviando !== null}
               {...(recusa('voltar') ? { dica: recusa('voltar')! } : {})}
               aoPressionar={() => executar('voltar')}
@@ -403,12 +424,12 @@ function Painel({ r, conexao, comandar, enviando, erro, eventoId }: PropsDoPaine
           <BotaoDoControle
             titulo={
               r.situacao === 'nao_iniciado'
-                ? 'Iniciar o encontro'
+                ? t('Iniciar o encontro')
                 : r.situacao === 'pausado'
-                  ? 'Retomar'
+                  ? t('Retomar')
                   : ultima
-                    ? 'Encerrar o ao vivo'
-                    : `Próxima etapa: ${nomeDaProxima ?? ''}`
+                    ? t('Encerrar o ao vivo')
+                    : t('Próxima etapa: {{etapa}}', { etapa: nomeDaProxima ?? '' })
             }
             controle={
               r.situacao === 'nao_iniciado'
@@ -425,7 +446,7 @@ function Painel({ r, conexao, comandar, enviando, erro, eventoId }: PropsDoPaine
         {r.situacao === 'em_andamento' ? (
           <View style={{ alignItems: 'center' }}>
             <Botao
-              titulo="Pausar"
+              titulo={t('Pausar')}
               icone="pausar"
               variante="terciario"
               desabilitado={recusa('pausar') !== null || enviando !== null}
@@ -450,22 +471,24 @@ function Painel({ r, conexao, comandar, enviando, erro, eventoId }: PropsDoPaine
       {!encerrado ? <ManterTelaAcesa /> : null}
 
       {local ? (
-        <Aviso tipo="alerta" titulo="Sem internet">
+        <Aviso tipo="alerta" titulo={t('Sem internet')}>
           {conduz
-            ? 'Você pode continuar. As mudanças vão quando a internet voltar.'
-            : 'Este é o andamento da última sincronização. Ele volta a se atualizar quando a internet voltar.'}
+            ? t('Você pode continuar. As mudanças vão quando a internet voltar.')
+            : t(
+                'Este é o andamento da última sincronização. Ele volta a se atualizar quando a internet voltar.',
+              )}
         </Aviso>
       ) : null}
-      {erro ? <AvisoDeFalha erro={erro} titulo="O comando não foi" /> : null}
+      {erro ? <AvisoDeFalha erro={erro} titulo={t('O comando não foi')} /> : null}
 
       {roteiroVazio ? (
         <VazioComSol
-          titulo="Este encontro não tem roteiro."
-          descricao="Monte o roteiro para conduzir etapa por etapa."
+          titulo={t('Este encontro não tem roteiro.')}
+          descricao={t('Monte o roteiro para conduzir etapa por etapa.')}
           {...(pode('etapa', 'gerenciar')
             ? {
                 acao: {
-                  titulo: 'Montar o roteiro',
+                  titulo: t('Montar o roteiro'),
                   aoPressionar: () =>
                     router.push({ pathname: '/evento/[eventoId]', params: { eventoId } }),
                 },
@@ -475,21 +498,25 @@ function Painel({ r, conexao, comandar, enviando, erro, eventoId }: PropsDoPaine
       ) : (
         <>
           <EntradaEmCascata ordem={1}>
-            <EtapaAtual r={r} t={t} fuso={fuso} encerrado={encerrado} />
+            <EtapaAtual r={r} tempo={tempo} fuso={fuso} encerrado={encerrado} />
           </EntradaEmCascata>
 
           {r.situacao !== 'nao_iniciado' && !encerrado ? (
-            <LinhaDoAtraso atrasoMin={t.atrasoMin} final={false} />
+            <LinhaDoAtraso atrasoMin={tempo.atrasoMin} final={false} />
           ) : null}
           {encerrado && r.situacao === 'encerrado' ? (
-            <LinhaDoAtraso atrasoMin={t.atrasoMin} final />
+            <LinhaDoAtraso atrasoMin={tempo.atrasoMin} final />
           ) : null}
 
-          {t.proxima && !encerrado ? (
+          {tempo.proxima && !encerrado ? (
             <EntradaEmCascata ordem={2}>
-              <Cartao sobrancelha="A seguir" comecaComTitulo titulo={t.proxima.titulo}>
+              <Cartao sobrancelha={t('A seguir')} comecaComTitulo titulo={tempo.proxima.titulo}>
                 <Texto variante="meta" cor="textoSuave">
-                  {`${formatarDuracao(t.proxima.duracaoMin)} · das ${formatarHora(t.proxima.inicioPrevisto, fuso)} às ${formatarHora(t.proxima.fimPrevisto, fuso)}`}
+                  {t('{{duracao}} · das {{inicio}} às {{fim}}', {
+                    duracao: formatarDuracao(tempo.proxima.duracaoMin),
+                    inicio: formatarHora(tempo.proxima.inicioPrevisto, fuso),
+                    fim: formatarHora(tempo.proxima.fimPrevisto, fuso),
+                  })}
                 </Texto>
               </Cartao>
             </EntradaEmCascata>
@@ -498,19 +525,22 @@ function Painel({ r, conexao, comandar, enviando, erro, eventoId }: PropsDoPaine
           <View style={{ gap: ESPACO.e8 }}>
             <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
               <BarraDeProgresso
-                fracao={t.total ? t.concluidas / t.total : 0}
-                rotulo="Progresso das etapas"
+                fracao={tempo.total ? tempo.concluidas / tempo.total : 0}
+                rotulo={t('Progresso das etapas')}
                 cor="primaria"
                 trilho="tonal"
               />
             </View>
             <Texto variante="meta" cor="textoSuave" tabular>
-              {`${t.concluidas} de ${t.total} etapas concluídas`}
+              {t('{{concluidas}} de {{total}} etapas concluídas', {
+                concluidas: tempo.concluidas,
+                total: tempo.total,
+              })}
             </Texto>
           </View>
 
           <EntradaEmCascata ordem={3}>
-            <Secao titulo="Todas as etapas">
+            <Secao titulo={t('Todas as etapas')}>
               <Cartao lista>
                 <Lista>
                   {r.etapas.map((e, i) => (
@@ -531,13 +561,13 @@ function Painel({ r, conexao, comandar, enviando, erro, eventoId }: PropsDoPaine
 
       {!conduz && !roteiroVazio ? (
         <Texto variante="corpo" cor="textoSuave">
-          Você está acompanhando. Quem conduz o andamento é a organização.
+          {t('Você está acompanhando. Quem conduz o andamento é a organização.')}
         </Texto>
       ) : null}
 
       {conduz && encerrado && pode('evento', 'criar') ? (
         <Botao
-          titulo="Marcar o próximo encontro"
+          titulo={t('Marcar o próximo encontro')}
           tamanho="grande"
           larguraTotal
           aoPressionar={() => router.push(noMinisterio('/evento/novo', ministerio?.id))}
@@ -546,7 +576,7 @@ function Painel({ r, conexao, comandar, enviando, erro, eventoId }: PropsDoPaine
 
       <MenuDeAcoes
         aberto={menu}
-        titulo="Mais ações"
+        titulo={t('Mais ações')}
         aoFechar={() => setMenu(false)}
         acoes={acoesDoMenu}
       />
@@ -561,23 +591,27 @@ function Painel({ r, conexao, comandar, enviando, erro, eventoId }: PropsDoPaine
  */
 function EtapaAtual({
   r,
-  t,
+  tempo,
   fuso,
   encerrado,
 }: {
   r: RetratoAoVivo
-  t: ReturnType<typeof calcularTempo>
+  tempo: ReturnType<typeof calcularTempo>
   fuso: string
   encerrado: boolean
 }) {
+  const { t, idioma } = useIdioma()
   if (encerrado || r.situacao === 'encerrado') {
     return (
       <Cartao
         variante="momento"
         pose={POSE_POR_SITUACAO.encerrado}
-        etiqueta="Encerrado"
-        titulo="Encontro encerrado."
-        meta={`${t.concluidas} de ${t.total} etapas concluídas`}
+        etiqueta={t('Encerrado')}
+        titulo={t('Encontro encerrado.')}
+        meta={t('{{concluidas}} de {{total}} etapas concluídas', {
+          concluidas: tempo.concluidas,
+          total: tempo.total,
+        })}
       />
     )
   }
@@ -586,49 +620,72 @@ function EtapaAtual({
       <Cartao
         variante="momento"
         pose={POSE_POR_SITUACAO.nao_iniciado}
-        etiqueta="Ainda não começou"
-        titulo={`Previsto: ${formatarHora(r.evento.inicio, fuso)}`}
-        {...(t.atrasoParaComecarMin > 0
-          ? { meta: `${t.atrasoParaComecarMin} min além do horário previsto` }
+        etiqueta={t('Ainda não começou')}
+        titulo={t('Previsto: {{hora}}', { hora: formatarHora(r.evento.inicio, fuso) })}
+        {...(tempo.atrasoParaComecarMin > 0
+          ? {
+              meta: t('{{n}} min além do horário previsto', { n: tempo.atrasoParaComecarMin }),
+            }
           : {})}
       />
     )
   }
-  if (!t.atual) return null
-  const estourou = t.restanteMs !== null && t.restanteMs < 0
+  if (!tempo.atual) return null
+  const estourou = tempo.restanteMs !== null && tempo.restanteMs < 0
   const restanteMin =
-    t.restanteMs === null ? 0 : Math.max(0, Math.round(Math.abs(t.restanteMs) / 60_000))
+    tempo.restanteMs === null ? 0 : Math.max(0, Math.round(Math.abs(tempo.restanteMs) / 60_000))
   const chip = estourou ? (
-    <Chip situacao="aguardando" texto={`Passou ${Math.max(1, restanteMin)} min`} icone="relogio" />
+    <Chip
+      situacao="aguardando"
+      texto={t('Passou {{n}} min', { n: Math.max(1, restanteMin) })}
+      icone="relogio"
+    />
   ) : (
     <Chip
       tom="neutro"
       icone="relogio"
-      texto={restanteMin < 1 ? 'Resta menos de 1 min' : `Restam ${restanteMin} min`}
+      texto={
+        restanteMin < 1 ? t('Resta menos de 1 min') : t('Restam {{n}} min', { n: restanteMin })
+      }
     />
   )
   const falado = estourou
-    ? `Atrasado. Passou ${falarCronometro(-(t.restanteMs ?? 0))} do previsto. Tempo decorrido: ${falarCronometro(t.decorridoMs)}.`
-    : `Faltam ${falarCronometro(t.restanteMs ?? 0)}. Tempo decorrido: ${falarCronometro(t.decorridoMs)}.`
+    ? t('Atrasado. Passou {{passou}} do previsto. Tempo decorrido: {{decorrido}}.', {
+        passou: falarCronometro(-(tempo.restanteMs ?? 0), idioma),
+        decorrido: falarCronometro(tempo.decorridoMs, idioma),
+      })
+    : t('Faltam {{falta}}. Tempo decorrido: {{decorrido}}.', {
+        falta: falarCronometro(tempo.restanteMs ?? 0, idioma),
+        decorrido: falarCronometro(tempo.decorridoMs, idioma),
+      })
   return (
     <Cartao
       variante="momento"
       pose={POSE_POR_SITUACAO[r.situacao]}
       aoVivo={r.situacao === 'em_andamento'}
-      etiqueta={r.situacao === 'pausado' ? 'Pausado' : 'Agora'}
-      titulo={t.atual.titulo}
-      meta={`Etapa ${t.indiceAtual + 1} de ${t.total} · até ${formatarHora(t.atual.fimPrevisto, fuso)}`}
+      etiqueta={r.situacao === 'pausado' ? t('Pausado') : t('Agora')}
+      titulo={tempo.atual.titulo}
+      meta={t('Etapa {{n}} de {{total}} · até {{hora}}', {
+        n: tempo.indiceAtual + 1,
+        total: tempo.total,
+        hora: formatarHora(tempo.atual.fimPrevisto, fuso),
+      })}
     >
       <Cronometro
-        valor={`${estourou ? '+' : ''}${formatarCronometro(Math.abs(t.restanteMs ?? 0))}`}
+        valor={`${estourou ? '+' : ''}${formatarCronometro(Math.abs(tempo.restanteMs ?? 0))}`}
         falado={falado}
-        rotulo={estourou ? 'Além do previsto' : 'Restante'}
-        decorrido={`${formatarCronometro(t.decorridoMs)} de ${formatarDuracao(t.atual.duracaoMin)}`}
+        rotulo={estourou ? t('Além do previsto') : t('Restante')}
+        decorrido={t('{{decorrido}} de {{duracao}}', {
+          decorrido: formatarCronometro(tempo.decorridoMs),
+          duracao: formatarDuracao(tempo.atual.duracaoMin),
+        })}
       />
       {chip}
       {r.condutor ? (
         <Texto variante="meta" cor="textoSuave">
-          {r.souCondutor ? 'Você conduz agora.' : `Quem conduz: ${r.condutor.nome}`}
+          {r.souCondutor
+            ? t('Você conduz agora.')
+            : t('Quem conduz: {{nome}}', { nome: r.condutor.nome ?? t('Outra pessoa') })}
         </Texto>
       ) : null}
     </Cartao>
@@ -665,14 +722,18 @@ function Cronometro({
 /** "Atraso acumulado: 4 min de atraso" (alerta) ou "No horário" (sucesso), com ícone. */
 function LinhaDoAtraso({ atrasoMin, final }: { atrasoMin: number | null; final: boolean }) {
   const { cores } = useTema()
+  const { t, idioma } = useIdioma()
   const { fontScale } = useWindowDimensions()
   if (atrasoMin === null) return null
   const atrasado = atrasoMin > 0
+  const atraso = descreverAtraso(atrasoMin, idioma)
   const texto = atrasado
-    ? `${final ? 'Atraso final' : 'Atraso acumulado'}: ${descreverAtraso(atrasoMin)}`
+    ? final
+      ? t('Atraso final: {{atraso}}', { atraso })
+      : t('Atraso acumulado: {{atraso}}', { atraso })
     : atrasoMin === 0
-      ? 'No horário'
-      : `Adiantado: ${duracaoLegivel(atrasoMin)}`
+      ? t('No horário')
+      : t('Adiantado: {{tempo}}', { tempo: duracaoLegivel(atrasoMin, idioma) })
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e8 }}>
       <Icone
@@ -712,23 +773,28 @@ function LinhaDaEtapaAoVivo({
   fuso: string
 }) {
   const { cores } = useTema()
+  const { t } = useIdioma()
   const real = e.situacao === 'concluida' ? duracaoReal(etapas, posicao) : null
+  const duracao = formatarDuracao(e.duracaoMin)
   const descricao =
     e.situacao === 'concluida'
       ? real !== null
-        ? `Concluída em ${real} min, previsto ${e.duracaoMin}`
-        : `Concluída · ${formatarDuracao(e.duracaoMin)}`
+        ? t('Concluída em {{real}} min, previsto {{previsto}}', {
+            real,
+            previsto: e.duracaoMin,
+          })
+        : t('Concluída · {{duracao}}', { duracao })
       : e.situacao === 'pulada'
-        ? `Não aconteceu · ${formatarDuracao(e.duracaoMin)}`
-        : formatarDuracao(e.duracaoMin)
+        ? t('Não aconteceu · {{duracao}}', { duracao })
+        : duracao
   const situacao =
     e.situacao === 'concluida'
-      ? 'Concluída'
+      ? t('Concluída')
       : e.situacao === 'atual'
-        ? 'Em curso agora'
+        ? t('Em curso agora')
         : e.situacao === 'pulada'
-          ? 'Não aconteceu'
-          : 'A seguir'
+          ? t('Não aconteceu')
+          : t('A seguir')
   // A linha atual tem fundo quente e o chip "Agora"; a situação também vai escrita no rótulo.
   return (
     <LinhaDeLista
@@ -736,11 +802,21 @@ function LinhaDaEtapaAoVivo({
       titulo={e.titulo}
       descricao={descricao}
       atual={e.situacao === 'atual'}
-      rotuloAcessivel={`Etapa ${posicao + 1} de ${etapas.length}: ${e.titulo}, ${formatarDuracao(e.duracaoMin)}, prevista às ${formatarHora(e.inicioPrevisto, fuso)}. ${situacao}.`}
+      rotuloAcessivel={t(
+        'Etapa {{n}} de {{total}}: {{titulo}}, {{duracao}}, prevista às {{hora}}. {{situacao}}.',
+        {
+          n: posicao + 1,
+          total: etapas.length,
+          titulo: e.titulo,
+          duracao,
+          hora: formatarHora(e.inicioPrevisto, fuso),
+          situacao,
+        },
+      )}
       {...(e.situacao === 'concluida'
         ? { extra: <Icone nome="check" cor={cores.sucesso} tamanho={18} peso="forte" /> }
         : e.situacao === 'atual'
-          ? { extra: <Chip tom="quente" texto="Agora" /> }
+          ? { extra: <Chip tom="quente" texto={t('Agora')} /> }
           : {})}
     />
   )
