@@ -405,3 +405,12 @@ A variante com barra final (`/privacidade/`, `/excluir-conta/`, `/termos/`) resp
 - **Android 1.0.0 (24):** `BUILD SUCCESSFUL in 4m 54s`. Arquivo `tmp/uni-jovem-1.0.0-24.aab`, 113.235.307 bytes, SHA-256 `59ed03855284edac9c0598b0306b84c55d77f0e1952784aab23a4255c78b9a62`; `jar verified`; certificado `55:93:38:FC:...`; manifesto `com.solerte.unijovem`, `versionCode` 24, alvo 36; bundle com a API de produção e as telas novas, sem `10.0.2.2`; `expo.modules.application` no dex (lê o referenciador do Play). Gradle parado.
 - **Não enviado ao Play:** o envio do AAB 24 é do dono (Teste interno > Criar nova versão); ele substitui o 23.
 - **Links das lojas na página de convite:** a App Store (`id6835004481`) e o Google Play só abrem a ficha depois que o app for publicado; antes disso, quem testa usa o TestFlight e o teste interno.
+
+### 7.21 API com a 0043, a 0044 e a 0045, web, iOS 22 e Android 25 de 01/12/2026 (commit `b2740d6`, F25-E05)
+
+- **Autorização:** "sim" do dono no chat em 01/12/2026 ("sobe filho"). Nada foi enviado à revisão nem publicado nas lojas.
+- **API em produção:** backup `backups/diario-2026-12-01.dump` (1,0 MB) antes; `implantar.sh` aplicou `0043_idioma_da_conta.sql`, `0044_idioma_do_push.sql` e `0045_lembrete_sem_derrubar_o_inicio.sql` (as funções `uj.lembraveis_do_encontro` e `uj.antes_do_fim_marcado` conferidas no banco). `/api/saude` devolve `ok`; `api` saudável, sem reinício e sem linha de erro. `/baixar` responde com `<html lang>` en, es e pt-BR conforme o `Accept-Language`.
+- **Web `/app`:** publicada com as traduções ("Month view" nos arquivos servidos).
+- **iOS 1.0.0 (22):** archive (CFBundleVersion 22, `CFBundleLocalizations` pt-BR, en, es, com `en.lproj`, `es.lproj` e `pt-BR.lproj`), `UPLOAD SUCCEEDED` (Delivery UUID `6e9e7dc7-7d21-4c98-9c65-379f98065142`, 19.003.817 bytes); a API do App Store Connect devolve o build 22 como `VALID`. `main.jsbundle` com a API de produção e as traduções, sem `10.0.2.2`; módulo `expo-localization` no binário.
+- **Android 1.0.0 (25):** `BUILD SUCCESSFUL in 7m 45s`. Arquivo `tmp/uni-jovem-1.0.0-25.aab`, 113.569.164 bytes, SHA-256 `634b353ca853bc7f4e731279d4f03670aacf5dc194a74ed223884d9bb64cb477`; `jar verified`; certificado `55:93:38:FC:...`; `com.solerte.unijovem`, `versionCode` 25, alvo 36; bundle com a API de produção e as traduções, sem `10.0.2.2`; `expo.modules.localization` e `expo.modules.application` no dex. Gradle parado.
+- **Não enviado ao Play:** o envio do AAB 25 é do dono (Teste interno > Criar nova versão); ele substitui o 24.
