@@ -21,6 +21,7 @@ import {
   podeGerenciarSerie,
 } from '@/servicos/contratoDasPontas'
 import type { DetalheDoMinisterio, PessoaDoMinisterio } from '@/servicos/contratoDosMinisterios'
+import { escolherNaLista, opcoesDe, seletorDe } from '@/testes/escolha'
 import { EVENTO_ID, eventoDeTeste } from '@/testes/fixturas'
 import { pacoteDeTeste } from '@/testes/offline'
 import { bytesDe } from '@/testes/repertorio'
@@ -234,8 +235,9 @@ describe('1. a própria pessoa não aparece para ser nomeada líder', () => {
     await abrirMinisterio('organizador', detalhe({ lideres: [] }))
     const usuario = userEvent.setup()
     await usuario.press(await screen.findByRole('button', { name: 'Nomear líder' }))
-    expect(await screen.findByRole('radio', { name: 'Bruno Lima' })).toBeOnTheScreen()
-    expect(screen.queryByRole('radio', { name: 'Ana Souza' })).toBeNull()
+    await waitFor(() => seletorDe('Quem vai liderar'))
+    expect(opcoesDe('Quem vai liderar')).toContain('Bruno Lima')
+    expect(opcoesDe('Quem vai liderar')).not.toContain('Ana Souza')
     expect(
       screen.getByText(
         /Seu nome não aparece aqui: outra pessoa da organização precisa nomear você\./,
@@ -522,7 +524,8 @@ describe('4. trocar o ministério da repetição leva todas as próximas datas',
     })
     const usuario = userEvent.setup()
     await usuario.press(await screen.findByRole('radio', { name: 'Toda a repetição' }))
-    await usuario.press(await screen.findByRole('radio', { name: 'Recepção' }))
+    await waitFor(() => seletorDe('De qual ministério?'))
+    await escolherNaLista('De qual ministério?', 'Recepção')
     await usuario.press(screen.getByRole('button', { name: 'Salvar alterações' }))
     expect(confirmar).toHaveBeenCalledWith(
       expect.objectContaining({

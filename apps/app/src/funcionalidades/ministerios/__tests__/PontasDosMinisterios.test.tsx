@@ -12,6 +12,7 @@ import { act, fireEvent, screen, userEvent, waitFor } from '@testing-library/rea
 import { router, useLocalSearchParams } from 'expo-router'
 
 import type { DetalheDoMinisterio, PessoaDoMinisterio } from '@/servicos/contratoDosMinisterios'
+import { escolherNaLista, seletorDe } from '@/testes/escolha'
 import { BASE, MEU_VINCULO, PESSOAS, pedidosPara, renderizarTela } from '@/testes/telas'
 import { HospedeiroDeToast } from '@/ui/Toast'
 import { confirmarAgora, desfazerAgora, reiniciarDesfazer } from '@/ui/ToastComDesfazer'
@@ -331,7 +332,8 @@ describe('B1 e B2: líder e arquivado', () => {
     expect(screen.queryByText(/Toque numa pessoa abaixo/)).toBeNull()
     await usuario.press(await screen.findByRole('button', { name: 'Nomear líder' }))
     // O Bruno não está no ministério: o PUT de líder também o acrescenta.
-    await usuario.press(await screen.findByRole('radio', { name: 'Bruno Lima' }))
+    await waitFor(() => seletorDe('Quem vai liderar'))
+    await escolherNaLista('Quem vai liderar', 'Bruno Lima')
     await usuario.press(screen.getByRole('button', { name: 'Nomear Bruno' }))
     expect(await screen.findByText(/Bruno vai ser líder do ministério Música/)).toBeOnTheScreen()
     expect(screen.getByText('Virando líder')).toBeOnTheScreen()

@@ -1,16 +1,12 @@
 import { ESPACO } from '@uj/tokens'
 import { useState } from 'react'
-import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
 import { useIdioma } from '@/i18n'
 import { participacoesAtivas } from '@/servicos/contratoDasPontas'
+import { CampoDeEscolha } from '@/ui/CampoDeEscolha'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { Esqueleto, LinhaDeEsqueleto } from '@/ui/Esqueleto'
-import { Icone } from '@/ui/Icone'
-import { ListaDeOpcoes } from '@/ui/ListaDeOpcoes'
-import { Texto } from '@/ui/Texto'
-import { useTema } from '@/ui/tema'
 
 import { ministeriosQueLidera, useOrganizaAComunidade } from '../comunidade/permissoes'
 import { useMinisterios } from './consultas'
@@ -87,8 +83,9 @@ export function useEscolhaDoMinisterio({
 }
 
 /**
- * "De qual ministério?" (ADR 0010): a lista de opções com o nome escrito, a explicação de quem
- * cuida do encontro e o erro em texto quando falta escolher.
+ * "De qual ministério?" (ADR 0010): o seletor do aparelho com "Geral" e os ministérios (a lista
+ * cresce com a igreja), a explicação de quem cuida do encontro embaixo e o erro em texto quando
+ * falta escolher.
  */
 export function CampoDoMinisterio({
   escolha,
@@ -100,9 +97,9 @@ export function CampoDoMinisterio({
   desabilitado?: boolean
 }) {
   const { t } = useIdioma()
-  const { cores } = useTema()
   if (!escolha.mostrar) return null
-  // Um título só: o da lista, dentro do cartão (como o rótulo de um campo).
+  // "Geral" e o ministério arquivado têm a própria frase; os outros, a de quem cuida do encontro.
+  const descricao = escolha.opcoes.find((o) => o.valor === escolha.valor)?.descricao
   return (
     <CartaoDeVidro opaco intervalo={ESPACO.e8}>
       {escolha.carregando ? (
@@ -110,28 +107,21 @@ export function CampoDoMinisterio({
           <LinhaDeEsqueleto altura={56} />
         </Esqueleto>
       ) : (
-        <ListaDeOpcoes
+        <CampoDeEscolha
           rotulo={t('De qual ministério?')}
           valor={escolha.valor}
-          aoMudar={(v) => {
-            if (!desabilitado) escolha.mudar(v)
-          }}
+          aoMudar={escolha.mudar}
           opcoes={escolha.opcoes}
+          desabilitado={desabilitado}
+          erro={erro}
+          ajuda={
+            descricao ??
+            t(
+              'Os líderes do ministério também cuidam deste encontro. Todos da igreja continuam vendo.',
+            )
+          }
         />
       )}
-      <Texto variante="apoio" cor="textoSuave">
-        {t(
-          'Os líderes do ministério também cuidam deste encontro. Todos da igreja continuam vendo.',
-        )}
-      </Texto>
-      {erro ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e8 }}>
-          <Icone nome="erroDeCampo" cor={cores.erro} tamanho={16} />
-          <Texto variante="legenda" style={{ flex: 1 }}>
-            {erro}
-          </Texto>
-        </View>
-      ) : null}
     </CartaoDeVidro>
   )
 }

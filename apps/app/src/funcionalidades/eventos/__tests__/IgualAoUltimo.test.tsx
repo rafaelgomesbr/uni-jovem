@@ -9,6 +9,7 @@ import { act, screen, userEvent, waitFor } from '@testing-library/react-native'
 import { router, useLocalSearchParams } from 'expo-router'
 
 import { gravarPreferenciaLocal, lerPreferenciaLocal } from '@/estado/preferenciaLocal'
+import { escolherNaLista, escolhidaEm } from '@/testes/escolha'
 import { eventoDeTeste } from '@/testes/fixturas'
 import { BASE, COMUNIDADE, FUSO, PESSOAS, pedidosPara, renderizarTela } from '@/testes/telas'
 import { HospedeiroDeToast, mostrarToast } from '@/ui/Toast'
@@ -601,7 +602,6 @@ describe('Igual ao último encontro (a conferência)', () => {
   })
 
   test('a lista de até 3 origens: escolher outra refaz a cópia a partir dela', async () => {
-    const usuario = userEvent.setup()
     const OUTRA = '77777777-7777-4777-8777-000000000009'
     const { servidor } = await montar('organizador', {
       [`GET ${BASE}/eventos/anteriores-para-copiar`]: () => ({
@@ -610,8 +610,9 @@ describe('Igual ao último encontro (a conferência)', () => {
       }),
       [`POST ${BASE}/eventos/${OUTRA}/copiar`]: () => ({ status: 200, corpo: respostaDaCopia() }),
     })
-    expect(await screen.findByRole('radio', { name: /^Sábado Jovem/ })).toBeChecked()
-    await usuario.press(screen.getByRole('radio', { name: /^Noite de Louvor/ }))
+    // A data vai junto do título no menu do aparelho (encontros de toda semana têm o mesmo nome).
+    await waitFor(() => expect(escolhidaEm('Copiar de')).toMatch(/^Sábado Jovem \(.+\)$/))
+    await escolherNaLista('Copiar de', /^Noite de Louvor/)
     await waitFor(() =>
       expect(pedidosPara(servidor, 'POST', `${BASE}/eventos/${OUTRA}/copiar`)).toHaveLength(1),
     )

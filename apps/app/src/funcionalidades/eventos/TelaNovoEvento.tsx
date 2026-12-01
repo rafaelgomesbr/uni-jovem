@@ -14,11 +14,11 @@ import { Acordeao } from '@/ui/Acordeao'
 import { Aviso } from '@/ui/Aviso'
 import { Botao } from '@/ui/Botao'
 import { BotaoDoCabecalho } from '@/ui/BotaoDoCabecalho'
+import { CampoDeEscolha } from '@/ui/CampoDeEscolha'
 import { CampoDeHora } from '@/ui/CampoDeMomento'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { AvisoDeFalha } from '@/ui/Falha'
-import { ListaDeOpcoes } from '@/ui/ListaDeOpcoes'
 import { useConfirmarDescarte, useTravaDeEnvio } from '@/ui/navegacao'
 import { Secao } from '@/ui/Secao'
 import { RolarAoTopoQuando, Tela } from '@/ui/Tela'
@@ -558,8 +558,10 @@ function NovoEvento({
               aoTentarDeNovo={() => void modelos.refetch()}
             />
           ) : (
+            // Os modelos da comunidade se somam aos embutidos: o seletor do aparelho. As etapas e a
+            // duração do escolhido aparecem embaixo do campo.
             <CartaoDeVidro opaco>
-              <ListaDeOpcoes
+              <CampoDeEscolha
                 rotulo={t('Modelo')}
                 valor={modelo}
                 aoMudar={trocarModelo}

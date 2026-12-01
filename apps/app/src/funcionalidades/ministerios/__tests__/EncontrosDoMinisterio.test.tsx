@@ -9,6 +9,7 @@ import { useLocalSearchParams } from 'expo-router'
 import { Dimensions } from 'react-native'
 
 import type { ResumoDoEvento } from '@/servicos/contratoDosEventos'
+import { escolherNaLista, escolhidaEm, opcoesDe, seletorDe } from '@/testes/escolha'
 import { DIA_DO_INICIO, EVENTO_ID, eventoDeTeste } from '@/testes/fixturas'
 import {
   BASE,
@@ -153,9 +154,9 @@ describe('"De qual ministério?" no Novo encontro', () => {
       rotas: ROTAS_DO_NOVO,
     })
     const usuario = userEvent.setup()
-    expect(await screen.findByRole('radio', { name: 'Geral (toda a igreja)' })).toBeChecked()
-    expect(screen.getByRole('radio', { name: 'Recepção' })).toBeOnTheScreen()
-    await usuario.press(screen.getByRole('radio', { name: 'Música' }))
+    await waitFor(() => expect(escolhidaEm('De qual ministério?')).toBe('Geral (toda a igreja)'))
+    expect(opcoesDe('De qual ministério?')).toContain('Recepção')
+    await escolherNaLista('De qual ministério?', 'Música')
     await preencherOEssencial()
     await usuario.press(screen.getByRole('button', { name: 'Salvar rascunho' }))
     await waitFor(() => expect(pedidosPara(servidor, 'POST', `${BASE}/eventos`)).toHaveLength(1))
@@ -174,9 +175,8 @@ describe('"De qual ministério?" no Novo encontro', () => {
       rotas: ROTAS_DO_NOVO,
     })
     const usuario = userEvent.setup()
-    expect(await screen.findByRole('radio', { name: 'Música' })).toBeChecked()
-    expect(screen.queryByRole('radio', { name: 'Geral (toda a igreja)' })).toBeNull()
-    expect(screen.queryByRole('radio', { name: 'Recepção' })).toBeNull()
+    await waitFor(() => expect(escolhidaEm('De qual ministério?')).toBe('Música'))
+    expect(opcoesDe('De qual ministério?')).toEqual(['Música'])
     expect(screen.queryByRole('button', { name: 'Cadastrar outro local' })).toBeNull()
     expect(screen.queryByText('Repetição')).toBeNull()
     await preencherOEssencial()
@@ -194,13 +194,14 @@ describe('"De qual ministério?" no Novo encontro', () => {
       rotas: ROTAS_DO_NOVO,
     })
     const usuario = userEvent.setup()
-    expect(await screen.findByRole('radio', { name: 'Música' })).not.toBeChecked()
-    expect(screen.getByRole('radio', { name: 'Recepção' })).not.toBeChecked()
+    // Nada marcado: o menu começa em "Escolha...".
+    await waitFor(() => expect(escolhidaEm('De qual ministério?')).toBe('Escolha...'))
+    expect(opcoesDe('De qual ministério?')).toEqual(['Escolha...', 'Música', 'Recepção'])
     await preencherOEssencial()
     await usuario.press(screen.getByRole('button', { name: 'Salvar rascunho' }))
     expect(await screen.findByText('Escolha o ministério do encontro.')).toBeOnTheScreen()
     expect(pedidosPara(servidor, 'POST', `${BASE}/eventos`)).toHaveLength(0)
-    await usuario.press(screen.getByRole('radio', { name: 'Recepção' }))
+    await escolherNaLista('De qual ministério?', 'Recepção')
     expect(screen.queryByText('Escolha o ministério do encontro.')).toBeNull()
     await usuario.press(screen.getByRole('button', { name: 'Salvar rascunho' }))
     await waitFor(() => expect(pedidosPara(servidor, 'POST', `${BASE}/eventos`)).toHaveLength(1))
@@ -212,7 +213,7 @@ describe('"De qual ministério?" no Novo encontro', () => {
   test('aberto pela página do ministério (`?ministerio=`): já vem nele', async () => {
     jest.mocked(useLocalSearchParams).mockReturnValue({ ministerio: RECEPCAO })
     await renderizarTela(<TelaNovoEvento />, { papel: 'organizador', rotas: ROTAS_DO_NOVO })
-    expect(await screen.findByRole('radio', { name: 'Recepção' })).toBeChecked()
+    await waitFor(() => expect(escolhidaEm('De qual ministério?')).toBe('Recepção'))
   })
 
   test('membro que não lidera nada continua sem criar', async () => {
@@ -283,9 +284,7 @@ describe('Agenda com ministérios', () => {
       await screen.findByRole('button', { name: /^Noite de Louvor\..*Ministério Música/ }),
     ).toBeOnTheScreen()
     expect(screen.getByText('Culto')).toBeOnTheScreen()
-    expect(
-      screen.getByRole('button', { name: 'Ministério: Todos os ministérios' }),
-    ).toBeOnTheScreen()
+    expect(escolhidaEm('Ministério')).toBe('Todos os ministérios')
   })
 
   test('um ministério pede à API só os dele (`?ministerio=`); "Meus ministérios" mostra os meus', async () => {
@@ -293,12 +292,10 @@ describe('Agenda com ministérios', () => {
       papel: 'membro',
       rotas: rotasDaAgenda(),
     })
-    const usuario = userEvent.setup()
     await screen.findByText('Noite de Louvor')
-    // O filtro é um campo que abre a lista numa folha; escolher fecha a folha.
-    await usuario.press(screen.getByRole('button', { name: /^Ministério: / }))
-    await usuario.press(screen.getByRole('radio', { name: 'Recepção' }))
-    expect(screen.getByRole('button', { name: 'Ministério: Recepção' })).toBeOnTheScreen()
+    // O filtro é um campo de escolha no seletor do aparelho.
+    await escolherNaLista('Ministério', 'Recepção')
+    expect(escolhidaEm('Ministério')).toBe('Recepção')
     await waitFor(() =>
       expect(
         pedidosPara(servidor, 'GET', `${BASE}/eventos`).some((p) =>
@@ -309,8 +306,7 @@ describe('Agenda com ministérios', () => {
     expect(await screen.findByText('Treino da recepção')).toBeOnTheScreen()
     expect(screen.queryByText('Noite de Louvor')).toBeNull()
 
-    await usuario.press(screen.getByRole('button', { name: /^Ministério: / }))
-    await usuario.press(screen.getByRole('radio', { name: 'Meus ministérios' }))
+    await escolherNaLista('Ministério', 'Meus ministérios')
     expect(await screen.findByText('Noite de Louvor')).toBeOnTheScreen()
     expect(screen.queryByText('Treino da recepção')).toBeNull()
     expect(screen.queryByText('Culto')).toBeNull()
@@ -431,8 +427,15 @@ describe('o líder do ministério que é membro da igreja', () => {
     )
     const usuario = userEvent.setup()
     await usuario.press(await screen.findByRole('button', { name: 'Convocar pessoas' }))
-    await usuario.press(await screen.findByRole('radio', { name: 'Bateria' }))
-    expect(await screen.findByText('Do ministério Música (2)')).toBeOnTheScreen()
+    await waitFor(() => seletorDe('Na banda'))
+    await escolherNaLista('Na banda', 'Bateria')
+    await waitFor(() => expect(screen.getByText('Do ministério Música (2)')).toBeOnTheScreen())
+    // Sem busca, só o ministério (e as sugeridas): quem é de fora se acha digitando o nome.
+    expect(screen.queryByText(/^Outras pessoas/)).toBeNull()
+    expect(await screen.findByTestId('dica-da-busca')).toHaveTextContent(
+      /Há mais 1 pessoa na comunidade\.$/,
+    )
+    await usuario.type(screen.getByLabelText('Buscar pelo nome'), 'a')
     expect(await screen.findByText('Outras pessoas (1)')).toBeOnTheScreen()
     const arvore = JSON.stringify(screen.toJSON())
     expect(arvore.indexOf('Do ministério Música (2)')).toBeLessThan(

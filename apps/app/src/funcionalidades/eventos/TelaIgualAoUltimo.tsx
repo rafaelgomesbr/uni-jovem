@@ -16,6 +16,7 @@ import { Aviso } from '@/ui/Aviso'
 import { Botao } from '@/ui/Botao'
 import { BotaoDoCabecalho } from '@/ui/BotaoDoCabecalho'
 import { CaixaDeMarcar } from '@/ui/CaixaDeMarcar'
+import { CampoDeEscolha } from '@/ui/CampoDeEscolha'
 import { CampoDeData, CampoDeHora } from '@/ui/CampoDeMomento'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { CartaoDoMomento } from '@/ui/CartaoDoMomento'
@@ -494,19 +495,18 @@ function Conferencia({
         ) : null}
 
         {opcoes.length > 1 && origemPedida === null ? (
-          <ListaDeOpcoes
+          // O seletor do aparelho só mostra uma linha: a data vai junto do título (encontros de
+          // toda semana têm o mesmo nome), e o ministério do escolhido aparece embaixo do campo.
+          <CampoDeEscolha
             rotulo={t('Copiar de')}
             valor={origemEfetiva}
             aoMudar={(v) => refazer({ origem: v })}
             opcoes={opcoes.map((o) => ({
               valor: o.eventoId,
-              rotulo: o.titulo,
-              descricao: o.ministerio
-                ? t('{{data}} · Ministério {{ministerio}}', {
-                    data: dataCurtaDoEncontro(o.inicio, o.fuso, idioma),
-                    ministerio: o.ministerio.nome,
-                  })
-                : dataCurtaDoEncontro(o.inicio, o.fuso, idioma),
+              rotulo: `${o.titulo} (${dataCurtaDoEncontro(o.inicio, o.fuso, idioma)})`,
+              ...(o.ministerio
+                ? { descricao: t('Ministério {{ministerio}}', { ministerio: o.ministerio.nome }) }
+                : {}),
             }))}
           />
         ) : null}

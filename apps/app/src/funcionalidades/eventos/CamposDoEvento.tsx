@@ -8,13 +8,13 @@ import type { Local, TipoDeLocal } from '@/servicos/contratoDosEventos'
 import { Aparecer } from '@/ui/Aparecer'
 import { Botao } from '@/ui/Botao'
 import { Campo } from '@/ui/Campo'
+import { CampoDeEscolha } from '@/ui/CampoDeEscolha'
 import { CampoDeData, CampoDeHora } from '@/ui/CampoDeMomento'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { AvisoDeFalha } from '@/ui/Falha'
 import { FolhaNaTela } from '@/ui/FolhaNaTela'
 import { Interruptor } from '@/ui/Interruptor'
-import { ListaDeOpcoes } from '@/ui/ListaDeOpcoes'
 import { PilulasDeFiltro } from '@/ui/PilulasDeFiltro'
 import { Secao } from '@/ui/Secao'
 import { Segmentos } from '@/ui/Segmentos'
@@ -545,7 +545,9 @@ function ListaDeLocais({
 
   const lista = (
     <>
-      <ListaDeOpcoes
+      {/* A lista de locais cresce com a igreja: o seletor do aparelho; o endereço do escolhido
+          aparece embaixo do campo. */}
+      <CampoDeEscolha
         rotulo={t('Local')}
         valor={r.local ?? ''}
         aoMudar={(v) => mudar('local', v === '' ? null : v)}

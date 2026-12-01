@@ -2,6 +2,7 @@ import { act, screen, userEvent, waitFor } from '@testing-library/react-native'
 import { router } from 'expo-router'
 
 import type { Atribuicao } from '@/servicos/contratoDosEventos'
+import { escolherNaLista, escolhidaEm, opcoesDe, seletorDe } from '@/testes/escolha'
 import { ETAPAS, EVENTO_ID, eventoDeTeste } from '@/testes/fixturas'
 import { BASE, COMUNIDADE, PESSOAS, pedidosPara, renderizarTela } from '@/testes/telas'
 import { mostrarToast } from '@/ui/Toast'
@@ -135,14 +136,18 @@ describe('banda do encontro no Quem vai (D61, D74)', () => {
     )
   })
 
-  test('folha de convocar no Louvor: a função vem da lista da banda e é preciso escolher uma', async () => {
+  test('folha de convocar no Louvor: a função vem da lista da banda, num campo só, e é preciso escolher uma', async () => {
     await montar('organizador', [])
     const usuario = userEvent.setup()
     await usuario.press(await screen.findByRole('radio', { name: 'Quem vai' }))
-    // Sem ninguém convocado, o vazio convida; a folha mostra as funções da banda à vista, sem "Onde".
+    // Sem ninguém convocado, o vazio convida; a folha mostra a função da banda num campo de
+    // escolha (as nove pílulas quebravam em três linhas), sem "Onde".
     await usuario.press(screen.getByRole('button', { name: 'Convocar pessoas' }))
     expect(screen.queryByRole('radio', { name: 'Louvor' })).toBeNull()
-    for (const funcao of [
+    await waitFor(() => seletorDe('Na banda'))
+    expect(escolhidaEm('Na banda')).toBe('Escolha...')
+    expect(opcoesDe('Na banda')).toEqual([
+      'Escolha...',
       'Vocal',
       'Violão',
       'Guitarra',
@@ -152,11 +157,11 @@ describe('banda do encontro no Quem vai (D61, D74)', () => {
       'Projeção',
       'Som',
       'Outro',
-    ]) {
-      expect(await screen.findByRole('radio', { name: funcao })).toBeOnTheScreen()
-    }
-    await usuario.press(screen.getByRole('radio', { name: 'Outro' }))
-    expect(screen.getByLabelText(/^Nome da função/)).toBeOnTheScreen()
+    ])
+    expect(screen.queryByRole('radio', { name: 'Violão' })).toBeNull()
+    await escolherNaLista('Na banda', 'Outro')
+    expect(await screen.findByLabelText(/^Nome da função/)).toBeOnTheScreen()
+    expect(escolhidaEm('Na banda')).toBe('Outro')
   })
 })
 

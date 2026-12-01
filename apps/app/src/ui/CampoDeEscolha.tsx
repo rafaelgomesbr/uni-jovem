@@ -1,136 +1,86 @@
-import { ESPACO, TIPO } from '@uj/tokens'
-import { useId, useState } from 'react'
-import { Pressable, View } from 'react-native'
+import { useId } from 'react'
 
 import { useIdioma } from '@/i18n'
 
-import { AnelDoCampo, BlocoDoCampo, useEstiloDaCaixa, type EstadoDaCaixa } from './Campo'
-import { comOpacidade } from './cor'
-import { FolhaNaTela } from './FolhaNaTela'
-import { Icone } from './Icone'
-import { ListaDeOpcoes, type Opcao } from './ListaDeOpcoes'
-import { Texto } from './Texto'
-import { useTema } from './tema'
+import { BlocoDoCampo } from './Campo'
+import { itensDoSeletor, valorEscolhido } from './escolha'
+import type { Opcao } from './ListaDeOpcoes'
+import { SeletorNativo } from './SeletorNativo'
+import { useAnunciar } from './useAnunciar'
 
 export interface PropsDoCampoDeEscolha<T extends string> {
-  /** Rótulo do campo, acima da caixa ("Ministério", "Mês"). */
+  /** Rótulo do campo, acima da caixa ("Ministério", "Mês"). Também é o nome para o leitor de tela. */
   rotulo: string
+  /**
+   * As opções, na ordem do menu. O seletor do sistema só mostra o rótulo: a `descricao` da opção
+   * escolhida aparece embaixo do campo (quando não há `ajuda`), e as `desabilitada` não entram no
+   * menu (o motivo, se importa, vai num texto perto do campo, por conta de quem usa).
+   */
   opcoes: readonly Opcao<T>[]
+  /** `null`: nada escolhido ainda; o menu começa em "Escolha..." (`textoVazio`). */
   valor: T | null
   aoMudar: (valor: T) => void
-  /** Título da folha que abre. Sem ele, o próprio rótulo. */
-  tituloDaFolha?: string
-  /** Rótulo da lista dentro da folha (o nome do grupo para o leitor de tela). */
-  rotuloDaLista?: string
+  /** O texto da linha vazia enquanto nada foi escolhido. Padrão: "Escolha...". */
+  textoVazio?: string
   ajuda?: string | undefined
   erro?: string | null | undefined
   /** Frase viva embaixo da caixa (um ajuste que o app fez sozinho, como o dia trocado). */
   apoio?: string | null | undefined
+  opcional?: boolean
   desabilitado?: boolean
 }
 
 /**
- * Campo de escolha (seleção única): a caixa do Campo, tocável, com a escolha atual escrita e a
- * seta para baixo à direita; o toque abre uma folha com a lista de opções. Troca as pílulas que
- * quebravam em várias linhas e deixavam buraco à direita (pedido do dono, 01/12/2026): uma linha
- * só, sempre do mesmo tamanho, com a escolha à vista.
+ * Campo de escolha (seleção única) com o seletor do próprio aparelho (pedido do dono, 01/12/2026:
+ * "imagina um app com 100 pessoas"). Rótulo acima, como os outros campos; embaixo, o menu do
+ * sistema: no iOS o `Picker` do SwiftUI em estilo menu, no Android o menu suspenso do Material 3,
+ * na web o `<select>` do navegador (`CampoDeEscolha.web.tsx`). O menu do sistema rola sozinho e
+ * aguenta listas longas sem ocupar a tela; a escolha fica escrita na caixa.
  *
- * Tocar ou clicar numa opção (ou Enter nela) já escolhe e fecha a folha, no celular e na web. Só as
- * setas do teclado, na web, deixam a folha aberta: elas andam pela lista mudando a escolha (padrão
- * ARIA do grupo de rádio), e fechar a cada seta tiraria o teclado do lugar; dali sai-se pelo
- * "Fechar" do topo ou com Enter na opção. Antes a web nunca fechava no clique, e quem usa o mouse
- * ficava com a lista aberta sem entender.
+ * Para quem usa: listas que podem crescer (pessoas, ministérios, locais, modelos). Escolhas curtas
+ * e fixas (sim/não, até uns cinco itens) continuam em `ListaDeOpcoes` ou `Segmentos`, que mostram
+ * tudo de uma vez.
  */
 export function CampoDeEscolha<T extends string>({
   rotulo,
   opcoes,
   valor,
   aoMudar,
-  tituloDaFolha,
-  rotuloDaLista,
+  textoVazio,
   ajuda,
   erro,
   apoio,
+  opcional,
   desabilitado = false,
 }: PropsDoCampoDeEscolha<T>) {
-  const { cores } = useTema()
   const { t } = useIdioma()
   const id = useId()
-  const [aberta, setAberta] = useState(false)
-  const escolhida = opcoes.find((o) => o.valor === valor)?.rotulo ?? null
-
-  const estado: EstadoDaCaixa = desabilitado
-    ? 'desabilitado'
-    : erro
-      ? 'erro'
-      : aberta
-        ? 'foco'
-        : 'normal'
-  const estiloDaCaixa = useEstiloDaCaixa(estado)
-  const corDoValor = desabilitado
-    ? comOpacidade(cores.textoSuave, 0.6)
-    : escolhida
-      ? cores.texto
-      : cores.campoExemplo
-
+  useAnunciar(erro ? `${rotulo}: ${erro}` : null)
+  const vazio = textoVazio ?? t('Escolha...')
+  const { itens, marcado, escolhida } = itensDoSeletor(opcoes, valor, vazio)
   return (
     <BlocoDoCampo
       rotulo={rotulo}
+      opcional={opcional}
       idDoRotulo={`rotulo-${id}`}
-      ajuda={ajuda}
+      ajuda={ajuda ?? escolhida?.descricao}
       erro={erro}
       apoio={apoio}
       idDaAjuda={`ajuda-${id}`}
       idDoErro={`erro-${id}`}
     >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${rotulo}: ${escolhida ?? t('nada escolhido')}`}
-        accessibilityHint={erro ? t('Erro: {{erro}}', { erro }) : t('Abre a lista para escolher.')}
-        aria-disabled={desabilitado}
-        aria-expanded={aberta}
-        disabled={desabilitado}
-        onPress={() => setAberta(true)}
-        style={estiloDaCaixa}
-      >
-        <Texto
-          variante="corpo"
-          style={{
-            flex: 1,
-            paddingLeft: ESPACO.e16,
-            paddingRight: ESPACO.e8,
-            paddingVertical: ESPACO.e8,
-            fontSize: TIPO.campo.tamanho,
-            lineHeight: TIPO.campo.altura,
-            color: corDoValor,
-          }}
-        >
-          {escolhida ?? t('Escolher')}
-        </Texto>
-        <View style={{ paddingRight: ESPACO.e16 }}>
-          <Icone
-            nome="abrirLista"
-            cor={desabilitado ? corDoValor : cores.textoSuave}
-            tamanho={20}
-          />
-        </View>
-        {desabilitado ? null : <AnelDoCampo ativo={aberta} comErro={!!erro} />}
-      </Pressable>
-      <FolhaNaTela
-        aberta={aberta}
-        titulo={tituloDaFolha ?? rotulo}
-        aoFechar={() => setAberta(false)}
-      >
-        <ListaDeOpcoes
-          rotulo={rotuloDaLista ?? t('Escolha uma opção')}
-          opcoes={opcoes}
-          valor={valor}
-          aoMudar={(v, origem) => {
-            aoMudar(v)
-            if (origem === 'toque') setAberta(false)
-          }}
-        />
-      </FolhaNaTela>
+      <SeletorNativo
+        itens={itens}
+        marcado={marcado}
+        rotulo={rotulo}
+        rotuloMarcado={escolhida?.rotulo ?? vazio}
+        desabilitado={desabilitado}
+        comErro={!!erro}
+        aoMudar={(devolvido) => {
+          const v = valorEscolhido(opcoes, devolvido)
+          if (v !== null && v !== valor) aoMudar(v)
+        }}
+      />
     </BlocoDoCampo>
   )
 }

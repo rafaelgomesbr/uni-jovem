@@ -1,7 +1,7 @@
 /* eslint-disable no-script-url -- o caso inclui javascript: de propósito: nunca pode virar botão */
 import { act, screen, userEvent, waitFor, within } from '@testing-library/react-native'
 import { router, useLocalSearchParams } from 'expo-router'
-import { Linking } from 'react-native'
+import { AccessibilityInfo, Linking } from 'react-native'
 
 import type { ItemDoRepertorio } from '@/servicos/contratoDoRepertorio'
 import { ETAPAS, EVENTO_ID, eventoDeTeste } from '@/testes/fixturas'
@@ -372,6 +372,87 @@ describe('repertório do encontro no visual A (D71)', () => {
       await screen.findByRole('checkbox', { name: /^Outra canção/ })
       const rodape = screen.getByTestId('rodape-da-folha')
       expect(within(rodape).getByRole('button', { name: 'Marque as músicas' })).toBeDisabled()
+    })
+
+    describe('biblioteca grande (pedido do dono, 01/12/2026): a folha não despeja tudo', () => {
+      /** 60 músicas, "Canção 01" a "Canção 60", cadastradas uma por dia (a 60 é a mais nova). */
+      const GRANDE = Array.from({ length: 60 }, (_, i) => {
+        const n = String(i + 1).padStart(2, '0')
+        return {
+          id: `m-${n}`,
+          titulo: `Canção ${n}`,
+          artista: null,
+          tom: 'C',
+          temCifra: true,
+          arquivada: false,
+          criadoEm: new Date(Date.UTC(2026, 0, 1) + i * 86_400_000).toISOString(),
+        }
+      })
+
+      async function abrirComAGrande() {
+        await montar('organizador', [ITEM_1], {
+          [`GET ${BASE}/conteudos/musicas`]: () => ({ status: 200, corpo: { itens: GRANDE } }),
+        })
+        const usuario = userEvent.setup()
+        await usuario.press(await screen.findByRole('button', { name: 'Adicionar músicas' }))
+        await screen.findByText('Últimas cadastradas')
+        return usuario
+      }
+
+      async function buscarMusica(usuario: ReturnType<typeof userEvent.setup>, texto: string) {
+        const campo = screen.getByLabelText('Buscar na biblioteca')
+        await usuario.clear(campo)
+        await usuario.type(campo, texto)
+      }
+
+      test('sem busca: as 8 últimas cadastradas, não as 60, e quantas faltam', async () => {
+        await abrirComAGrande()
+        const linhas = screen.getAllByRole('checkbox')
+        expect(linhas).toHaveLength(8)
+        expect(linhas[0]).toHaveAccessibleName(/^Canção 60/)
+        expect(linhas[7]).toHaveAccessibleName(/^Canção 53/)
+        expect(screen.getByTestId('dica-da-busca')).toHaveTextContent(
+          'Para achar outra música, digite o nome acima. Há mais 52 músicas na biblioteca.',
+        )
+      })
+
+      test('com busca: até 30, o pedido de mais letras e a contagem anunciada; as marcadas não somem', async () => {
+        const anuncio = jest.spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions')
+        const usuario = await abrirComAGrande()
+        await usuario.press(screen.getByRole('checkbox', { name: /^Canção 60/ }))
+
+        // Sem acento acha "Canção"; a marcada (fora das 30 primeiras) fica em "Escolhidas".
+        await buscarMusica(usuario, 'cancao')
+        expect(
+          await screen.findByText(
+            'Mostrando 30 de 60 músicas. Digite mais letras para ver as outras.',
+          ),
+        ).toBeOnTheScreen()
+        expect(screen.getByText('Escolhidas')).toBeOnTheScreen()
+        expect(screen.getAllByRole('checkbox')).toHaveLength(31)
+        await waitFor(() =>
+          expect(anuncio).toHaveBeenCalledWith('60 músicas encontradas', expect.anything()),
+        )
+
+        // Busca estreita: marca uma que não estava à vista e apaga a busca.
+        await buscarMusica(usuario, 'canção 1')
+        await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(11))
+        await usuario.press(screen.getByRole('checkbox', { name: /^Canção 15/ }))
+        await usuario.press(screen.getByRole('button', { name: 'Limpar a busca' }))
+        expect(await screen.findByText('Escolhidas')).toBeOnTheScreen()
+        expect(screen.getByRole('checkbox', { name: /^Canção 15/ })).toBeChecked()
+        expect(screen.getByRole('checkbox', { name: /^Canção 60/ })).toBeChecked()
+        expect(screen.getAllByRole('checkbox')).toHaveLength(9)
+        expect(screen.getByTestId('dica-da-busca')).toHaveTextContent(
+          /Há mais 51 músicas na biblioteca\.$/,
+        )
+
+        // Busca sem resultado: o botão de adicionar as marcadas continua no rodapé.
+        await buscarMusica(usuario, 'zzz')
+        const rodape = screen.getByTestId('rodape-da-folha')
+        expect(within(rodape).getByRole('button', { name: 'Adicionar 2 músicas' })).toBeEnabled()
+        anuncio.mockRestore()
+      })
     })
 
     describe('cadastrar uma música nova na própria folha (D80)', () => {

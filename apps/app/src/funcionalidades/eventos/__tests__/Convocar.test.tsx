@@ -6,9 +6,10 @@
  */
 import { act, screen, userEvent, waitFor } from '@testing-library/react-native'
 import { useLocalSearchParams } from 'expo-router'
-import { Share } from 'react-native'
+import { AccessibilityInfo, Share } from 'react-native'
 
 import type { Atribuicao } from '@/servicos/contratoDosEventos'
+import { escolherNaLista, escolhidaEm, opcoesDe, seletorDe } from '@/testes/escolha'
 import { ETAPAS, EVENTO_ID, eventoDeTeste } from '@/testes/fixturas'
 import { BASE, COMUNIDADE, PESSOAS, pedidosPara, renderizarTela } from '@/testes/telas'
 import { HospedeiroDeToast } from '@/ui/Toast'
@@ -111,6 +112,19 @@ function montar(
       },
     },
   )
+}
+
+/** A função da banda é um campo de escolha (o seletor do sistema), não mais nove pílulas. */
+async function escolherNaBanda(funcao: string) {
+  await waitFor(() => seletorDe('Na banda'))
+  await escolherNaLista('Na banda', funcao)
+}
+
+/** Digita na busca da folha (sem nada digitado, só as sugeridas e as do ministério aparecem). */
+async function buscar(usuario: ReturnType<typeof userEvent.setup>, texto: string) {
+  const campo = await screen.findByLabelText('Buscar pelo nome')
+  await usuario.clear(campo)
+  await usuario.type(campo, texto)
 }
 
 function limpar() {
@@ -399,21 +413,45 @@ describe('a folha "Convocar" em lote', () => {
     return { usuario, ...montagem }
   }
 
-  test('o papel vem do toque; "Sugeridas" primeiro, com o motivo de cada uma, e cada pessoa UMA vez', async () => {
+  test('o papel vem do toque; sem busca, só as "Sugeridas" (com o motivo) e a frase que leva à busca', async () => {
     await abrirParaBateria()
-    expect(screen.getByRole('radio', { name: 'Bateria' })).toBeChecked()
+    expect(escolhidaEm('Na banda')).toBe('Bateria')
     expect(await screen.findByText('Sugeridas')).toBeOnTheScreen()
     expect(screen.getByText('serviu em bateria 3 vezes')).toBeOnTheScreen()
     expect(screen.getByText('disponível neste dia')).toBeOnTheScreen()
-    // As sugeridas não se repetem na lista de baixo: Carla e Ana aparecem uma vez cada.
-    await waitFor(() => expect(screen.getByText('Outras pessoas (1)')).toBeOnTheScreen())
+    // Sem nada digitado, "Outras pessoas" não aparece: no lugar, o caminho e quantas faltam.
+    await waitFor(() =>
+      expect(screen.getByTestId('dica-da-busca')).toHaveTextContent(
+        'Para chamar outra pessoa, digite o nome acima. Há mais 1 pessoa na comunidade.',
+      ),
+    )
+    expect(screen.queryByText(/^Outras pessoas/)).toBeNull()
+    expect(screen.queryByText(/^Todas as pessoas/)).toBeNull()
+    expect(screen.queryByRole('checkbox', { name: /^Bruno Lima/ })).toBeNull()
     expect(screen.getAllByRole('checkbox', { name: /^Carla Dias/ })).toHaveLength(1)
     expect(screen.getAllByRole('checkbox', { name: /^Ana Souza/ })).toHaveLength(1)
   })
 
+  test('a função da banda é um campo só, com as nove funções da lista padrão', async () => {
+    await abrirParaBateria()
+    expect(opcoesDe('Na banda')).toEqual([
+      'Vocal',
+      'Violão',
+      'Guitarra',
+      'Teclado',
+      'Baixo',
+      'Bateria',
+      'Projeção',
+      'Som',
+      'Outro',
+    ])
+    // Nada de pílulas da banda: os rádios que sobram são os da equipe e as abas da tela.
+    expect(screen.queryByRole('radio', { name: 'Violão' })).toBeNull()
+  })
+
   test('o título muda com o papel escolhido: "Convocar para Violão"', async () => {
     const { usuario } = await abrirParaBateria()
-    await usuario.press(screen.getByRole('radio', { name: 'Violão' }))
+    await escolherNaBanda('Violão')
     expect(await screen.findByText('Convocar para Violão')).toBeOnTheScreen()
     expect(screen.queryByText('Convocar para Bateria')).toBeNull()
     await usuario.press(screen.getByRole('radio', { name: 'Quem ajuda' }))
@@ -426,20 +464,21 @@ describe('a folha "Convocar" em lote', () => {
     expect(
       await screen.findByRole('button', { name: 'Convocar 1 pessoa para o Louvor' }),
     ).toBeOnTheScreen()
-    await usuario.press(screen.getByRole('radio', { name: 'Violão' }))
+    await escolherNaBanda('Violão')
     expect(await screen.findByRole('button', { name: 'Marque quem convocar' })).toBeDisabled()
     expect(screen.getByRole('checkbox', { name: /^Carla Dias/ })).not.toBeChecked()
   })
 
   test('função que já tem gente explica em vez de esconder o caminho: "Violão: já tem Bruno."', async () => {
     const { usuario } = await abrirParaBateria()
-    await usuario.press(screen.getByRole('radio', { name: 'Violão' }))
+    await escolherNaBanda('Violão')
     expect(await screen.findByTestId('ja-tem-na-funcao')).toHaveTextContent('Violão: já tem Bruno.')
+    // O resto da lista continua à vista: dá para convocar mais gente para o violão.
+    expect(await screen.findByRole('checkbox', { name: /^Carla Dias/ })).toBeOnTheScreen()
+    expect(screen.queryByText(/^Já convocado/)).toBeNull()
+    await buscar(usuario, 'bru')
     const bruno = await screen.findByLabelText(/^Bruno Lima\. Já está como Violão/)
     expect(bruno).toBeDisabled()
-    // O resto da lista continua à vista: dá para convocar mais gente para o violão.
-    expect(screen.getByRole('checkbox', { name: /^Carla Dias/ })).toBeOnTheScreen()
-    expect(screen.queryByText(/^Já convocado/)).toBeNull()
   })
 
   test('quem já está em OUTRA função do mesmo bloco continua marcável, e diz onde já está (D73)', async () => {
@@ -451,6 +490,7 @@ describe('a folha "Convocar" em lote', () => {
       }),
     })
     await usuario.press(await screen.findByRole('button', { name: 'Convocar para Bateria' }))
+    await buscar(usuario, 'bruno')
     // Bruno já toca violão no Louvor: para a bateria ele pode ser convocado também.
     const bruno = await screen.findByLabelText(/^Bruno Lima\. Já está em: Louvor \(violão\)/)
     expect(bruno).not.toBeDisabled()
@@ -469,6 +509,14 @@ describe('a folha "Convocar" em lote', () => {
       }),
     })
     await usuario.press(await screen.findByRole('button', { name: 'Convocar para Bateria' }))
+    // Sem sugeridas e sem busca, nenhuma lista: a frase diz para digitar e quantas pessoas há.
+    await waitFor(() =>
+      expect(screen.getByTestId('dica-da-busca')).toHaveTextContent(
+        'Para chamar alguém, digite o nome acima. Há 3 pessoas na comunidade.',
+      ),
+    )
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0)
+    await buscar(usuario, 'carla')
     const carla = await screen.findByLabelText(/^Carla Dias\. Avisou que não pode neste dia/)
     expect(carla).toBeDisabled()
     // Sem sugeridas, a seção "Sugeridas" nem aparece.
@@ -565,15 +613,44 @@ describe('a folha "Convocar" em lote', () => {
     )
   })
 
-  test('a busca pelo nome filtra as listas', async () => {
+  test('a busca pelo nome filtra as listas, acha qualquer pessoa (sem acento) e anuncia quantas', async () => {
+    const anuncio = jest.spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions')
     const { usuario } = await abrirParaBateria()
     await screen.findByText('Sugeridas')
-    await usuario.type(screen.getByLabelText('Buscar pelo nome'), 'carl')
+    await buscar(usuario, 'carl')
     await waitFor(() => expect(screen.queryByRole('checkbox', { name: /^Ana Souza/ })).toBeNull())
     expect(screen.getByRole('checkbox', { name: /^Carla Dias/ })).toBeOnTheScreen()
-    await usuario.clear(screen.getByLabelText('Buscar pelo nome'))
-    await usuario.type(screen.getByLabelText('Buscar pelo nome'), 'zzz')
+    await waitFor(() =>
+      expect(anuncio).toHaveBeenCalledWith('1 pessoa encontrada', expect.anything()),
+    )
+    // Quem não é sugerida também se acha: Bruno (travado, porque avisou que não pode).
+    await buscar(usuario, 'BRÚNO')
+    expect(await screen.findByLabelText(/^Bruno Lima\. Avisou que não pode/)).toBeOnTheScreen()
+    expect(screen.getByText('Com esse nome (1)')).toBeOnTheScreen()
+    await buscar(usuario, 'zzz')
     expect(await screen.findByText('Ninguém com esse nome.')).toBeOnTheScreen()
+    anuncio.mockRestore()
+  })
+
+  test('quem foi marcado numa busca continua à vista em "Escolhidas" depois de apagar a busca', async () => {
+    const usuario = userEvent.setup()
+    await montar(NO_LOUVOR, {
+      [`GET ${CAMINHO}/sugestoes-de-convocacao`]: () => ({
+        status: 200,
+        corpo: { ...SUGESTOES, indisponiveis: [] },
+      }),
+    })
+    await usuario.press(await screen.findByRole('button', { name: 'Convocar para Bateria' }))
+    await buscar(usuario, 'bruno')
+    await usuario.press(await screen.findByRole('checkbox', { name: /^Bruno Lima/ }))
+    await usuario.press(screen.getByRole('button', { name: 'Limpar a busca' }))
+    expect(await screen.findByText('Escolhidas')).toBeOnTheScreen()
+    expect(screen.getByRole('checkbox', { name: /^Bruno Lima/ })).toBeChecked()
+    // Todo mundo está à vista (duas sugeridas e uma escolhida): nenhuma frase de "há mais".
+    expect(screen.queryByTestId('dica-da-busca')).toBeNull()
+    // E dá para desmarcar ali mesmo, sem buscar de novo.
+    await usuario.press(screen.getByRole('checkbox', { name: /^Bruno Lima/ }))
+    expect(await screen.findByRole('button', { name: 'Marque quem convocar' })).toBeDisabled()
   })
 
   test('o servidor recusa: ninguém foi avisado, a pessoa sai da lista e a faixa diz o motivo, sem repetir', async () => {
@@ -613,7 +690,7 @@ describe('a folha "Convocar" em lote', () => {
     expect(screen.getByRole('radio', { name: 'Outra função' })).toBeOnTheScreen()
     // Não há mais "Onde": o app descobre pelo papel (a banda vai para o Louvor).
     expect(screen.queryByRole('radio', { name: 'Encontro inteiro' })).toBeNull()
-    expect(screen.getByRole('radio', { name: 'Violão' })).not.toBeChecked()
+    expect(escolhidaEm('Na banda')).toBe('Escolha...')
     await usuario.press(screen.getByRole('radio', { name: 'Outra função' }))
     expect(screen.getByLabelText(/^Nome da função/)).toBeOnTheScreen()
   })
@@ -626,7 +703,7 @@ describe('a folha "Convocar" em lote', () => {
       await screen.findByRole('button', { name: 'Escolha o que a pessoa vai fazer' }),
     ).toBeDisabled()
     expect(screen.getByRole('radio', { name: 'Quem ajuda' })).not.toBeChecked()
-    expect(screen.getByRole('radio', { name: 'Violão' })).not.toBeChecked()
+    expect(escolhidaEm('Na banda')).toBe('Escolha...')
   })
 })
 
@@ -660,6 +737,7 @@ describe('convocar quem já serve o encontro: o bloqueio é só da mesma combina
     const usuario = userEvent.setup()
     await montar([ANA_NO_ENCONTRO], ROTAS)
     await usuario.press(await screen.findByRole('button', { name: 'Convocar pessoas' }))
+    await buscar(usuario, 'ana')
     const ana = await screen.findByLabelText(/^Ana Souza\. Já está como Quem ajuda/)
     expect(ana).toBeDisabled()
   })
@@ -669,9 +747,10 @@ describe('convocar quem já serve o encontro: o bloqueio é só da mesma combina
     const { servidor } = await montar([ANA_NO_ENCONTRO], ROTAS)
     await usuario.press(await screen.findByRole('button', { name: 'Convocar pessoas' }))
     // O papel da banda está à vista, sem "Onde": o app leva a convocação para o Louvor sozinho.
-    await usuario.press(await screen.findByRole('radio', { name: 'Violão' }))
+    await escolherNaBanda('Violão')
     expect(await screen.findByText('Convocar para Violão')).toBeOnTheScreen()
 
+    await buscar(usuario, 'ana')
     const ana = await screen.findByLabelText(
       /^Ana Souza\. Já está em: Encontro inteiro \(quem ajuda\)/,
     )
@@ -711,7 +790,8 @@ describe('convocar quem já serve o encontro: o bloqueio é só da mesma combina
     }
     const { servidor } = await montar([ANA_NO_ENCONTRO, violao], ROTAS)
     await usuario.press(await screen.findByRole('button', { name: 'Convocar pessoas' }))
-    await usuario.press(await screen.findByRole('radio', { name: 'Vocal' }))
+    await escolherNaBanda('Vocal')
+    await buscar(usuario, 'ana')
     const ana = await screen.findByLabelText(/^Ana Souza\. Já está em: /)
     expect(ana).not.toBeDisabled()
     await usuario.press(ana)
@@ -734,7 +814,8 @@ describe('convocar quem já serve o encontro: o bloqueio é só da mesma combina
       etapas: eventoDeTeste().etapas.filter((e) => e.titulo !== 'Louvor'),
     })
     await usuario.press(await screen.findByRole('button', { name: 'Convocar pessoas' }))
-    await usuario.press(await screen.findByRole('radio', { name: 'Bateria' }))
+    await escolherNaBanda('Bateria')
+    await buscar(usuario, 'carla')
     await usuario.press(await screen.findByRole('checkbox', { name: /^Carla Dias/ }))
     await usuario.press(
       await screen.findByRole('button', { name: 'Convocar 1 pessoa para o Louvor' }),
@@ -758,6 +839,7 @@ describe('convocar quem já serve o encontro: o bloqueio é só da mesma combina
       }),
     })
     await usuario.press(await screen.findByRole('button', { name: 'Convocar pessoas' }))
+    await buscar(usuario, 'carla')
     const carla = await screen.findByLabelText(/^Carla Dias\. Já está nesta função/)
     expect(carla).toBeDisabled()
   })
@@ -781,7 +863,7 @@ describe('"Convidar quem ainda não tem o app" (ADR 0012)', () => {
       }),
     })
     await usuario.press(await screen.findByRole('button', { name: 'Convocar pessoas' }))
-    await usuario.press(await screen.findByRole('radio', { name: 'Violão' }))
+    await escolherNaBanda('Violão')
     await usuario.press(
       await screen.findByRole('button', { name: 'Convidar quem ainda não tem o app' }),
     )
@@ -819,7 +901,7 @@ describe('"Convidar quem ainda não tem o app" (ADR 0012)', () => {
       }),
     })
     await usuario.press(await screen.findByRole('button', { name: 'Convocar pessoas' }))
-    await usuario.press(await screen.findByRole('radio', { name: 'Violão' }))
+    await escolherNaBanda('Violão')
     await usuario.press(
       await screen.findByRole('button', { name: 'Convidar quem ainda não tem o app' }),
     )
@@ -851,7 +933,7 @@ describe('"Convidar quem ainda não tem o app" (ADR 0012)', () => {
       }),
     })
     await usuario.press(await screen.findByRole('button', { name: 'Convocar pessoas' }))
-    await usuario.press(await screen.findByRole('radio', { name: 'Violão' }))
+    await escolherNaBanda('Violão')
     await usuario.press(
       await screen.findByRole('button', { name: 'Convidar quem ainda não tem o app' }),
     )
@@ -886,5 +968,112 @@ describe('"Convidar quem ainda não tem o app" (ADR 0012)', () => {
     await usuario.press(await screen.findByRole('button', { name: 'Convocar pessoas' }))
     await screen.findByRole('radio', { name: 'Quem ajuda' })
     expect(screen.queryByRole('button', { name: 'Convidar quem ainda não tem o app' })).toBeNull()
+  })
+})
+
+describe('comunidade de 100 pessoas: a folha não despeja todo mundo (pedido do dono, 01/12/2026)', () => {
+  beforeEach(limpar)
+  afterEach(async () => {
+    await act(async () => desfazerAgora())
+    reiniciarDesfazer()
+  })
+
+  /** Ana (quem convoca) e mais 99: "Pessoa 002" a "Pessoa 100". */
+  const CEM = [
+    ANA,
+    ...Array.from({ length: 99 }, (_, i) => {
+      const n = String(i + 2).padStart(3, '0')
+      return {
+        vinculoId: `33333333-3333-4333-8333-000000000${n}`,
+        contaId: `conta-${n}`,
+        nome: `Pessoa ${n}`,
+      }
+    }),
+  ]
+  const pessoa = (n: number) => CEM[n - 1]!
+  const MUSICA = '44444444-4444-4444-8444-000000000001'
+  /** 20 no ministério Música (050 a 069) e 10 sugeridas de fora dele (002 a 011). */
+  const ROTAS_DOS_CEM = {
+    ...ROTA_DO_LOTE,
+    [`GET ${BASE}/membros`]: () => ({
+      status: 200,
+      corpo: {
+        membros: CEM.map((p) => ({
+          ...p,
+          papel: p.contaId === 'conta-eu' ? 'organizador' : 'membro',
+          estado: 'ativo',
+          designacoes: [],
+          email: null,
+          whatsapp: null,
+          criador: false,
+          desde: '2026-01-01T00:00:00.000Z',
+        })),
+      },
+    }),
+    [`GET ${CAMINHO}/sugestoes-de-convocacao`]: () => ({
+      status: 200,
+      corpo: {
+        ...SUGESTOES,
+        indisponiveis: [],
+        sugeridas: Array.from({ length: 10 }, (_, i) => ({
+          vinculoId: pessoa(i + 2).vinculoId,
+          nome: pessoa(i + 2).nome,
+          vezes: 10 - i,
+          ultimaVez: '2026-11-14',
+          disponivelNoDia: null,
+        })),
+        ministerio: { id: MUSICA, nome: 'Música' },
+        doMinisterio: Array.from({ length: 20 }, (_, i) => pessoa(i + 50).vinculoId),
+      },
+    }),
+  }
+
+  async function abrir() {
+    const usuario = userEvent.setup()
+    const montagem = await montar([], ROTAS_DOS_CEM)
+    await usuario.press(await screen.findByRole('button', { name: 'Convocar pessoas' }))
+    await screen.findByText('Sugeridas (8 de 10)')
+    return { usuario, ...montagem }
+  }
+
+  test('sem busca: 8 do ministério e 8 sugeridas, não as 100, e quantas faltam', async () => {
+    await abrir()
+    expect(screen.getByText('Do ministério Música (8 de 20)')).toBeOnTheScreen()
+    expect(screen.getAllByRole('checkbox')).toHaveLength(16)
+    expect(screen.queryByText(/^Outras pessoas/)).toBeNull()
+    expect(screen.getByTestId('dica-da-busca')).toHaveTextContent(
+      'Para chamar outra pessoa, digite o nome acima. Há mais 84 pessoas na comunidade.',
+    )
+    // Quem está fora das duas listas não está na tela.
+    expect(screen.queryByRole('checkbox', { name: /^Pessoa 100/ })).toBeNull()
+    expect(screen.queryByRole('checkbox', { name: /^Ana Souza/ })).toBeNull()
+  })
+
+  test('busca larga: no máximo 30 linhas e o pedido de mais letras', async () => {
+    const { usuario } = await abrir()
+    await buscar(usuario, 'pessoa')
+    expect(
+      await screen.findByText('Mostrando 30 de 99 pessoas. Digite mais letras para ver as outras.'),
+    ).toBeOnTheScreen()
+    expect(screen.getAllByRole('checkbox')).toHaveLength(30)
+    expect(screen.queryByTestId('dica-da-busca')).toBeNull()
+  })
+
+  test('busca estreita acha quem não é sugerida; a marcada fica em "Escolhidas" sem a busca', async () => {
+    const { usuario } = await abrir()
+    await buscar(usuario, 'pessoa 09')
+    expect(await screen.findByText('Com esse nome (10)')).toBeOnTheScreen()
+    expect(screen.getAllByRole('checkbox')).toHaveLength(10)
+    await usuario.press(screen.getByRole('checkbox', { name: /^Pessoa 095/ }))
+    await usuario.press(screen.getByRole('button', { name: 'Limpar a busca' }))
+    expect(await screen.findByText('Escolhidas')).toBeOnTheScreen()
+    expect(screen.getByRole('checkbox', { name: /^Pessoa 095/ })).toBeChecked()
+    expect(screen.getAllByRole('checkbox')).toHaveLength(17)
+    expect(screen.getByTestId('dica-da-busca')).toHaveTextContent(
+      /Há mais 83 pessoas na comunidade\.$/,
+    )
+    expect(
+      await screen.findByRole('button', { name: 'Convocar 1 pessoa para o encontro' }),
+    ).toBeOnTheScreen()
   })
 })

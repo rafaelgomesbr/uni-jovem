@@ -2,6 +2,13 @@
 
 Atualizado em 01/12/2026.
 
+## Seletor nativo nas listas que crescem, em 01/12/2026 (D103, F25-E03)
+
+- **Pedido do dono:** escolher pessoas, mês e dia e outras listas longas pelo seletor do próprio celular; na Convocar (várias pessoas), manter a busca sem mostrar a comunidade inteira.
+- **Feito:** `ui/CampoDeEscolha` sobre o `@expo/ui` (iOS, Android e `<select>` na web) em todas as escolhas únicas de lista que cresce; Convocar e Adicionar músicas com até 8 sugestões e o resto pela busca (até 30 resultados).
+- **Evidência:** app 2071 testes (inclui `CampoDeEscolha.test.tsx` e o teste com 100 pessoas), API 1527; `npm run verificar` em 01/12/2026.
+- **Não verificado:** aparelho. No iPhone, medir o alvo de toque do menu do sistema (o SwiftUI não deixa aumentar a área) e ver a aparência da lista suspensa no Android.
+
 ## Idiomas: o app inteiro e o servidor em português, inglês e espanhol (F25-E02), em 01/12/2026 (D102)
 
 - **Feito:** seis frentes traduziram todas as telas (componentes, encontros e agenda, comunidade e convites, louvor e Biblioteca, Início, Perfil, plataforma e demais) e as 205 mensagens da API: 4849 frases em `en.json` e `es.json`, com 0 faltando. O servidor passou a falar o idioma de cada pessoa no push (migração 0044), no e-mail e nas páginas públicas. Os avisos de permissão do iOS saem no idioma do celular.

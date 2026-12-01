@@ -86,8 +86,8 @@ export function ajusteDoDia(
 }
 
 /**
- * "Seu aniversário" em Editar perfil (F23): primeiro o mês, depois o dia, cada um num campo que
- * abre a lista numa folha (sem digitar data e sem ano). As pílulas de 12 meses e de até 31 dias
+ * "Seu aniversário" em Editar perfil (F23): primeiro o mês, depois o dia, cada um no seletor do
+ * próprio aparelho (sem digitar data e sem ano). As pílulas de 12 meses e de até 31 dias
  * ocupavam meia tela (pedido do dono, 01/12/2026). O interruptor "Mostrar para as minhas
  * comunidades" vem desligado para quem ainda não salvou: a pessoa liga. O Salvar é o do cabeçalho
  * da tela; "Tirar meu aniversário" apaga com Desfazer.
@@ -131,8 +131,6 @@ export function SecaoDoAniversario({
       </Texto>
       <CampoDeEscolha
         rotulo={t('Mês')}
-        tituloDaFolha={t('Mês do aniversário')}
-        rotuloDaLista={t('Escolha o mês')}
         opcoes={mesesNoIdioma(idioma)}
         valor={rascunho.mes === null ? null : String(rascunho.mes)}
         aoMudar={(v) => escolherMes(Number(v))}
@@ -140,8 +138,6 @@ export function SecaoDoAniversario({
       {rascunho.mes !== null ? (
         <CampoDeEscolha
           rotulo={t('Dia')}
-          tituloDaFolha={t('Dia do aniversário')}
-          rotuloDaLista={t('Escolha o dia')}
           opcoes={dias}
           valor={rascunho.dia === null ? null : String(rascunho.dia)}
           apoio={aviso}

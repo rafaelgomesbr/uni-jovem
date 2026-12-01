@@ -266,6 +266,50 @@ jest.mock('@expo/ui/community/datetime-picker', () => {
 })
 
 /**
+ * Picker universal do @expo/ui (o "select" nativo do `CampoDeEscolha`): no teste, um nó com
+ * `testID="seletor-nativo"`, o rótulo acessível, os itens em `itens` e o rótulo marcado escrito
+ * (como o botão do menu mostra). Escolher é `fireEvent(no, 'valueChange', valor)`; o atalho
+ * `escolherNaLista` (src/testes/escolha.ts) acha o item pelo rótulo.
+ */
+jest.mock('@expo/ui', () => {
+  const React = require('react')
+  const { View, Text } = require('react-native')
+  const Host = ({ children }: { children?: unknown }) =>
+    React.createElement(View, { testID: 'host-do-seletor' }, children)
+  const Item = () => null
+  const Picker = (props: {
+    selectedValue: string
+    onValueChange: (valor: string) => void
+    enabled?: boolean
+    accessibilityLabel?: string
+    children?: unknown
+  }) => {
+    const itens = React.Children.toArray(props.children)
+      .filter((filho: { type?: unknown }) => filho.type === Item)
+      .map((filho: { props: { label: string; value: string } }) => ({
+        rotulo: filho.props.label,
+        valor: filho.props.value,
+      }))
+    const marcado = itens.find((i: { valor: string }) => i.valor === props.selectedValue)
+    return React.createElement(
+      View,
+      {
+        testID: 'seletor-nativo',
+        accessibilityLabel: props.accessibilityLabel,
+        accessibilityState: { disabled: props.enabled === false },
+        itens,
+        marcado: props.selectedValue,
+        // Desabilitado, o evento morre aqui (sem subir até as props do próprio Picker).
+        onValueChange: props.enabled === false ? () => {} : props.onValueChange,
+      },
+      React.createElement(Text, null, marcado?.rotulo ?? ''),
+    )
+  }
+  Picker.Item = Item
+  return { __esModule: true, Host, Picker }
+})
+
+/**
  * Reanimated e worklets (a entrada, D63): o mock oficial importa o módulo
  * nativo e não carrega no Jest. Este dublê executa as animações no mesmo
  * instante, indo direto ao valor final, e faz o valor compartilhado atualizar

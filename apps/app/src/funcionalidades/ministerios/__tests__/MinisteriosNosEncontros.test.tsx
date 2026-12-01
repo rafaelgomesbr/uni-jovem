@@ -15,6 +15,7 @@ import { router, useLocalSearchParams } from 'expo-router'
 import { Dimensions } from 'react-native'
 
 import type { ResumoDoEvento } from '@/servicos/contratoDosEventos'
+import { escolherNaLista, escolhidaEm, seletorDe } from '@/testes/escolha'
 import { DIA_DO_INICIO, EVENTO_ID, eventoDeTeste } from '@/testes/fixturas'
 import {
   BASE,
@@ -211,7 +212,8 @@ describe('1. repetição com ministério', () => {
     const usuario = userEvent.setup()
     await usuario.press(await screen.findByRole('radio', { name: 'Toda a repetição' }))
     // O "De qual ministério?" aparece também para a repetição inteira.
-    await usuario.press(await screen.findByRole('radio', { name: 'Recepção' }))
+    await waitFor(() => seletorDe('De qual ministério?'))
+    await escolherNaLista('De qual ministério?', 'Recepção')
     await usuario.press(screen.getByRole('button', { name: 'Salvar alterações' }))
     expect(confirmar).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -486,7 +488,8 @@ describe('M10: trocar o ministério de um encontro com convocados', () => {
     jest.mocked(confirmar).mockResolvedValue(false)
     const { servidor } = await editar({ [`PATCH ${CAMINHO}`]: ok({ id: EVENTO_ID, versao: 4 }) })
     const usuario = userEvent.setup()
-    await usuario.press(await screen.findByRole('radio', { name: 'Recepção' }))
+    await waitFor(() => seletorDe('De qual ministério?'))
+    await escolherNaLista('De qual ministério?', 'Recepção')
     await usuario.press(screen.getByRole('button', { name: 'Salvar alterações' }))
     expect(confirmar).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -505,7 +508,8 @@ describe('M10: trocar o ministério de um encontro com convocados', () => {
       }),
     })
     const usuario = userEvent.setup()
-    await usuario.press(await screen.findByRole('radio', { name: 'Recepção' }))
+    await waitFor(() => seletorDe('De qual ministério?'))
+    await escolherNaLista('De qual ministério?', 'Recepção')
     await usuario.press(screen.getByRole('button', { name: 'Salvar alterações' }))
     expect(await screen.findByText('Este encontro não está mais com você')).toBeOnTheScreen()
     expect(screen.queryByText('Sem permissão.')).toBeNull()
@@ -597,13 +601,10 @@ describe('A6 e B6: o filtro da Agenda', () => {
       papel: 'membro',
       rotas: rotasDaAgenda(),
     })
-    const usuario = userEvent.setup()
     await screen.findByText('Noite de Louvor')
-    await usuario.press(screen.getByRole('button', { name: /^Ministério: / }))
-    const geral = screen.getByRole('radio', { name: 'Geral' })
-    // A explicação do Geral fica escrita na opção e vai ao leitor de tela.
-    expect(geral.props.accessibilityHint).toBe('Só os encontros de toda a igreja')
-    await usuario.press(geral)
+    await escolherNaLista('Ministério', 'Geral')
+    // A explicação do Geral fica escrita embaixo do campo (o menu do sistema só tem o rótulo).
+    expect(screen.getByText('Só os encontros de toda a igreja')).toBeOnTheScreen()
     await waitFor(() =>
       expect(
         pedidosPara(servidor, 'GET', `${BASE}/eventos`).some((p) =>
@@ -619,8 +620,7 @@ describe('A6 e B6: o filtro da Agenda', () => {
     await renderizarTela(<TelaAgenda />, { papel: 'organizador', rotas: rotasDaAgenda() })
     const usuario = userEvent.setup()
     await screen.findByText('Noite de Louvor')
-    await usuario.press(screen.getByRole('button', { name: /^Ministério: / }))
-    await usuario.press(screen.getByRole('radio', { name: 'Recepção' }))
+    await escolherNaLista('Ministério', 'Recepção')
     expect(await screen.findByText('Nenhum encontro do ministério Recepção.')).toBeOnTheScreen()
     await usuario.press(screen.getByRole('button', { name: 'Novo encontro do ministério' }))
     expect(router.push).toHaveBeenCalledWith({
@@ -636,10 +636,8 @@ describe('A6 e B6: o filtro da Agenda', () => {
       ministerios: LIDER_DA_MUSICA,
       rotas: rotasDaAgenda(),
     })
-    const usuario = userEvent.setup()
     await screen.findByText('Noite de Louvor')
-    await usuario.press(screen.getByRole('button', { name: /^Ministério: / }))
-    await usuario.press(screen.getByRole('radio', { name: 'Recepção' }))
+    await escolherNaLista('Ministério', 'Recepção')
     expect(await screen.findByText('Nenhum encontro do ministério Recepção.')).toBeOnTheScreen()
     expect(screen.queryByRole('button', { name: 'Novo encontro do ministério' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Ver todos os encontros' })).toBeOnTheScreen()
@@ -651,17 +649,13 @@ describe('A6 e B6: o filtro da Agenda', () => {
       papel: 'membro',
       rotas: rotasDaAgenda(() => lista),
     })
-    const usuario = userEvent.setup()
     await screen.findByText('Noite de Louvor')
-    await usuario.press(screen.getByRole('button', { name: /^Ministério: / }))
-    await usuario.press(screen.getByRole('radio', { name: 'Recepção' }))
+    await escolherNaLista('Ministério', 'Recepção')
     expect(await screen.findByText('Nenhum encontro do ministério Recepção.')).toBeOnTheScreen()
     lista = { ...LISTA, ministerios: LISTA.ministerios.filter((m) => m.id !== RECEPCAO) }
     await act(async () => consultas.invalidateQueries())
     expect(await screen.findByText('Noite de Louvor')).toBeOnTheScreen()
-    expect(
-      screen.getByRole('button', { name: 'Ministério: Todos os ministérios' }),
-    ).toBeOnTheScreen()
+    expect(escolhidaEm('Ministério')).toBe('Todos os ministérios')
     expect(screen.queryByText(/Nenhum encontro do ministério/)).toBeNull()
   })
 })

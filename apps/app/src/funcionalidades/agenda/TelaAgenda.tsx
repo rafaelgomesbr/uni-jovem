@@ -310,12 +310,10 @@ function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
           </View>
           {listaDeMinisterios.length > 0 ? (
             // Um campo com a escolha à vista, no lugar das pílulas que quebravam em várias linhas
-            // e deixavam buraco à direita (pedido do dono, 01/12/2026). A lista inteira abre numa
-            // folha: nenhum ministério fica escondido.
+            // e deixavam buraco à direita (pedido do dono, 01/12/2026). A lista inteira abre no
+            // menu do próprio aparelho: nenhum ministério fica escondido.
             <CampoDeEscolha<FiltroDeMinisterio>
               rotulo={t('Ministério')}
-              tituloDaFolha={t('Mostrar encontros de')}
-              rotuloDaLista={t('Ministério')}
               valor={filtroDoMinisterio}
               aoMudar={setFiltroDoMinisterio}
               opcoes={[

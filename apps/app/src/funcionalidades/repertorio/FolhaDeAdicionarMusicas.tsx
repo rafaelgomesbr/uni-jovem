@@ -1,10 +1,12 @@
 import { ESPACO } from '@uj/tokens'
 import { router } from 'expo-router'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { View } from 'react-native'
 
 import { paraTraduzir, traduzirAgora, useIdioma, type Traduzir } from '@/i18n'
+import type { Musica } from '@/servicos/contratoDosModulos'
 import { mensagemDoErro } from '@/servicos/erros'
+import { anunciar } from '@/ui/anunciar'
 import { Botao } from '@/ui/Botao'
 import { CampoDeBusca } from '@/ui/Campo'
 import { Chip } from '@/ui/Chip'
@@ -29,6 +31,33 @@ function normalizar(texto: string): string {
 
 /** Até onde o título digitado na busca aparece no botão ("Cadastrar “Oceanos”"). */
 const LIMITE_DO_TITULO_NO_BOTAO = 40
+
+/**
+ * Sem nada digitado, quantas músicas a folha mostra (as últimas cadastradas). A biblioteca cresce
+ * e a lista inteira não cabe na folha (pedido do dono, 01/12/2026): o resto se acha pela busca.
+ */
+export const LIMITE_SEM_BUSCA = 8
+/** Com a busca, quantas músicas a folha mostra no máximo; passou disso, pede mais letras. */
+export const LIMITE_DA_BUSCA = 30
+/** Espera o dedo parar antes de anunciar a contagem, para o leitor de tela não falar a cada letra. */
+const PAUSA_DO_ANUNCIO_MS = 700
+
+/** A mais nova primeiro. Comparação de texto: o ISO ordena igual à data. */
+function maisNovaPrimeiro(a: Pick<Musica, 'criadoEm'>, b: Pick<Musica, 'criadoEm'>): number {
+  return a.criadoEm < b.criadoEm ? 1 : a.criadoEm > b.criadoEm ? -1 : 0
+}
+
+/**
+ * Anuncia a contagem da busca quando a pessoa para de digitar. O leitor de tela é um sistema
+ * externo à tela, por isso o efeito; a espera evita um anúncio por letra.
+ */
+function useAnunciarDepoisDaPausa(texto: string | null) {
+  useEffect(() => {
+    if (!texto) return
+    const espera = setTimeout(() => anunciar(texto), PAUSA_DO_ANUNCIO_MS)
+    return () => clearTimeout(espera)
+  }, [texto])
+}
 
 export const TEXTO_DO_BOTAO_DE_CADASTRAR = paraTraduzir('Cadastrar nova música')
 export const TEXTO_DE_SALVAR_E_ADICIONAR = paraTraduzir(
@@ -65,7 +94,9 @@ interface Props {
  * 1. ESCOLHER: no alto, "Cadastrar nova música" (ou `Cadastrar “texto”` quando a busca não achou
  *    nada com esse título), para quem pode cadastrar (a organização e quem lidera algum ministério);
  *    os demais leem "Peça à organização para cadastrar a música". Depois a busca e a lista da
- *    biblioteca para marcar várias. O
+ *    biblioteca para marcar várias: sem nada digitado, só as últimas cadastradas (até
+ *    LIMITE_SEM_BUSCA) e a frase que leva à busca, com quantas faltam; com a busca, até
+ *    LIMITE_DA_BUSCA. As marcadas que saíram da vista ficam em "Escolhidas", no topo. O
  *    botão que conclui ("Adicionar 3 músicas") fica FIXO embaixo, fora da rolagem. Com a biblioteca
  *    toda usada, a folha diz "Todas as músicas já estão aqui. Quer cadastrar uma nova?" com o botão.
  * 2. CADASTRAR: o formulário curto da Biblioteca (título, artista, tom, links do Drive e do YouTube,
@@ -96,18 +127,41 @@ export function FolhaDeAdicionarMusicas({
   const termo = normalizar(busca.trim())
 
   const todas = musicas.data ?? []
-  const disponiveis = todas.filter(
-    (m) =>
-      !m.arquivada &&
-      !jaNoRepertorio.has(m.id) &&
-      (!termo || normalizar(`${m.titulo} ${m.artista ?? ''}`).includes(termo)),
+  const naoUsadas = todas.filter((m) => !m.arquivada && !jaNoRepertorio.has(m.id))
+  const achadas = termo
+    ? naoUsadas.filter((m) => normalizar(`${m.titulo} ${m.artista ?? ''}`).includes(termo))
+    : naoUsadas
+  // Sem busca e com mais músicas do que cabem: as últimas cadastradas (a lista não traz quantas
+  // vezes cada uma foi tocada). Com busca: as achadas, até LIMITE_DA_BUSCA.
+  const cortaSemBusca = !termo && naoUsadas.length > LIMITE_SEM_BUSCA
+  const naLista = termo
+    ? achadas.slice(0, LIMITE_DA_BUSCA)
+    : cortaSemBusca
+      ? [...naoUsadas].sort(maisNovaPrimeiro).slice(0, LIMITE_SEM_BUSCA)
+      : naoUsadas
+  const idsNaLista = new Set(naLista.map((m) => m.id))
+  // A que já foi marcada e não está à vista (achada numa busca já apagada) fica no topo, para dar
+  // para desmarcar. A que está à vista não pula de lugar ao ser marcada.
+  const escolhidas = marcadas.flatMap((id) => {
+    const m = idsNaLista.has(id) ? undefined : naoUsadas.find((x) => x.id === id)
+    return m ? [m] : []
+  })
+  const foraDaTela = naoUsadas.filter(
+    (m) => !idsNaLista.has(m.id) && !marcadas.includes(m.id),
+  ).length
+  useAnunciarDepoisDaPausa(
+    termo && !musicas.isPending
+      ? achadas.length === 0
+        ? t('Nenhuma música com essa busca. As que já estão no repertório não aparecem.')
+        : t('{{n}} música encontrada', { n: achadas.length, plural: '{{n}} músicas encontradas' })
+      : null,
   )
   // Busca sem uma música com este título (nem as que já estão no repertório): vira "Cadastrar “texto”".
   const tituloDaBusca =
     termo && !todas.some((m) => normalizar(m.titulo) === termo) ? busca.trim().slice(0, 120) : ''
   const bibliotecaVazia = !musicas.isPending && !musicas.error && todas.length === 0
   const tudoUsado =
-    !musicas.isPending && !musicas.error && todas.length > 0 && !termo && disponiveis.length === 0
+    !musicas.isPending && !musicas.error && todas.length > 0 && !termo && naoUsadas.length === 0
 
   function alternar(id: string) {
     setMarcadas((atual) => (atual.includes(id) ? atual.filter((x) => x !== id) : [...atual, id]))
@@ -177,6 +231,32 @@ export function FolhaDeAdicionarMusicas({
     fechar()
   }
 
+  function linhaDaMusica(m: Musica) {
+    const marcada = marcadas.includes(m.id)
+    const descricao = [
+      m.tom ? t('Tom {{tom}}', { tom: m.tom }) : null,
+      m.artista ? t('de {{artista}}', { artista: m.artista }) : null,
+      m.temCifra === false && !m.temPdf ? t('Sem cifra') : null,
+    ]
+      .filter(Boolean)
+      .join(' · ')
+    return (
+      <LinhaDeLista
+        key={m.id}
+        icone="musica"
+        titulo={m.titulo}
+        {...(descricao ? { descricao } : {})}
+        marcada={marcada}
+        semSeta
+        extra={marcada ? <Chip situacao="aceitou" texto={t('Marcada')} /> : undefined}
+        rotuloAcessivel={`${m.titulo}${descricao ? `. ${descricao}` : ''}. ${
+          marcada ? t('Marcada. Toque para desmarcar.') : t('Não marcada. Toque para marcar.')
+        }`}
+        aoPressionar={() => alternar(m.id)}
+      />
+    )
+  }
+
   const entraram = (adicionar.error as { entraram?: number } | null)?.entraram ?? 0
   const ocupadoCadastrando = cadastrar.isPending || anexar.isPending
 
@@ -189,7 +269,7 @@ export function FolhaDeAdicionarMusicas({
         carregando={ocupadoCadastrando}
         aoPressionar={() => void salvarENesteRepertorio()}
       />
-    ) : disponiveis.length > 0 ? (
+    ) : naoUsadas.length > 0 ? (
       <Botao
         titulo={
           marcadas.length === 0
@@ -283,9 +363,7 @@ export function FolhaDeAdicionarMusicas({
                   tamanho="grande"
                   larguraTotal
                   variante={
-                    tudoUsado || bibliotecaVazia || disponiveis.length === 0
-                      ? 'primario'
-                      : 'secundario'
+                    tudoUsado || bibliotecaVazia || achadas.length === 0 ? 'primario' : 'secundario'
                   }
                   aoPressionar={() => abrirCadastro(tituloDaBusca)}
                 />
@@ -327,7 +405,15 @@ export function FolhaDeAdicionarMusicas({
                   }
                 />
               ) : null}
-              {disponiveis.length === 0 ? (
+              {escolhidas.length > 0 ? (
+                <View style={{ gap: ESPACO.e8 }}>
+                  <Texto variante="tituloItem" nivel={3} accessibilityRole="header">
+                    {t('Escolhidas')}
+                  </Texto>
+                  <Lista>{escolhidas.map(linhaDaMusica)}</Lista>
+                </View>
+              ) : null}
+              {achadas.length === 0 ? (
                 termo ? (
                   <Texto variante="corpo" cor="textoSuave">
                     {t(
@@ -335,39 +421,38 @@ export function FolhaDeAdicionarMusicas({
                     )}
                   </Texto>
                 ) : null
+              ) : cortaSemBusca ? (
+                <View style={{ gap: ESPACO.e8 }}>
+                  <Texto variante="tituloItem" nivel={3} accessibilityRole="header">
+                    {t('Últimas cadastradas')}
+                  </Texto>
+                  <Lista>{naLista.map(linhaDaMusica)}</Lista>
+                </View>
               ) : (
-                <Lista>
-                  {disponiveis.map((m) => {
-                    const marcada = marcadas.includes(m.id)
-                    const descricao = [
-                      m.tom ? t('Tom {{tom}}', { tom: m.tom }) : null,
-                      m.artista ? t('de {{artista}}', { artista: m.artista }) : null,
-                      m.temCifra === false && !m.temPdf ? t('Sem cifra') : null,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')
-                    return (
-                      <LinhaDeLista
-                        key={m.id}
-                        icone="musica"
-                        titulo={m.titulo}
-                        {...(descricao ? { descricao } : {})}
-                        marcada={marcada}
-                        semSeta
-                        extra={
-                          marcada ? <Chip situacao="aceitou" texto={t('Marcada')} /> : undefined
-                        }
-                        rotuloAcessivel={`${m.titulo}${descricao ? `. ${descricao}` : ''}. ${
-                          marcada
-                            ? t('Marcada. Toque para desmarcar.')
-                            : t('Não marcada. Toque para marcar.')
-                        }`}
-                        aoPressionar={() => alternar(m.id)}
-                      />
-                    )
-                  })}
-                </Lista>
+                <Lista>{naLista.map(linhaDaMusica)}</Lista>
               )}
+              {termo ? (
+                achadas.length > naLista.length ? (
+                  <Texto variante="corpo" cor="textoSuave">
+                    {t(
+                      'Mostrando {{n}} de {{total}} músicas. Digite mais letras para ver as outras.',
+                      { n: naLista.length, total: achadas.length },
+                    )}
+                  </Texto>
+                ) : null
+              ) : foraDaTela > 0 ? (
+                // No lugar da biblioteca inteira: o caminho para achar a que não está à vista.
+                <Texto variante="corpo" cor="textoSuave" testID="dica-da-busca">
+                  {t(
+                    'Para achar outra música, digite o nome acima. Há mais {{n}} música na biblioteca.',
+                    {
+                      n: foraDaTela,
+                      plural:
+                        'Para achar outra música, digite o nome acima. Há mais {{n}} músicas na biblioteca.',
+                    },
+                  )}
+                </Texto>
+              ) : null}
             </>
           ) : null}
         </>

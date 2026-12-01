@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native'
 import { router, useLocalSearchParams } from 'expo-router'
 
+import { escolherNaLista, seletorDe } from '@/testes/escolha'
 import { BASE, PESSOAS, pedidosPara, renderizarTela } from '@/testes/telas'
 
 import { TelaConteudo } from '../TelaConteudo'
@@ -65,7 +66,8 @@ describe('músico: alguém da comunidade ou outra pessoa (D100)', () => {
     // A primeira decisão é quem é; "Alguém da comunidade" já vem marcado.
     expect(await screen.findByRole('radio', { name: /Alguém da comunidade/ })).toBeChecked()
     expect(screen.getByRole('radio', { name: /Pessoa de fora/ })).toBeOnTheScreen()
-    await fireEvent.press(await screen.findByRole('radio', { name: /Bruno Lima/ }))
+    await waitFor(() => seletorDe('Escolha o músico'))
+    await escolherNaLista('Escolha o músico', 'Bruno Lima')
     // Instrumentos em pílulas, várias de uma vez.
     await fireEvent.press(screen.getByRole('checkbox', { name: 'Baixo' }))
     await fireEvent.press(screen.getByRole('checkbox', { name: 'Vocal' }))

@@ -4,13 +4,13 @@ import { useState } from 'react'
 
 import { useSessao } from '@/estado/sessao'
 import { paraTraduzir, useIdioma } from '@/i18n'
+import { CampoDeEscolha } from '@/ui/CampoDeEscolha'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { EstadoVazio } from '@/ui/EstadoVazio'
 import { AvisoDeFalha } from '@/ui/Falha'
 import { Interruptor } from '@/ui/Interruptor'
 import { LinhaDeLista, Lista } from '@/ui/LinhaDeLista'
-import { PilulasDeFiltro } from '@/ui/PilulasDeFiltro'
 import { Secao } from '@/ui/Secao'
 import { Tela } from '@/ui/Tela'
 
@@ -57,7 +57,7 @@ const DESCRICAO_DO_TIPO: Readonly<Record<TipoDeNotificacao, string>> = {
 
 /**
  * Rota `/notificacoes`, "Quando o app me avisa" (3.6.6, D68): "NESTE APARELHO" (a permissão do sistema),
- * "POR COMUNIDADE" (pílulas com os nomes, quando há mais de uma, e o cartão
+ * "POR COMUNIDADE" (o seletor com os nomes, quando há mais de uma, e o cartão
  * de interruptores: o principal primeiro e um por tipo) e "VERSÍCULO" (o
  * horário e o atalho para a tela dele).
  */
@@ -95,13 +95,13 @@ export function TelaNotificacoes() {
         ) : (
           <>
             {comunidades.length > 1 ? (
-              <PilulasDeFiltro
+              // Os nomes das igrejas são longos e a lista pode crescer: o seletor do aparelho, no
+              // lugar das pílulas que quebravam em várias linhas.
+              <CampoDeEscolha
                 rotulo={t('Comunidade')}
-                pilulas={comunidades.map((c) => ({ valor: c.id, rotulo: c.nome }))}
-                selecionadas={escolhida ? [escolhida] : []}
-                aoMudar={(v) => {
-                  if (v[0]) setEscolhida(v[0])
-                }}
+                opcoes={comunidades.map((c) => ({ valor: c.id, rotulo: c.nome }))}
+                valor={escolhida}
+                aoMudar={setEscolhida}
               />
             ) : null}
             {escolhida ? (

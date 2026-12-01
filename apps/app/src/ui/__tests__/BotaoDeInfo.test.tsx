@@ -1,14 +1,12 @@
-import { fireEvent, render, screen, userEvent, waitFor } from '@testing-library/react-native'
-import { useState } from 'react'
-import { Dimensions, Platform, StyleSheet } from 'react-native'
+import { render, screen, userEvent, waitFor } from '@testing-library/react-native'
+import { Dimensions, StyleSheet } from 'react-native'
 
 import { ParDeBotoes } from '../Botao'
 import { BotaoComInfo } from '../BotaoDeInfo'
-import { CampoDeEscolha } from '../CampoDeEscolha'
 
 /**
- * O "Por quê?" no lugar da linha com cadeado embaixo do botão desligado, e o campo de escolha que
- * abre a lista numa folha (pedidos do dono, 01/12/2026).
+ * O "Por quê?" no lugar da linha com cadeado embaixo do botão desligado (pedido do dono,
+ * 01/12/2026). O campo de escolha tem o próprio teste (`CampoDeEscolha.test.tsx`).
  */
 
 function usarFonte(fontScale: number) {
@@ -96,63 +94,5 @@ describe('BotaoComInfo', () => {
     // Os dois continuam lá, cada um com o seu texto inteiro.
     expect(screen.getByRole('button', { name: 'Próximo mês' })).toBeOnTheScreen()
     expect(screen.getByRole('button', { name: /^Por quê\?/ })).toHaveTextContent('Por quê?')
-  })
-})
-
-function Escolha() {
-  const [valor, setValor] = useState<'a' | 'b' | null>(null)
-  return (
-    <CampoDeEscolha
-      rotulo="Ministério"
-      tituloDaFolha="Mostrar encontros de"
-      rotuloDaLista="Ministério"
-      valor={valor}
-      aoMudar={setValor}
-      opcoes={[
-        { valor: 'a', rotulo: 'Todos os ministérios' },
-        { valor: 'b', rotulo: 'Geral', descricao: 'Só os encontros de toda a igreja' },
-      ]}
-    />
-  )
-}
-
-describe('CampoDeEscolha', () => {
-  test('mostra a escolha, abre a lista numa folha e escolher fecha a folha', async () => {
-    await render(<Escolha />)
-    const campo = screen.getByRole('button', { name: 'Ministério: nada escolhido' })
-    expect(screen.getByText('Escolher')).toBeOnTheScreen()
-    const usuario = userEvent.setup()
-    await usuario.press(campo)
-    expect(await screen.findByText('Mostrar encontros de')).toBeOnTheScreen()
-    expect(screen.getByRole('radio', { name: 'Geral' }).props.accessibilityHint).toBe(
-      'Só os encontros de toda a igreja',
-    )
-    await usuario.press(screen.getByRole('radio', { name: 'Geral' }))
-    await waitFor(() => expect(screen.queryByRole('radio', { name: 'Geral' })).toBeNull())
-    expect(screen.getByRole('button', { name: 'Ministério: Geral' })).toBeOnTheScreen()
-  })
-})
-
-describe('CampoDeEscolha na web', () => {
-  beforeEach(() => {
-    jest.replaceProperty(Platform, 'OS', 'web')
-  })
-
-  test('tocar ou clicar numa opção escolhe e fecha a lista', async () => {
-    await render(<Escolha />)
-    await fireEvent.press(screen.getByRole('button', { name: 'Ministério: nada escolhido' }))
-    expect(await screen.findByText('Mostrar encontros de')).toBeOnTheScreen()
-    await fireEvent.press(screen.getByRole('radio', { name: 'Geral' }))
-    await waitFor(() => expect(screen.queryByRole('radio', { name: 'Geral' })).toBeNull())
-    expect(screen.getByRole('button', { name: 'Ministério: Geral' })).toBeOnTheScreen()
-  })
-
-  test('as setas do teclado mudam a escolha e a lista continua aberta', async () => {
-    await render(<Escolha />)
-    await fireEvent.press(screen.getByRole('button', { name: 'Ministério: nada escolhido' }))
-    const primeira = await screen.findByRole('radio', { name: 'Todos os ministérios' })
-    await fireEvent(primeira, 'keyDown', { key: 'ArrowDown', preventDefault: () => {} })
-    expect(screen.getByRole('radio', { name: 'Geral' })).toBeChecked()
-    expect(screen.getByRole('radio', { name: 'Todos os ministérios' })).toBeOnTheScreen()
   })
 })

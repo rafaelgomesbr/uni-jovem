@@ -11,6 +11,7 @@ import type {
   ListaDeMinisterios,
   PessoaDoMinisterio,
 } from '@/servicos/contratoDosMinisterios'
+import { escolherNaLista, opcoesDe, seletorDe } from '@/testes/escolha'
 import { BASE, COMUNIDADE, PESSOAS, pedidosPara, renderizarTela } from '@/testes/telas'
 import { confirmar } from '@/utilidades/confirmar'
 import { HospedeiroDeToast } from '@/ui/Toast'
@@ -448,8 +449,9 @@ describe('página do ministério', () => {
     const usuario = userEvent.setup()
     await usuario.press(await screen.findByRole('button', { name: 'Acrescentar pessoa' }))
     // Bruno (líder) e Carla (membro) já estão: só a Ana aparece para escolher.
-    await usuario.press(await screen.findByRole('radio', { name: 'Ana Souza' }))
-    expect(screen.queryByRole('radio', { name: 'Bruno Lima' })).toBeNull()
+    await waitFor(() => seletorDe('Quem vai entrar'))
+    expect(opcoesDe('Quem vai entrar')).toEqual(['Escolha a pessoa', 'Ana Souza'])
+    await escolherNaLista('Quem vai entrar', 'Ana Souza')
     await usuario.press(screen.getByRole('button', { name: 'Acrescentar Ana' }))
     expect(await screen.findByText('Entrando no ministério')).toBeOnTheScreen()
     await act(async () => confirmarAgora())

@@ -4,6 +4,7 @@ import { router } from 'expo-router'
 
 import { CHAVES } from '@/estado/clienteDeConsulta'
 import type { Rota } from '@/testes/dubles'
+import { escolherNaLista, escolhidaEm, opcoesDe, seletorDe } from '@/testes/escolha'
 import { inicioComMomento, momentoDeTeste } from '@/testes/momento'
 import {
   BASE,
@@ -59,15 +60,10 @@ jest.mock('@/ui/ToastComDesfazer', () => {
 
 const ok = (corpo: unknown) => () => ({ status: 200, corpo })
 
-/** Mês e Dia são campos que abrem a lista numa folha; escolher fecha a folha (pedido de 01/12/2026). */
-async function escolher(
-  usuario: ReturnType<typeof userEvent.setup>,
-  campo: 'Mês' | 'Dia',
-  opcao: string,
-) {
-  await usuario.press(await screen.findByRole('button', { name: new RegExp(`^${campo}: `) }))
-  await usuario.press(await screen.findByRole('radio', { name: opcao }))
-  await waitFor(() => expect(screen.queryByRole('radio', { name: opcao })).toBeNull())
+/** Mês e Dia são campos de escolha no seletor do aparelho (pedido de 01/12/2026). */
+async function escolher(campo: 'Mês' | 'Dia', opcao: string) {
+  await waitFor(() => seletorDe(campo))
+  await escolherNaLista(campo, opcao)
 }
 const cofre = (jest.requireMock('expo-secure-store') as { __cofre: Map<string, string> }).__cofre
 
@@ -161,12 +157,12 @@ describe('aniversário em Editar perfil', () => {
 
     const usuario = userEvent.setup()
     // Sem as pílulas: dois campos, e o Dia só depois do mês.
-    expect(screen.queryByRole('button', { name: /^Dia: / })).toBeNull()
-    expect(screen.getByRole('button', { name: 'Mês: nada escolhido' })).toBeOnTheScreen()
-    await escolher(usuario, 'Mês', 'Dezembro')
-    expect(screen.getByRole('button', { name: 'Mês: Dezembro' })).toBeOnTheScreen()
-    await escolher(usuario, 'Dia', '6')
-    expect(screen.getByRole('button', { name: 'Dia: 6' })).toBeOnTheScreen()
+    expect(() => seletorDe('Dia')).toThrow()
+    expect(escolhidaEm('Mês')).toBe('Escolha...')
+    await escolher('Mês', 'Dezembro')
+    expect(escolhidaEm('Mês')).toBe('Dezembro')
+    await escolher('Dia', '6')
+    expect(escolhidaEm('Dia')).toBe('6')
     expect(screen.getByText('Seu aniversário: 6 de dezembro.')).toBeOnTheScreen()
     const interruptor = screen.getByRole('switch', { name: /Mostrar para as minhas comunidades/ })
     expect(interruptor).not.toBeChecked()
@@ -197,8 +193,8 @@ describe('aniversário em Editar perfil', () => {
       rotas: { 'GET /api/v1/eu': ok(eu('membro', null)), 'PATCH /api/v1/eu': ok({}) },
     })
     const usuario = userEvent.setup()
-    await escolher(usuario, 'Mês', 'Dezembro')
-    await escolher(usuario, 'Dia', '6')
+    await escolher('Mês', 'Dezembro')
+    await escolher('Dia', '6')
     await usuario.press(screen.getByRole('button', { name: 'Salvar' }))
     await waitFor(() => expect(pedidosPara(servidor, 'PATCH', '/api/v1/eu')).toHaveLength(1))
     expect(pedidosPara(servidor, 'PATCH', '/api/v1/eu')[0]!.corpo).toEqual({
@@ -229,7 +225,7 @@ describe('aniversário em Editar perfil', () => {
       rotas: { 'GET /api/v1/eu': ok(eu('membro', null)), 'PATCH /api/v1/eu': ok({}) },
     })
     const usuario = userEvent.setup()
-    await escolher(usuario, 'Mês', 'Março')
+    await escolher('Mês', 'Março')
     await usuario.press(screen.getByRole('button', { name: 'Salvar' }))
     expect(await screen.findByText('Escolha também o dia do aniversário.')).toBeOnTheScreen()
     expect(pedidosPara(servidor, 'PATCH', '/api/v1/eu')).toHaveLength(0)
@@ -240,17 +236,17 @@ describe('aniversário em Editar perfil', () => {
       rotas: { 'GET /api/v1/eu': ok(eu('membro', null)), 'PATCH /api/v1/eu': ok({}) },
     })
     const usuario = userEvent.setup()
-    await escolher(usuario, 'Mês', 'Março')
-    await usuario.press(screen.getByRole('button', { name: /^Dia: / }))
+    await escolher('Mês', 'Março')
     // Março tem 31 dias na lista; abril, 30; fevereiro, 29.
-    expect(await screen.findByRole('radio', { name: '31' })).toBeOnTheScreen()
-    await usuario.press(screen.getByRole('radio', { name: '31' }))
-    await escolher(usuario, 'Mês', 'Abril')
-    expect(screen.getByRole('button', { name: 'Dia: 30' })).toBeOnTheScreen()
+    expect(opcoesDe('Dia').at(-1)).toBe('31')
+    await escolher('Dia', '31')
+    await escolher('Mês', 'Abril')
+    expect(escolhidaEm('Dia')).toBe('30')
+    expect(opcoesDe('Dia').at(-1)).toBe('30')
     expect(screen.getByText('Abril não tem dia 31. O dia mudou para 30.')).toBeOnTheScreen()
     expect(screen.getByText('Seu aniversário: 30 de abril.')).toBeOnTheScreen()
     // Escolher o dia de novo tira o aviso.
-    await escolher(usuario, 'Dia', '12')
+    await escolher('Dia', '12')
     expect(screen.queryByText(/não tem dia/)).toBeNull()
     expect(screen.getByText('Seu aniversário: 12 de abril.')).toBeOnTheScreen()
     await usuario.press(screen.getByRole('button', { name: 'Salvar' }))

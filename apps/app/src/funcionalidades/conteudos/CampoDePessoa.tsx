@@ -98,27 +98,17 @@ function PessoaDaComunidade({
   aoEscolher: (vinculoId: string, nome: string) => void
 }) {
   const { pessoas } = usePessoasAtivas(comunidadeId)
-  const id = useId()
   return (
-    // O rótulo visível é o da própria lista de pessoas; o bloco só põe o erro embaixo dela.
-    <BlocoDoCampo
+    <SeletorDePessoa
+      comunidadeId={comunidadeId}
       rotulo={rotulo}
-      rotuloOculto
-      idDoRotulo={`${id}-rotulo`}
-      idDaAjuda={`${id}-ajuda`}
-      idDoErro={`${id}-erro`}
+      valor={vinculoId}
       erro={erro}
-    >
-      <SeletorDePessoa
-        comunidadeId={comunidadeId}
-        rotulo={rotulo}
-        valor={vinculoId}
-        aoMudar={(escolhido) => {
-          const p = escolhido ? pessoas.find((x) => x.vinculoId === escolhido) : undefined
-          if (p) aoEscolher(p.vinculoId, p.nome)
-        }}
-      />
-    </BlocoDoCampo>
+      aoMudar={(escolhido) => {
+        const p = escolhido ? pessoas.find((x) => x.vinculoId === escolhido) : undefined
+        if (p) aoEscolher(p.vinculoId, p.nome)
+      }}
+    />
   )
 }
 

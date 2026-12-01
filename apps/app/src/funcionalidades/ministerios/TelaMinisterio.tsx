@@ -1092,8 +1092,8 @@ function AcoesDaPessoa({
 }
 
 /**
- * "Acrescentar pessoa" e "Nomear líder": a lista da igreja com busca, sem quem já está, e um botão
- * que diz quem entra ("Acrescentar Ana", "Nomear Ana").
+ * "Acrescentar pessoa" e "Nomear líder": o seletor do aparelho com as pessoas da igreja, sem quem
+ * já está, e um botão que diz quem entra ("Acrescentar Ana", "Nomear Ana").
  */
 function FolhaDeAcrescentar({
   aberta,
@@ -1140,7 +1140,7 @@ function FolhaDeAcrescentar({
         tamanho="grande"
         larguraTotal
         desabilitado={!escolhida}
-        motivo={t('Toque no nome da pessoa.')}
+        motivo={t('Escolha a pessoa no campo acima.')}
         aoPressionar={() => {
           if (!escolhida) return
           aoEscolher(escolhida.vinculoId, escolhida.nome)

@@ -8,7 +8,7 @@ import {
   type FuncaoDaBanda,
 } from '@uj/dominio'
 import { ESPACO } from '@uj/tokens'
-import { useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
@@ -29,8 +29,11 @@ import type {
 import { ehErroDaApi, mensagemDoErro } from '@/servicos/erros'
 import { Aviso } from '@/ui/Aviso'
 import { Botao } from '@/ui/Botao'
+import { anunciar } from '@/ui/anunciar'
 import { Campo, CampoDeBusca } from '@/ui/Campo'
+import { CampoDeEscolha } from '@/ui/CampoDeEscolha'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Esqueleto, LinhaDeEsqueleto } from '@/ui/Esqueleto'
 import { AvisoDeFalha } from '@/ui/Falha'
 import { FolhaNaTela } from '@/ui/FolhaNaTela'
 import { Icone } from '@/ui/Icone'
@@ -176,8 +179,41 @@ export function pessoasDistintas(atribuicoes: readonly Pick<Atribuicao, 'vinculo
 /** Máximo de pessoas por chamada (o servidor recusa mais que isso). */
 const MAXIMO_POR_LOTE = 30
 
+/**
+ * Sem nada digitado, quantas pessoas cada grupo ("Do ministério", "Sugeridas") mostra. Numa
+ * comunidade de 100 pessoas a lista inteira não cabe na folha nem na cabeça de quem procura
+ * (pedido do dono, 01/12/2026): o resto se acha pela busca.
+ */
+export const LIMITE_SEM_BUSCA = 8
+/** Com a busca, quantas pessoas a folha mostra no máximo; passou disso, pede mais letras. */
+export const LIMITE_DA_BUSCA = 30
+/** Espera o dedo parar antes de anunciar a contagem, para o leitor de tela não falar a cada letra. */
+const PAUSA_DO_ANUNCIO_MS = 700
+
 function semAcento(texto: string): string {
   return texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+}
+
+/** Corta os grupos, na ordem, até `limite` itens somando todos (os primeiros grupos têm vez). */
+function cortarNaOrdem<T>(grupos: readonly (readonly T[])[], limite: number): T[][] {
+  let resta = limite
+  return grupos.map((grupo) => {
+    const parte = grupo.slice(0, Math.max(resta, 0))
+    resta -= parte.length
+    return parte
+  })
+}
+
+/**
+ * Anuncia a contagem da busca quando a pessoa para de digitar. O leitor de tela é um sistema
+ * externo à tela, por isso o efeito; a espera evita um anúncio por letra.
+ */
+function useAnunciarDepoisDaPausa(texto: string | null) {
+  useEffect(() => {
+    if (!texto) return
+    const espera = setTimeout(() => anunciar(texto), PAUSA_DO_ANUNCIO_MS)
+    return () => clearTimeout(espera)
+  }, [texto])
 }
 
 function descreverSugestao(
@@ -298,7 +334,10 @@ function destinoDaConvocacao(
  * Folha "Convocar" (D69, D73, D74). Dois passos numa tela só: o que a pessoa vai fazer (o título
  * muda com a escolha: "Convocar para Violão") e quem. O app descobre sozinho onde o papel mora (a
  * banda vai para a etapa do Louvor; o resto, para o encontro, ou para a etapa de onde a folha foi
- * aberta). Cada pessoa aparece UMA vez ("Sugeridas" primeiro, depois as outras). Trocar o papel
+ * aberta). Cada pessoa aparece UMA vez. Sem nada digitado, só "Do ministério" e "Sugeridas" (até
+ * LIMITE_SEM_BUSCA cada) e a frase que leva à busca, com quantas faltam; com a busca, qualquer
+ * pessoa da comunidade, até LIMITE_DA_BUSCA. Quem foi marcado e saiu da vista fica em "Escolhidas",
+ * no topo (pedido do dono, 01/12/2026: "imagina um app com 100 pessoas"). Trocar o papel
  * limpa as marcações: nada vaza de um papel para o outro. O bloqueio vale só para a MESMA combinação
  * de etapa e função, e diz o motivo; função que já tem gente explica ("Bateria: já tem Bruno.") em
  * vez de esconder o caminho. "Convocar 2 pessoas para o Louvor" diz o que acontece: o rascunho não
@@ -349,6 +388,8 @@ export function FolhaDeConvocar({
   const removidas = useRemovidasEmEspera()
 
   function escolherPapel(novo: Papel) {
+    // Escolher de novo o mesmo papel (na lista do campo, por exemplo) não apaga as marcações.
+    if (papel?.tipo === novo.tipo && papel.funcao === novo.funcao) return
     setPapel(novo)
     setOutra('')
     // Quem estava marcado para o papel anterior não vem junto: a marcação é deste papel.
@@ -415,46 +456,76 @@ export function FolhaDeConvocar({
   const jaTem = pronta ? jaTemNaFuncao(rotuloDoPapelEscolhido, quemTem, idioma) : null
 
   const termo = semAcento(busca.trim())
-  const passaNaBusca = (nome: string) => !termo || semAcento(nome).includes(termo)
+  const buscando = termo.length > 0
+  const todasAsPessoas = pessoas.pessoas ?? []
   // ADR 0010: no encontro de um ministério, as pessoas dele vêm primeiro ("Do ministério Música").
   // A API manda quem é do ministério; sem ela, a lista de pessoas diz de quais cada uma participa.
   const ministerioDoEncontro = sugestoes.data?.ministerio ?? evento.ministerio ?? null
   const idsDoMinisterio = new Set(
     ministerioDoEncontro
       ? (sugestoes.data?.doMinisterio ??
-          (pessoas.pessoas ?? [])
+          todasAsPessoas
             .filter((p) =>
               participacoesAtivas(p.ministerios).some((m) => m.id === ministerioDoEncontro.id),
             )
             .map((p) => p.vinculoId))
       : [],
   )
-  const todasAsSugeridas = (sugestoes.data?.sugeridas ?? []).filter((s) => passaNaBusca(s.nome))
-  const sugeridasDoMinisterio = todasAsSugeridas.filter((s) => idsDoMinisterio.has(s.vinculoId))
-  const sugeridas = todasAsSugeridas.filter((s) => !idsDoMinisterio.has(s.vinculoId))
-  const idsDasSugeridas = new Set(todasAsSugeridas.map((s) => s.vinculoId))
-  // Do ministério: as sugeridas dele primeiro (com a frase da sugestão), depois as demais dele.
-  const doMinisterio = [
-    ...sugeridasDoMinisterio.map((s) => ({
-      vinculoId: s.vinculoId,
-      nome: s.nome,
-      apoio: descreverSugestao(nomeDaFuncao, s.vezes, s.disponivelNoDia, t),
-    })),
-    ...(pessoas.pessoas ?? [])
-      .filter(
-        (p) =>
-          idsDoMinisterio.has(p.vinculoId) &&
-          !idsDasSugeridas.has(p.vinculoId) &&
-          passaNaBusca(p.nome),
-      )
-      .map((p) => ({ vinculoId: p.vinculoId, nome: p.nome, apoio: '' })),
-  ]
-  // Cada pessoa aparece UMA vez: quem já está em "Do ministério" ou "Sugeridas" não se repete.
-  const outras = (pessoas.pessoas ?? []).filter(
-    (p) =>
-      passaNaBusca(p.nome) &&
-      !idsDasSugeridas.has(p.vinculoId) &&
-      !idsDoMinisterio.has(p.vinculoId),
+  const sugeridasDaApi = sugestoes.data?.sugeridas ?? []
+  const idsDasSugeridas = new Set(sugeridasDaApi.map((s) => s.vinculoId))
+  const apoioDaSugestao = new Map(
+    sugeridasDaApi.map((s) => [
+      s.vinculoId,
+      descreverSugestao(nomeDaFuncao, s.vezes, s.disponivelNoDia, t),
+    ]),
+  )
+  const candidata = (p: { vinculoId: string; nome: string }) => ({
+    vinculoId: p.vinculoId,
+    nome: p.nome,
+    apoio: apoioDaSugestao.get(p.vinculoId) ?? '',
+  })
+  // Cada pessoa mora em UM grupo. Do ministério: as sugeridas dele primeiro (com a frase da
+  // sugestão), depois as demais dele; depois as sugeridas de fora; por fim, todo o resto.
+  const doMinisterioTodas = [
+    ...sugeridasDaApi.filter((s) => idsDoMinisterio.has(s.vinculoId)),
+    ...todasAsPessoas.filter(
+      (p) => idsDoMinisterio.has(p.vinculoId) && !idsDasSugeridas.has(p.vinculoId),
+    ),
+  ].map(candidata)
+  const sugeridasTodas = sugeridasDaApi
+    .filter((s) => !idsDoMinisterio.has(s.vinculoId))
+    .map(candidata)
+  const outrasTodas = todasAsPessoas
+    .filter((p) => !idsDasSugeridas.has(p.vinculoId) && !idsDoMinisterio.has(p.vinculoId))
+    .map(candidata)
+
+  // Sem busca: só as sugeridas e as do ministério, até LIMITE_SEM_BUSCA cada; o resto se acha
+  // digitando. Com busca: qualquer pessoa da comunidade, até LIMITE_DA_BUSCA no total.
+  const achadas = (grupo: readonly ReturnType<typeof candidata>[]) =>
+    grupo.filter((p) => semAcento(p.nome).includes(termo))
+  const grupos = buscando
+    ? [achadas(doMinisterioTodas), achadas(sugeridasTodas), achadas(outrasTodas)]
+    : [doMinisterioTodas, sugeridasTodas, []]
+  const totalAchadas = grupos.reduce((soma, g) => soma + g.length, 0)
+  const [doMinisterio = [], sugeridas = [], outras = []] = buscando
+    ? cortarNaOrdem(grupos, LIMITE_DA_BUSCA)
+    : grupos.map((g) => g.slice(0, LIMITE_SEM_BUSCA))
+  const naLista = new Set([...doMinisterio, ...sugeridas, ...outras].map((p) => p.vinculoId))
+  // Quem já foi marcado e não está à vista (achado numa busca que já foi apagada, por exemplo)
+  // fica no topo, para dar para desmarcar. Quem está à vista não pula de lugar ao ser marcado.
+  const nomes = new Map([...sugeridasDaApi, ...todasAsPessoas].map((p) => [p.vinculoId, p.nome]))
+  const escolhidas = marcadas
+    .filter((id) => !naLista.has(id) && nomes.has(id))
+    .map((id) => candidata({ vinculoId: id, nome: nomes.get(id)! }))
+  const foraDaTela = todasAsPessoas.filter(
+    (p) => !naLista.has(p.vinculoId) && !marcadas.includes(p.vinculoId),
+  ).length
+  useAnunciarDepoisDaPausa(
+    buscando && !pessoas.isPending
+      ? totalAchadas === 0
+        ? t('Ninguém com esse nome.')
+        : t('{{n}} pessoa encontrada', { n: totalAchadas, plural: '{{n}} pessoas encontradas' })
+      : null,
   )
 
   function alternar(vinculoId: string) {
@@ -633,19 +704,13 @@ export function FolhaDeConvocar({
         </View>
       ) : null}
       {mostraBanda ? (
-        <View style={{ gap: ESPACO.e8 }}>
-          <Texto variante="meta" cor="textoSuave">
-            {t('Na banda')}
-          </Texto>
-          <PilulasDeFiltro
-            rotulo={t('Função na banda')}
-            sangrar={false}
-            quebrar
-            pilulas={FUNCOES_DA_BANDA.map((f) => ({ valor: f, rotulo: t(f) }))}
-            selecionadas={papel?.tipo === 'banda' ? [papel.funcao] : []}
-            aoMudar={(v) => v[0] && escolherPapel({ tipo: 'banda', funcao: v[0] })}
-          />
-        </View>
+        // Nove funções em pílulas quebravam em três linhas: um campo só, com a escolha à vista.
+        <CampoDeEscolha<FuncaoDaBanda>
+          rotulo={t('Na banda')}
+          opcoes={FUNCOES_DA_BANDA.map((f) => ({ valor: f, rotulo: t(f) }))}
+          valor={papel?.tipo === 'banda' ? papel.funcao : null}
+          aoMudar={(funcao) => escolherPapel({ tipo: 'banda', funcao })}
+        />
       ) : null}
       {pedeNome ? (
         <Campo
@@ -695,55 +760,96 @@ export function FolhaDeConvocar({
               aoTentarDeNovo={() => void pessoas.refetch()}
             />
           ) : null}
+          {escolhidas.length > 0 ? (
+            <GrupoDePessoas titulo={t('Escolhidas')}>
+              {escolhidas.map((p) => linhaDaPessoa(p.vinculoId, p.nome, p.apoio))}
+            </GrupoDePessoas>
+          ) : null}
+          {pessoas.isPending && !pessoas.error ? (
+            <Esqueleto rotulo={t('Carregando as pessoas')}>
+              <LinhaDeEsqueleto altura={56} />
+              <LinhaDeEsqueleto altura={56} />
+            </Esqueleto>
+          ) : null}
           {ministerioDoEncontro && doMinisterio.length > 0 ? (
-            <View style={{ gap: ESPACO.e8 }}>
-              <Texto variante="tituloItem" nivel={3} accessibilityRole="header">
-                {t('Do ministério {{nome}} ({{n}})', {
-                  nome: ministerioDoEncontro.nome,
-                  n: doMinisterio.length,
-                })}
-              </Texto>
-              <CartaoDeVidro lista opaco>
-                <Lista>
-                  {doMinisterio.map((p) => linhaDaPessoa(p.vinculoId, p.nome, p.apoio))}
-                </Lista>
-              </CartaoDeVidro>
-            </View>
+            <GrupoDePessoas
+              titulo={
+                doMinisterio.length < doMinisterioTodas.length && !buscando
+                  ? t('Do ministério {{nome}} ({{n}} de {{total}})', {
+                      nome: ministerioDoEncontro.nome,
+                      n: doMinisterio.length,
+                      total: doMinisterioTodas.length,
+                    })
+                  : t('Do ministério {{nome}} ({{n}})', {
+                      nome: ministerioDoEncontro.nome,
+                      n: doMinisterio.length,
+                    })
+              }
+            >
+              {doMinisterio.map((p) => linhaDaPessoa(p.vinculoId, p.nome, p.apoio))}
+            </GrupoDePessoas>
           ) : null}
           {sugeridas.length > 0 ? (
-            <View style={{ gap: ESPACO.e8 }}>
-              <Texto variante="tituloItem" nivel={3} accessibilityRole="header">
-                {t('Sugeridas')}
-              </Texto>
-              <CartaoDeVidro lista opaco>
-                <Lista>
-                  {sugeridas.map((s) =>
-                    linhaDaPessoa(
-                      s.vinculoId,
-                      s.nome,
-                      descreverSugestao(nomeDaFuncao, s.vezes, s.disponivelNoDia, t),
-                    ),
-                  )}
-                </Lista>
-              </CartaoDeVidro>
-            </View>
+            <GrupoDePessoas
+              titulo={
+                sugeridas.length < sugeridasTodas.length && !buscando
+                  ? t('Sugeridas ({{n}} de {{total}})', {
+                      n: sugeridas.length,
+                      total: sugeridasTodas.length,
+                    })
+                  : t('Sugeridas')
+              }
+            >
+              {sugeridas.map((p) => linhaDaPessoa(p.vinculoId, p.nome, p.apoio))}
+            </GrupoDePessoas>
           ) : null}
-          <View style={{ gap: ESPACO.e8 }}>
-            <Texto variante="tituloItem" nivel={3} accessibilityRole="header">
-              {sugeridas.length > 0 || doMinisterio.length > 0
-                ? t('Outras pessoas ({{n}})', { n: outras.length })
-                : t('Todas as pessoas ({{n}})', { n: outras.length })}
-            </Texto>
-            {outras.length === 0 && !pessoas.isPending ? (
+          {outras.length > 0 ? (
+            <GrupoDePessoas
+              titulo={
+                sugeridas.length > 0 || doMinisterio.length > 0
+                  ? t('Outras pessoas ({{n}})', { n: outras.length })
+                  : t('Com esse nome ({{n}})', { n: outras.length })
+              }
+            >
+              {outras.map((p) => linhaDaPessoa(p.vinculoId, p.nome, p.apoio))}
+            </GrupoDePessoas>
+          ) : null}
+          {pessoas.isPending ? null : buscando ? (
+            totalAchadas === 0 ? (
               <Texto variante="corpo" cor="textoSuave">
-                {termo ? t('Ninguém com esse nome.') : t('Não há mais ninguém para escolher.')}
+                {t('Ninguém com esse nome.')}
               </Texto>
-            ) : (
-              <CartaoDeVidro lista opaco>
-                <Lista>{outras.map((p) => linhaDaPessoa(p.vinculoId, p.nome, ''))}</Lista>
-              </CartaoDeVidro>
-            )}
-          </View>
+            ) : totalAchadas > naLista.size ? (
+              <Texto variante="corpo" cor="textoSuave">
+                {t('Mostrando {{n}} de {{total}} pessoas. Digite mais letras para ver as outras.', {
+                  n: naLista.size,
+                  total: totalAchadas,
+                })}
+              </Texto>
+            ) : null
+          ) : foraDaTela > 0 ? (
+            // No lugar da lista de todas: o caminho para achar quem não está à vista.
+            <Texto variante="corpo" cor="textoSuave" testID="dica-da-busca">
+              {naLista.size > 0 || escolhidas.length > 0
+                ? t(
+                    'Para chamar outra pessoa, digite o nome acima. Há mais {{n}} pessoa na comunidade.',
+                    {
+                      n: foraDaTela,
+                      plural:
+                        'Para chamar outra pessoa, digite o nome acima. Há mais {{n}} pessoas na comunidade.',
+                    },
+                  )
+                : t('Para chamar alguém, digite o nome acima. Há {{n}} pessoa na comunidade.', {
+                    n: foraDaTela,
+                    plural:
+                      'Para chamar alguém, digite o nome acima. Há {{n}} pessoas na comunidade.',
+                  })}
+            </Texto>
+          ) : naLista.size === 0 && escolhidas.length === 0 ? (
+            <Texto variante="corpo" cor="textoSuave">
+              {t('Não há mais ninguém para escolher.')}
+            </Texto>
+          ) : null}
         </>
       )}
 
@@ -777,6 +883,20 @@ export function FolhaDeConvocar({
         />
       ) : null}
     </FolhaNaTela>
+  )
+}
+
+/** Um grupo da folha "Convocar": o título (cabeçalho para o leitor de tela) e as linhas no cartão. */
+function GrupoDePessoas({ titulo, children }: { titulo: string; children: ReactNode }) {
+  return (
+    <View style={{ gap: ESPACO.e8 }}>
+      <Texto variante="tituloItem" nivel={3} accessibilityRole="header">
+        {titulo}
+      </Texto>
+      <CartaoDeVidro lista opaco>
+        <Lista>{children}</Lista>
+      </CartaoDeVidro>
+    </View>
   )
 }
 
