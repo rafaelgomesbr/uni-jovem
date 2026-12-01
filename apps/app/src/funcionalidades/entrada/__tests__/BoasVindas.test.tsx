@@ -1,10 +1,17 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native'
 import { router, useLocalSearchParams } from 'expo-router'
 
+import { gravarPreferenciaLocal } from '@/estado/preferenciaLocal'
 import { renderizarTela } from '@/testes/telas'
 import { abrirAjustes } from '@/servicos/notificacoesDoSistema'
 import { HospedeiroDeToast } from '@/ui/Toast'
 
+import {
+  ADIAR_DESLIGADOS_POR_MS,
+  ADIAR_POR_MS,
+  CHAVE_DO_ADIAMENTO,
+  CHAVE_DO_ADIAMENTO_DESLIGADOS,
+} from '../../notificacoes/PedidoDeNotificacoes'
 import { pedirPermissaoEmContexto, usePermissaoDoSistema } from '../../notificacoes/permissao'
 import {
   AVISOS_LIGADOS,
@@ -34,6 +41,20 @@ jest.mock('@/servicos/notificacoesDoSistema', () => ({
   abrirAjustes: jest.fn(),
   NOTIFICACOES_DISPONIVEIS: true,
 }))
+
+jest.mock('@/estado/preferenciaLocal', () => ({
+  lerPreferenciaLocal: jest.fn(async () => null),
+  gravarPreferenciaLocal: jest.fn(async () => undefined),
+}))
+
+/** O prazo gravado para a chave: agora mais `porMs`, com folga de um minuto. */
+function esperarAdiamento(chave: string, porMs: number) {
+  const chamada = jest.mocked(gravarPreferenciaLocal).mock.calls.find(([c]) => c === chave)
+  expect(chamada).toBeDefined()
+  const ate = chamada![1] as number
+  expect(ate).toBeGreaterThan(Date.now() + porMs - 60_000)
+  expect(ate).toBeLessThan(Date.now() + porMs + 60_000)
+}
 
 function permissao(estado: 'concedida' | 'negada' | 'nao_perguntada' | 'indisponivel' | null) {
   jest.mocked(usePermissaoDoSistema).mockReturnValue(estado)
@@ -77,6 +98,11 @@ describe('boas-vindas depois de entrar numa comunidade (UX v3, fluxo a)', () => 
     await waitFor(() => expect(pedirPermissaoEmContexto).toHaveBeenCalledTimes(1))
     expect(await screen.findByText(AVISOS_LIGADOS)).toBeOnTheScreen()
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/'))
+    // Como a folha do Início faz: um "Não permitir" no sistema não emenda a folha dos desligados.
+    esperarAdiamento(CHAVE_DO_ADIAMENTO_DESLIGADOS, ADIAR_DESLIGADOS_POR_MS)
+    expect(jest.mocked(gravarPreferenciaLocal).mock.invocationCallOrder[0]).toBeLessThan(
+      jest.mocked(pedirPermissaoEmContexto).mock.invocationCallOrder[0]!,
+    )
   })
 
   test('negar no sistema não trava: avisa onde ligar depois e leva ao Início do mesmo jeito', async () => {
@@ -93,8 +119,28 @@ describe('boas-vindas depois de entrar numa comunidade (UX v3, fluxo a)', () => 
   test('"Agora não" vai ao Início sem pedir nada ao sistema', async () => {
     await abrir()
     await fireEvent.press(await screen.findByRole('button', { name: 'Agora não' }))
-    expect(router.replace).toHaveBeenCalledWith('/')
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/'))
     expect(pedirPermissaoEmContexto).not.toHaveBeenCalled()
+  })
+
+  test('"Agora não" grava o adiamento antes de sair: o Início não repete a pergunta (pedido do dono, 30/11/2026)', async () => {
+    await abrir()
+    await fireEvent.press(await screen.findByRole('button', { name: 'Agora não' }))
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/'))
+    esperarAdiamento(CHAVE_DO_ADIAMENTO, ADIAR_POR_MS)
+    // Gravado antes de trocar de tela: a folha do Início relê ao sair daqui.
+    expect(jest.mocked(gravarPreferenciaLocal).mock.invocationCallOrder[0]).toBeLessThan(
+      jest.mocked(router.replace).mock.invocationCallOrder[0]!,
+    )
+  })
+
+  test('avisos negados no sistema: "Agora não" adia a folha dos desligados por uma semana', async () => {
+    permissao('negada')
+    await abrir()
+    await fireEvent.press(await screen.findByRole('button', { name: 'Agora não' }))
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/'))
+    esperarAdiamento(CHAVE_DO_ADIAMENTO_DESLIGADOS, ADIAR_DESLIGADOS_POR_MS)
+    expect(gravarPreferenciaLocal).not.toHaveBeenCalledWith(CHAVE_DO_ADIAMENTO, expect.anything())
   })
 
   test('quem já ligou os avisos: o botão vira "Ver o próximo encontro", sem "Agora não"', async () => {
@@ -110,8 +156,9 @@ describe('boas-vindas depois de entrar numa comunidade (UX v3, fluxo a)', () => 
     permissao('negada')
     await abrir()
     await fireEvent.press(await screen.findByRole('button', { name: 'Abrir os ajustes' }))
-    expect(abrirAjustes).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(abrirAjustes).toHaveBeenCalledTimes(1))
     expect(pedirPermissaoEmContexto).not.toHaveBeenCalled()
+    esperarAdiamento(CHAVE_DO_ADIAMENTO_DESLIGADOS, ADIAR_DESLIGADOS_POR_MS)
   })
 
   test('na web, sem notificação: "Ir para o Início" e nenhuma promessa de aviso no botão', async () => {

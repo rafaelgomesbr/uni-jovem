@@ -231,7 +231,9 @@ function ResumoDaPublicacao({
   aoPublicar: () => void
 }) {
   return (
-    <FolhaNaTela aberta={aberta} titulo="Antes de publicar" aoFechar={aoFechar}>
+    // "Voltar" embaixo é a saída; um "Fechar" no topo faria o mesmo (pedido do dono, 30/11/2026,
+    // sem redundância).
+    <FolhaNaTela aberta={aberta} titulo="Antes de publicar" aoFechar={aoFechar} semFecharNoTopo>
       <View style={{ gap: ESPACO.e16 }}>
         <Texto variante="tituloItem">{resumo}</Texto>
         <Texto variante="corpo" cor="textoSuave">

@@ -99,19 +99,19 @@ export function TelaExcluirComunidade() {
 
   function pedir() {
     excluir.mutate(nome, {
-      onSuccess: (resultado) => {
-        mostrarToast({ texto: 'A comunidade foi marcada para exclusão.' })
-        setFeito({ id: comunidadeAtiva!.id, nome, resultado })
-      },
+      // Sem toast: a tela "Comunidade em exclusão" que vem logo depois já diz o mesmo (pedido do
+      // dono, 30/11/2026, sem redundância).
+      onSuccess: (resultado) => setFeito({ id: comunidadeAtiva!.id, nome, resultado }),
     })
   }
 
   if (etapa === 'confirmar') {
     return (
+      // Sem o nome no subtítulo: o cartão "Comunidade que será excluída" já o mostra, grande (pedido
+      // do dono, 30/11/2026, sem redundância).
       <Tela
         pilha
         titulo="Confirme a exclusão"
-        descricao={nome}
         barraDeAcao={
           <BarraDeAcao>
             <Botao

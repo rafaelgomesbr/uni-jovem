@@ -68,11 +68,11 @@ const SAIR_ARMADO_MS = 4000
 /**
  * Perfil (D70, UX 3.7 e protótipo da direção A): o cartão da pessoa (abre Editar perfil),
  * cinco linhas (Ajustes de notificação, Segurança, Privacidade e dados, Comunidades, Ajuda),
- * a Plataforma só para o Criador, "Mais opções" dobrado com o resto (versículo, bloqueados,
- * uso sem internet, denunciar) e "Sair", que pede um segundo toque no próprio botão em vez
- * de um diálogo. Nada aparece duas vezes: entrar, criar e sair de comunidade moram na folha
- * "Comunidades". Os módulos da comunidade (avisos, oração, relatórios...) moram na aba
- * Comunidade.
+ * a Plataforma só para o Criador, "Mais opções" dobrado com o resto (uso sem internet,
+ * denunciar) e "Sair", que pede um segundo toque no próprio botão em vez de um diálogo. Nada
+ * aparece duas vezes: entrar, criar e sair de comunidade moram na folha "Comunidades"; o
+ * versículo, em Ajustes de notificação; as pessoas bloqueadas, em Privacidade e dados. Os
+ * módulos da comunidade (avisos, oração, relatórios...) moram na aba Comunidade.
  */
 export function TelaPerfil({ naPilha = false }: { naPilha?: boolean }) {
   const { conta, sair, comunidadeAtiva } = useSessao()
@@ -149,7 +149,7 @@ export function TelaPerfil({ naPilha = false }: { naPilha?: boolean }) {
           <LinhaDeLista
             icone="cadeado"
             titulo="Privacidade e dados"
-            descricao="Exportar dados ou excluir a conta"
+            descricao="Exportar dados, pessoas bloqueadas, excluir a conta"
             aoPressionar={() => router.push('/privacidade')}
           />
           <LinhaDeLista
@@ -267,19 +267,9 @@ function MaisOpcoes({
           />
         )}
       >
+        {/* Versículo do dia mora em Ajustes de notificação; Pessoas bloqueadas, em Privacidade e
+            dados (pedido do dono, 30/11/2026, sem redundância). */}
         <Lista>
-          <LinhaDeLista
-            icone="versiculo"
-            titulo="Versículo do dia"
-            descricao="Ligar, desligar e o horário"
-            aoPressionar={() => router.push('/versiculo')}
-          />
-          <LinhaDeLista
-            icone="anonimo"
-            titulo="Pessoas bloqueadas"
-            descricao="Quem você bloqueou e o que deixa de ver"
-            aoPressionar={() => router.push('/bloqueados')}
-          />
           <LinhaDeLista
             icone="sincronizar"
             titulo="Uso sem internet"

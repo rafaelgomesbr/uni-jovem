@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { NOME_DO_APP } from '@/constantes'
 import { abrirAjustes, NOTIFICACOES_DISPONIVEIS } from '@/servicos/notificacoesDoSistema'
 import { Aviso } from '@/ui/Aviso'
-import { Botao, ParDeBotoes } from '@/ui/Botao'
+import { Botao } from '@/ui/Botao'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { Chip } from '@/ui/Chip'
 import { BlocoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
@@ -27,12 +27,12 @@ export const EXPLICACAO_DAS_NOTIFICACOES = [
  * - permitida: linha com o chip "Permitidas";
  * - bloqueada: aviso de alerta com o terciário "Abrir os ajustes";
  * - ainda não perguntada: a explicação primeiro e o diálogo do sistema só
- *   depois de "Ativar" (TC-09).
+ *   depois de "Ativar" (TC-09). Sem "Agora não": quem abriu esta tela veio
+ *   de propósito, e sair dela já é dizer não (pedido do dono, 30/11/2026, sem redundância).
  * `ligadoNoApp` mostra a diferença "ligado no app, bloqueado no sistema".
  */
 export function PermissaoDoSistema({ ligadoNoApp }: { ligadoNoApp: boolean }) {
   const estado = usePermissaoDoSistema()
-  const [adiado, setAdiado] = useState(false)
   const [pedindo, setPedindo] = useState(false)
 
   if (!NOTIFICACOES_DISPONIVEIS || estado === 'indisponivel') {
@@ -91,38 +91,18 @@ export function PermissaoDoSistema({ ligadoNoApp }: { ligadoNoApp: boolean }) {
   }
 
   // Ainda não perguntado: explicação primeiro, diálogo do sistema só depois de "Ativar".
-  if (adiado) {
-    return (
-      <CartaoDeVidro
-        acoes={
-          <Botao
-            titulo="Ativar notificações"
-            variante="secundario"
-            aoPressionar={() => setAdiado(false)}
-          />
-        }
-      >
-        <Texto variante="corpo" cor="textoSuave">
-          Tudo bem. Nada se perde: tudo aparece no Início. Você pode ativar quando quiser.
-        </Texto>
-      </CartaoDeVidro>
-    )
-  }
   return (
     <CartaoDeVidro
       acoes={
-        <ParDeBotoes>
-          <Botao
-            titulo="Ativar"
-            carregando={pedindo}
-            dica="Abre o pedido de permissão do aparelho."
-            aoPressionar={() => {
-              setPedindo(true)
-              void pedirPermissaoEmContexto().finally(() => setPedindo(false))
-            }}
-          />
-          <Botao titulo="Agora não" variante="terciario" aoPressionar={() => setAdiado(true)} />
-        </ParDeBotoes>
+        <Botao
+          titulo="Ativar"
+          carregando={pedindo}
+          dica="Abre o pedido de permissão do aparelho."
+          aoPressionar={() => {
+            setPedindo(true)
+            void pedirPermissaoEmContexto().finally(() => setPedindo(false))
+          }}
+        />
       }
     >
       <Texto variante="tituloItem">Quer ser avisado?</Texto>

@@ -461,6 +461,33 @@ describe('Esqueleto, folha e ícones', () => {
     expect(aoFechar).toHaveBeenCalledTimes(1)
   })
 
+  test('folha de decisão com saída própria: sem o "Fechar" do topo, e o sistema ainda fecha', async () => {
+    // Pedido do dono, 30/11/2026, sem redundância: "Agora não" e "Fechar" faziam o mesmo.
+    const aoFechar = jest.fn()
+    await render(
+      <FolhaNaTela aberta titulo="Quer ser avisado?" aoFechar={aoFechar} semFecharNoTopo>
+        <Botao titulo="Agora não" variante="terciario" aoPressionar={aoFechar} />
+      </FolhaNaTela>,
+    )
+    expect(screen.queryByRole('button', { name: /fechar/i })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Agora não' })).toBeOnTheScreen()
+
+    // Voltar do Android (`onRequestClose`) e o escape do leitor de tela continuam chamando `aoFechar`.
+    type No = { props: Record<string, unknown>; parent: No | null }
+    const acima = (prop: string) => {
+      let no = screen.getByText('Quer ser avisado?') as unknown as No | null
+      while (no && typeof no.props[prop] !== 'function') no = no.parent
+      return no as unknown as Parameters<typeof fireEvent>[0]
+    }
+    await act(async () => {
+      await fireEvent(acima('onRequestClose'), 'requestClose')
+    })
+    await act(async () => {
+      await fireEvent(acima('onAccessibilityEscape'), 'accessibilityEscape')
+    })
+    expect(aoFechar).toHaveBeenCalledTimes(2)
+  })
+
   test('os ícones da direção A desenham em traço (SVG), sem a fonte de símbolos', async () => {
     const nomes = [
       'sol',

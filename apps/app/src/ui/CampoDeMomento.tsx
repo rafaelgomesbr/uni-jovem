@@ -134,6 +134,9 @@ export function CampoDeMomento({
           aberta={aberto}
           titulo={tipo === 'data' ? 'Escolher a data' : 'Escolher o horário'}
           aoFechar={() => setAberto(false)}
+          // A data já vale a cada toque no seletor: um "Fechar" ao lado de "Pronto" sugeria
+          // descartar (pedido do dono, 30/11/2026, sem redundância).
+          semFecharNoTopo
         >
           <DateTimePicker
             value={paraDate(tipo, valor)}

@@ -72,7 +72,7 @@ export function quandoFazAniversario(
 /** "Quer que a comunidade lembre do seu aniversário?" aparece no máximo uma vez por semana. */
 export const chaveDoLembreteDoAniversario = (contaId: string) =>
   `uj.aniversario.lembrete.${contaId}`
-/** "Não quero informar": o lembrete não volta mais neste aparelho para esta conta. */
+/** "Agora não": o lembrete não volta mais neste aparelho para esta conta. */
 export const chaveDoLembreteRecusado = (contaId: string) =>
   `uj.aniversario.lembrete.recusado.${contaId}`
 const SEMANA_MS = 7 * DIA_MS

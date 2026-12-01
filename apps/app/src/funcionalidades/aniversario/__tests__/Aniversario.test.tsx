@@ -396,31 +396,33 @@ describe('Aniversariantes da semana no Início', () => {
     expect(screen.queryByText('Aniversariantes da semana')).toBeNull()
   })
 
-  test('quem não preencheu vê o lembrete uma vez; "Agora não" esconde e ele não volta na semana', async () => {
+  test('quem não preencheu vê o lembrete com só dois botões e a dica de onde pôr depois', async () => {
     const primeira = await inicio('membro', { aniversario: null })
     expect(
       await screen.findByText('Quer que a comunidade lembre do seu aniversário?'),
     ).toBeOnTheScreen()
-    await userEvent.setup().press(screen.getByRole('button', { name: 'Agora não' }))
-    expect(screen.queryByText('Quer que a comunidade lembre do seu aniversário?')).toBeNull()
+    expect(screen.getByText('Se preferir, dá para pôr depois em Editar perfil.')).toBeOnTheScreen()
+    expect(screen.getByRole('button', { name: 'Pôr meu aniversário' })).toBeOnTheScreen()
+    expect(screen.getByRole('button', { name: 'Agora não' })).toBeOnTheScreen()
+    expect(screen.queryByText('Não quero informar')).toBeNull()
     await primeira.unmount()
 
+    // Ignorado (nenhum botão), ele não volta na mesma semana.
     await inicio('membro', { aniversario: null })
     await screen.findByText('Sábado Jovem')
-    // A leitura da preferência terminou e o lembrete ficou fora.
     await waitFor(() => expect(cofre.size).toBeGreaterThan(0))
     expect(screen.queryByText('Quer que a comunidade lembre do seu aniversário?')).toBeNull()
   })
 
-  test('"Não quero informar": o lembrete não volta mais neste aparelho para esta conta', async () => {
+  test('"Agora não": o lembrete não volta mais neste aparelho para esta conta', async () => {
     const primeira = await inicio('membro', { aniversario: null })
-    await userEvent.setup().press(await screen.findByRole('button', { name: 'Não quero informar' }))
+    await userEvent.setup().press(await screen.findByRole('button', { name: 'Agora não' }))
     expect(screen.queryByText('Quer que a comunidade lembre do seu aniversário?')).toBeNull()
     await primeira.unmount()
 
     const recusa = [...cofre.keys()].find((c) => c.startsWith('uj.aniversario.lembrete.recusado.'))
     expect(recusa).toBeDefined()
-    // Mesmo passada a semana do "Agora não" (a data da última vez apagada), ele não volta.
+    // Mesmo passada a semana (a data da última vez apagada), ele não volta.
     for (const chave of [...cofre.keys()]) if (chave !== recusa) cofre.delete(chave)
     await inicio('membro', { aniversario: null })
     await screen.findByText('Sábado Jovem')

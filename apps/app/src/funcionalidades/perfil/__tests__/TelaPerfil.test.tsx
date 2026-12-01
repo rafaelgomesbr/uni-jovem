@@ -122,22 +122,26 @@ describe('Perfil: o cartão da pessoa e cinco linhas (D70)', () => {
 })
 
 describe('"Mais opções" dobrado', () => {
-  test('fechado esconde o resto; aberto leva a versículo, bloqueadas, uso sem internet e denunciar', async () => {
+  test('fechado esconde o resto; aberto leva a uso sem internet e denunciar', async () => {
     await renderizarTela(<TelaPerfil />, { papel: 'membro', rotas: { [`GET ${BASE}`]: DETALHE } })
     const usuario = userEvent.setup()
     const mais = await screen.findByRole('button', {
       name: 'Mais opções. Recolhido, toque para ver.',
     })
-    expect(screen.queryByRole('button', { name: /^Pessoas bloqueadas/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Uso sem internet/ })).toBeNull()
     await usuario.press(mais)
-    for (const [nome, destino] of [
-      ['Versículo do dia', '/versiculo'],
-      ['Pessoas bloqueadas', '/bloqueados'],
-      ['Uso sem internet', '/pendencias'],
-    ] as const) {
-      await usuario.press(await screen.findByRole('button', { name: new RegExp(`^${nome}`) }))
-      expect(router.push).toHaveBeenLastCalledWith(destino)
-    }
+    await usuario.press(await screen.findByRole('button', { name: /^Uso sem internet/ }))
+    expect(router.push).toHaveBeenLastCalledWith('/pendencias')
+    // Sem repetir (pedido do dono, 30/11/2026): o versículo mora em Ajustes de notificação e as
+    // pessoas bloqueadas em Privacidade e dados, e as duas linhas do Perfil dizem isso.
+    expect(screen.queryByRole('button', { name: /^Versículo do dia/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Pessoas bloqueadas/ })).toBeNull()
+    expect(screen.getByText('Encontros, convocações, avisos, versículo')).toBeOnTheScreen()
+    expect(
+      screen.getByText('Exportar dados, pessoas bloqueadas, excluir a conta'),
+    ).toBeOnTheScreen()
+    await usuario.press(screen.getByRole('button', { name: /^Privacidade e dados/ }))
+    expect(router.push).toHaveBeenLastCalledWith('/privacidade')
     await usuario.press(await screen.findByRole('button', { name: /^Denunciar comunidade/ }))
     expect(router.push).toHaveBeenLastCalledWith({
       pathname: '/denunciar-comunidade',

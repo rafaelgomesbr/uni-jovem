@@ -24,7 +24,7 @@ function DataEHora() {
 }
 
 describe('CampoDeMomento no iOS', () => {
-  test('a data abre numa folha com o calendário na largura toda e "Pronto" fecha', async () => {
+  test('a data abre numa folha com o calendário na largura toda e só "Pronto" fecha', async () => {
     await render(<DataEHora />)
     expect(screen.queryByTestId('seletor-de-data')).toBeNull()
 
@@ -34,6 +34,9 @@ describe('CampoDeMomento no iOS', () => {
     expect(seletor.props.display).toBe('inline')
     expect(seletor.props.style).toMatchObject({ alignSelf: 'stretch' })
     expect(screen.getByRole('header', { name: 'Escolher a data' })).toBeOnTheScreen()
+    // A data já vale a cada toque: um "Fechar" ao lado de "Pronto" sugeria descartar (pedido do
+    // dono, 30/11/2026, sem redundância).
+    expect(screen.queryByRole('button', { name: 'Fechar' })).toBeNull()
 
     await fireEvent.press(screen.getByRole('button', { name: 'Pronto' }))
     expect(screen.queryByTestId('seletor-de-data')).toBeNull()

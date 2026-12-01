@@ -1,12 +1,15 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react-native'
-import { usePathname } from 'expo-router'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native'
+import { router, usePathname } from 'expo-router'
+import { useState } from 'react'
 
 import { gravarPreferenciaLocal, lerPreferenciaLocal } from '@/estado/preferenciaLocal'
 import { renderizarTela } from '@/testes/telas'
+import { Texto } from '@/ui/Texto'
 import { HospedeiroDeToast } from '@/ui/Toast'
 
 import { abrirAjustes } from '@/servicos/notificacoesDoSistema'
 
+import { BoasVindas } from '../../entrada/TelaBoasVindas'
 import { pedirPermissaoEmContexto, usePermissaoDoSistema } from '../permissao'
 import {
   ADIAR_DESLIGADOS_POR_MS,
@@ -19,8 +22,16 @@ import {
 } from '../PedidoDeNotificacoes'
 
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => true) },
+  router: {
+    push: jest.fn(),
+    replace: jest.fn(),
+    back: jest.fn(),
+    canGoBack: jest.fn(() => true),
+    setParams: jest.fn(),
+  },
   usePathname: jest.fn(() => '/'),
+  useLocalSearchParams: jest.fn(() => ({})),
+  usePreventRemove: jest.fn(() => jest.fn()),
 }))
 
 jest.mock('../permissao', () => ({
@@ -61,6 +72,9 @@ describe('pedido de notificação ao abrir o app', () => {
     jest.mocked(pedirPermissaoEmContexto).mockResolvedValue('concedida')
     await abrir('nao_perguntada')
     expect(await screen.findByText(TITULO_DO_PEDIDO)).toBeOnTheScreen()
+    // "Agora não" é a saída: sem um "Fechar" no topo que faça o mesmo (pedido do dono, 30/11/2026).
+    expect(screen.queryByRole('button', { name: 'Fechar' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Agora não' })).toBeOnTheScreen()
     // O pedido do sistema só vem depois do toque (TC-09).
     expect(pedirPermissaoEmContexto).not.toHaveBeenCalled()
     await fireEvent.press(screen.getByRole('button', { name: 'Ligar os avisos' }))
@@ -95,6 +109,7 @@ describe('pedido de notificação ao abrir o app', () => {
   test('quem desligou no sistema vê como ligar nos Ajustes', async () => {
     await abrir('negada')
     expect(await screen.findByText(TITULO_DESLIGADOS)).toBeOnTheScreen()
+    expect(screen.queryByRole('button', { name: 'Fechar' })).toBeNull()
     await fireEvent.press(screen.getByRole('button', { name: 'Abrir os Ajustes' }))
     expect(abrirAjustes).toHaveBeenCalledTimes(1)
     await waitFor(() => expect(screen.queryByText(TITULO_DESLIGADOS)).toBeNull())
@@ -135,5 +150,62 @@ describe('pedido de notificação ao abrir o app', () => {
     await abrir('nao_perguntada')
     await waitFor(() => expect(lerPreferenciaLocal).toHaveBeenCalled())
     expect(screen.queryByText(TITULO_DO_PEDIDO)).toBeNull()
+  })
+
+  describe('saindo das boas-vindas, que fazem a mesma pergunta (pedido do dono, 30/11/2026)', () => {
+    /**
+     * Como no app: a folha fica no layout, montada junto com as boas-vindas, e as boas-vindas
+     * trocam a rota para o Início. O aparelho é um mapa em memória.
+     */
+    async function dasBoasVindasAoInicio({ gravaDeVerdade }: { gravaDeVerdade: boolean }) {
+      const aparelho = new Map<string, unknown>()
+      jest
+        .mocked(lerPreferenciaLocal)
+        .mockImplementation(async (chave) => (aparelho.get(chave) ?? null) as never)
+      jest.mocked(gravarPreferenciaLocal).mockImplementation(async (chave, valor) => {
+        if (gravaDeVerdade) aparelho.set(chave, valor)
+      })
+      let caminho = '/boas-vindas'
+      jest.mocked(usePathname).mockImplementation(() => caminho)
+      let irPara: (c: string) => void = () => {}
+      jest.mocked(router.replace).mockImplementation(((c: string) => irPara(c)) as never)
+      function App() {
+        const [, setVersao] = useState(0)
+        irPara = (c) => {
+          caminho = c
+          setVersao((v) => v + 1)
+        }
+        return (
+          <>
+            {caminho === '/' ? <Texto>Início</Texto> : <BoasVindas comunidade="Jovens Centro" />}
+            <PedidoDeNotificacoes />
+          </>
+        )
+      }
+      jest.mocked(usePermissaoDoSistema).mockReturnValue('nao_perguntada')
+      await renderizarTela(<App />, { papel: 'membro' })
+      await waitFor(() => expect(lerPreferenciaLocal).toHaveBeenCalledTimes(2))
+      return aparelho
+    }
+
+    test('"Agora não" nas boas-vindas grava o adiamento e a pergunta não aparece logo no Início', async () => {
+      const aparelho = await dasBoasVindasAoInicio({ gravaDeVerdade: true })
+      await fireEvent.press(await screen.findByRole('button', { name: 'Agora não' }))
+      expect(await screen.findByText('Início')).toBeOnTheScreen()
+      expect(aparelho.get(CHAVE_DO_ADIAMENTO) as number).toBeGreaterThan(
+        Date.now() + ADIAR_POR_MS - 60_000,
+      )
+      // Releu o aparelho ao sair das boas-vindas: a leitura de antes estava velha.
+      await waitFor(() => expect(lerPreferenciaLocal).toHaveBeenCalledTimes(4))
+      await act(async () => {})
+      expect(screen.queryByText(TITULO_DO_PEDIDO)).toBeNull()
+    })
+
+    test('sem nada gravado, a pergunta aparece no Início (a releitura não esconde a folha à toa)', async () => {
+      await dasBoasVindasAoInicio({ gravaDeVerdade: false })
+      await fireEvent.press(await screen.findByRole('button', { name: 'Agora não' }))
+      expect(await screen.findByText('Início')).toBeOnTheScreen()
+      expect(await screen.findByText(TITULO_DO_PEDIDO)).toBeOnTheScreen()
+    })
   })
 })

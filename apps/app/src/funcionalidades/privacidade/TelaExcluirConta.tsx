@@ -63,8 +63,9 @@ function corpoDaProva(prova: Prova, senha: string): Record<string, string> {
  * cópia antes, "CONFIRME QUE É VOCÊ" com Senha e Código (cada um com o próprio
  * erro) e, na barra de ação, "Cancelar" e "Excluir minha conta" (destrutivo
  * cheio). Quem entrou com Google ou Apple (conta sem senha, ADR 0007)
- * confirma entrando de novo com o provedor, com o mesmo botão do login. A
- * confirmação final continua nativa.
+ * confirma entrando de novo com o provedor, com o mesmo botão do login. Com
+ * senha não há diálogo depois (a tela é a pergunta); pelo provedor, um diálogo
+ * nativo curto, porque o botão tocado não diz "excluir".
  */
 export function TelaExcluirConta() {
   const { conta, sair, trocarComunidade } = useSessao()
@@ -105,13 +106,19 @@ export function TelaExcluirConta() {
     }
     setErros(novos)
     if (novos.senha || novos.codigo) return
-    const ok = await confirmar({
-      titulo: 'Excluir sua conta?',
-      mensagem: `Isso não pode ser desfeito.\n\n${CONSEQUENCIAS_DA_EXCLUSAO.join('\n')}`,
-      confirmar: 'Excluir minha conta',
-      destrutivo: true,
-    })
-    if (ok) excluir.mutate(prova)
+    // Com senha, a tela já é a pergunta e o toque no vermelho "Excluir minha conta" é a resposta:
+    // repetir tudo num diálogo era redundância (pedido do dono, 30/11/2026). Pelo Google ou pela
+    // Apple o toque foi em "Confirmar com...", que não diz excluir: ali fica uma pergunta curta.
+    if (prova.tipo !== 'senha') {
+      const ok = await confirmar({
+        titulo: 'Excluir sua conta?',
+        mensagem: 'Isso não pode ser desfeito.',
+        confirmar: 'Excluir minha conta',
+        destrutivo: true,
+      })
+      if (!ok) return
+    }
+    excluir.mutate(prova)
   }
 
   async function comApple() {

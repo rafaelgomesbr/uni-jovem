@@ -139,9 +139,12 @@ describe('Perfil, Segurança', () => {
     })
     expect(
       await screen.findByText(
-        'Ligado. Como Criador, o código é pedido nas ações da plataforma, não ao entrar.',
+        'Como Criador, o código é pedido nas ações da plataforma, não ao entrar.',
       ),
     ).toBeOnTheScreen()
+    // O estado fica só no chip: o texto não repete "Ligado" (pedido do dono, 30/11/2026).
+    expect(screen.getAllByText('Ligado').length).toBeGreaterThan(0)
+    expect(screen.queryByText(/^Ligado[.:]/)).toBeNull()
   })
 })
 

@@ -310,16 +310,18 @@ describe('Encontro: a organização', () => {
     expect(screen.queryByRole('button', { name: 'Usar um modelo' })).toBeNull()
   })
 
-  test('publicado e longe, sem ninguém para lembrar: o primário é Editar e as "Outras coisas" estão à vista, sem "Mais"', async () => {
+  test('publicado e longe, sem ninguém para lembrar: sem botão na barra e as "Outras coisas" à vista, sem "Mais"', async () => {
     const usuario = userEvent.setup()
     await montar('organizador')
-    expect(await screen.findByRole('button', { name: 'Editar' })).toBeOnTheScreen()
+    expect(await screen.findByText('Outras coisas')).toBeOnTheScreen()
+    // Editar é só o cabeçalho "Dados do encontro" (pedido do dono, 30/11/2026, sem redundância).
+    expect(screen.queryByRole('button', { name: 'Editar' })).toBeNull()
     // Nada escondido atrás de um "Mais" (D74): as ações são linhas do Resumo, cada uma com texto.
     expect(screen.queryByRole('button', { name: 'Mais ações' })).toBeNull()
     expect(screen.queryByText('Mais')).toBeNull()
-    expect(screen.getByText('Outras coisas')).toBeOnTheScreen()
     expect(await screen.findByRole('button', { name: /^Copiar este encontro/ })).toBeOnTheScreen()
-    expect(screen.getAllByRole('button', { name: /^Compartilhar/ }).length).toBeGreaterThan(0)
+    // Publicado: "Compartilhar" só no topo da tela, não de novo em "Outras coisas".
+    expect(screen.getAllByRole('button', { name: /^Compartilhar/ })).toHaveLength(1)
     expect(screen.getByText('Cuidado')).toBeOnTheScreen()
     // As inscrições têm um caminho só: a linha do Resumo.
     expect(screen.getAllByText(/^Inscrições/)).toHaveLength(1)
@@ -380,14 +382,29 @@ describe('Encontro: a organização', () => {
       focar.mockRestore()
     })
 
-    test('o "Editar" da barra abre a seção em vez de empilhar outra tela', async () => {
-      const usuario = userEvent.setup()
-      await montar('organizador', ROTAS_DA_EDICAO)
-      await usuario.press(await screen.findByRole('button', { name: 'Editar' }))
-      expect(await screen.findByLabelText('Título')).toBeOnTheScreen()
-      expect(router.push).not.toHaveBeenCalled()
-      // Aberta a seção, a barra não repete "Editar" (nem sobra um segundo em "Outras coisas").
-      expect(screen.queryByRole('button', { name: 'Editar' })).toBeNull()
+    test('dentro do encontro, "Editar" é só o de "Dados do encontro": nem na barra nem em "Outras coisas"', async () => {
+      // Rascunho (o primário é publicar), publicado longe (a barra fica vazia) e véspera: em todos a
+      // seção existe, então nenhum outro "Editar" aparece (pedido do dono, 30/11/2026).
+      const em5dias = new Date(Date.now() + 5 * 86_400_000).toISOString()
+      const amanha = new Date(Date.now() + 26 * 3_600_000).toISOString()
+      for (const evento of [
+        eventoDeTeste({ status: 'rascunho', inicio: em5dias }),
+        eventoDeTeste({ inicio: em5dias }),
+        eventoDeTeste({ inicio: amanha }),
+      ]) {
+        const { unmount } = await montar('organizador', ROTAS_DA_EDICAO, evento)
+        await screen.findByText('Outras coisas')
+        expect(screen.getByRole('button', { name: CABECALHO })).toBeOnTheScreen()
+        expect(screen.queryByRole('button', { name: 'Editar' })).toBeNull()
+        if (evento.status === 'rascunho') {
+          expect(
+            screen.getByRole('button', { name: 'Publicar e avisar 1 pessoa' }),
+          ).toBeOnTheScreen()
+          // Sem o "Compartilhar" do topo (só publicado tem), ele continua em "Outras coisas".
+          expect(screen.getAllByRole('button', { name: /^Compartilhar/ })).toHaveLength(1)
+        }
+        await unmount()
+      }
     })
 
     test('aberta, a seção não repete "Quando e onde" nem "O essencial": só os campos, e tem "Cancelar"', async () => {
@@ -496,23 +513,19 @@ describe('Encontro: a organização', () => {
       expect(await screen.findByRole('button', PUBLICAR)).toBeEnabled()
     })
 
-    test('"Editar" em "Outras coisas" só existe com o encontro vivo (não em cancelado nem encerrado)', async () => {
-      const amanha = new Date(Date.now() + 26 * 3_600_000).toISOString()
+    test('cancelado e encerrado não se editam: nem "Dados do encontro" nem "Editar"', async () => {
       const { unmount } = await montar(
         'organizador',
         ROTAS_DA_EDICAO,
-        eventoDeTeste({ inicio: amanha }),
+        eventoDeTeste({ status: 'cancelado' }),
       )
-      // Véspera: o primário da barra é "Ver quem vai", então "Editar" mora em "Outras coisas".
       await screen.findByText('Outras coisas')
-      expect(screen.getByRole('button', { name: 'Editar' })).toBeOnTheScreen()
-      await unmount()
-      await montar('organizador', ROTAS_DA_EDICAO, eventoDeTeste({ status: 'cancelado' }))
-      await screen.findByText('Outras coisas')
+      expect(screen.queryByRole('button', { name: /^Dados do encontro/ })).toBeNull()
       expect(screen.queryByRole('button', { name: 'Editar' })).toBeNull()
       await unmount()
       await montar('organizador', ROTAS_DA_EDICAO, eventoDeTeste({ status: 'encerrado' }))
       await screen.findByText('Outras coisas')
+      expect(screen.queryByRole('button', { name: /^Dados do encontro/ })).toBeNull()
       expect(screen.queryByRole('button', { name: 'Editar' })).toBeNull()
     })
 
@@ -602,14 +615,13 @@ describe('Encontro: a organização', () => {
         }),
       )
       // O fim diz o que houve e aponta a saída para quem errou: "Cancelar ou adiar".
-      await waitFor(() =>
-        expect(mostrarToast).toHaveBeenCalledWith({ texto: 'Publicado. 1 pessoa foi avisada.' }),
-      )
       expect(
         await screen.findByText(
           'Publicado. 1 pessoa foi avisada. Mudou de ideia? Use "Cancelar ou adiar".',
         ),
       ).toBeOnTheScreen()
+      // Só o aviso fixo diz isso: sem toast com a mesma frase (pedido do dono, 30/11/2026).
+      expect(mostrarToast).not.toHaveBeenCalled()
     })
 
     test('enquanto a resposta viaja, o botão e o cabeçalho dizem "Publicando..."', async () => {
@@ -635,7 +647,7 @@ describe('Encontro: a organização', () => {
       expect(screen.queryByText('Rascunho')).toBeNull()
       expect(screen.queryByRole('button', { name: 'Publicado' })).toBeNull()
       await act(async () => liberar())
-      await waitFor(() => expect(mostrarToast).toHaveBeenCalled())
+      expect(await screen.findByText(/^Publicado\. 1 pessoa foi avisada\./)).toBeOnTheScreen()
     })
 
     test('o servidor recusa: nada foi enviado, a tela diz que não deu e o botão volta', async () => {
@@ -726,11 +738,46 @@ describe('Encontro: a organização', () => {
       expect(await screen.findByRole('button', { name: 'Lembrete enviado' })).toBeOnTheScreen()
     })
 
-    test('a véspera: "Ver quem vai" abre a aba', async () => {
+    test('a véspera: sem "Ver quem vai" na barra; a linha "Quem vai" do Resumo abre a aba', async () => {
       const amanha = new Date(Date.now() + 26 * 3_600_000).toISOString()
       await montar('organizador', {}, eventoDeTeste({ inicio: amanha }))
-      await userEvent.setup().press(await screen.findByRole('button', { name: 'Ver quem vai' }))
+      await screen.findByText('Outras coisas')
+      // A aba e a linha do Resumo já levam lá (pedido do dono, 30/11/2026, sem redundância).
+      expect(screen.queryByRole('button', { name: 'Ver quem vai' })).toBeNull()
+      await userEvent.setup().press(screen.getByRole('button', { name: /^Quem vai\./ }))
       expect(await screen.findByRole('radio', { name: 'Quem vai' })).toBeChecked()
+    })
+
+    test('a véspera com quem não respondeu: o primário é "Lembrar o 1"; na aba Quem vai, só o do cartão', async () => {
+      const amanha = new Date(Date.now() + 26 * 3_600_000).toISOString()
+      const usuario = userEvent.setup()
+      await montar(
+        'organizador',
+        {},
+        eventoDeTeste({
+          inicio: amanha,
+          atribuicoes: [
+            {
+              id: 'atr-9',
+              etapaId: ETAPAS[1],
+              vinculoId: PESSOAS[2]!.vinculoId,
+              funcao: 'bateria',
+              estado: 'pendente',
+              nome: 'Carla Dias',
+            },
+          ],
+        }),
+      )
+      expect(await screen.findByRole('button', { name: 'Lembrar o 1' })).toBeOnTheScreen()
+      await usuario.press(screen.getByRole('radio', { name: 'Quem vai' }))
+      // O cartão tem o botão; a barra não repete enquanto a aba aberta é "Quem vai".
+      expect(
+        await screen.findByRole('button', { name: 'Lembrar o 1 que não respondeu: Carla Dias' }),
+      ).toBeOnTheScreen()
+      expect(screen.getAllByRole('button', { name: /^Lembrar o 1/ })).toHaveLength(1)
+      // Voltando ao Resumo, a barra traz o lembrete de novo (lá não há o cartão).
+      await usuario.press(screen.getByRole('radio', { name: 'Resumo' }))
+      expect(await screen.findByRole('button', { name: 'Lembrar o 1' })).toBeOnTheScreen()
     })
 
     test('até 2 h antes: "Marcar quem chegou" é o primário e "Abrir ao vivo" o secundário', async () => {
@@ -743,10 +790,25 @@ describe('Encontro: a organização', () => {
         params: { eventoId: EVENTO_ID },
       })
       expect(screen.getByRole('button', { name: 'Abrir ao vivo' })).toBeOnTheScreen()
-      // Dentro do período do check-in, a linha também está no Resumo.
-      expect(
-        screen.getAllByRole('button', { name: /^Marcar quem chegou/ }).length,
-      ).toBeGreaterThanOrEqual(2)
+      // Com o botão na barra, a linha igual do Resumo sai (pedido do dono, 30/11/2026).
+      expect(screen.getAllByRole('button', { name: /^Marcar quem chegou/ })).toHaveLength(1)
+    })
+
+    test('no período do check-in sem o botão na barra, a linha do Resumo continua', async () => {
+      const daqui1h = new Date(Date.now() + 3_600_000).toISOString()
+      // Com "Dados do encontro" aberto a barra sai: a linha do Resumo é o caminho.
+      const { unmount } = await montar(
+        'organizador',
+        { [`GET ${BASE}/locais`]: () => ({ status: 200, corpo: { locais: [] } }) },
+        eventoDeTeste({ inicio: daqui1h }),
+        { editarInicial: true },
+      )
+      await screen.findByLabelText('Título')
+      expect(screen.getAllByRole('button', { name: /^Marcar quem chegou/ })).toHaveLength(1)
+      await unmount()
+      // Encerrado: a barra não oferece o check-in, a linha do Resumo sim.
+      await montar('organizador', {}, eventoDeTeste({ inicio: daqui1h, status: 'encerrado' }))
+      expect(await screen.findByRole('button', { name: /^Marcar quem chegou/ })).toBeOnTheScreen()
     })
 
     test('acontecendo: "Conduzir ao vivo" é o primário e o check-in fica ao lado', async () => {

@@ -24,7 +24,7 @@ const BOAS_VINDAS: Etapa = {
   id: 'boas-vindas',
   titulo: 'Boas-vindas',
   texto:
-    'Este é um passeio rápido pelo que você vai usar. Tudo aqui é exemplo: nada muda os dados da sua comunidade. Dá para pausar e voltar depois.',
+    'Este é um passeio rápido pelo que você vai usar. Tudo aqui é exemplo: nada muda os dados da sua comunidade. Dá para sair a qualquer hora e continuar de onde parou.',
   demo: null,
 }
 

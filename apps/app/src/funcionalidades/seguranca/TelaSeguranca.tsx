@@ -80,10 +80,12 @@ export function TelaSeguranca() {
             <LinhaDeLista
               icone="chave"
               titulo="App autenticador"
+              // O chip "Ligado" já diz o estado; o texto só explica (pedido do dono, 30/11/2026,
+              // sem redundância).
               descricao={
                 conta.criador
-                  ? 'Ligado. Como Criador, o código é pedido nas ações da plataforma, não ao entrar.'
-                  : 'Ligado: o código do app autenticador é pedido ao entrar.'
+                  ? 'Como Criador, o código é pedido nas ações da plataforma, não ao entrar.'
+                  : 'O código do app autenticador é pedido ao entrar.'
               }
               extra={<Chip texto="Ligado" tom="sucesso" />}
             />

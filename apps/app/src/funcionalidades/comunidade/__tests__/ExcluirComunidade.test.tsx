@@ -102,8 +102,10 @@ describe('Excluir esta comunidade: confirmar e o resultado', () => {
     const { servidor } = await abrir()
     await fireEvent.press(screen.getByRole('button', { name: 'Continuar' }))
     expect(await screen.findByText('Confirme a exclusão')).toBeOnTheScreen()
-    // O nome aparece no cabeçalho e, grande, no cartão: a pessoa lê o que está excluindo.
-    expect(screen.getAllByText('Jovens Centro')).toHaveLength(2)
+    // O nome aparece uma vez, grande, no cartão: a pessoa lê o que está excluindo (sem repetir no
+    // subtítulo, pedido do dono, 30/11/2026).
+    expect(screen.getAllByText('Jovens Centro')).toHaveLength(1)
+    expect(screen.getByText('Comunidade que será excluída')).toBeOnTheScreen()
     expect(screen.getByText('Você vai excluir esta comunidade')).toBeOnTheScreen()
     expect(
       screen.getByText(/12 pessoas participam dela\. Todas recebem um aviso/),
@@ -125,6 +127,8 @@ describe('Excluir esta comunidade: confirmar e o resultado', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Continuar' }))
     await fireEvent.press(await screen.findByRole('button', { name: 'Excluir para sempre' }))
     expect(await screen.findByText(/^Será apagada em \d{2}\/\d{2}\/2026$/)).toBeOnTheScreen()
+    // A tela de resultado já diz tudo: sem toast repetindo (pedido do dono, 30/11/2026).
+    expect(screen.queryByText('A comunidade foi marcada para exclusão.')).toBeNull()
     expect(pedidosPara(servidor, 'POST', `${BASE}/excluir`)[0]!.corpo).toEqual({
       nome: 'Jovens Centro',
       confirmo: true,

@@ -492,12 +492,45 @@ describe('Procurar e pedir para entrar', () => {
     })
     expect(await screen.findByText('Denunciar Jovens da Vila?')).toBeOnTheScreen()
     expect(screen.getByRole('button', { name: 'Enviar denúncia' })).toBeDisabled()
+    // O "Voltar" do topo é a saída; nada de "Cancelar" repetido embaixo.
+    expect(screen.queryByRole('button', { name: 'Cancelar' })).toBeNull()
+    const voltaresDoTopo = screen.getAllByRole('button', { name: 'Voltar' }).length
     await fireEvent.press(screen.getByRole('radio', { name: 'Spam ou propaganda' }))
     await fireEvent.press(screen.getByRole('button', { name: 'Enviar denúncia' }))
-    expect(await screen.findByText('Denúncia enviada. Obrigado por avisar.')).toBeOnTheScreen()
+    // Sem repetir (pedido do dono, 30/11/2026): o título diz "Denúncia enviada", o aviso só
+    // agradece, e o botão leva ao Início em vez de repetir o "Voltar" do topo.
+    expect(await screen.findByText('Obrigado por avisar.')).toBeOnTheScreen()
+    expect(screen.queryByText(/Denúncia enviada\. Obrigado/)).toBeNull()
+    expect(screen.getAllByRole('button', { name: 'Voltar' })).toHaveLength(voltaresDoTopo)
     expect(
       pedidosPara(servidor, 'POST', `/api/v1/comunidades/${ID_PUBLICO}/denuncias`)[0]?.corpo,
     ).toEqual({ motivo: 'spam' })
+    await fireEvent.press(screen.getByRole('button', { name: 'Ir para o Início' }))
+    expect(router.replace).toHaveBeenCalledWith('/')
+    // Motivo que não é de risco a menor: sem o aviso de emergência.
+    expect(screen.queryByText('Se houver perigo agora, ligue 190.')).toBeNull()
+    jest.mocked(useLocalSearchParams).mockReturnValue({})
+  })
+
+  test('denúncia de risco a criança ou adolescente (TC-19): a tela manda ligar 190 e o Disque 100', async () => {
+    jest
+      .mocked(useLocalSearchParams)
+      .mockReturnValue({ idPublico: ID_PUBLICO, nome: 'Jovens da Vila' })
+    await renderizarTela(<TelaDenunciarComunidade />, {
+      rotas: {
+        'GET /api/v1/eu': semComunidade(),
+        [`POST /api/v1/comunidades/${ID_PUBLICO}/denuncias`]: () => ({
+          status: 200,
+          corpo: { id: 'd1', mensagem: 'Recebemos sua denúncia.' },
+        }),
+      },
+    })
+    await fireEvent.press(
+      await screen.findByRole('radio', { name: 'Risco a criança ou adolescente' }),
+    )
+    await fireEvent.press(screen.getByRole('button', { name: 'Enviar denúncia' }))
+    expect(await screen.findByText('Se houver perigo agora, ligue 190.')).toBeOnTheScreen()
+    expect(screen.getByText(/Disque 100/)).toBeOnTheScreen()
     jest.mocked(useLocalSearchParams).mockReturnValue({})
   })
 })

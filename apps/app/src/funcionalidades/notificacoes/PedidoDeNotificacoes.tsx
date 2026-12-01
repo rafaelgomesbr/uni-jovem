@@ -47,23 +47,29 @@ async function lerAdiamentos(): Promise<Adiamento> {
  *   de o sistema perguntar (TC-09); "Agora não" adia por um dia;
  * - quem negou vê como ligar nos Ajustes (o sistema não pergunta de novo);
  *   "Agora não" adia por 7 dias.
- * Quem já tem os avisos ligados não vê nada. Na web não existe push.
+ * Quem já tem os avisos ligados não vê nada. Na web não existe push. Ao sair das boas-vindas,
+ * relê o que elas gravaram, para não repetir a pergunta que a pessoa acabou de responder.
  */
 export function PedidoDeNotificacoes() {
   const { comunidadeAtiva } = useSessao()
   const permissao = usePermissaoDoSistema()
   const caminho = usePathname()
-  // `undefined` enquanto lê o aparelho; depois, quais "Agora não" ainda valem.
-  const [adiado, setAdiado] = useState<Adiamento | undefined>(undefined)
+  const naBoasVindas = caminho.startsWith('/boas-vindas')
+  // Quais "Agora não" ainda valem, e se foram lidos nas boas-vindas ou fora delas.
+  const [leitura, setLeitura] = useState<{ adiado: Adiamento; naBoasVindas: boolean } | null>(null)
   const [pedindo, setPedindo] = useState(false)
   const [fechada, setFechada] = useState(false)
+  // As boas-vindas gravam a resposta da mesma pergunta: o que foi lido antes de a pessoa sair delas
+  // está velho e mostraria a pergunta duas vezes seguidas (pedido do dono, 30/11/2026, sem
+  // redundância). Até reler, conta como "lendo o aparelho" (`undefined`).
+  const adiado = leitura && leitura.naBoasVindas === naBoasVindas ? leitura.adiado : undefined
 
   useEffect(() => {
     let vivo = true
     const reler = () =>
       void lerAdiamentos().then((v) => {
         if (!vivo) return
-        setAdiado(v)
+        setLeitura({ adiado: v, naBoasVindas })
         // Voltou ao app depois do prazo: a folha pode aparecer de novo.
         setFechada(false)
       })
@@ -75,7 +81,7 @@ export function PedidoDeNotificacoes() {
       vivo = false
       assinatura.remove()
     }
-  }, [])
+  }, [naBoasVindas])
 
   const termoDoAdminPendente =
     comunidadeAtiva?.papel === 'admin' && comunidadeAtiva.precisaAceitarTermoDoAdmin === true
@@ -84,7 +90,7 @@ export function PedidoDeNotificacoes() {
     !fechada &&
     adiado !== undefined &&
     // As boas-vindas já fazem esta pergunta; o Termo do Administrador vem antes.
-    !caminho.startsWith('/boas-vindas') &&
+    !naBoasVindas &&
     !termoDoAdminPendente
   const modo =
     !podeMostrar || adiado === undefined
@@ -143,7 +149,9 @@ export function PedidoDeNotificacoes() {
 
   if (modo === 'desligados') {
     return (
-      <FolhaNaTela aberta titulo={TITULO_DESLIGADOS} aoFechar={adiar}>
+      // Sem o "Fechar" do topo: "Agora não" faz o mesmo e diz o que acontece (pedido do dono,
+      // 30/11/2026, sem redundância).
+      <FolhaNaTela aberta titulo={TITULO_DESLIGADOS} aoFechar={adiar} semFecharNoTopo>
         <Texto variante="corpo">{TEXTO_DESLIGADOS}</Texto>
         <Botao
           titulo="Abrir os Ajustes"
@@ -157,7 +165,7 @@ export function PedidoDeNotificacoes() {
   }
 
   return (
-    <FolhaNaTela aberta titulo={TITULO_DO_PEDIDO} aoFechar={adiar}>
+    <FolhaNaTela aberta titulo={TITULO_DO_PEDIDO} aoFechar={adiar} semFecharNoTopo>
       <Texto variante="corpo">{TEXTO_DO_PEDIDO}</Texto>
       <Botao
         titulo="Ligar os avisos"

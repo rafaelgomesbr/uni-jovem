@@ -111,6 +111,8 @@ describe('tela do versículo', () => {
       rotas: { 'GET /api/v1/eu/notificacoes': () => ({ status: 200, corpo: PREFERENCIAS }) },
     })
     expect(await screen.findByText('Quer ser avisado?')).toBeOnTheScreen()
+    // Quem abriu a tela veio de propósito: só "Ativar", sem "Agora não" (pedido do dono, 30/11/2026).
+    expect(screen.queryByRole('button', { name: 'Agora não' })).toBeNull()
     expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled()
     await fireEvent.press(screen.getByRole('button', { name: 'Ativar' }))
     await waitFor(() => expect(Notifications.requestPermissionsAsync).toHaveBeenCalledTimes(1))

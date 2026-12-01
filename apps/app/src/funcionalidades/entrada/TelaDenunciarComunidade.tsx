@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import { ESPACO } from '@uj/tokens'
-import { useLocalSearchParams } from 'expo-router'
+import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 
 import { NOME_DO_APP } from '@/constantes'
@@ -79,16 +79,26 @@ export function TelaDenunciarComunidade() {
 
   if (enviar.isSuccess) {
     return (
+      // O título já diz "Denúncia enviada" e o topo já tem "Voltar": o aviso agradece e o botão
+      // leva a outro lugar (pedido do dono, 30/11/2026, sem redundância).
       <Tela pilha titulo="Denúncia enviada">
-        <Aviso tipo="sucesso" titulo="Denúncia enviada. Obrigado por avisar." anunciar>
+        <Aviso tipo="sucesso" titulo="Obrigado por avisar." anunciar>
           {`Ninguém da ${nome} fica sabendo quem denunciou.`}
         </Aviso>
+        {/* TC-19 e segurança infantil das lojas: a denúncia no app não substitui o socorro. */}
+        {motivo === 'risco_a_menor' ? (
+          <Aviso tipo="alerta" titulo="Se houver perigo agora, ligue 190.">
+            Violência contra criança ou adolescente também pode ser denunciada no Disque 100, de
+            graça e sem se identificar.
+          </Aviso>
+        ) : null}
         <Botao
-          titulo="Voltar"
+          titulo="Ir para o Início"
           variante="secundario"
+          tamanho="grande"
           aoPressionar={() => {
             liberarSaida()
-            voltarOu('/')
+            router.replace('/')
           }}
         />
       </Tela>
@@ -136,7 +146,8 @@ export function TelaDenunciarComunidade() {
           mostrarContador
         />
       </CartaoDeVidro>
-      <Botao titulo="Cancelar" variante="terciario" alinhado aoPressionar={() => voltarOu('/')} />
+      {/* Sem "Cancelar" embaixo: o "Voltar" do topo já sai
+          (pedido do dono, 30/11/2026, sem redundância). */}
     </Tela>
   )
 }

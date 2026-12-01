@@ -1802,7 +1802,7 @@ Os atalhos atuais "Minhas escalas" e "Linha do tempo de hoje" saem do topo: as e
 - **Passos:** a sobrancelha "PASSO 2 DE 5" e a barra de passos.
 - **Demonstração:** cartão de destaque com a tela de exemplo (dados fictícios, chip neutro "Exemplo").
 - **Texto:** `tituloTela` com o objetivo do passo e `corpo` explicando.
-- **Barra de ação:** "Pausar" (secundário) e "Continuar" (primário).
+- **Barra de ação:** só "Próxima etapa" (primário; "Concluir" na última). "Pausar" saiu em 30/11/2026 (pedido do dono, sem redundância): cada etapa já fica guardada ao avançar e o "Voltar" do cabeçalho sai do mesmo jeito.
 - **Conclusão:**
   - cartão de destaque com `tituloCartao` "Tudo pronto";
   - lista de missões de configuração com caixas de marcar;
@@ -1814,7 +1814,8 @@ Os atalhos atuais "Minhas escalas" e "Linha do tempo de hoje" saem do topo: as e
 - **Privacidade:**
   - título "Privacidade e dados";
   - cartão de vidro "SEUS DADOS" com `corpo` explicando e o secundário "Exportar meus dados"; enquanto a exportação é gerada, o chip "Preparando" e o aviso info;
-  - cartão lista "DOCUMENTOS", com links externos (`arrow.up.right`);
+  - seção "Convivência" com "Pessoas bloqueadas" (o único caminho para elas desde 30/11/2026);
+  - linha "Política de Privacidade", link externo (`arrow.up.right`). Termos de Uso e Suporte ficam só em Ajuda (30/11/2026, sem redundância); a Política fica nos dois lugares de propósito, por ser onde se procura por ela (LGPD e lojas);
   - cartão lista com a linha destrutiva "Excluir minha conta".
 - **Excluir conta:**
   - título "Excluir sua conta?" e subtítulo "Isso não pode ser desfeito";
@@ -1823,7 +1824,7 @@ Os atalhos atuais "Minhas escalas" e "Linha do tempo de hoje" saem do topo: as e
   - cartão de vidro "CONFIRME QUE É VOCÊ", com Senha e Código (se houver 2FA), cada um com o próprio erro (corrige a revisão M7);
   - quando a pessoa é a única administradora, um aviso alerta com as linhas "Abrir os membros de X";
   - barra de ação com "Cancelar" (secundário) e "Excluir minha conta" (destrutivo cheio);
-  - a confirmação final continua nativa.
+  - com senha, sem diálogo depois (30/11/2026, sem redundância): a tela é a pergunta, e a senha com o botão vermelho são a resposta. Pelo Google ou pela Apple, um diálogo nativo curto ("Excluir sua conta?", "Isso não pode ser desfeito."), porque o botão tocado diz "Confirmar com..." e não "excluir".
 
 ### 3.7.9 Trocar de comunidade, Denúncias e Não encontrado
 

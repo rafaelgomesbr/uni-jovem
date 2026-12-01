@@ -54,8 +54,8 @@ export function TelaMapaDaMissao() {
 /**
  * Primeiros passos (3.7.7, direção A): Aurora total, "PASSO 2 DE 5" com a barra de
  * passos, o objetivo do passo em `tituloTela` e a explicação em `corpo`, a
- * demonstração num cartão com o chip "Exemplo" e "Pausar" e "Próxima etapa" na
- * barra de ação. "Pular" fica no cabeçalho. É para quem organiza (UX v3, D62), mas
+ * demonstração num cartão com o chip "Exemplo" e só "Próxima etapa" na barra de
+ * ação. "Pular" fica no cabeçalho. É para quem organiza (UX v3, D62), mas
  * continua abrindo para todo papel por Perfil, Ajuda.
  */
 function Mapa({
@@ -142,18 +142,10 @@ function Mapa({
           }}
         />
       }
+      // Sem "Pausar" (pedido do dono, 30/11/2026, sem redundância): cada etapa já fica guardada ao
+      // avançar, e o "Voltar" do topo sai do mesmo jeito; o Início mostra "Continuar" nos dois casos.
       barraDeAcao={
         <BarraDeAcao>
-          <Botao
-            titulo="Pausar"
-            rotuloAcessivel="Pausar e continuar depois"
-            variante="secundario"
-            tamanho="grande"
-            aoPressionar={() => {
-              salvar({ ...progresso, estado: 'pausado', etapa: atual })
-              voltarOu('/')
-            }}
-          />
           <Botao
             titulo={ultima ? 'Concluir' : 'Próxima etapa'}
             tamanho="grande"

@@ -517,6 +517,43 @@ describe('Agenda', () => {
       ).toBeOnTheScreen()
     })
 
+    describe('com um dia escolhido (pedido do dono, 30/11/2026, sem redundância)', () => {
+      beforeEach(() => {
+        jest.mocked(useLocalSearchParams).mockReturnValue({ dia: SABADO_DESTA })
+      })
+      afterEach(() => {
+        jest.mocked(useLocalSearchParams).mockReturnValue({})
+      })
+
+      test('sem "Novo encontro neste dia": o do topo já abre a folha com a data do dia', async () => {
+        const usuario = userEvent.setup()
+        await renderizarTela(<TelaAgenda />, { papel: 'organizador', rotas: rotas([E1]) })
+        expect(await screen.findByText(/^Só o dia /)).toBeOnTheScreen()
+        await screen.findByText('Sábado Jovem')
+        expect(screen.queryByRole('button', { name: 'Novo encontro neste dia' })).toBeNull()
+        // Com encontros no dia, "Ver todos" segue na linha do dia.
+        expect(screen.getByRole('button', { name: 'Ver todos' })).toBeOnTheScreen()
+        await usuario.press(screen.getByRole('button', { name: 'Novo encontro' }))
+        await usuario.press(await screen.findByRole('button', { name: /^Em branco/ }))
+        await waitFor(() =>
+          expect(router.push).toHaveBeenCalledWith({
+            pathname: '/evento/novo',
+            params: { data: SABADO_DESTA },
+          }),
+        )
+      })
+
+      test('dia sem encontros: só o "Ver todos os encontros" do vazio, sem o "Ver todos" da linha', async () => {
+        const usuario = userEvent.setup()
+        await renderizarTela(<TelaAgenda />, { papel: 'organizador', rotas: rotas([]) })
+        expect(await screen.findByText('Nenhum encontro neste dia.')).toBeOnTheScreen()
+        expect(screen.getByText(/^Só o dia /)).toBeOnTheScreen()
+        expect(screen.queryByRole('button', { name: 'Ver todos' })).toBeNull()
+        await usuario.press(screen.getByRole('button', { name: 'Ver todos os encontros' }))
+        await waitFor(() => expect(screen.queryByText(/^Só o dia /)).toBeNull())
+      })
+    })
+
     test('o membro não vê "Novo encontro"', async () => {
       await renderizarTela(<TelaAgenda />, { papel: 'membro', rotas: rotas([E1]) })
       await screen.findByText('Sábado Jovem')
@@ -551,16 +588,16 @@ describe('Agenda', () => {
       expect(screen.queryByRole('button', { name: 'Novo encontro' })).toBeNull()
     })
 
-    test('vazio para a organização: a ação é o MESMO "Novo encontro" do topo (um caminho só, D75)', async () => {
+    test('vazio para a organização: o texto aponta o "Novo encontro" do topo, sem um segundo botão', async () => {
       await renderizarTela(<TelaAgenda />, { papel: 'organizador', rotas: rotas([]) })
       expect(
-        await screen.findByText('Marque o próximo para a comunidade ver e responder.'),
+        await screen.findByText(/^Toque em "Novo encontro", no alto da tela/),
       ).toBeOnTheScreen()
-      // Dois botões com o mesmo nome e o mesmo destino: o do topo e o do estado vazio.
+      // Um botão só (pedido do dono, 30/11/2026, sem redundância): o do topo.
       const botoes = screen.getAllByRole('button', { name: 'Novo encontro' })
-      expect(botoes).toHaveLength(2)
+      expect(botoes).toHaveLength(1)
       const antes = screen.getAllByText('Novo encontro').length
-      await userEvent.setup().press(botoes[1]!)
+      await userEvent.setup().press(botoes[0]!)
       // Abre a folha "Novo encontro" (a mesma do botão do topo): o título dela passa a existir.
       await waitFor(() =>
         expect(screen.getAllByText('Novo encontro').length).toBeGreaterThan(antes),

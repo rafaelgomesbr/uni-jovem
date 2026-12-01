@@ -179,6 +179,10 @@ export function QuemVai({
   ]
   // As contas de quem respondeu só contam quem o servidor já conhece (quem espera ainda não foi avisado).
   const respostas = contarRespostas(doServidor)
+  const tituloDoLembrete =
+    lembrete.estado.fase === 'esperando'
+      ? lembrete.rotuloEnviando
+      : `Lembrar ${respostas.pendentes === 1 ? 'o 1' : `os ${respostas.pendentes}`}`
   const { banda, equipe } = montarQuemVai(todas, evento.etapas)
   const faltaNaBanda = resumoDaBanda(
     banda.flatMap((p) => p.papeis.map((x) => ({ funcao: x.funcao, estado: x.estado }))),
@@ -280,17 +284,19 @@ export function QuemVai({
                 </View>
               ) : (
                 <Botao
-                  titulo={
-                    lembrete.estado.fase === 'esperando'
-                      ? lembrete.rotuloEnviando
-                      : `Lembrar ${respostas.pendentes === 1 ? 'o 1' : `os ${respostas.pendentes}`}`
-                  }
+                  titulo={tituloDoLembrete}
                   icone="sino"
                   tamanho="medio"
                   variante="secundario"
                   desabilitado={lembrete.estado.fase === 'esperando' || !online}
                   {...(!online ? { motivo: 'Precisa de internet para avisar as pessoas.' } : {})}
-                  rotuloAcessivel={`Lembrar quem não respondeu: ${juntarNomes(respostas.nomesPendentes)}`}
+                  // O nome falado começa pelo texto visível (WCAG 2.5.3): quem usa comando de voz
+                  // diz o que lê. Agora este é o único "Lembrar" da aba (a barra não repete).
+                  rotuloAcessivel={
+                    lembrete.estado.fase === 'esperando'
+                      ? tituloDoLembrete
+                      : `${tituloDoLembrete} que não ${respostas.pendentes === 1 ? 'respondeu' : 'responderam'}: ${juntarNomes(respostas.nomesPendentes)}`
+                  }
                   aoPressionar={lembrete.pedir}
                 />
               )

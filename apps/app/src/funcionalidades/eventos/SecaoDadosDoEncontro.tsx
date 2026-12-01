@@ -49,7 +49,7 @@ export function SecaoDadosDoEncontro({
   const cabecalho = useRef<ComponentRef<typeof View>>(null)
   const { aberta } = edicao
   // Ao abrir, o foco do leitor de tela vai para o cabeçalho da seção: sem isso ele ficava no botão
-  // de onde a pessoa veio (barra, "Outras coisas", Início) e não sabia que algo abriu. Só no app
+  // de onde a pessoa veio (o "Editar" do Início) e não sabia que algo abriu. Só no app
   // nativo; na web o foco do navegador já cuida disso.
   useEffect(() => {
     if (!aberta || Platform.OS === 'web') return

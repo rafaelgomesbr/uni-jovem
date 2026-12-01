@@ -11,7 +11,7 @@ import { Aviso } from '@/ui/Aviso'
 import { Botao } from '@/ui/Botao'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { Chip } from '@/ui/Chip'
-import { LinhaDeLista, Lista } from '@/ui/LinhaDeLista'
+import { LinhaDeLista } from '@/ui/LinhaDeLista'
 import { Secao } from '@/ui/Secao'
 import { Tela } from '@/ui/Tela'
 import { Texto } from '@/ui/Texto'
@@ -20,20 +20,14 @@ import { Texto } from '@/ui/Texto'
 export const TEXTO_DA_EXPORTACAO =
   'Vamos gerar um arquivo com os seus dados: conta, comunidades, escalas, inscrições, presenças, seus pedidos de oração e suas sugestões. Só você pode gerar o seu. Guarde-o com cuidado: ele contém seus pedidos de oração sem cifragem.'
 
-export const DOCUMENTOS = [
-  { caminho: '/privacidade', titulo: 'Política de Privacidade', icone: 'seguranca' },
-  { caminho: '/termos', titulo: 'Termos de Uso', icone: 'documento' },
-  { caminho: '/suporte', titulo: 'Suporte', icone: 'ajuda' },
-] as const
-
 export function abrirDocumento(caminho: string) {
   return abrirLink(`${origemPublica()}${caminho}`)
 }
 
 /**
  * Rota `/privacidade` (3.7.8): cartão "SEUS DADOS" com a exportação (chip
- * "Preparando" enquanto o arquivo é gerado), os documentos com
- * `arrow.up.right` e a linha destrutiva "Excluir minha conta".
+ * "Preparando" enquanto o arquivo é gerado), as pessoas bloqueadas, a Política
+ * de Privacidade (abre no navegador) e a linha destrutiva "Excluir minha conta".
  */
 export function TelaPrivacidade() {
   const exportar = useMutation({
@@ -92,22 +86,18 @@ export function TelaPrivacidade() {
         </CartaoDeVidro>
       </Secao>
 
-      <Secao titulo="Documentos">
-        <CartaoDeVidro lista>
-          <Lista>
-            {DOCUMENTOS.map((d) => (
-              <LinhaDeLista
-                key={d.caminho}
-                icone={d.icone}
-                titulo={d.titulo}
-                descricao="Abre no navegador."
-                externo
-                aoPressionar={() => void abrirDocumento(d.caminho)}
-              />
-            ))}
-          </Lista>
-        </CartaoDeVidro>
-      </Secao>
+      {/* Termos e Suporte moram só em Ajuda (pedido do dono, 30/11/2026, sem redundância). A
+          Política fica também aqui de propósito: é onde se procura por ela, e a LGPD e as lojas
+          pedem acesso fácil. */}
+      <CartaoDeVidro lista>
+        <LinhaDeLista
+          icone="seguranca"
+          titulo="Política de Privacidade"
+          descricao="Abre no navegador."
+          externo
+          aoPressionar={() => void abrirDocumento('/privacidade')}
+        />
+      </CartaoDeVidro>
 
       <CartaoDeVidro lista opaco>
         <LinhaDeLista

@@ -39,19 +39,15 @@ interface Opcoes {
   comunidadeId: string
   /** Para onde ir depois de excluir (na tela própria, voltar; no painel, fechar o painel). */
   aoSair: () => void
-  /** O lembrete a quem não respondeu: é o primário do encontro publicado ainda longe. */
+  /** O lembrete a quem não respondeu: é o primário do encontro publicado que ainda vai acontecer. */
   lembrete: LembreteDoEncontro
-  /** Mostra a parte "Quem vai" (o primário da véspera: "Ver quem vai"). */
-  aoVerConvocados: () => void
-  /** Compartilhar o encontro (o botão do topo faz o mesmo). */
-  aoCompartilhar: () => void
   /**
-   * Editar: o detalhe abre a seção "Dados do encontro" (e rola ao topo). Sem ele, quem usa o hook
-   * fora do detalhe abre o encontro já com a seção aberta.
+   * O cartão da aba "Quem vai" já mostra "Lembrar os N" na tela: a barra não repete o botão
+   * (pedido do dono, 30/11/2026, sem redundância).
    */
-  aoEditar?: () => void
-  /** A seção "Dados do encontro" está aberta: a barra não oferece "Editar" de novo. */
-  editando?: boolean
+  lembreteNaTela?: boolean
+  /** Compartilhar o encontro (rascunho e adiado; publicado, o botão do topo já faz isso). */
+  aoCompartilhar: () => void
   /** Há algo digitado e não salvo ali: publicar agora publicaria a versão antiga (e avisaria todos). */
   edicaoSuja?: boolean
 }
@@ -76,10 +72,8 @@ export function useAcoesDoEvento({
   comunidadeId,
   aoSair,
   lembrete,
-  aoVerConvocados,
+  lembreteNaTela = false,
   aoCompartilhar,
-  aoEditar,
-  editando = false,
   edicaoSuja = false,
 }: Opcoes) {
   const pode = usePode()
@@ -104,11 +98,9 @@ export function useAcoesDoEvento({
       await api.post(`${base}/status`, { status: 'publicado' })
       await invalidar(evento.id)
     },
-    onSuccess: () => {
-      const texto = textoDePublicado(avisaria)
-      setMensagemFinal(texto)
-      mostrarToast({ texto })
-    },
+    // Só o aviso fixo do detalhe diz o que houve: um toast com a mesma frase era repetição
+    // (pedido do dono, 30/11/2026, sem redundância).
+    onSuccess: () => setMensagemFinal(textoDePublicado(avisaria)),
   })
   const publicando = publicarMutacao.isPending
   const encerrarMutacao = useMutation({
@@ -207,9 +199,6 @@ export function useAcoesDoEvento({
   const irParaStatus = () =>
     // Sem escolha de partida: "Adiar" e "Cancelar" aparecem lado a lado, e a pessoa decide (D74).
     router.push({ pathname: '/evento/[eventoId]/status', params: { eventoId: evento.id } })
-  const editar =
-    aoEditar ??
-    (() => router.push({ pathname: '/evento/[eventoId]', params: { ...params, editar: '1' } }))
   const abrirAoVivo = () => router.push({ pathname: '/evento/[eventoId]/ao-vivo', params })
   const abrirCheckin = () => router.push({ pathname: '/evento/[eventoId]/checkin', params })
   // O próximo nasce no mesmo ministério deste (a pessoa troca lá se quiser).
@@ -270,10 +259,9 @@ export function useAcoesDoEvento({
           if (primaria) secundaria = vivo
           else primaria = vivo
         }
-      } else if (fase === 'vespera' || fase === 'no_dia') {
-        primaria = { titulo: 'Ver quem vai', aoPressionar: aoVerConvocados, carregando: false }
-        if (checkinPossivel) secundaria = null
-      } else if (lembrete.disponivel) {
+      } else if (lembrete.disponivel && !lembreteNaTela) {
+        // Sem "Ver quem vai" na véspera e no dia: a aba e a linha "Quem vai" do Resumo já levam lá
+        // (pedido do dono, 30/11/2026, sem redundância). O primário cai no lembrete, se houver.
         primaria = {
           titulo:
             lembrete.estado.fase === 'esperando'
@@ -289,33 +277,14 @@ export function useAcoesDoEvento({
         }
       }
     }
-    // Com "Dados do encontro" já aberto, "Editar" na barra diria a mesma coisa: a barra some.
-    if (
-      !primaria &&
-      podeEditar &&
-      !editando &&
-      evento.status !== 'cancelado' &&
-      evento.status !== 'encerrado'
-    ) {
-      primaria = { titulo: 'Editar', aoPressionar: editar, carregando: false }
-    }
+    // Sem "Editar" na barra: o cabeçalho "Dados do encontro" do Resumo é o único caminho, e
+    // aparece sempre que editar é possível (pedido do dono, 30/11/2026, sem redundância).
   }
 
   const validoAte = guardado ? (offline.validoAte ?? guardado.validoAte) : null
   const doEncontro: (AcaoDoMenu | false)[] = organiza
     ? noGrupo('Encontro', [
-        // Mesma regra da seção "Dados do encontro": cancelado e encerrado não se editam. Dentro do
-        // detalhe "Editar" só abre a seção (sem seta); fora dele, leva a outra tela.
-        podeEditar &&
-          !editando &&
-          evento.status !== 'cancelado' &&
-          evento.status !== 'encerrado' &&
-          primaria?.titulo !== 'Editar' && {
-            titulo: 'Editar',
-            icone: 'editar',
-            navega: aoEditar === undefined,
-            aoPressionar: editar,
-          },
+        // Sem "Editar" aqui: o cabeçalho "Dados do encontro" já está no alto do mesmo Resumo.
         podeDuplicar && {
           titulo: 'Copiar este encontro',
           icone: 'duplicar',
@@ -324,7 +293,8 @@ export function useAcoesDoEvento({
           aoPressionar: () =>
             router.push({ pathname: '/evento/igual-ao-ultimo', params: { origem: evento.id } }),
         },
-        {
+        // Publicado, o "Compartilhar" do topo da tela já faz isso (pedido do dono, 30/11/2026).
+        evento.status !== 'publicado' && {
           titulo: 'Compartilhar',
           icone: 'compartilhar',
           aoPressionar: aoCompartilhar,
@@ -437,6 +407,9 @@ export function useAcoesDoEvento({
     organiza,
     primaria,
     secundaria,
+    /** "Marcar quem chegou" está na barra: a linha igual do Resumo sai (sem redundância). */
+    checkinNaBarra:
+      primaria?.aoPressionar === abrirCheckin || secundaria?.aoPressionar === abrirCheckin,
     temMenu,
     menu,
     abrirMenu: () => setMenuAberto(true),

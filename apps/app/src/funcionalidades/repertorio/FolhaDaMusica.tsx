@@ -167,8 +167,10 @@ function CampoDoTom({
           }}
         />
       ) : null}
+      {/* "Tom", não "Tom do dia": o cabeçalho logo acima já diz (pedido do dono, 30/11/2026,
+          sem redundância). */}
       <Campo
-        rotulo="Tom do dia"
+        rotulo="Tom"
         opcional
         value={texto}
         onChangeText={(t) => {

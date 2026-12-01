@@ -189,6 +189,8 @@ function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
     : 0
   const visiveis = soRascunhos ? doFiltro.filter((e) => e.status === 'rascunho') : doFiltro
   const grupos = dia ? [] : agruparEncontrosPorDia(visiveis)
+  // O estado vazio está na tela (carregou, sem erro, sem nenhum encontro a mostrar).
+  const vazioNaTela = !base.isPending && !base.error && visiveis.length === 0
 
   const abrir = (e: ResumoDoEvento) =>
     router.push({ pathname: '/evento/[eventoId]', params: { eventoId: e.id } })
@@ -332,15 +334,12 @@ function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
           <Texto variante="rotulo" style={{ flex: 1 }}>
             {`Só o dia ${formatarDataPorExtenso(dia, false)}`}
           </Texto>
-          {podeCriar ? (
-            <Botao
-              titulo="Novo encontro neste dia"
-              icone="adicionar"
-              variante="secundario"
-              aoPressionar={() => setNovoAberto(true)}
-            />
-          ) : null}
-          <Botao titulo="Ver todos" variante="secundario" aoPressionar={() => setDia(null)} />
+          {/* Sem "Novo encontro neste dia": o "Novo encontro" do topo já abre a folha com este dia.
+              E, com o vazio na tela, o "Ver todos os encontros" dele faz o mesmo que "Ver todos"
+              (pedido do dono, 30/11/2026, sem redundância). */}
+          {vazioNaTela ? null : (
+            <Botao titulo="Ver todos" variante="secundario" aoPressionar={() => setDia(null)} />
+          )}
         </View>
       ) : null}
 
@@ -385,7 +384,6 @@ function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
               aoVerTodosOsMinisterios={() => setFiltroDoMinisterio('todos')}
               dia={dia}
               podeCriar={podeCriar}
-              aoMarcar={() => setNovoAberto(true)}
               aoAjudar={() => abrirCalendario(true)}
               aoVerTodos={() => {
                 setDia(null)
@@ -495,7 +493,10 @@ function DiaDaAgenda({
   )
 }
 
-/** Os vazios da Agenda, com os textos do documento (seção 3.3) e uma ação sempre que a pessoa pode agir. */
+/**
+ * Os vazios da Agenda, com os textos do documento (seção 3.3) e uma ação sempre que a pessoa pode
+ * agir. Quando a ação é o "Novo encontro" do topo, o vazio só aponta para ele (um botão só).
+ */
 function Vazio({
   filtro,
   ministerio,
@@ -503,7 +504,6 @@ function Vazio({
   aoVerTodosOsMinisterios,
   dia,
   podeCriar,
-  aoMarcar,
   aoAjudar,
   aoVerTodos,
 }: {
@@ -518,7 +518,6 @@ function Vazio({
   aoVerTodosOsMinisterios: () => void
   dia: DataLocal | null
   podeCriar: boolean
-  aoMarcar: () => void
   aoAjudar: () => void
   aoVerTodos: () => void
 }) {
@@ -593,22 +592,13 @@ function Vazio({
       <EstadoVazio
         icone="agenda"
         titulo="Nenhum encontro marcado."
+        // Sem botão aqui: o "Novo encontro" do topo é o mesmo caminho, e o texto aponta para ele
+        // (pedido do dono, 30/11/2026, sem redundância).
         descricao={
           podeCriar
-            ? 'Marque o próximo para a comunidade ver e responder.'
+            ? 'Toque em "Novo encontro", no alto da tela, para marcar o próximo. A comunidade vê e responde.'
             : 'Quando a liderança marcar o próximo, ele aparece aqui.'
         }
-        {...(podeCriar
-          ? {
-              // O mesmo "Novo encontro" do topo (um caminho só, D75); aqui secundário para a tela não ter dois primários.
-              acao: {
-                titulo: 'Novo encontro',
-                icone: 'adicionar',
-                variante: 'secundario' as const,
-                aoPressionar: aoMarcar,
-              },
-            }
-          : {})}
       />
     </View>
   )

@@ -811,6 +811,8 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
         aberta={perguntandoArquivar}
         titulo={`Arquivar o ministério ${m.nome}?`}
         aoFechar={() => setPerguntandoArquivar(false)}
+        // "Cancelar" embaixo é a saída (pedido do dono, 30/11/2026, sem redundância).
+        semFecharNoTopo
       >
         <Texto variante="corpo" peso="medio">
           {fraseDosEncontrosFuturos(futuros)}

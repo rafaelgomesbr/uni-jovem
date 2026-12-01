@@ -273,10 +273,10 @@ Não é consentimento (não há tratamento de dado pessoal). A notificação loc
 
 ## TC-15.v1: Bloquear esta pessoa
 
-**Onde aparece:** junto do **Denunciar**, num pedido de oração, numa sugestão com nome ou num aviso (`apps/app/src/funcionalidades/denuncias/BotaoDenunciar.tsx`). A lista e o desbloqueio ficam em **Perfil > Mais opções > Pessoas bloqueadas** (rota `/bloqueados`). Não é consentimento: é um aviso de tela, sem versão registrada.
+**Onde aparece:** junto do **Denunciar**, num pedido de oração, numa sugestão com nome ou num aviso (`apps/app/src/funcionalidades/denuncias/BotaoDenunciar.tsx`). A lista e o desbloqueio ficam em **Perfil > Privacidade e dados > Pessoas bloqueadas** (rota `/bloqueados`; até 30/11/2026 também em Mais opções, que saiu por redundância). Não é consentimento: é um aviso de tela, sem versão registrada.
 
 > **Bloquear esta pessoa?**
-> Você deixa de ver os pedidos de oração e as sugestões desta pessoa, só nesta comunidade. Ela não é avisada, continua na comunidade e nada muda no papel de ninguém. Avisos e encontros continuam aparecendo. Para desfazer: Perfil, Mais opções, Pessoas bloqueadas.
+> Você deixa de ver os pedidos de oração e as sugestões desta pessoa, só nesta comunidade. Ela não é avisada, continua na comunidade e nada muda no papel de ninguém. Avisos e encontros continuam aparecendo. Para desfazer: Perfil, Privacidade e dados, Pessoas bloqueadas.
 > [Cancelar] [Bloquear]
 
 Depois: "Pessoa bloqueada. Ela não é avisada." [Desfazer]
@@ -355,9 +355,9 @@ Depois: "Pessoa bloqueada. Ela não é avisada." [Desfazer]
 > Sua denúncia vai para a equipe do Uni Jovem, não para a comunidade. Ninguém da comunidade fica sabendo quem denunciou.
 > Motivo: ( ) Comunidade falsa ou que se passa por outra ( ) Golpe ( ) Conteúdo ofensivo ou ilegal ( ) Spam ou propaganda ( ) Risco a criança ou adolescente ( ) Pessoa com menos de 16 anos ( ) Outro
 > Conte o que aconteceu (opcional). Não escreva dados de saúde nem documentos.
-> [Cancelar] [Enviar denúncia]
+> [Enviar denúncia] (para sair, o "Voltar" do topo; o "Cancelar" de baixo saiu em 30/11/2026 por redundância)
 
-Depois: "Denúncia enviada. Obrigado por avisar." Se a pessoa marcar "Risco a criança ou adolescente", a tela acrescenta: "Se houver perigo agora, ligue 190. Você também pode escrever para contact@solerte.com.br."
+Depois: tela com o título "Denúncia enviada", o aviso "Obrigado por avisar." e o botão "Ir para o Início". Se a pessoa marcar "Risco a criança ou adolescente", a tela acrescenta o aviso "Se houver perigo agora, ligue 190." com o texto "Violência contra criança ou adolescente também pode ser denunciada no Disque 100, de graça e sem se identificar." (o aviso só passou a existir no app em 30/11/2026; antes faltava).
 
 **Recomendação para a API:** a migração 0022 (em construção) aceita `falsa`, `golpe`, `ofensiva`, `spam` e `outro`. Faltam "Risco a criança ou adolescente" e "Pessoa com menos de 16 anos" (por exemplo, `risco_a_menor` e `menor_de_16`), que devem ir para o topo da fila do painel da plataforma. Até lá, a tela mostra só os cinco motivos aceitos.
 

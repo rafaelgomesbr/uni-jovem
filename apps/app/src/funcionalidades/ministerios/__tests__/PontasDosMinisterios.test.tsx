@@ -223,6 +223,8 @@ describe('M2: arquivar com encontros marcados', () => {
       screen.getByRole('button', { name: 'Arquivar e manter no ministério' }),
     ).toBeOnTheScreen()
     expect(screen.getByRole('button', { name: 'Cancelar' })).toBeOnTheScreen()
+    // "Cancelar" é a saída: sem "Fechar" no topo que faça o mesmo (pedido do dono, 30/11/2026).
+    expect(screen.queryByRole('button', { name: 'Fechar' })).toBeNull()
     // Uma folha com três saídas: o diálogo de duas não é usado.
     expect(confirmar).not.toHaveBeenCalled()
     await usuario.press(

@@ -173,7 +173,7 @@ WHERE THINGS ARE (tab names in Portuguese)
 - Agenda (Calendar): "Calendário" (month and week) or "Lista" (all gatherings, with search and filters). Open "Sábado padrão" to see the program ("Roteiro"), who serves, tasks, checklists and attendance.
 - Escalas (Rosters): my assignments (accept, "Não posso ir" / can't go, ask for a substitute) and availability; organizers also see who has not answered yet.
 - Comunidade (Community): announcements, prayer requests, suggestions, content, reports (organizers), members, roles, invitations, join requests and the community code.
-- Perfil (Profile): personal data, notification settings, security (two-factor authentication, connected devices), "Privacidade e dados" (privacy and data), "Ajuda e sobre" (help, terms) and "Mais opções" (more options: blocked people, offline use, join or create a community, report a community).
+- Perfil (Profile): personal data, notification settings, security (two-factor authentication, connected devices), "Privacidade e dados" (privacy and data: export, blocked people, privacy policy, delete account), "Ajuda e sobre" (help, terms) and "Mais opções" (more options: offline use, join or create a community, report a community).
 Without a community, the app shows "Tenho um código" (I have a code), "Procurar comunidade" (Find a community) and "Criar comunidade" (Create community).
 
 ACCOUNT DELETION (Guideline 5.1.1(v))

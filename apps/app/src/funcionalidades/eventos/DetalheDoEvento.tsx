@@ -13,7 +13,7 @@ import { EstadoVazio } from '@/ui/EstadoVazio'
 import { AvisoDeFalha } from '@/ui/Falha'
 import { voltarOu } from '@/ui/navegacao'
 import { Segmentos, type Segmento } from '@/ui/Segmentos'
-import { RolarAoTopoQuando, Tela } from '@/ui/Tela'
+import { Tela } from '@/ui/Tela'
 import { Texto } from '@/ui/Texto'
 import { mostrarToast } from '@/ui/Toast'
 import { compartilharTexto } from '@/utilidades/compartilhar'
@@ -254,8 +254,6 @@ function Conteudo({
   const [pedidoDeConvocar, setPedidoDeConvocar] = useState(convocarInicial ?? null)
   // "Dados do encontro" aberto: começa assim quando a tela vem de um "Editar" (`editar=1`).
   const [editando, setEditando] = useState(editarInicial ?? false)
-  // Cada "Editar" de dentro do encontro sobe o pedido; a tela rola ao topo, onde a seção abre.
-  const [pedidoDeRolar, setPedidoDeRolar] = useState(0)
   const lembrete = useLembrete(e, comunidadeId)
 
   async function perderOQueFoiDigitado(): Promise<boolean> {
@@ -283,13 +281,6 @@ function Conteudo({
     setEditando(abrir)
   }
 
-  /** Todo "Editar" de dentro do encontro (barra, "Outras coisas") abre a seção, no alto do Resumo. */
-  function abrirEdicao() {
-    setAba('resumo')
-    setEditando(true)
-    setPedidoDeRolar((n) => n + 1)
-  }
-
   async function compartilhar() {
     const linha = `${e.titulo}, ${dataCurtaDoEncontro(e.inicio, e.fuso)}, ${formatarHora(e.inicio, e.fuso)}${e.local ? `, ${e.local.nome}` : ''}.`
     const publica = e.visibilidade === 'publica' && e.status === 'publicado'
@@ -306,12 +297,13 @@ function Conteudo({
     comunidadeId,
     aoSair,
     lembrete,
-    aoVerConvocados: () => void irParaAba('convocados'),
+    // Na aba "Quem vai", o cartão já tem "Lembrar os N" (para quem convoca): a barra não repete.
+    lembreteNaTela: aba === 'convocados' && pode('escala', 'atribuir'),
     aoCompartilhar: () => void compartilhar(),
-    aoEditar: abrirEdicao,
-    editando,
     edicaoSuja,
   })
+  // A barra some com "Dados do encontro" aberto (na tela própria; no painel, as ações ficam no topo).
+  const barraVisivel = painel || !editando
   const temParte = e.atribuicoes.some((a) => a.vinculoId === eu && a.estado !== 'recusada')
   // O encontro vai ser usado por quem organiza, conduz ou serve: baixa sozinho quando faz sentido.
   useBaixarSozinho(e, acoes.organiza || pode('ao_vivo', 'conduzir') || temParte)
@@ -352,7 +344,6 @@ function Conteudo({
 
   const corpo = (
     <>
-      <RolarAoTopoQuando pedido={pedidoDeRolar} />
       {comunidadeAtiva?.estado === 'suspensa' ? (
         <Aviso tipo="alerta" titulo="Comunidade suspensa">
           Dá para consultar, mas não alterar nada por enquanto.
@@ -391,6 +382,7 @@ function Conteudo({
               comunidadeId={comunidadeId}
               aoVerConvocados={() => void irParaAba('convocados')}
               outrasCoisas={acoes.itens}
+              checkinNaBarra={acoes.checkinNaBarra && barraVisivel}
               edicao={{
                 aberta: editando,
                 aoAlternar: (abrir) => void alternarEdicao(abrir),
@@ -459,7 +451,7 @@ function Conteudo({
       // Com "Dados do encontro" aberto a barra sai: era ela, mais o motivo do botão travado, que
       // cobria metade do formulário (emulador a 200% de fonte, 23/11/2026) e ainda deixava
       // "Publicar" à mão com uma edição por salvar. Salvou ou cancelou, a barra volta.
-      {...(acoes.organiza && !editando ? { barra: <BarraDoEvento acoes={acoes} /> } : {})}
+      {...(acoes.organiza && barraVisivel ? { barra: <BarraDoEvento acoes={acoes} /> } : {})}
     >
       {corpo}
     </Moldura>

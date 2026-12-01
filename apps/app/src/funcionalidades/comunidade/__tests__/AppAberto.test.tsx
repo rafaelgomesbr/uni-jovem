@@ -286,6 +286,9 @@ describe('Termo do Administrador pendente', () => {
     })
     const aceitar = await screen.findByRole('button', { name: 'Aceitar e continuar' })
     expect(aceitar).toBeDisabled()
+    // "Agora não" é a saída: sem "Fechar" no topo que faça o mesmo (pedido do dono, 30/11/2026).
+    expect(screen.getByRole('button', { name: 'Agora não' })).toBeOnTheScreen()
+    expect(screen.queryByRole('button', { name: 'Fechar' })).toBeNull()
     await fireEvent.press(
       screen.getByRole('checkbox', { name: 'Li e aceito o Termo do Administrador da Comunidade.' }),
     )

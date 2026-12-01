@@ -114,11 +114,15 @@ describe('Segurança e privacidade', () => {
     expect(router.push).toHaveBeenCalledWith('/ativar-2fa')
   })
 
-  test('privacidade reúne as pessoas bloqueadas (UX v3), os documentos e excluir a conta', async () => {
+  test('privacidade reúne as pessoas bloqueadas (UX v3), a política e excluir a conta', async () => {
     await renderizarTela(<TelaPrivacidade />, { papel: 'membro' })
     await fireEvent.press(await screen.findByRole('button', { name: /Pessoas bloqueadas/ }))
     expect(router.push).toHaveBeenCalledWith('/bloqueados')
     expect(screen.getByText('Política de Privacidade')).toBeOnTheScreen()
+    // Termos e Suporte moram só em Ajuda (pedido do dono, 30/11/2026, sem redundância).
+    expect(screen.queryByText('Termos de Uso')).toBeNull()
+    expect(screen.queryByText('Suporte')).toBeNull()
+    expect(screen.queryByText('Documentos')).toBeNull()
     await fireEvent.press(screen.getByRole('button', { name: 'Excluir minha conta' }))
     expect(router.push).toHaveBeenCalledWith('/excluir-conta')
   })

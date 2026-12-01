@@ -60,6 +60,13 @@ interface PropsDaFolhaNaTela {
   aberta: boolean
   titulo: string
   aoFechar: () => void
+  /**
+   * Sem o "Fechar" do topo: só para folhas de decisão que já têm, embaixo, um botão de saída com
+   * palavras ("Agora não", "Voltar", "Cancelar", "Pronto") ligado ao mesmo `aoFechar`. Dois
+   * botões que fazem a mesma coisa confundem (pedido do dono, 30/11/2026, sem redundância).
+   * O voltar do Android, o gesto de escape do leitor de tela e o toque no véu continuam fechando.
+   */
+  semFecharNoTopo?: boolean
   children: ReactNode
 }
 
@@ -69,12 +76,19 @@ interface PropsDaFolhaNaTela {
  * de vidro (desfoque de 30, com fallback opaco `superficieElevada` com Reduzir transparência,
  * Aumentar contraste e no Android), alça no topo, topo com raio 28, padding de 20 nas
  * laterais e a área segura mais 16 embaixo. Fechar existe sempre (botão de 44, voltar do
- * Android e toque no véu): nada fica só em gesto. Com "Reduzir movimento", a
+ * Android, escape do leitor de tela e toque no véu): nada fica só em gesto. Com
+ * `semFecharNoTopo`, o botão de 44 é o de saída da própria folha. Com "Reduzir movimento", a
  * folha só dissolve. Ao abrir, o leitor de tela vai para o título.
  *
  * A folha com rota própria é a `Folha`, aberta como `formSheet` nativo.
  */
-export function FolhaNaTela({ aberta, titulo, aoFechar, children }: PropsDaFolhaNaTela) {
+export function FolhaNaTela({
+  aberta,
+  titulo,
+  aoFechar,
+  semFecharNoTopo = false,
+  children,
+}: PropsDaFolhaNaTela) {
   const { cores, elevacao } = useTema()
   const margens = useSafeAreaInsets()
   // 90% da janela, em número: '90%' mede o contêiner, que cresce com o conteúdo, e a folha ficava
@@ -97,7 +111,7 @@ export function FolhaNaTela({ aberta, titulo, aoFechar, children }: PropsDaFolha
       statusBarTranslucent
     >
       <View style={{ flex: 1, justifyContent: 'flex-end' }}>
-        {/* O véu fecha ao toque, mas não é um alvo para o leitor de tela: o "Fechar" é. */}
+        {/* O véu fecha ao toque, mas não é um alvo para o leitor de tela: o botão de saída é. */}
         <Pressable
           accessible={false}
           importantForAccessibility="no"
@@ -116,7 +130,13 @@ export function FolhaNaTela({ aberta, titulo, aoFechar, children }: PropsDaFolha
               ...sombra(elevacao.folha),
             }}
           >
-            <View accessibilityViewIsModal aria-modal style={{ flexShrink: 1 }}>
+            <View
+              accessibilityViewIsModal
+              aria-modal
+              // O "esfregar com dois dedos" do VoiceOver fecha a folha como o "Fechar" fecharia.
+              onAccessibilityEscape={aoFechar}
+              style={{ flexShrink: 1 }}
+            >
               <AlcaDaFolha />
               <ProvedorDeSuperficie superficie="opaca">
                 <ScrollView
@@ -131,7 +151,7 @@ export function FolhaNaTela({ aberta, titulo, aoFechar, children }: PropsDaFolha
                   <CabecalhoDeTela
                     tipo="folha"
                     titulo={titulo}
-                    aoFechar={aoFechar}
+                    {...(semFecharNoTopo ? {} : { aoFechar })}
                     refDoTitulo={tituloRef}
                   />
                   {children}

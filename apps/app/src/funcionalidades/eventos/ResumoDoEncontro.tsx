@@ -97,6 +97,7 @@ export function ResumoDoEncontro({
   comunidadeId,
   aoVerConvocados,
   outrasCoisas = [],
+  checkinNaBarra = false,
   edicao,
 }: {
   evento: DetalheDoEvento
@@ -104,6 +105,8 @@ export function ResumoDoEncontro({
   aoVerConvocados: () => void
   /** As ações que antes moravam no "Mais": aparecem aqui, sempre visíveis e com texto (D74). */
   outrasCoisas?: readonly AcaoDoMenu[]
+  /** A barra já mostra "Marcar quem chegou": a linha igual do Resumo não aparece. */
+  checkinNaBarra?: boolean
   /** A seção "Dados do encontro" (só para quem edita, e com o encontro ainda vivo). */
   edicao?: EdicaoNoResumo
 }) {
@@ -134,7 +137,9 @@ export function ResumoDoEncontro({
             linhasDaDescricao={0}
             aoPressionar={aoVerConvocados}
           />
-          {registraPresenca && noPeriodoDoCheckin ? (
+          {/* Com o botão na barra, a linha seria o mesmo caminho duas vezes (pedido do dono,
+              30/11/2026, sem redundância). Sem a barra (encerrado, ou com a edição aberta), fica. */}
+          {registraPresenca && noPeriodoDoCheckin && !checkinNaBarra ? (
             <LinhaDeLista
               icone="qr"
               titulo="Marcar quem chegou"
@@ -178,8 +183,8 @@ export function ResumoDoEncontro({
 }
 
 /**
- * "Outras coisas" (D74): Editar, Copiar, Compartilhar, Baixar para usar sem internet, Cancelar ou
- * adiar... como linhas sempre visíveis, com texto, no fim do Resumo. O que muda a vida de quem
+ * "Outras coisas" (D74): Copiar, Compartilhar (antes de publicar), Baixar para usar sem internet,
+ * Cancelar ou adiar... como linhas sempre visíveis, com texto, no fim do Resumo. O que muda a vida de quem
  * participa ("Cancelar ou adiar") vem por último, com a consequência escrita.
  */
 function OutrasCoisas({ itens }: { itens: readonly AcaoDoMenu[] }) {

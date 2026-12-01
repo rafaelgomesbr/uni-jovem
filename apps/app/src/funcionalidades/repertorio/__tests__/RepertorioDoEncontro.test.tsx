@@ -177,6 +177,10 @@ describe('repertório do encontro no visual A (D71)', () => {
       })
       const usuario = await abrirFolhaDe(/^Música 2 de 2: Aleluia/)
       expect(await screen.findByText(/O tom original é D/)).toBeOnTheScreen()
+      // O cabeçalho diz "Tom do dia" e o campo só "Tom" (pedido do dono, 30/11/2026, sem redundância).
+      expect(screen.getAllByText('Tom do dia')).toHaveLength(1)
+      expect(screen.getByLabelText(/^Tom/)).toBeOnTheScreen()
+      expect(screen.queryByLabelText(/^Tom do dia/)).toBeNull()
       await usuario.press(screen.getByRole('button', { name: 'Subir tom' }))
       expect(screen.getByDisplayValue('Eb')).toBeOnTheScreen()
       await usuario.press(screen.getByRole('button', { name: 'Salvar tom do dia' }))

@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 import { View } from 'react-native'
 
+import { gravarPreferenciaLocal } from '@/estado/preferenciaLocal'
 import { useSessao } from '@/estado/sessao'
 import { abrirAjustes } from '@/servicos/notificacoesDoSistema'
 import { Avatar } from '@/ui/Avatar'
@@ -14,6 +15,12 @@ import { mostrarToast } from '@/ui/Toast'
 import { parametro } from '@/utilidades/parametros'
 import { primeiroNome } from '@/utilidades/formatos'
 
+import {
+  ADIAR_DESLIGADOS_POR_MS,
+  ADIAR_POR_MS,
+  CHAVE_DO_ADIAMENTO,
+  CHAVE_DO_ADIAMENTO_DESLIGADOS,
+} from '../notificacoes/PedidoDeNotificacoes'
 import { pedirPermissaoEmContexto, usePermissaoDoSistema } from '../notificacoes/permissao'
 
 export const AVISOS_LIGADOS = 'Avisos ligados.'
@@ -40,6 +47,10 @@ interface PropsDasBoasVindas {
  * uma vez, então ela é pedida agora, depois de explicar. "Agora não" leva ao Início do mesmo
  * jeito. Sem termo nem formulário: o consentimento já foi dado na entrada.
  *
+ * A resposta dada aqui vale para a folha de avisos do Início (`PedidoDeNotificacoes`): sem gravar o
+ * adiamento, quem tocava em "Agora não" via a mesma pergunta logo em seguida (pedido do dono,
+ * 30/11/2026, sem redundância).
+ *
  * Para quem já liga os avisos o botão vira "Ver o próximo encontro"; no sistema que bloqueou, vira
  * "Abrir os ajustes"; na web (sem notificação), "Ir para o Início".
  */
@@ -56,9 +67,36 @@ export function BoasVindas({ comunidade, cor, lider = false, ministerio }: Props
         })
       : router.replace('/')
 
+  /**
+   * Grava antes de sair: a folha do Início relê o adiamento quando a pessoa deixa esta tela, e
+   * precisa encontrá-lo já gravado (gravar nunca falha a ponto de prender alguém aqui).
+   */
+  async function adiarAFolhaDoInicio(chave: string, porMs: number) {
+    await gravarPreferenciaLocal(chave, Date.now() + porMs)
+  }
+
+  async function agoraNao() {
+    // Quem negou no sistema vê, no Início, a folha dos "desligados"; quem nunca respondeu, a pergunta.
+    if (permissao === 'negada') {
+      await adiarAFolhaDoInicio(CHAVE_DO_ADIAMENTO_DESLIGADOS, ADIAR_DESLIGADOS_POR_MS)
+    } else {
+      await adiarAFolhaDoInicio(CHAVE_DO_ADIAMENTO, ADIAR_POR_MS)
+    }
+    seguir()
+  }
+
+  async function abrirOsAjustes() {
+    // Igual a "Agora não" com os avisos negados: se a pessoa não ligar lá, o Início não insiste.
+    await adiarAFolhaDoInicio(CHAVE_DO_ADIAMENTO_DESLIGADOS, ADIAR_DESLIGADOS_POR_MS)
+    await abrirAjustes()
+  }
+
   async function ligar() {
     setPedindo(true)
     try {
+      // Como em `PedidoDeNotificacoes.ligar`: com um "Não permitir" no diálogo do sistema, a folha
+      // dos "desligados" não deve emendar no Início.
+      await adiarAFolhaDoInicio(CHAVE_DO_ADIAMENTO_DESLIGADOS, ADIAR_DESLIGADOS_POR_MS)
       const resultado = await pedirPermissaoEmContexto()
       mostrarToast(
         resultado === 'concedida'
@@ -82,7 +120,7 @@ export function BoasVindas({ comunidade, cor, lider = false, ministerio }: Props
           ? { titulo: `Abrir o ministério ${ministerio.nome}`, aoPressionar: seguir }
           : { titulo: 'Ir para o Início', aoPressionar: seguir }
         : permissao === 'negada'
-          ? { titulo: 'Abrir os ajustes', aoPressionar: () => void abrirAjustes() }
+          ? { titulo: 'Abrir os ajustes', aoPressionar: () => void abrirOsAjustes() }
           : { titulo: 'Ligar os avisos', aoPressionar: () => void ligar() }
   const comAgoraNao = !lider && permissao !== 'concedida' && permissao !== 'indisponivel'
 
@@ -107,7 +145,7 @@ export function BoasVindas({ comunidade, cor, lider = false, ministerio }: Props
               aoPressionar={principal.aoPressionar}
             />
             {comAgoraNao ? (
-              <Botao titulo="Agora não" variante="terciario" aoPressionar={seguir} />
+              <Botao titulo="Agora não" variante="terciario" aoPressionar={() => void agoraNao()} />
             ) : null}
           </View>
         }

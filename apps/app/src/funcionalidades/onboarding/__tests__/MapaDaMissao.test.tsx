@@ -71,16 +71,30 @@ describe('primeiros passos (antes "mapa da missão")', () => {
     },
   )
 
-  test('pausar e pular guardam só no aparelho e voltam', async () => {
+  test('sem "Pausar": avançar já guarda a etapa no aparelho (o Voltar do topo basta)', async () => {
     const { servidor } = await renderizarTela(<TelaMapaDaMissao />, { papel: 'membro' })
     await fireEvent.press(await screen.findByRole('button', { name: 'Próxima etapa' }))
-    await fireEvent.press(screen.getByRole('button', { name: 'Pausar e continuar depois' }))
+    // Pedido do dono (30/11/2026): sem botão repetindo o Voltar.
+    expect(screen.queryByRole('button', { name: /pausar/i })).toBeNull()
+    const { setItemAsync } = jest.requireMock('expo-secure-store') as { setItemAsync: jest.Mock }
+    await waitFor(() =>
+      expect(setItemAsync).toHaveBeenCalledWith(
+        'uj.missao.conta-eu',
+        JSON.stringify({ estado: 'em_andamento', etapa: 1, feitas: [] }),
+      ),
+    )
+    expect(servidor.pedidos.filter((p) => p.metodo !== 'GET')).toEqual([])
+  })
+
+  test('pular guarda só no aparelho e volta', async () => {
+    const { servidor } = await renderizarTela(<TelaMapaDaMissao />, { papel: 'membro' })
+    await fireEvent.press(await screen.findByRole('button', { name: 'Pular os primeiros passos' }))
     expect(router.back).toHaveBeenCalled()
     const { setItemAsync } = jest.requireMock('expo-secure-store') as { setItemAsync: jest.Mock }
     await waitFor(() =>
       expect(setItemAsync).toHaveBeenCalledWith(
         'uj.missao.conta-eu',
-        JSON.stringify({ estado: 'pausado', etapa: 1, feitas: [] }),
+        JSON.stringify({ estado: 'pulado', etapa: 0, feitas: [] }),
       ),
     )
     expect(servidor.pedidos.filter((p) => p.metodo !== 'GET')).toEqual([])

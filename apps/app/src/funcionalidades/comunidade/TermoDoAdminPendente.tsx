@@ -63,7 +63,9 @@ function Folha({
     },
   })
   return (
-    <FolhaNaTela aberta titulo="Termo do Administrador" aoFechar={aoAdiar}>
+    // "Agora não" é a saída; um "Fechar" no topo faria o mesmo (pedido do dono, 30/11/2026, sem
+    // redundância).
+    <FolhaNaTela aberta titulo="Termo do Administrador" aoFechar={aoAdiar} semFecharNoTopo>
       <Texto variante="corpo">
         {`Você administra ${nome}. Antes de continuar, leia e aceite o termo.`}
       </Texto>

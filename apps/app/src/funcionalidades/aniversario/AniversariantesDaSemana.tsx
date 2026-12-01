@@ -95,16 +95,16 @@ export function AniversariantesDaSemana({ linhas }: { linhas: LinhaDoAniversaria
 export interface Lembrete {
   /** O lembrete está na tela. */
   visivel: boolean
-  /** "Agora não" (ou foi pôr o aniversário): some agora e volta, no máximo, daqui a uma semana. */
+  /** Foi pôr o aniversário: some agora e, se não salvou, volta no máximo daqui a uma semana. */
   esconder: () => void
-  /** "Não quero informar": não volta mais neste aparelho para esta conta. */
+  /** "Agora não": não volta mais neste aparelho para esta conta (dá para pôr em Editar perfil). */
   nuncaMais: () => void
 }
 
 /**
  * Quando mostrar o "Quer que a comunidade lembre do seu aniversário?": só para quem ainda não
  * preencheu, no máximo uma vez por semana (a data da última vez fica neste aparelho) e nunca mais
- * depois de "Não quero informar". Com a API que ainda não conhece o aniversário (`undefined`), não.
+ * depois de "Agora não". Com a API que ainda não conhece o aniversário (`undefined`), não.
  */
 export function useLembreteDoAniversario(): Lembrete {
   const { conta } = useSessao()
@@ -141,8 +141,9 @@ export function useLembreteDoAniversario(): Lembrete {
 }
 
 /**
- * "Quer que a comunidade lembre do seu aniversário?": discreta e dispensável. "Agora não" adia
- * uma semana; "Não quero informar" encerra o assunto neste aparelho.
+ * "Quer que a comunidade lembre do seu aniversário?": discreta e dispensável. Dois botões só
+ * (pedido do dono, 30/11/2026): pôr agora, ou "Agora não", que encerra o assunto neste aparelho.
+ * Perguntar de novo toda semana a quem já disse não seria insistente; o texto diz onde pôr depois.
  */
 export function LembreteDoAniversario({ lembrete }: { lembrete: Lembrete }) {
   const { cores } = useTema()
@@ -151,9 +152,10 @@ export function LembreteDoAniversario({ lembrete }: { lembrete: Lembrete }) {
     <CartaoDeVidro>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e12 }}>
         <Icone nome="celebrar" cor={cores.destaque} tamanho={22} />
-        <Texto variante="corpo" style={{ flex: 1 }}>
-          Quer que a comunidade lembre do seu aniversário?
-        </Texto>
+        <View style={{ flex: 1, gap: ESPACO.e4 }}>
+          <Texto variante="corpo">Quer que a comunidade lembre do seu aniversário?</Texto>
+          <Texto variante="apoio">Se preferir, dá para pôr depois em Editar perfil.</Texto>
+        </View>
       </View>
       <ParDeBotoes>
         <Botao
@@ -170,17 +172,10 @@ export function LembreteDoAniversario({ lembrete }: { lembrete: Lembrete }) {
           titulo="Agora não"
           variante="terciario"
           tamanho="medio"
-          dica="Pergunta de novo daqui a uma semana"
-          aoPressionar={lembrete.esconder}
+          dica="Não pergunta mais neste aparelho"
+          aoPressionar={lembrete.nuncaMais}
         />
       </ParDeBotoes>
-      <Botao
-        titulo="Não quero informar"
-        variante="terciario"
-        tamanho="medio"
-        dica="Não pergunta mais neste aparelho"
-        aoPressionar={lembrete.nuncaMais}
-      />
     </CartaoDeVidro>
   )
 }

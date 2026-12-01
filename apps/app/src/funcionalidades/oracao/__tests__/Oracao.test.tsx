@@ -115,6 +115,8 @@ describe('novo pedido de oração', () => {
     expect(screen.getAllByText(AVISO_DO_TEXTO).length).toBeGreaterThan(0)
     expect(screen.getByRole('button', { name: 'Publicar com meu nome' })).toBeOnTheScreen()
     expect(dialogo).not.toHaveBeenCalled()
+    // "Voltar" embaixo é a única saída da folha: sem "Fechar" no topo (pedido do dono, 30/11/2026).
+    expect(screen.queryByRole('button', { name: 'Fechar' })).toBeNull()
 
     // Voltar fecha sem publicar, e o texto continua no campo.
     await fireEvent.press(screen.getAllByRole('button', { name: 'Voltar' }).at(-1)!)
