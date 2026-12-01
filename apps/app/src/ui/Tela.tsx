@@ -50,6 +50,29 @@ export const ContextoDaBarraDeAbas = createContext(0)
 const ContextoDoTopo = createContext<(() => void) | null>(null)
 
 /**
+ * A rolagem da `Tela` para quem está dentro dela e precisa movê-la sozinho: a cifra que rola sozinha
+ * (D100). Fora de uma `Tela` que rola, é nulo.
+ */
+export interface RolagemDaTela {
+  /** Onde a rolagem está, a altura da janela e a do conteúdo (lidas na hora, sem renderizar). */
+  medidas: () => { atual: number; janela: number; conteudo: number }
+  rolarPara: (y: number, animado: boolean) => void
+  /**
+   * Põe uma barra no rodapé no lugar da barra de ação da tela, enquanto valer (`null` devolve a
+   * da tela). Serve aos controles que precisam ficar à vista enquanto o conteúdo rola embaixo.
+   */
+  mostrarBarra: (barra: ReactNode) => void
+  /** Avisa quando a pessoa toca ou arrasta o conteúdo. Devolve como parar de ouvir. */
+  aoTocar: (ouvinte: () => void) => () => void
+}
+
+const ContextoDaRolagemDaTela = createContext<RolagemDaTela | null>(null)
+
+export function useRolagemDaTela(): RolagemDaTela | null {
+  return useContext(ContextoDaRolagemDaTela)
+}
+
+/**
  * Uma faixa que toda tela mostra logo abaixo do cabeçalho, enquanto valer (ex.: a comunidade só
  * para consulta, ADR 0011). Quem sabe quando ela vale a define (`definirFaixaDaTela`); sem
  * ninguém definir, nada aparece e a tela fica como sempre foi.
@@ -209,7 +232,7 @@ export function Tela({
   rolar = true,
   larga = false,
   refDoTitulo,
-  barraDeAcao,
+  barraDeAcao: barraDaTela,
   aurora,
   semCabecalho = false,
   momento = 'longe',
@@ -228,6 +251,26 @@ export function Tela({
   // Altura real da barra de ação: com fonte grande o botão cresce, e o ao vivo usa controles de 56.
   const [alturaDaBarraDeAcao, setAlturaDaBarraDeAcao] = useState(0)
   const alturaDoCompacto = margens.top + 52
+  // Medidas da rolagem para quem rola a tela sozinho (a cifra): lidas só na hora de rolar.
+  const medidas = useRef({ atual: 0, janela: 0, conteudo: 0 })
+  const ouvintesDoToque = useRef(new Set<() => void>())
+  // A barra que um filho põe no rodapé (os controles da cifra rolando) vale mais que a da tela.
+  const [barraDoConteudo, setBarraDoConteudo] = useState<ReactNode>(null)
+  const barraDeAcao = barraDoConteudo ?? barraDaTela
+  const [rolagemDaTela] = useState<RolagemDaTela>(() => ({
+    medidas: () => medidas.current,
+    rolarPara: (y, animado) => rolagem.current?.scrollTo({ y, animated: animado }),
+    mostrarBarra: (barra) => setBarraDoConteudo(barra),
+    aoTocar: (ouvinte) => {
+      ouvintesDoToque.current.add(ouvinte)
+      return () => {
+        ouvintesDoToque.current.delete(ouvinte)
+      }
+    },
+  }))
+  const avisarToque = () => {
+    for (const ouvinte of ouvintesDoToque.current) ouvinte()
+  }
 
   const temCabecalho = !semCabecalho && !!(titulo || topo || pilha || passos)
   const intensidade = aurora ?? (pilha ? AURORA.intensidadeNaPilha : 1)
@@ -286,6 +329,7 @@ export function Tela({
   }
 
   function aoRolar(e: NativeSyntheticEvent<NativeScrollEvent>) {
+    medidas.current.atual = e.nativeEvent.contentOffset.y
     if (fimDoTitulo === null || !titulo) return
     // O título "sai da tela" quando passa por baixo do cabeçalho compacto.
     const saiu =
@@ -314,81 +358,91 @@ export function Tela({
 
   return (
     <ContextoDoTopo.Provider value={rolarAoTopo}>
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: cores.fundo,
-          // O fundo desce do `fundo` para o `fundoProfundo` a partir da metade (direção A, D65).
-          ...(aumentarContraste || intensidade <= 0
-            ? {}
-            : {
-                backgroundImage: `linear-gradient(180deg, ${cores.fundo} 0%, ${cores.fundo} 55%, ${cores.fundoProfundo} 100%)`,
-              }),
-        }}
-      >
-        {intensidade > 0 ? <LuzDeBase momento={momento} /> : null}
-        <KeyboardAvoidingView
-          style={{ flex: 1 }}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      <ContextoDaRolagemDaTela.Provider value={rolar ? rolagemDaTela : null}>
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: cores.fundo,
+            // O fundo desce do `fundo` para o `fundoProfundo` a partir da metade (direção A, D65).
+            ...(aumentarContraste || intensidade <= 0
+              ? {}
+              : {
+                  backgroundImage: `linear-gradient(180deg, ${cores.fundo} 0%, ${cores.fundo} 55%, ${cores.fundoProfundo} 100%)`,
+                }),
+          }}
         >
-          {rolar ? (
-            <ScrollView
-              ref={rolagem}
-              contentInsetAdjustmentBehavior="never"
-              keyboardShouldPersistTaps="handled"
-              onScroll={aoRolar}
-              // Tocar de novo (inclusive para parar a rolagem) cancela o assentar automático.
-              onScrollBeginDrag={() => {
-                ultimoAssento.current = null
-              }}
-              // Sem inércia, o dedo soltou e a rolagem parou ali; com inércia, espera ela acabar.
-              onScrollEndDrag={(e) => {
-                if (soltouSemInercia(e.nativeEvent.velocity?.y)) {
-                  assentar(e.nativeEvent.contentOffset.y)
-                }
-              }}
-              onMomentumScrollEnd={(e) => assentar(e.nativeEvent.contentOffset.y)}
-              scrollEventThrottle={16}
-              contentContainerStyle={[{ flexGrow: 1 }, preenchimento]}
-            >
-              <FundoAurora intensidade={intensidade} movimento="ambiente" momento={momento} />
-              {conteudo}
-            </ScrollView>
-          ) : (
-            <View style={[{ flex: 1 }, preenchimento]}>
-              <FundoAurora intensidade={intensidade} movimento="ambiente" momento={momento} />
-              {conteudo}
-            </View>
-          )}
-          {barraDeAcao ? (
-            <View
-              // A barra solta (D78) deixa o toque passar pela área em volta dos botões.
-              pointerEvents="box-none"
-              style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}
-              onLayout={(e: LayoutChangeEvent) => {
-                const altura = Math.ceil(e.nativeEvent.layout.height)
-                if (altura !== alturaDaBarraDeAcao) setAlturaDaBarraDeAcao(altura)
-              }}
-            >
-              <ContextoDaBarraFlutuanteEmbaixo.Provider value={barraFlutuanteEmbaixo}>
-                {barraDeAcao}
-              </ContextoDaBarraFlutuanteEmbaixo.Provider>
-            </View>
+          {intensidade > 0 ? <LuzDeBase momento={momento} /> : null}
+          <KeyboardAvoidingView
+            style={{ flex: 1 }}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          >
+            {rolar ? (
+              <ScrollView
+                ref={rolagem}
+                contentInsetAdjustmentBehavior="never"
+                keyboardShouldPersistTaps="handled"
+                onScroll={aoRolar}
+                onLayout={(e: LayoutChangeEvent) => {
+                  medidas.current.janela = e.nativeEvent.layout.height
+                }}
+                onContentSizeChange={(_largura, altura) => {
+                  medidas.current.conteudo = altura
+                }}
+                onTouchStart={avisarToque}
+                // Tocar de novo (inclusive para parar a rolagem) cancela o assentar automático.
+                onScrollBeginDrag={() => {
+                  ultimoAssento.current = null
+                  avisarToque()
+                }}
+                // Sem inércia, o dedo soltou e a rolagem parou ali; com inércia, espera ela acabar.
+                onScrollEndDrag={(e) => {
+                  if (soltouSemInercia(e.nativeEvent.velocity?.y)) {
+                    assentar(e.nativeEvent.contentOffset.y)
+                  }
+                }}
+                onMomentumScrollEnd={(e) => assentar(e.nativeEvent.contentOffset.y)}
+                scrollEventThrottle={16}
+                contentContainerStyle={[{ flexGrow: 1 }, preenchimento]}
+              >
+                <FundoAurora intensidade={intensidade} movimento="ambiente" momento={momento} />
+                {conteudo}
+              </ScrollView>
+            ) : (
+              <View style={[{ flex: 1 }, preenchimento]}>
+                <FundoAurora intensidade={intensidade} movimento="ambiente" momento={momento} />
+                {conteudo}
+              </View>
+            )}
+            {barraDeAcao ? (
+              <View
+                // A barra solta (D78) deixa o toque passar pela área em volta dos botões.
+                pointerEvents="box-none"
+                style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}
+                onLayout={(e: LayoutChangeEvent) => {
+                  const altura = Math.ceil(e.nativeEvent.layout.height)
+                  if (altura !== alturaDaBarraDeAcao) setAlturaDaBarraDeAcao(altura)
+                }}
+              >
+                <ContextoDaBarraFlutuanteEmbaixo.Provider value={barraFlutuanteEmbaixo}>
+                  {barraDeAcao}
+                </ContextoDaBarraFlutuanteEmbaixo.Provider>
+              </View>
+            ) : null}
+          </KeyboardAvoidingView>
+          {compacto && titulo ? (
+            <CabecalhoCompacto
+              altura={alturaDoCompacto}
+              topo={margens.top}
+              pilha={pilha}
+              titulo={titulo}
+              topoCompacto={topoCompacto}
+              semVoltar={!!semVoltar}
+              modal={modal}
+              acao={pilha ? acao : undefined}
+            />
           ) : null}
-        </KeyboardAvoidingView>
-        {compacto && titulo ? (
-          <CabecalhoCompacto
-            altura={alturaDoCompacto}
-            topo={margens.top}
-            pilha={pilha}
-            titulo={titulo}
-            topoCompacto={topoCompacto}
-            semVoltar={!!semVoltar}
-            modal={modal}
-            acao={pilha ? acao : undefined}
-          />
-        ) : null}
-      </View>
+        </View>
+      </ContextoDaRolagemDaTela.Provider>
     </ContextoDoTopo.Provider>
   )
 }

@@ -55,7 +55,11 @@ export interface Sugestao {
 
 // ------------------------------------------------------------ conteúdos
 
-export type TipoDeConteudo = 'musicas' | 'musicos' | 'palestrantes' | 'dinamicas'
+/**
+ * Os tipos da Biblioteca no app. As dinâmicas saíram do app (D100); a tabela e as rotas da API
+ * continuam (sem perder dados), mas o app não as chama mais.
+ */
+export type TipoDeConteudo = 'musicas' | 'musicos' | 'palestrantes'
 
 interface Base {
   id: string
@@ -91,6 +95,11 @@ export interface Musico extends Base {
   nome: string
   instrumentos: string[] | null
   vinculoId: string | null
+  /**
+   * Ligado a alguém da comunidade: o nome atual do perfil (D100). Nulo sem vínculo ou quando a
+   * pessoa não está mais visível. Opcional: API antiga não manda.
+   */
+  nomeDoMembro?: string | null
   observacoes: string | null
   ativo: boolean
 }
@@ -100,25 +109,16 @@ export interface Palestrante extends Base {
   temas: string | null
   origem: string | null
   vinculoId: string | null
+  /** Como no músico: o nome atual do perfil, quando ligado a alguém da comunidade (D100). */
+  nomeDoMembro?: string | null
   observacoes: string | null
   ativo: boolean
-}
-
-export interface Dinamica extends Base {
-  titulo: string
-  objetivo: string | null
-  /** Só no detalhe. */
-  instrucoes?: string | null
-  duracaoMin: number | null
-  materiais: string | null
-  arquivada: boolean
 }
 
 export interface ItensPorTipo {
   musicas: Musica
   musicos: Musico
   palestrantes: Palestrante
-  dinamicas: Dinamica
 }
 
 // ------------------------------------------------------------ avisos

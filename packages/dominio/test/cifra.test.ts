@@ -619,3 +619,175 @@ describe('transposição musicalmente correta (D82)', () => {
     expect(p.texto).toBe('{key: A}\n[A]a [E]b')
   })
 })
+
+// D100: a cifra colada de um site, com os acordes sobre a letra, sempre com o acorde como acorde.
+
+/**
+ * Como a cifra chega quando é copiada de um site de cifras: "Tom:", seção entre colchetes com os
+ * acordes e a repetição na mesma linha, acordes sobre a letra, separadores e um espaço de largura
+ * zero colado num acorde. A letra além da primeira linha é inventada (a obra é protegida).
+ */
+const COLADA_DO_SITE = [
+  'Tom: A',
+  '',
+  '[Intro] A  F#m  E  (2x)',
+  '',
+  '[Primeira Parte]',
+  '',
+  'A\u200B',
+  'Às vezes parece que ser um cristão',
+  'F#m     E',
+  'Pede um passo a mais',
+  'A / F#m / E',
+  '',
+  '[Refrão]',
+  '',
+  'D       E       A',
+  'Linha inventada do refrão',
+  '|A|F#m|E|  x2',
+].join('\n')
+
+/** Os acordes de cada linha desenhada, como a tela os pinta (só o que é `acorde` ganha a cor). */
+function acordesDesenhados(texto: string, ajuste = 0): string[][] {
+  return prepararCifra(texto, { ajuste }).linhas.flatMap((l) =>
+    l.tipo === 'texto' ? [l.trechos.flatMap((t) => (t.acorde ? [t.acorde] : []))] : [],
+  )
+}
+
+describe('cifra colada de site: o acorde sempre vira acorde (D100)', () => {
+  it('reproduz o caso do dono: nenhuma linha de acordes vai para a tela como letra', () => {
+    expect(detectarFormato(COLADA_DO_SITE)).toBe('acordes_sobre_letra')
+    const linhas = prepararCifra(COLADA_DO_SITE).linhas
+    // Nenhuma linha desenhada como letra é, na verdade, uma linha de acordes.
+    for (const l of linhas) {
+      if (l.tipo !== 'texto') continue
+      expect(ehLinhaDeAcordes(l.trechos.map((t) => t.letra).join(''))).toBe(false)
+    }
+    expect(acordesDesenhados(COLADA_DO_SITE)).toEqual([
+      ['A', 'F#m', 'E'],
+      ['A'],
+      ['F#m', 'E'],
+      ['A', 'F#m', 'E'],
+      ['D', 'E', 'A'],
+      ['A', 'F#m', 'E'],
+    ])
+    // "Intro", "Primeira Parte" e "Refrão" são rótulos, nunca acordes.
+    expect(linhas.filter((l) => l.tipo === 'rotulo')).toEqual([
+      { tipo: 'rotulo', texto: 'Intro' },
+      { tipo: 'rotulo', texto: 'Primeira Parte' },
+      { tipo: 'rotulo', texto: 'Refrão' },
+    ])
+    expect(linhas).toContainEqual({
+      tipo: 'texto',
+      trechos: [{ acorde: 'A', letra: 'Às vezes parece que ser um cristão' }],
+    })
+  })
+
+  it('a causa, guardada: "[Intro] A F#m E (2x)" não pinta "Intro" como acorde', () => {
+    // Antes: "(2x)" não era aceito, a linha seguia crua (acordes na cor da letra) e o colchete de
+    // "[Intro]" era lido como acorde (o nome na cor do acorde).
+    const linhas = prepararCifra('[Intro] A  F#m  E  (2x)\n\nA\nLetra\nE\nOutra').linhas
+    expect(linhas[0]).toEqual({ tipo: 'rotulo', texto: 'Intro' })
+    expect(linhas[1]).toEqual({
+      tipo: 'texto',
+      trechos: [
+        { acorde: 'A', letra: ' ' },
+        { acorde: 'F#m', letra: ' ' },
+        { acorde: 'E', letra: ' (2x)' },
+      ],
+    })
+  })
+
+  it('espaço de largura zero, hífen suave e espaço sem quebra não estragam o acorde', () => {
+    const t = 'A\u200B\nÀs vezes parece\nF#m\u00A0\u00A0E\u00AD\nPede um passo'
+    expect(detectarFormato(t)).toBe('acordes_sobre_letra')
+    expect(acordesDesenhados(t)).toEqual([['A'], ['F#m', 'E']])
+    expect(normalizarCifra('\u200BA\u2060 B\u00A0C\uFEFF')).toBe('A B C')
+  })
+
+  it('texto meio convertido: as linhas de acordes soltas também viram acorde', () => {
+    const t = '[Intro] [A] [E]\n\nA\nÀs vezes parece\nF#m     E\nPede um passo a mais'
+    expect(detectarFormato(t)).toBe('chordpro')
+    expect(acordesDesenhados(t)).toEqual([['A', 'E'], ['A'], ['F#m', 'E']])
+    // A linha que já tem colchetes não recebe acordes por cima.
+    expect(acordesDesenhados('E\n[A]Letra com acorde')).toEqual([['E'], ['A']])
+  })
+
+  it('Subir tom e Descer tom mudam os acordes da cifra colada (D82)', () => {
+    expect(prepararCifra(COLADA_DO_SITE, { ajuste: 1 }).tomQueSoa).toBe('Bb')
+    expect(acordesDesenhados(COLADA_DO_SITE, 1)[1]).toEqual(['Bb'])
+    expect(acordesDesenhados(COLADA_DO_SITE, 1)[2]).toEqual(['Gm', 'F'])
+    expect(prepararCifra(COLADA_DO_SITE, { ajuste: -1 }).tomQueSoa).toBe('Ab')
+    expect(acordesDesenhados(COLADA_DO_SITE, -1)[2]).toEqual(['Fm', 'Eb'])
+    // O texto salvo não muda.
+    expect(COLADA_DO_SITE).toContain('F#m     E')
+  })
+})
+
+describe('linha de acordes: repetição e separadores (D100)', () => {
+  it.each([
+    'A F#m E (2x)',
+    'A F#m E 2x',
+    'A F#m E x2',
+    'A F#m E (x2)',
+    'A F#m E 2X',
+    'A / F#m / E',
+    'A | F#m | E',
+    '|A|F#m|E|',
+    'A - F#m - E',
+    'A-F#m-E',
+    'A/F#m/E',
+    'E(2x)',
+    'G/B  C/E  D/F#',
+    '|: G  D :|',
+  ])('aceita "%s"', (linha) => {
+    expect(ehLinhaDeAcordes(linha)).toBe(true)
+  })
+
+  it.each(['Às vezes - parece', '/ | -', '2x', '(2x) x2', 'G D Amor', 'A vida/E a fé'])(
+    'recusa "%s"',
+    (linha) => {
+      expect(ehLinhaDeAcordes(linha)).toBe(false)
+    },
+  )
+
+  it('a barra do baixo invertido continua parte do acorde', () => {
+    expect(converterParaChordPro('G/B   C\nLetra aqui\nD\nMais').texto.split('\n')[0]).toBe(
+      '[G/B]Letra [C]aqui',
+    )
+    expect(transporCifra(converterParaChordPro('G/B\nLetra\nD\nx').texto, 2)).toContain('[A/C#]')
+  })
+
+  it('sem letra, os separadores e a repetição ficam escritos entre os acordes', () => {
+    expect(converterParaChordPro('A / F#m / E (2x)\n\nD\nLetra').texto.split('\n')[0]).toBe(
+      '[A] / [F#m] / [E] (2x)',
+    )
+    expect(converterParaChordPro('|A|F#m|E|\n\nD\nLetra').texto.split('\n')[0]).toBe(
+      '| [A] | [F#m] | [E] |',
+    )
+  })
+
+  it('sobre a letra, o separador sai e a repetição vai para o fim', () => {
+    expect(
+      converterParaChordPro('A   /  E  (2x)\nSenhor meu Deus\nD\nx').texto.split('\n')[0],
+    ).toBe('[A]Senhor [E]meu Deus (2x)')
+  })
+
+  it('"[Primeira Parte]" num ChordPro é rótulo; anotação e acorde entre colchetes não', () => {
+    expect(lerCifra('[Primeira Parte]\n[G]Letra')[0]).toEqual({
+      tipo: 'rotulo',
+      texto: 'Primeira Parte',
+    })
+    expect(lerCifra('[*Pausa][G]letra')[0]).toEqual({
+      tipo: 'texto',
+      trechos: [
+        { acorde: '*Pausa', letra: '' },
+        { acorde: 'G', letra: 'letra' },
+      ],
+    })
+    expect(lerCifra('[Amaj7]letra')[0]).toEqual({
+      tipo: 'texto',
+      trechos: [{ acorde: 'Amaj7', letra: 'letra' }],
+    })
+  })
+})

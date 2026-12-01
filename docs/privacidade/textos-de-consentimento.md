@@ -69,6 +69,7 @@ Nenhum dado digitado é gravado no servidor. O convite, se houver, **não** é c
 - **Código direto:** na tela "Entrar em _Comunidade X_", antes do botão de confirmar.
 - **Convite:** conta nova, depois do código de verificação e da senha; conta existente, na tela "Entrar em _Comunidade X_ como _Papel_".
 - **Criar comunidade:** na tela de criação, em bloco separado do Termo do Administrador (TC-16), porque quem cria também participa.
+- **Convite de convocação** (acrescentado em 01/12/2026, D101, ADR 0012): o link que convoca para um encontro e uma função. Quem **ainda não é** da comunidade vê este bloco na tela do convite ("Você foi convocado para _{encontro}_, _{dia}_, às _{hora}_, como _{função}_"), antes de "Aceitar"; na conta nova, junto do cadastro. Aceitar cria o vínculo de membro com este consentimento e já deixa a pessoa convocada (confirmada). Quem **já é membro** aceita sem repetir o consentimento: a convocação já está coberta pelo que ele autorizou ao entrar ("encontros, escalas"). "Não posso ir" não cria conta, vínculo nem registro. O texto e a versão (v4) não mudam: o que a pessoa autoriza é o mesmo; só há um caminho novo de entrada.
 
 **Texto (bloco destacado, com título):**
 
@@ -90,7 +91,7 @@ Na criação de comunidade, a primeira frase muda para "Criar e participar da _{
 
 > Sem essa concordância não conseguimos incluir você na comunidade, porque o app usa esses dados para funcionar. Se mudar de ideia, é só tentar de novo.
 
-**O que é registrado:** conta, comunidade, `TC-03.v4`, data, forma e, para 16 e 17 anos, a confirmação da ciência do responsável. Na entrada por código direto, convite e criação, a linha vai na hora para `uj.consentimentos`, com o vínculo. No pedido de entrada, a versão, a forma e a ciência ficam na própria linha do pedido (`uj.pedidos_de_entrada`, migração 0022 em construção) e viram a linha do consentimento, com o vínculo, quando o pedido é aceito.
+**O que é registrado:** conta, comunidade, `TC-03.v4`, data, forma e, para 16 e 17 anos, a confirmação da ciência do responsável. Na entrada por código direto, convite (inclusive o de convocação, por `uj.aceitar_convite_de_convocacao`, migração 0042) e criação, a linha vai na hora para `uj.consentimentos`, com o vínculo. No pedido de entrada, a versão, a forma e a ciência ficam na própria linha do pedido (`uj.pedidos_de_entrada`, migração 0022 em construção) e viram a linha do consentimento, com o vínculo, quando o pedido é aceito.
 
 **Revogação:** cancelar o pedido, ter o pedido recusado ou vencido (o tratamento acaba), sair da comunidade ou excluir a conta revoga este consentimento para aquela comunidade (ver `exclusao-de-conta.md`, caso 2).
 

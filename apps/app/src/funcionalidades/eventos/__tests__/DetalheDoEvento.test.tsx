@@ -978,6 +978,22 @@ describe('Encontro: o membro', () => {
     compartilhar.mockRestore()
   })
 
+  test('encontro interno: o texto leva o link do app e o das lojas (ADR 0012)', async () => {
+    const compartilhar = jest
+      .spyOn(Share, 'share')
+      .mockResolvedValue({ action: 'sharedAction', activityType: undefined })
+    await montar('membro', {}, eventoDeTeste({ visibilidade: 'interna' }))
+    await userEvent.setup().press(await screen.findByRole('button', { name: 'Compartilhar' }))
+    await waitFor(() => expect(compartilhar).toHaveBeenCalled())
+    const mensagem = compartilhar.mock.calls[0]![0].message as string
+    const [linha, app, lojas] = mensagem.split('\n')
+    expect(linha).toMatch(/^Sábado com a juventude, /)
+    expect(app).toMatch(new RegExp(`/app/evento/${EVENTO_ID}$`))
+    expect(lojas).toMatch(/^Ainda não tem o app\? .*\/baixar$/)
+    expect(mensagem).not.toContain('/e/')
+    compartilhar.mockRestore()
+  })
+
   test('encontro cancelado: o motivo aparece com a palavra', async () => {
     await montar('membro', {}, eventoDeTeste({ status: 'cancelado', motivoStatus: 'Chuva forte' }))
     expect(await screen.findByText('Encontro cancelado')).toBeOnTheScreen()

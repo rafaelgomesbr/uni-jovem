@@ -476,11 +476,19 @@ describe('Resumo do mês', () => {
     )
     const proximo = await screen.findByRole('button', { name: 'Próximo mês' })
     expect(proximo).toBeDisabled()
-    expect(
-      screen.getByText('Este é o mês atual. O próximo ainda não começou.', {
-        includeHiddenElements: true,
-      }),
-    ).toBeTruthy()
+    const motivo = 'Este é o mês atual. O próximo ainda não começou.'
+    // O motivo não fica mais escrito embaixo do botão: vai para o leitor de tela como dica e
+    // aparece na folha do "Por quê?" ao lado (pedido do dono, 01/12/2026).
+    expect(proximo.props.accessibilityHint).toBe(motivo)
+    expect(screen.queryByText(motivo)).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Por quê\? Mês anterior/ })).toBeNull()
+    await usuario.press(
+      screen.getByRole('button', { name: 'Por quê? Próximo mês não funciona agora' }),
+    )
+    expect(await screen.findByText(motivo)).toBeOnTheScreen()
+    expect(screen.getByText('Por que "Próximo mês" não funciona agora?')).toBeOnTheScreen()
+    await usuario.press(screen.getByRole('button', { name: 'Entendi' }))
+    await waitFor(() => expect(screen.queryByText(motivo)).toBeNull())
   })
 
   test('Compartilhar manda só números (nenhum nome de pessoa)', async () => {
@@ -503,6 +511,8 @@ describe('Resumo do mês', () => {
     expect(texto).not.toContain('até hoje')
     for (const p of PESSOAS) expect(texto).not.toContain(p.nome)
     expect(texto).not.toContain('Ana')
+    // A última linha leva às lojas, para quem recebe e ainda não tem o app.
+    expect(texto.split('\n').at(-1)).toMatch(/^Baixe o app: .*\/baixar$/)
   })
 
   test('o texto de compartilhar não tem nome de pessoa nem quando há ministérios', () => {
@@ -573,13 +583,14 @@ describe('Resumo do mês', () => {
       },
     })
     await screen.findByText('encontros feitos')
-    expect(screen.getByRole('button', { name: 'Mês anterior' })).toBeDisabled()
-    expect(
-      screen.getByText(
-        `A comunidade começou a usar o app em ${nomeDoMes(anterior)}. Não há números antes disso.`,
-        { includeHiddenElements: true },
-      ),
-    ).toBeTruthy()
+    const botao = screen.getByRole('button', { name: 'Mês anterior' })
+    expect(botao).toBeDisabled()
+    const motivo = `A comunidade começou a usar o app em ${nomeDoMes(anterior)}. Não há números antes disso.`
+    expect(botao.props.accessibilityHint).toBe(motivo)
+    await userEvent
+      .setup()
+      .press(screen.getByRole('button', { name: 'Por quê? Mês anterior não funciona agora' }))
+    expect(await screen.findByText(motivo)).toBeOnTheScreen()
   })
 
   test('mês fora do alcance (400): diz em palavras e oferece o mês mais recente', async () => {

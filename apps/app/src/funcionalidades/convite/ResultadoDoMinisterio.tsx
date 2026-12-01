@@ -1,16 +1,23 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { router } from 'expo-router'
+import { useEffect } from 'react'
 
 import { CHAVES } from '@/estado/clienteDeConsulta'
-import { ERROS_QUE_ENCERRAM_O_CONVITE, type RespostaDoAceite } from '@/servicos/contratoDosConvites'
+import {
+  ERROS_QUE_ENCERRAM_O_CONVITE,
+  type ConvocacaoDoConvite,
+  type RespostaDoAceite,
+} from '@/servicos/contratoDosConvites'
 import { Botao } from '@/ui/Botao'
 import { Cartao } from '@/ui/Cartao'
 import { EstadoVazio } from '@/ui/EstadoVazio'
 import { Tela } from '@/ui/Tela'
 import { Texto } from '@/ui/Texto'
 import { mostrarToast } from '@/ui/Toast'
+import { compartilharTexto } from '@/utilidades/compartilhar'
 
 import { descartarConviteEmEspera } from './conviteEmEspera'
+import { diaDaConvocacao } from './convocacao'
 
 /** A frase do pedido de entrada pelo convite de ministério (a liderança avalia, não é promessa). */
 export function fraseDoPedidoEnviado(igreja: string, ministerio: string): string {
@@ -116,4 +123,70 @@ export function abrirOMinisterio(resposta: RespostaDoAceite, ministerio: string)
         : `Você já faz parte do ministério ${ministerio}.`,
   })
   return true
+}
+
+/**
+ * ADR 0012: aceitou a convocação (ou já estava confirmado nela): abre o encontro, com a frase em
+ * toast. Quem chamou já trocou para a igreja do convite. Sem o encontro na resposta (API
+ * anterior), devolve `false` e quem chamou segue o caminho de sempre.
+ */
+export function abrirOEncontro(resposta: RespostaDoAceite, titulo: string): boolean {
+  if (!resposta.eventoId || !ficouDentro(resposta)) return false
+  descartarConviteEmEspera()
+  router.replace({ pathname: '/evento/[eventoId]', params: { eventoId: resposta.eventoId } })
+  mostrarToast({
+    texto:
+      resposta.resultado === 'entrou'
+        ? `Pronto. Você está confirmado em ${titulo}.`
+        : `Você já estava confirmado em ${titulo}.`,
+  })
+  return true
+}
+
+/** O que vai para quem convidou: "Não vou poder ir a Sábado Jovem (sábado, 5/12). Obrigado pelo convite!" */
+export function mensagemDeNaoPossoIr(c: Pick<ConvocacaoDoConvite, 'titulo' | 'inicio' | 'fuso'>) {
+  return `Não vou poder ir a ${c.titulo} (${diaDaConvocacao(c.inicio, c.fuso)}). Obrigado pelo convite!`
+}
+
+/**
+ * "Não posso ir" no convite de convocação: nada é criado (nem conta, nem participação) e nada vai
+ * ao servidor. Uma ação só (revisão de 01/12/2026): avisar quem convidou, com a mensagem pronta,
+ * pela folha de compartilhar do celular (o WhatsApp aparece nela). Sem sessão não há "Ir para
+ * entrar": quem não vai não precisa de conta. O convite guardado sai do aparelho ao chegar aqui;
+ * o link continua valendo até vencer, se a pessoa mudar de ideia.
+ */
+export function NaoPossoIr({
+  conectado,
+  convocacao,
+}: {
+  conectado: boolean
+  convocacao: Pick<ConvocacaoDoConvite, 'titulo' | 'inicio' | 'fuso'>
+}) {
+  useEffect(() => {
+    descartarConviteEmEspera()
+  }, [])
+
+  async function avisar() {
+    const r = await compartilharTexto(mensagemDeNaoPossoIr(convocacao))
+    if (r === 'copiado') {
+      mostrarToast({
+        texto: 'O WhatsApp não abriu aqui; a mensagem foi copiada. Cole na conversa.',
+        tipo: 'info',
+      })
+    } else if (r === 'falhou') {
+      mostrarToast({ texto: 'Não deu para abrir o WhatsApp agora. Tente de novo.', tipo: 'erro' })
+    }
+  }
+
+  return (
+    <Tela pilha semVoltar={!conectado} aurora={1}>
+      <EstadoVazio
+        icone="compartilhar"
+        titulo="Avise quem convidou"
+        descricao="Nada foi feito no app. Se mudar de ideia, toque no link de novo."
+        telaInteira
+        acao={{ titulo: 'Avisar pelo WhatsApp', aoPressionar: () => void avisar() }}
+      />
+    </Tela>
+  )
 }

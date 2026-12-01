@@ -92,6 +92,17 @@ describe('destino depois de entrar (A4)', () => {
     expect(router.replace).toHaveBeenCalledWith('/evento/abc')
   })
 
+  test('link do encontro (`/app/evento/:id`, ADR 0012) sem sessão: guardado e retomado depois de entrar', async () => {
+    const id = '33333333-3333-4333-8333-000000000001'
+    naRota(`/evento/${id}`, ['(autenticado)', 'evento', '[eventoId]'], { eventoId: id })
+    const tela = await render(<Sonda estado="anonimo" />)
+    naRota('/entrar')
+    await tela.rerender(<Sonda estado="anonimo" />)
+    naRota('/')
+    await tela.rerender(<Sonda estado="autenticado" />)
+    expect(router.replace).toHaveBeenCalledWith(`/evento/${id}`)
+  })
+
   test('sair da conta não deixa destino para a próxima pessoa', async () => {
     naRota('/perfil')
     const tela = await render(<Sonda estado="autenticado" />)

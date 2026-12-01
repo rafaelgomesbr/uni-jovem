@@ -1,13 +1,14 @@
 import { ESPACO } from '@uj/tokens'
-import { View } from 'react-native'
+import { useState } from 'react'
 
 import type { AniversarioDaConta } from '@/servicos/contratoDaFrequencia'
 import { NOMES_DOS_MESES } from '@/utilidades/datas'
 import { Botao } from '@/ui/Botao'
+import { CampoDeEscolha } from '@/ui/CampoDeEscolha'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { Interruptor } from '@/ui/Interruptor'
-import { PilulasDeFiltro } from '@/ui/PilulasDeFiltro'
 import { Texto } from '@/ui/Texto'
+import { useAnunciar } from '@/ui/useAnunciar'
 
 import { diasNoMes, textoDoAniversario } from './aniversario'
 
@@ -48,15 +49,32 @@ export function aniversarioMudou(
 
 const MESES = NOMES_DOS_MESES.map((nome, i) => ({
   valor: String(i + 1),
-  rotulo: nome.slice(0, 3),
-  rotuloAcessivel: nome,
+  rotulo: nome.charAt(0).toUpperCase() + nome.slice(1),
 }))
 
 /**
- * "Seu aniversário" em Editar perfil (F23): primeiro o mês, depois o dia, tocando (sem digitar
- * data e sem ano). O interruptor "Mostrar para as minhas comunidades" vem desligado para quem ainda
- * não salvou: a pessoa liga. O Salvar é o do cabeçalho da tela; "Tirar meu aniversário" apaga com
- * Desfazer.
+ * O mês novo não tem o dia escolhido (31 de março para abril): o dia vai para o último do mês e a
+ * frase diz isso. `null` quando o dia cabe.
+ */
+export function ajusteDoDia(
+  dia: number | null,
+  mes: number,
+): { dia: number | null; aviso: string | null } {
+  const ultimo = diasNoMes(mes)
+  if (dia === null || dia <= ultimo) return { dia, aviso: null }
+  const nome = NOMES_DOS_MESES[mes - 1] ?? ''
+  return {
+    dia: ultimo,
+    aviso: `${nome.charAt(0).toUpperCase() + nome.slice(1)} não tem dia ${dia}. O dia mudou para ${ultimo}.`,
+  }
+}
+
+/**
+ * "Seu aniversário" em Editar perfil (F23): primeiro o mês, depois o dia, cada um num campo que
+ * abre a lista numa folha (sem digitar data e sem ano). As pílulas de 12 meses e de até 31 dias
+ * ocupavam meia tela (pedido do dono, 01/12/2026). O interruptor "Mostrar para as minhas
+ * comunidades" vem desligado para quem ainda não salvou: a pessoa liga. O Salvar é o do cabeçalho
+ * da tela; "Tirar meu aniversário" apaga com Desfazer.
  */
 export function SecaoDoAniversario({
   rascunho,
@@ -72,19 +90,21 @@ export function SecaoDoAniversario({
   aoTirar: () => void
 }) {
   const completo = aniversarioCompleto(rascunho)
+  // O dia que o app trocou sozinho, escrito embaixo do campo até a pessoa mexer de novo.
+  const [aviso, setAviso] = useState<string | null>(null)
+  useAnunciar(aviso, { naWeb: false })
   const dias =
     rascunho.mes === null
       ? []
       : Array.from({ length: diasNoMes(rascunho.mes) }, (_, i) => ({
           valor: String(i + 1),
           rotulo: String(i + 1),
-          rotuloAcessivel: `Dia ${i + 1}`,
         }))
 
   function escolherMes(mes: number) {
-    // Trocar de mês mantém o dia se ele existe no mês novo (31 de março para abril não existe).
-    const dia = rascunho.dia !== null && rascunho.dia <= diasNoMes(mes) ? rascunho.dia : null
-    aoMudar({ ...rascunho, mes, dia })
+    const ajuste = ajusteDoDia(rascunho.dia, mes)
+    setAviso(ajuste.aviso)
+    aoMudar({ ...rascunho, mes, dia: ajuste.dia })
   }
 
   return (
@@ -92,37 +112,27 @@ export function SecaoDoAniversario({
       <Texto variante="apoio" cor="textoSuave">
         Só o dia e o mês. Ninguém vê sua idade.
       </Texto>
-      <View style={{ gap: ESPACO.e8 }}>
-        <Texto variante="tituloItem" accessibilityRole="header">
-          Mês
-        </Texto>
-        <PilulasDeFiltro
-          rotulo="Mês do aniversário"
-          pilulas={MESES}
-          selecionadas={rascunho.mes === null ? [] : [String(rascunho.mes)]}
-          aoMudar={(v) => {
-            if (v[0]) escolherMes(Number(v[0]))
-          }}
-          sangrar={false}
-          quebrar
-        />
-      </View>
+      <CampoDeEscolha
+        rotulo="Mês"
+        tituloDaFolha="Mês do aniversário"
+        rotuloDaLista="Escolha o mês"
+        opcoes={MESES}
+        valor={rascunho.mes === null ? null : String(rascunho.mes)}
+        aoMudar={(v) => escolherMes(Number(v))}
+      />
       {rascunho.mes !== null ? (
-        <View style={{ gap: ESPACO.e8 }}>
-          <Texto variante="tituloItem" accessibilityRole="header">
-            Dia
-          </Texto>
-          <PilulasDeFiltro
-            rotulo="Dia do aniversário"
-            pilulas={dias}
-            selecionadas={rascunho.dia === null ? [] : [String(rascunho.dia)]}
-            aoMudar={(v) => {
-              if (v[0]) aoMudar({ ...rascunho, dia: Number(v[0]) })
-            }}
-            sangrar={false}
-            quebrar
-          />
-        </View>
+        <CampoDeEscolha
+          rotulo="Dia"
+          tituloDaFolha="Dia do aniversário"
+          rotuloDaLista="Escolha o dia"
+          opcoes={dias}
+          valor={rascunho.dia === null ? null : String(rascunho.dia)}
+          apoio={aviso}
+          aoMudar={(v) => {
+            setAviso(null)
+            aoMudar({ ...rascunho, dia: Number(v) })
+          }}
+        />
       ) : null}
       {erro ? (
         <Texto variante="apoio" cor="erro" accessibilityRole="alert">

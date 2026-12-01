@@ -1,7 +1,8 @@
 import { ehCodigoDaComunidade, NOME_DO_APP, normalizarCodigoDaComunidade } from '@uj/dominio'
 import type { FastifyInstance, FastifyReply } from 'fastify'
-import type { Ambiente, Config } from '../config.ts'
+import type { Config } from '../config.ts'
 import { CSP_PUBLICA, html, pagina, SCRIPT_COPIAR_CODIGO } from './html.ts'
+import { botoesDasLojas, ESQUEMA_DO_APP } from './paginaDoConvite.ts'
 
 /**
  * Página pública do link do código da comunidade: `GET /entrar/:codigo`
@@ -14,14 +15,12 @@ import { CSP_PUBLICA, html, pagina, SCRIPT_COPIAR_CODIGO } from './html.ts'
  * do código (8 símbolos do alfabeto). Assim ela não revela o nome da
  * comunidade nem diz se o código existe ou foi trocado (nada de enumeração por
  * força bruta); quem decide é a API, depois do login, em "Tenho um código".
+ *
+ * ADR 0012 (01/12/2026): a página também leva às lojas. Ao tocar numa loja, o link do código vai
+ * para a área de transferência (o app recém-instalado o lê em "Usar o convite"). Ele NÃO vai no
+ * referenciador do Google Play: o Google veria um código que vale para muita gente e não vence, e
+ * a página, sem banco, não tem como saber se a comunidade aceita entrada por código.
  */
-
-/** Esquema do app por ambiente (o mesmo de `apps/app/app.config.ts`). */
-const ESQUEMA_DO_APP: Record<Ambiente, string> = {
-  producao: 'unijovem',
-  homologacao: 'unijovem-hml',
-  desenvolvimento: 'unijovem-hml',
-}
 
 /** "XPHVYHFS" vira "XPHV YHFS": mais fácil de ler em voz alta e de conferir. */
 export function codigoLegivel(codigo: string): string {
@@ -37,7 +36,8 @@ export function codigoDoCaminho(bruto: string): string | null {
 }
 
 export function registrarPaginaDoCodigo(app: FastifyInstance, o: { config: Config }): void {
-  const esquema = ESQUEMA_DO_APP[o.config.UJ_AMBIENTE]
+  const ambiente = o.config.UJ_AMBIENTE
+  const esquema = ESQUEMA_DO_APP[ambiente]
 
   function responder(r: FastifyReply, status: number, conteudo: string) {
     return r
@@ -71,6 +71,7 @@ export function registrarPaginaDoCodigo(app: FastifyInstance, o: { config: Confi
         ),
       )
     }
+    const link = new URL(`/entrar/${codigo}`, o.config.URL_PUBLICA).toString()
     return responder(
       resposta,
       200,
@@ -88,6 +89,7 @@ export function registrarPaginaDoCodigo(app: FastifyInstance, o: { config: Confi
           </div>
           <div class="acoes">
             <a class="botao" href="${esquema}://entrar/${codigo}">Abrir no app</a>
+            ${botoesDasLojas(ambiente, { copiar: link, primario: false })}
             <a class="botao secundario" href="/app/tenho-um-codigo?codigo=${codigo}"
               >Continuar no navegador</a
             >
@@ -95,15 +97,21 @@ export function registrarPaginaDoCodigo(app: FastifyInstance, o: { config: Confi
               Copiar código
             </button>
           </div>
-          <p id="copiado" class="ok" role="status"></p>
+          <p
+            id="copiado"
+            class="ok"
+            role="status"
+            data-aviso='Copiamos o código. Depois de instalar, abra o app e toque em "Usar o convite".'
+          ></p>
           <p class="suave">
-            Com o app instalado, toque em "Abrir no app". Se ele não abrir, use "Continuar no
-            navegador" ou, no app, vá em "Tenho um código" e digite o código acima.
+            Com o app instalado, toque em "Abrir no app". Ainda não tem? Baixe pela loja do seu
+            celular e, depois de instalar, toque em "Usar o convite". Se o app não abrir, use
+            "Continuar no navegador".
           </p>`,
         {
           titulo: `Convite para uma comunidade no ${NOME_DO_APP}`,
           descricao: `Entre numa comunidade no ${NOME_DO_APP} com um código.`,
-          scripts: ['/publico/codigo.js'],
+          scripts: ['/publico/codigo.js', '/publico/lojas.js'],
         },
       ),
     )

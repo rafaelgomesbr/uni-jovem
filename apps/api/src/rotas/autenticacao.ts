@@ -99,6 +99,8 @@ const tokenDeLink = (mensagem: string) =>
  * ministério manda `true` (ver `ATUALIZE_O_APP`).
  */
 const entendeMinisterio = z.boolean().default(false)
+/** D101, a mesma compatibilidade para o convite de convocação (ver `ATUALIZE_O_APP_PARA_A_CONVOCACAO`). */
+const entendeConvocacao = z.boolean().default(false)
 
 export const MENSAGEM_CONVITE_INVALIDO =
   'Este link de convite não é válido. Peça um novo a quem convidou você.'
@@ -384,8 +386,11 @@ export function registrarRotasDeAutenticacao(
 
   app.post('/api/auth/convite/consultar', async (pedido, resposta) => {
     limitar(lim.conviteConsultarIp, ip(pedido), resposta)
-    const corpo = validar(z.object({ token: tokenDeConvite, entendeMinisterio }), pedido.body)
-    return consultarConvite(d, corpo.token, corpo.entendeMinisterio)
+    const corpo = validar(
+      z.object({ token: tokenDeConvite, entendeMinisterio, entendeConvocacao }),
+      pedido.body,
+    )
+    return consultarConvite(d, corpo.token, corpo.entendeMinisterio, corpo.entendeConvocacao)
   })
 
   app.post('/api/auth/convite/iniciar', async (pedido, resposta) => {
@@ -430,6 +435,7 @@ export function registrarRotasDeAutenticacao(
         consentimentoFe: marcado(MENSAGEM_SEM_CONSENTIMENTO_DE_FE),
         responsavelCiente: z.boolean().default(false),
         entendeMinisterio,
+        entendeConvocacao,
       }),
       pedido.body,
     )
@@ -450,6 +456,7 @@ export function registrarRotasDeAutenticacao(
       faixaEtaria: corpo.faixaEtaria,
       responsavelCiente: corpo.responsavelCiente,
       entendeMinisterio: corpo.entendeMinisterio,
+      entendeConvocacao: corpo.entendeConvocacao,
     })
     // D97: o que o aceite fez (entrou, pedido de entrada), para o app dizer à pessoa.
     return { ...responderSessao(sessao, corpo.plataforma, resposta), convite: sessao.convite }
@@ -466,6 +473,7 @@ export function registrarRotasDeAutenticacao(
         faixaEtaria: faixaEtaria.optional(),
         responsavelCiente: z.boolean().default(false),
         entendeMinisterio,
+        entendeConvocacao,
       }),
       pedido.body,
     )
@@ -477,6 +485,7 @@ export function registrarRotasDeAutenticacao(
       faixaEtaria: corpo.faixaEtaria,
       responsavelCiente: corpo.responsavelCiente,
       entendeMinisterio: corpo.entendeMinisterio,
+      entendeConvocacao: corpo.entendeConvocacao,
     })
   })
 
@@ -551,7 +560,8 @@ export function registrarRotasDeAutenticacao(
       { preHandler: exigirSessao },
       async (pedido, resposta) => {
         const provedor = provedorDoCaminho(pedido)
-        const { senhaAtual } = validar(z.object({ senhaAtual: senha }), pedido.body)
+        // Opcional: com o e-mail do provedor igual ao da conta, a senha não é pedida (01/12/2026).
+        const { senhaAtual } = validar(z.object({ senhaAtual: senha.optional() }), pedido.body)
         const { token: bruto, nonce: n } = tokenDoCorpo(provedor, pedido.body)
         limitar(lim.conectarIp, ip(pedido), resposta)
         return conectarProvedor(dp, {
@@ -606,6 +616,7 @@ export function registrarRotasDeAutenticacao(
                 token: tokenDeConvite,
                 consentimentoFe: marcado(MENSAGEM_SEM_CONSENTIMENTO_DE_FE),
                 entendeMinisterio,
+                entendeConvocacao,
               })
             : dadosSimplificados,
           pedido.body,

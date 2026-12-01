@@ -282,6 +282,35 @@ describe('conteúdos', () => {
       'voz',
     ])
 
+    // D100: ligado a alguém da comunidade, o músico mostra o nome ATUAL do perfil.
+    await b.dono.query('update uj.contas set nome = $2 where id = $1', [bia.id, 'Bia Souza'])
+    expect((await req('GET', `/conteudos/musicos/${musicoId}`, ana)).json()).toMatchObject({
+      nome: 'Bia',
+      vinculoId: vinculoDaBia,
+      nomeDoMembro: 'Bia Souza',
+    })
+    const musicos = (await req('GET', '/conteudos/musicos', org)).json().itens
+    expect(musicos.find((m: { id: string }) => m.id === musicoId)).toMatchObject({
+      nomeDoMembro: 'Bia Souza',
+    })
+    const deFora = await req('POST', '/conteudos/palestrantes', org, {
+      nome: 'Pastor Convidado',
+      origem: 'Igreja vizinha',
+    })
+    expect(
+      (await req('GET', `/conteudos/palestrantes/${deFora.json().id}`, ana)).json(),
+    ).toMatchObject({
+      nome: 'Pastor Convidado',
+      origem: 'Igreja vizinha',
+      vinculoId: null,
+      nomeDoMembro: null,
+    })
+    // Não fica para os testes seguintes, que contam os palestrantes.
+    expect(
+      (await req('DELETE', `/conteudos/palestrantes/${deFora.json().id}`, org)).statusCode,
+    ).toBe(200)
+    await b.dono.query('update uj.contas set nome = $2 where id = $1', [bia.id, 'Bia'])
+
     // Edição com versão; versão velha = 409.
     const editado = await req('PATCH', `/conteudos/musicas/${musicaId}`, org, {
       versao: 1,

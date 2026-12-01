@@ -36,6 +36,9 @@ jest.mock('expo-symbols', () => {
 
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }))
 
+// Referenciador da instalação (Android, ADR 0012): sem convite, como quem instalou direto da loja.
+jest.mock('expo-application', () => ({ getInstallReferrerAsync: jest.fn(async () => '') }))
+
 // Câmera: o teste confere a tela e a chamada à API, não o leitor nativo.
 jest.mock('expo-camera', () => {
   const { View } = require('react-native')

@@ -76,7 +76,7 @@ export function mensagemDoConvite(
       : papel === 'admin'
         ? `para administrar a igreja ${comunidade}`
         : `para participar da igreja ${comunidade}`
-  return `${comecoDaMensagem(quemConvida)} ${para} no app ${NOME_DO_APP}. Toque no link para entrar:`
+  return `${comecoDaMensagem(quemConvida)} ${para} no app ${NOME_DO_APP}. Toque no link para entrar (se ainda não tiver o app, o link mostra como baixar):`
 }
 
 export function TelaConvidar() {

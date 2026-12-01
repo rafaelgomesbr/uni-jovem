@@ -177,14 +177,14 @@ describe('as regras do convite de ministério (puras)', () => {
 
   test('frases: mensagem do WhatsApp, quem entra direto, resumo e quantas pessoas usaram', () => {
     expect(mensagemDoConviteDoMinisterio('membro', 'Música', 'Jovens Centro', 'Ana Souza')).toBe(
-      'Ana Souza convidou você para o ministério Música, na igreja Jovens Centro, no app Uni Jovem. Toque no link para entrar:',
+      'Ana Souza convidou você para o ministério Música, na igreja Jovens Centro, no app Uni Jovem. Toque no link para entrar (se ainda não tiver o app, o link mostra como baixar):',
     )
     expect(mensagemDoConviteDoMinisterio('lider', 'Música', 'Jovens Centro', 'Ana Souza')).toBe(
-      'Ana Souza convidou você para ser líder do ministério Música, na igreja Jovens Centro, no app Uni Jovem. Toque no link para entrar:',
+      'Ana Souza convidou você para ser líder do ministério Música, na igreja Jovens Centro, no app Uni Jovem. Toque no link para entrar (se ainda não tiver o app, o link mostra como baixar):',
     )
     // Sem o nome da conta: a forma que não erra o gênero.
     expect(mensagemDoConviteDoMinisterio('membro', 'Música', 'Jovens Centro', '  ')).toBe(
-      'Você foi convidado ou convidada para o ministério Música, na igreja Jovens Centro, no app Uni Jovem. Toque no link para entrar:',
+      'Você foi convidado ou convidada para o ministério Música, na igreja Jovens Centro, no app Uni Jovem. Toque no link para entrar (se ainda não tiver o app, o link mostra como baixar):',
     )
     expect(mensagemDoConviteDoMinisterio('lider', 'Música', 'Jovens Centro')).toMatch(
       /^Você foi convidado ou convidada para ser líder do ministério Música, na igreja/,
@@ -388,7 +388,7 @@ describe('Convidar para o ministério', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Compartilhar' }))
     await waitFor(() =>
       expect(compartilharTexto).toHaveBeenCalledWith(
-        `Ana Souza convidou você para ser líder do ministério Música, na igreja Jovens Centro, no app Uni Jovem. Toque no link para entrar:\n${LINK}`,
+        `Ana Souza convidou você para ser líder do ministério Música, na igreja Jovens Centro, no app Uni Jovem. Toque no link para entrar (se ainda não tiver o app, o link mostra como baixar):\n${LINK}`,
       ),
     )
   })
@@ -412,7 +412,7 @@ describe('Convidar para o ministério', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Compartilhar' }))
     await waitFor(() =>
       expect(compartilharTexto).toHaveBeenCalledWith(
-        `Ana Souza convidou você para o ministério Música, na igreja Jovens Centro, no app Uni Jovem. Toque no link para entrar:\n${LINK}`,
+        `Ana Souza convidou você para o ministério Música, na igreja Jovens Centro, no app Uni Jovem. Toque no link para entrar (se ainda não tiver o app, o link mostra como baixar):\n${LINK}`,
       ),
     )
   })

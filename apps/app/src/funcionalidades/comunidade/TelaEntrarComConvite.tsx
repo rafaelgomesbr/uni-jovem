@@ -31,7 +31,7 @@ export function lerTokenDoConvite(texto: string): string | null {
 
 /** Abre o fluxo de aceitar convite com a conta atual a partir de um link ou código colado. */
 export function abrirConvite(token: string) {
-  // Só em memória (nada vai para disco); a tela do convite o retoma e descarta.
+  // Guardado em espera (no celular, no cofre do aparelho); a tela do convite o retoma e descarta.
   guardarConviteEmEspera(token)
   router.push('/convite')
 }

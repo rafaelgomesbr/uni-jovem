@@ -118,6 +118,8 @@ export async function criarCadastroSimplificado(
     whatsapp?: string | null
     /** D97: o app sabe lidar com convite de ministério (o app antigo não manda). */
     entendeMinisterio?: boolean
+    /** D101: o app sabe lidar com convite de convocação (o app antigo não manda). */
+    entendeConvocacao?: boolean
   },
 ): Promise<SessaoAberta & { convite?: ResultadoDoAceite }> {
   const faixa = conferirIdade(pedido.faixaEtaria, pedido.aceites)
@@ -137,7 +139,8 @@ export async function criarCadastroSimplificado(
       throw erro
     }
     await registrarAceitesDaConta(c, contaId, faixa, pedido.plataforma)
-    // Convite de comunidade ou de ministério (D97): o mesmo aceite da conta existente.
+    // Convite de comunidade, de ministério (D97) ou de convocação (D101): o mesmo aceite da
+    // conta existente.
     const convite = pedido.token
       ? await aceitarNaTransacao(c, d, {
           token: pedido.token,
@@ -147,6 +150,7 @@ export async function criarCadastroSimplificado(
           // A rota de cadastro por convite já exigiu o TC-03.
           consentimento: true,
           entendeMinisterio: pedido.entendeMinisterio === true,
+          entendeConvocacao: pedido.entendeConvocacao === true,
         })
       : null
     await auditar(c, contaId, 'conta.criada', {

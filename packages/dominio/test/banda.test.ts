@@ -6,6 +6,7 @@ import {
   ehFuncaoDaBanda,
   formatarDuracaoDaMusica,
   FUNCOES_DA_BANDA,
+  funcaoExataDaBanda,
   lerDuracaoDaMusica,
   normalizarFuncaoDaBanda,
   resumoDaBanda,
@@ -14,6 +15,17 @@ import {
 } from '../src/index.ts'
 
 describe('funções da banda', () => {
+  it('a função exata: o texto inteiro é a função, sem perder o que foi escrito (D100)', () => {
+    expect(funcaoExataDaBanda('violao')).toBe('Violão')
+    expect(funcaoExataDaBanda(' Voz ')).toBe('Vocal')
+    expect(funcaoExataDaBanda('BATERIA')).toBe('Bateria')
+    expect(funcaoExataDaBanda('piano')).toBe('Teclado')
+    expect(funcaoExataDaBanda('Violão de 12 cordas')).toBeNull()
+    expect(funcaoExataDaBanda('flauta')).toBeNull()
+    expect(funcaoExataDaBanda('')).toBeNull()
+    expect(funcaoExataDaBanda(null)).toBeNull()
+  })
+
   it('a lista padrão', () => {
     expect(FUNCOES_DA_BANDA).toEqual([
       'Vocal',

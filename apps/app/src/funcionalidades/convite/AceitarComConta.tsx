@@ -8,6 +8,7 @@ import { api } from '@/servicos/api'
 import {
   ENTENDE_MINISTERIO,
   ERROS_QUE_ENCERRAM_O_CONVITE,
+  type ConvocacaoDoConvite,
   type MinisterioDoConvite,
   type RespostaDoAceite,
 } from '@/servicos/contratoDosConvites'
@@ -32,6 +33,7 @@ import {
 import { BoasVindas } from '../entrada/TelaBoasVindas'
 import { descartarConviteEmEspera } from './conviteEmEspera'
 import {
+  abrirOEncontro,
   abrirOMinisterio,
   atualizarDepoisDoAceite,
   ficouDentro,
@@ -51,6 +53,12 @@ interface Props {
    * consentimento sobre a fé (já dado quando entrou na igreja).
    */
   jaDaIgreja?: boolean
+  /**
+   * ADR 0012: convite de convocação. "Aceitar" confirma a pessoa no encontro (e a põe na igreja,
+   * se ainda não é dela); "Não posso ir" chama `aoNaoPoder` e nada vai ao servidor.
+   */
+  convocacao?: ConvocacaoDoConvite | null
+  aoNaoPoder?: () => void
 }
 
 /** Erros da API que a tela resolve pedindo o que falta, em vez de só mostrar. */
@@ -93,6 +101,8 @@ export function AceitarComConta({
   cartaoDoConvite,
   ministerio = null,
   jaDaIgreja = false,
+  convocacao = null,
+  aoNaoPoder,
 }: Props) {
   const { conta, trocarComunidade } = useSessao()
   const consultas = useQueryClient()
@@ -125,6 +135,11 @@ export function AceitarComConta({
         if (resposta.comunidadeId) await trocarComunidade(resposta.comunidadeId)
         abrirOMinisterio(resposta, ministerio.nome)
       }
+      // Convocação: o encontro, já na igreja dele, com a pessoa confirmada.
+      if (convocacao && resposta?.eventoId && ficouDentro(resposta)) {
+        if (resposta.comunidadeId) await trocarComunidade(resposta.comunidadeId)
+        abrirOEncontro(resposta, convocacao.titulo)
+      }
     },
     onError: (erro) => {
       if (ehErroDaApi(erro, PEDE_IDADE)) setPrecisaIdade(true)
@@ -142,6 +157,15 @@ export function AceitarComConta({
     const resposta = aceitar.data
     if (ministerio && resposta?.resultado === 'pedido_enviado') {
       return <PedidoDoMinisterio igreja={comunidade} ministerio={ministerio.nome} />
+    }
+    if (convocacao && resposta?.eventoId && ficouDentro(resposta)) {
+      return (
+        <Tela pilha aurora={1}>
+          <Esqueleto rotulo={`Abrindo ${convocacao.titulo}`}>
+            <CartaoDeEsqueleto titulo />
+          </Esqueleto>
+        </Tela>
+      )
     }
     if (ministerio && resposta?.ministerioId && ficouDentro(resposta)) {
       // A página do ministério já está abrindo.
@@ -208,7 +232,7 @@ export function AceitarComConta({
     <Tela
       pilha
       aurora={1}
-      titulo="Você recebeu um convite"
+      titulo={convocacao ? 'Você foi convocado' : 'Você recebeu um convite'}
       {...(conta ? { descricao: `Você está conectado como ${conta.email}.` } : {})}
       {...(menor
         ? {}
@@ -220,9 +244,11 @@ export function AceitarComConta({
                     <Aviso
                       tipo="erro"
                       titulo={
-                        ministerio
-                          ? 'Não deu para entrar no ministério'
-                          : 'Não deu para entrar na comunidade'
+                        convocacao
+                          ? 'Não deu para aceitar a convocação'
+                          : ministerio
+                            ? 'Não deu para entrar no ministério'
+                            : 'Não deu para entrar na comunidade'
                       }
                       anunciar
                     >
@@ -232,18 +258,26 @@ export function AceitarComConta({
                 }
               >
                 <Botao
-                  titulo="Agora não"
+                  titulo={convocacao ? 'Não posso ir' : 'Agora não'}
                   variante="secundario"
                   tamanho="grande"
-                  aoPressionar={() => sair()}
+                  aoPressionar={() => (convocacao && aoNaoPoder ? aoNaoPoder() : sair())}
                 />
                 <Botao
-                  titulo={ministerio ? 'Entrar no ministério' : 'Entrar na comunidade'}
+                  titulo={
+                    convocacao
+                      ? 'Aceitar'
+                      : ministerio
+                        ? 'Entrar no ministério'
+                        : 'Entrar na comunidade'
+                  }
                   tamanho="grande"
                   rotuloAcessivel={
-                    ministerio
-                      ? `Entrar no ministério ${ministerio.nome} da ${comunidade}`
-                      : `Entrar em ${comunidade} como ${papel}`
+                    convocacao
+                      ? `Aceitar a convocação para ${convocacao.titulo}`
+                      : ministerio
+                        ? `Entrar no ministério ${ministerio.nome} da ${comunidade}`
+                        : `Entrar em ${comunidade} como ${papel}`
                   }
                   aoPressionar={entrar}
                   carregando={aceitar.isPending}
@@ -274,7 +308,9 @@ export function AceitarComConta({
         <MenorDe16 />
       ) : jaDaIgreja ? (
         <Texto variante="corpo">
-          {`Você já é da ${comunidade}. Tocando em Entrar no ministério, você passa a participar dele.`}
+          {convocacao
+            ? `Tocando em Aceitar, você fica confirmado em ${convocacao.titulo}.`
+            : `Você já é da ${comunidade}. Tocando em Entrar no ministério, você passa a participar dele.`}
         </Texto>
       ) : (
         <CartaoDeVidro>

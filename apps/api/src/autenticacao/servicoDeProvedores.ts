@@ -14,6 +14,7 @@ import {
   emTx,
   ErroDeAuth,
   type DependenciasAuth,
+  normalizarEmail,
   type Plataforma,
   type ResultadoDeEntrada,
 } from './servico.ts'
@@ -205,9 +206,20 @@ export async function listarProvedores(
 }
 
 /**
- * Conecta Google ou Apple a uma conta já aberta. Exige a senha atual: sem
- * ela, uma sessão roubada ligaria o Google de outra pessoa e ganharia uma
- * porta de entrada permanente (mesmo raciocínio do 2FA, D14).
+ * Conecta Google ou Apple a uma conta já aberta.
+ *
+ * Sem a prova certa, uma sessão roubada ligaria o Google de outra pessoa e ganharia uma porta de
+ * entrada permanente (mesmo raciocínio do 2FA, D14). A prova é uma de duas (decisão do dono,
+ * 01/12/2026):
+ * - o e-mail VERIFICADO pelo provedor é o mesmo da conta: quem tem esse Google já é dono do
+ *   endereço da conta (e o "Esqueci a senha" já daria a conta a ele), então a senha não protege
+ *   nada a mais. O e-mail de retransmissão da Apple só casa com a conta que tem esse mesmo
+ *   endereço, que é único por pessoa e por app;
+ * - ou a senha atual, quando o e-mail é outro. Conta sem senha (criada pelo provedor) não tem
+ *   como provar e precisa usar um provedor com o mesmo e-mail.
+ *
+ * A senha errada é recusada antes de gastar o token do provedor. Depois de conectar, um e-mail de
+ * aviso vai ao endereço da conta: se não foi a pessoa, ela fica sabendo.
  */
 export async function conectarProvedor(
   d: DependenciasDeProvedores,
@@ -216,25 +228,44 @@ export async function conectarProvedor(
     provedor: Provedor
     token: string
     nonce?: string | undefined
-    senhaAtual: string
+    senhaAtual?: string | undefined
   },
 ): Promise<ContaConectada> {
   const conta = (
-    await d.auth.query<{ senha_hash: string | null }>(
-      "select senha_hash from uj.contas where id = $1 and estado = 'ativa'",
+    await d.auth.query<{ senha_hash: string | null; email: string }>(
+      "select senha_hash, email from uj.contas where id = $1 and estado = 'ativa'",
       [pedido.contaId],
     )
   ).rows[0]
-  if (!conta?.senha_hash) {
+  if (!conta) {
     throw new ErroDeAuth('sessao_invalida', 401, 'Sua sessão terminou. Entre de novo.')
   }
-  if (!(await senhaConfere(conta.senha_hash, pedido.senhaAtual))) {
+  const comSenha = !!pedido.senhaAtual && conta.senha_hash !== null
+  if (comSenha && !(await senhaConfere(conta.senha_hash!, pedido.senhaAtual!))) {
     throw new ErroDeAuth('senha_incorreta', 401, 'Senha atual incorreta.')
   }
   const id = await identidade(d, pedido.provedor, pedido.token, pedido.nonce)
   const email = id.email
+  const nome = NOME_DO_PROVEDOR[id.provedor]
+  const mesmoEmail =
+    id.emailVerificado && email !== null && normalizarEmail(email) === normalizarEmail(conta.email)
+  if (!mesmoEmail && conta.senha_hash === null) {
+    throw new ErroDeAuth(
+      'use_o_mesmo_email',
+      403,
+      `Use uma conta ${nome} com o mesmo e-mail da sua conta.`,
+    )
+  }
+  if (!mesmoEmail && !comSenha) {
+    throw new ErroDeAuth(
+      'senha_necessaria',
+      403,
+      // A mesma frase do app: diz QUAL senha (a do app, não a do provedor).
+      `Essa conta ${id.provedor === 'apple' ? 'da' : 'do'} ${nome} tem outro e-mail. Para conectar, digite a senha que você usa no ${NOME_DO_APP}.`,
+    )
+  }
 
-  return emTx(d.auth, async (c) => {
+  const conectada = await emTx(d.auth, async (c) => {
     const doSub = (
       await c.query<{ id: string; conta_id: string }>(
         'select id, conta_id from uj.contas_provedores where provedor = $1 and sub = $2 for update',
@@ -245,7 +276,7 @@ export async function conectarProvedor(
       throw new ErroDeAuth(
         'provedor_em_outra_conta',
         409,
-        `Esta conta ${NOME_DO_PROVEDOR[id.provedor]} já está conectada a outra conta do ${NOME_DO_APP}.`,
+        `Esta conta ${nome} já está conectada a outra conta do ${NOME_DO_APP}.`,
       )
     }
     const { rows } = await c.query<ContaConectada>(
@@ -261,9 +292,29 @@ export async function conectarProvedor(
     await auditar(c, pedido.contaId, 'conta.provedor_conectado', {
       provedor: id.provedor,
       origem: 'tela_de_seguranca',
+      confirmacao: mesmoEmail ? 'mesmo_email' : 'senha',
     })
     return rows[0]!
   })
+
+  // Depois da resposta: a falha do envio não desfaz a conexão, e o erro que vai ao log não tem o
+  // endereço (o `Correio` não o coloca nas mensagens de erro).
+  d.emSegundoPlano(
+    d.correio.enviar({
+      para: conta.email,
+      assunto: `${nome} conectado à sua conta`,
+      corpo: [
+        'Olá!',
+        '',
+        `Uma conta ${nome} foi conectada à sua conta do ${NOME_DO_APP}. A partir de agora, dá para`,
+        `entrar também com o ${nome}.`,
+        '',
+        `Se não foi você, troque sua senha pela opção "Esqueci a senha" e desconecte o ${nome}`,
+        'em Perfil > Segurança.',
+      ].join('\n'),
+    }),
+  )
+  return conectada
 }
 
 export async function desconectarProvedor(

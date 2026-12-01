@@ -19,6 +19,7 @@ As rotas com código continuam existindo para compatibilidade e retomada futura.
 - Cadastro não sobrescreve conta já existente nem sua senha.
 - Convite errado, vencido, usado ou destinado a outro e-mail desfaz a transação inteira.
 - Login por provedor não conecta automaticamente a uma conta com e-mail ainda não confirmado; a conexão a partir de uma conta existente requer sua autenticação.
+  - Nota de 01/12/2026 (decisão do dono): conectar Google ou Apple em Perfil, Segurança (`POST /api/v1/eu/provedores/:provedor`, com a sessão aberta) não pede mais a senha quando o e-mail verificado pelo provedor é igual ao da conta (comparado em minúsculas e sem espaços). Com outro e-mail, a senha atual continua exigida (403 `senha_necessaria` sem ela, 401 `senha_incorreta` com a errada); conta sem senha e e-mail diferente recebe 403 `use_o_mesmo_email`. Toda conexão manda um e-mail de aviso ao endereço da conta e fica na auditoria com a forma de confirmação (`mesmo_email` ou `senha`). A entrada sem sessão (`POST /api/auth/provedor/:provedor`) não mudou: continua sem conectar a conta com e-mail não confirmado.
 - Menor de 16 continua impedido de criar conta; a simplificação não retira os consentimentos.
 
 ## Retomada futura

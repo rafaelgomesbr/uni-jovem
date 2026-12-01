@@ -1,9 +1,10 @@
 import { prepararCifra } from '@uj/dominio'
 import { BORDA, ESPACO } from '@uj/tokens'
 import { useKeepAwake } from 'expo-keep-awake'
-import { useRef, type ComponentRef } from 'react'
+import { useRef, useState, type ComponentRef } from 'react'
 import {
   ScrollView,
+  useWindowDimensions,
   View,
   type LayoutChangeEvent,
   type NativeScrollEvent,
@@ -14,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { usePreferenciasDeAcessibilidade } from '@/ui/acessibilidade'
 import { Aviso } from '@/ui/Aviso'
 import { Botao, BotaoIcone } from '@/ui/Botao'
+import { FolhaNaTela } from '@/ui/FolhaNaTela'
 import { Texto } from '@/ui/Texto'
 import { TextoAnunciado } from '@/ui/TextoAnunciado'
 import { useAnunciar } from '@/ui/useAnunciar'
@@ -22,15 +24,18 @@ import { ProvedorDeTemaForcado, useTema } from '@/ui/tema'
 import { PdfNoPalco, type PdfDoPalco } from '../pdf/PdfNoPalco'
 import { CifraNaTela } from './CifraNaTela'
 import { BotoesDaLetra, BotoesDoTom } from './ControlesDaCifra'
+import { BotaoDoRitmo, BotaoRolarOuParar, BotoesDoRitmo } from './RolarSozinho'
 import {
   fraseDeComoTocar,
   fraseDoCapotraste,
+  fraseDoRitmo,
   tituloDeVoltarAoTom,
   tituloDoTom,
 } from './rotulosDaCifra'
 import { proximoPontoDeRolagem } from './rolagem'
 import { MOTIVO_PDF_NAO_TRANSPOE } from './TomDoPdf'
 import type { AjustesDaCifra } from './useAjustesDaCifra'
+import { useRolagemAutomatica, type RolagemAutomatica, type Rolador } from './useRolagemAutomatica'
 
 interface Props {
   titulo: string
@@ -46,7 +51,19 @@ interface Props {
   aoProxima: (() => void) | null
   /** PDF anexado à música (D76): o palco oferece "Abrir PDF" em tela cheia, ao lado da cifra em texto. */
   pdf?: PdfDoPalco | null
+  /** A música, para lembrar neste aparelho o ritmo da rolagem dela (D100). */
+  musicaId?: string | null
+  /** Andamento cadastrado (batidas por minuto): a velocidade de partida de "Rolar sozinho". */
+  andamentoBpm?: number | null
 }
+
+/**
+ * A partir desta escala da fonte do sistema os pares de botões viram coluna (`ParDeBotoes`), e o
+ * painel parado com ritmo, tom e letra chegava a 470 pt: num iPhone SE a cifra quase sumia.
+ */
+const ESCALA_DE_FONTE_GRANDE = 1.35
+
+const TITULO_TOM_E_LETRA = 'Tom e letra'
 
 /** Tela acesa enquanto o palco está aberto: some sozinha ao sair (usa o que já está instalado). */
 function ManterTelaAcesa() {
@@ -57,12 +74,15 @@ function ManterTelaAcesa() {
 /**
  * Modo palco (fatia 2 do modo músico, D71): tela cheia escura, sem barra de abas e sem mais nada
  * no caminho. O título, o tom e a letra grande, com os acordes em negrito sobre a sílaba. A
- * rolagem é por botão (subir e descer uma página) além do dedo; o tamanho da letra fica lembrado;
- * anterior e próxima por botão; sair com um toque. A tela não apaga. Funciona sem internet: lê só
- * da cópia guardada no aparelho (ou da lista já aberta).
+ * rolagem é por botão (subir e descer uma página), pelo dedo ou sozinha, no ritmo da música
+ * (D100); o tamanho da letra fica lembrado; anterior e próxima por botão; sair com um toque. A
+ * tela não apaga. Funciona sem internet: lê só da cópia guardada no aparelho (ou da lista já
+ * aberta). Abre pelo repertório do encontro e pela música na Biblioteca.
  */
 export function ModoPalco(props: Props) {
-  // O palco é escuro nos dois temas do sistema (palco `#07061A`, acorde `#FFB199`: AA medido).
+  // O palco é escuro nos dois temas do sistema, de propósito (D100 manteve): no palco a luz é
+  // baixa, e uma tela clara ofusca quem toca e brilha para a plateia. O leitor fora do palco segue
+  // o tema. AA medido: acorde #FFD166 sobre o palco #07061A 13,87; letra #F5F3FF 18,23.
   return (
     <ProvedorDeTemaForcado nome="escuro">
       <Palco {...props} />
@@ -82,13 +102,27 @@ function Palco({
   aoAnterior,
   aoProxima,
   pdf = null,
+  musicaId = null,
+  andamentoBpm = null,
 }: Props) {
   const { cores } = useTema()
   const margens = useSafeAreaInsets()
   const { reduzirMovimento } = usePreferenciasDeAcessibilidade()
+  const fonteGrande = useWindowDimensions().fontScale >= ESCALA_DE_FONTE_GRANDE
+  const [folhaAberta, setFolhaAberta] = useState(false)
   const rolagem = useRef<ComponentRef<typeof ScrollView>>(null)
   // Posição e medidas da rolagem: só lidas ao tocar, então não pedem nova renderização.
   const medidas = useRef({ atual: 0, janela: 0, conteudo: 0 })
+  const [rolador] = useState<Rolador>(() => ({
+    medidas: () => medidas.current,
+    rolarPara: (y, animado) => rolagem.current?.scrollTo({ y, animated: animado }),
+  }))
+  const sozinha = useRolagemAutomatica({
+    musicaId,
+    andamentoBpm,
+    tamanho: a.palco.tamanho,
+    rolador,
+  })
 
   const pronta = prepararCifra(cifra, {
     tomOriginal,
@@ -115,11 +149,24 @@ function Palco({
         .join('. ')
     : null
 
+  // Aberto pela música da Biblioteca não há lista: sem "1 de 1" nem Anterior e Próxima desligados.
+  const umaSo = total <= 1 && aoAnterior === null && aoProxima === null
+
   // A mão está no instrumento e o foco do leitor de tela fica no botão tocado: quem troca de música
   // ou de tom ouve o resultado, porque nada na tela se anuncia sozinho.
-  useAnunciar(`${titulo}, ${posicao} de ${total}`, { soMudancas: true })
+  useAnunciar(umaSo ? titulo : `${titulo}, ${posicao} de ${total}`, { soMudancas: true })
+
+  const painel = {
+    soPdf,
+    a,
+    transpoe: pronta.transpoe,
+    voltarAo: a.ajuste !== 0 ? tituloDeVoltarAoTom(!!tomDoDia, semAjuste.tomQueSoa) : null,
+    sozinha,
+  }
 
   function rolar(sentido: 'cima' | 'baixo') {
+    // Quem rola com o botão assumiu a rolagem: a automática para.
+    sozinha.parar()
     const y = proximoPontoDeRolagem({ ...medidas.current, sentido })
     rolagem.current?.scrollTo({ y, animated: !reduzirMovimento })
   }
@@ -146,9 +193,11 @@ function Palco({
           tamanho="medio"
           aoPressionar={aoSair}
         />
-        <Texto variante="meta" cor="textoSuave" tabular accessibilityRole="text">
-          {`${posicao} de ${total}`}
-        </Texto>
+        {umaSo ? null : (
+          <Texto variante="meta" cor="textoSuave" tabular accessibilityRole="text">
+            {`${posicao} de ${total}`}
+          </Texto>
+        )}
       </View>
 
       {/* A letra e os botões de rolar lado a lado: a coluna dos botões tem o próprio espaço, então
@@ -166,6 +215,9 @@ function Palco({
           onContentSizeChange={(_largura, altura) => {
             medidas.current.conteudo = altura
           }}
+          // Tocar na cifra (ou arrastar) para a rolagem automática.
+          onTouchStart={sozinha.parar}
+          onScrollBeginDrag={sozinha.parar}
           showsVerticalScrollIndicator={false}
           style={{ flex: 1 }}
           contentContainerStyle={{
@@ -182,6 +234,11 @@ function Palco({
               {sobreOTom}
             </TextoAnunciado>
           ) : null}
+          {soPdf || sozinha.rolando ? null : (
+            <Texto variante="rotulo" cor="textoSuave">
+              {fraseDoRitmo(sozinha.ritmo)}
+            </Texto>
+          )}
           {pdf ? <PdfNoPalco pdf={pdf} titulo={titulo} /> : null}
           {!cifra || !cifra.trim() ? (
             pdf ? null : (
@@ -226,6 +283,7 @@ function Palco({
       </View>
 
       <View
+        testID="painel-do-palco"
         style={{
           gap: ESPACO.e8,
           paddingTop: ESPACO.e12,
@@ -235,56 +293,119 @@ function Palco({
           borderTopColor: cores.superficieBorda,
         }}
       >
-        <View style={{ flexDirection: 'row', gap: ESPACO.e8 }}>
-          <View style={{ flex: 1 }}>
-            <Botao
-              titulo="Anterior"
-              variante="secundario"
-              tamanho="alto"
-              larguraTotal
-              rotuloAcessivel="Música anterior"
-              desabilitado={aoAnterior === null}
-              aoPressionar={() => aoAnterior?.()}
-            />
+        {umaSo ? null : (
+          <View style={{ flexDirection: 'row', gap: ESPACO.e8 }}>
+            <View style={{ flex: 1 }}>
+              <Botao
+                titulo="Anterior"
+                variante="secundario"
+                tamanho="alto"
+                larguraTotal
+                rotuloAcessivel="Música anterior"
+                desabilitado={aoAnterior === null}
+                aoPressionar={() => aoAnterior?.()}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Botao
+                titulo="Próxima"
+                tamanho="alto"
+                larguraTotal
+                rotuloAcessivel="Próxima música"
+                desabilitado={aoProxima === null}
+                aoPressionar={() => aoProxima?.()}
+              />
+            </View>
           </View>
-          <View style={{ flex: 1 }}>
-            <Botao
-              titulo="Próxima"
-              tamanho="alto"
-              larguraTotal
-              rotuloAcessivel="Próxima música"
-              desabilitado={aoProxima === null}
-              aoPressionar={() => aoProxima?.()}
-            />
-          </View>
-        </View>
+        )}
         {soPdf ? (
           <Texto variante="legenda" cor="textoSuave">
             {MOTIVO_PDF_NAO_TRANSPOE}
           </Texto>
         ) : null}
-        {a.ajuste !== 0 ? (
-          <Botao
-            titulo={tituloDeVoltarAoTom(!!tomDoDia, semAjuste.tomQueSoa)}
-            variante="terciario"
-            tamanho="medio"
-            larguraTotal
-            aoPressionar={a.voltarAoTomDoDia}
-          />
-        ) : null}
-        <BotoesDoTom
-          desabilitado={!pronta.transpoe}
-          aoDescer={a.descerMeioTom}
-          aoSubir={a.subirMeioTom}
-        />
-        <BotoesDaLetra
-          desabilitado={soPdf}
-          noMinimo={a.palco.noMinimo}
-          noMaximo={a.palco.noMaximo}
-          aoMenor={a.palco.menor}
-          aoMaior={a.palco.maior}
-        />
+        {/* Rolando: só o que serve com a mão no instrumento (a velocidade). Parado: o ritmo, o tom
+            e a letra (com fonte grande, numa folha). Cada controle aparece uma vez só (D98). */}
+        {sozinha.rolando ? (
+          <>
+            <TextoAnunciado soMudancas variante="rotulo" cor="textoSuave" centralizado>
+              {fraseDoRitmo(sozinha.ritmo)}
+            </TextoAnunciado>
+            <BotoesDoRitmo rolagem={sozinha} />
+          </>
+        ) : fonteGrande ? (
+          soPdf ? null : (
+            <Botao
+              titulo={TITULO_TOM_E_LETRA}
+              variante="secundario"
+              tamanho="medio"
+              larguraTotal
+              aoPressionar={() => setFolhaAberta(true)}
+            />
+          )
+        ) : (
+          <PainelParado {...painel} />
+        )}
+        {/* "Rolar sozinho" e "Parar" são o MESMO botão, sempre na última linha e na largura toda:
+            o painel fica preso embaixo, então o segundo toque cai no mesmo lugar do primeiro
+            (antes o painel encolhia ao rolar e o segundo toque caía em "Anterior"). Montado
+            sempre no mesmo ponto da árvore, o foco do leitor de tela fica nele na troca. */}
+        {soPdf ? null : <BotaoRolarOuParar rolagem={sozinha} />}
       </View>
+
+      {fonteGrande ? (
+        <FolhaNaTela
+          aberta={folhaAberta}
+          titulo={TITULO_TOM_E_LETRA}
+          aoFechar={() => setFolhaAberta(false)}
+        >
+          {/* O tom e o ritmo escritos aqui também: a folha cobre a cifra, e quem mexe precisa ver
+              o resultado sem fechar. */}
+          {soPdf ? null : (
+            <Texto variante="rotulo" cor="textoSuave">
+              {[sobreOTom, fraseDoRitmo(sozinha.ritmo)].filter(Boolean).join('. ')}
+            </Texto>
+          )}
+          <PainelParado {...painel} />
+        </FolhaNaTela>
+      ) : null}
     </View>
+  )
+}
+
+/** Os controles do palco parado: marcar o ritmo, o tom e o tamanho da letra. */
+function PainelParado({
+  soPdf,
+  a,
+  transpoe,
+  voltarAo,
+  sozinha,
+}: {
+  soPdf: boolean
+  a: AjustesDaCifra
+  transpoe: boolean
+  voltarAo: string | null
+  sozinha: RolagemAutomatica
+}) {
+  return (
+    <>
+      {soPdf ? null : <BotaoDoRitmo rolagem={sozinha} />}
+      {voltarAo ? (
+        <Botao
+          titulo={voltarAo}
+          variante="terciario"
+          tamanho="medio"
+          larguraTotal
+          aoPressionar={a.voltarAoTomDoDia}
+        />
+      ) : null}
+      <BotoesDoTom desabilitado={!transpoe} aoDescer={a.descerMeioTom} aoSubir={a.subirMeioTom} />
+      <BotoesDaLetra
+        desabilitado={soPdf}
+        noMinimo={a.palco.noMinimo}
+        noMaximo={a.palco.noMaximo}
+        aoMenor={a.palco.menor}
+        aoMaior={a.palco.maior}
+      />
+    </>
   )
 }

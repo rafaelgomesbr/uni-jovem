@@ -10,10 +10,10 @@ import {
 import { esquecerDestino, guardarDestino } from './destinoDepoisDeEntrar'
 
 /**
- * O convite que a pessoa guardou antes de entrar (D63). Existem dois jeitos,
- * e os dois ficam só em memória (nada vai para disco, como já era):
- * - o link do convite (`/convite#t=...`): o token fica em `conviteEmEspera`, e
- *   o guarda do grupo público leva ao convite depois de entrar;
+ * O convite que a pessoa guardou antes de entrar (D63). Existem dois jeitos:
+ * - o link do convite (`/convite#t=...`): o token fica em `conviteEmEspera` (memória e, no
+ *   celular, o cofre do aparelho, ADR 0012), e o guarda do grupo público leva ao convite depois
+ *   de entrar;
  * - o código da comunidade (`ABCD 2345` ou `/entrar/ABCD2345`): vira o destino
  *   depois de entrar, que abre "Tenho um código" já preenchido.
  */
@@ -67,6 +67,14 @@ export function guardarConvitePendente(convite: ConvitePendente): void {
     codigoGuardado = convite.codigo
     guardarDestino(`/entrar/${convite.codigo}`)
   }
+  avisar()
+}
+
+/**
+ * O convite mudou por fora (o guardado no aparelho voltou para a memória na abertura do app): as
+ * telas que mostram "Seu convite está guardado" leem de novo.
+ */
+export function avisarConvitePendente(): void {
   avisar()
 }
 

@@ -44,15 +44,15 @@ interface Props {
   cor?: string
   textos: Textos
   mutacoes: MutacoesDaImagem
-  /** Terciário extra abaixo do texto (ex.: "Usar ícone e cor"). */
+  /** Terciário extra, ao lado do de remover (ex.: "Usar ícone e cor"). */
   alternativa?: { titulo: string; aoPressionar: () => void }
 }
 
 /**
  * Escolher, trocar e remover uma imagem (D33): prévia no avatar de 72,
  * "Escolher da galeria" e "Tirar foto" (no celular) lado a lado quando cabem
- * (empilhados na largura toda em tela estreita), e o
- * terciário de remover. Erro em linguagem humana; trocar e remover confirmam
+ * (empilhados na largura toda em tela estreita), e os terciários de remover e da
+ * alternativa numa linha embaixo do avatar. Erro em linguagem humana; trocar e remover confirmam
  * com toast. A escolha abre o recorte 1:1 do sistema.
  */
 export function EscolhaDeImagem({
@@ -128,14 +128,30 @@ export function EscolhaDeImagem({
           {...(cor ? { cor } : {})}
           decorativo
         />
-        <View style={{ flex: 1, minWidth: 0, alignItems: 'flex-start' }}>
-          <Texto variante="corpo" cor="textoSuave">
-            {foto ? textos.descricao : `${textos.descricao} Ainda sem imagem.`}
-          </Texto>
+        <Texto variante="corpo" cor="textoSuave" style={{ flex: 1, minWidth: 0 }}>
+          {foto ? textos.descricao : `${textos.descricao} Ainda sem imagem.`}
+        </Texto>
+      </View>
+      {foto || alternativa ? (
+        // Terciários, numa linha embaixo do avatar e do texto: dois secundários empilhados na
+        // coluna estreita ao lado do avatar ficavam grandes demais e colados (pedido do dono,
+        // 01/12/2026). Sem espaço para os dois, o segundo desce, com 8 entre as linhas; com a
+        // fonte grande cada um cresce na própria linha, sem cobrir o outro.
+        <View
+          testID="acoes-da-imagem"
+          style={{
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            columnGap: ESPACO.e24,
+            rowGap: ESPACO.e8,
+          }}
+        >
           {foto ? (
             <Botao
               titulo={textos.remover}
-              variante="secundario"
+              variante="terciario"
+              alinhado
               carregando={remover.isPending}
               desabilitado={enviar.isPending}
               aoPressionar={() => void pedirRemocao()}
@@ -144,14 +160,19 @@ export function EscolhaDeImagem({
           {alternativa ? (
             <Botao
               titulo={alternativa.titulo}
-              variante="secundario"
+              variante="terciario"
+              alinhado
               aoPressionar={alternativa.aoPressionar}
             />
           ) : null}
         </View>
-      </View>
+      ) : null}
       {erro ? (
-        <Aviso tipo="erro" titulo="Não deu para trocar a imagem" anunciar>
+        <Aviso
+          tipo="erro"
+          titulo={remover.error ? 'Não deu para remover a imagem' : 'Não deu para trocar a imagem'}
+          anunciar
+        >
           {mensagemDoErro(erro)}
         </Aviso>
       ) : null}

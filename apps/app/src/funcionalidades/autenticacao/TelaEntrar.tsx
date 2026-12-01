@@ -24,6 +24,7 @@ import { AlteracoesDescartadas } from '../offline/AlteracoesDescartadas'
 import { consumirAberturaCompleta } from './aberturaDaEntrada'
 import { AcessosDaEntrada, type AcessoEmAndamento } from './AcessosDaEntrada'
 import { removerConvitePendente, useConvitePendente } from './convitePendente'
+import { usarConviteCopiado } from './FolhaDeConvite'
 import {
   DICA_DE_CANCELAMENTO,
   emailParecido,
@@ -366,7 +367,7 @@ export function TelaEntrar() {
           aoEscolherEmail={abrirEmail}
           aoUsarBiometria={() => entrar.mutate({ tipo: 'biometria' })}
           aoCriarConta={() => router.push('/criar-conta')}
-          aoAbrirConvite={() => router.push('/colar-convite')}
+          aoAbrirConvite={() => void usarConviteCopiado()}
           temConvite={convite !== null}
           refDoEmail={botaoDeEmail}
         />

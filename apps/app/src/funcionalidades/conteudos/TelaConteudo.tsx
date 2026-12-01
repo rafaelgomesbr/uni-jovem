@@ -12,7 +12,7 @@ import { abrirLink } from '@/utilidades/compartilhar'
 import { confirmar } from '@/utilidades/confirmar'
 import { parametro } from '@/utilidades/parametros'
 import { Aviso } from '@/ui/Aviso'
-import { Botao } from '@/ui/Botao'
+import { Botao, BotaoIcone } from '@/ui/Botao'
 import { BotaoDoCabecalho } from '@/ui/BotaoDoCabecalho'
 import { CaixaDeMarcar } from '@/ui/CaixaDeMarcar'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
@@ -31,6 +31,8 @@ import { usePode, usePodeCadastrarMusica } from '../comunidade/permissoes'
 import { SemComunidade } from '../navegacao/SemComunidade'
 import { CartaoDoPdf } from '../pdf/CartaoDoPdf'
 import { LeitorDeCifra } from '../repertorio/LeitorDeCifra'
+import { ModoPalco } from '../repertorio/ModoPalco'
+import { useAjustesDaCifra, type AjustesDaCifra } from '../repertorio/useAjustesDaCifra'
 import { CampoDePdf, MENSAGEM_DE_CONFIRMAR_O_PDF, textoDoPdfQueNaoFoi } from './CampoDePdf'
 import {
   CamposDaMusicaNova,
@@ -58,9 +60,12 @@ import {
   estaArquivado,
   exigeConfirmarDireitos,
   montarCorpo,
+  nomeDoItem,
+  textoDeQuemE,
   textoDoCampo,
   textoParaMostrar,
   TIPOS_DE_CONTEUDO,
+  valoresIniciais,
   type DefinicaoDeCampo,
   type DefinicaoDoTipo,
 } from './tipos'
@@ -250,6 +255,9 @@ function Item({
   const pode = usePode()
   const item = useConteudo(comunidadeId, def.tipo, itemId)
   const [editando, setEditando] = useState(false)
+  // O leitor e o Modo palco da música dividem o tom e o capotraste desta leitura (como no repertório).
+  const ajustes = useAjustesDaCifra()
+  const [palco, setPalco] = useState(false)
   if (item.isPending) {
     return (
       <Tela pilha titulo={def.plural}>
@@ -287,10 +295,44 @@ function Item({
   const musica = def.tipo === 'musicas' ? (item.data as unknown as Musica) : null
   // C1: o líder anexa ou troca o PDF da música que ele cadastrou (quem gerencia faz isso no Editar).
   const liderAnexaPdf = !gerencia && musica !== null && podeAnexarPdf(musica)
+  const pdfDaMusica = musica?.pdf ?? null
+  // O Modo palco abre também daqui (D100), com a cifra em texto ou o PDF da música.
+  const temOQueTocar = musica !== null && (!!musica.cifra?.trim() || pdfDaMusica !== null)
+  if (musica && palco) {
+    return (
+      <ModoPalco
+        titulo={musica.titulo}
+        cifra={musica.cifra ?? null}
+        tomOriginal={musica.tom}
+        tomDoDia={null}
+        posicao={1}
+        total={1}
+        ajustes={ajustes}
+        aoSair={() => setPalco(false)}
+        aoAnterior={null}
+        aoProxima={null}
+        pdf={pdfDaMusica ? { comunidadeId, musicaId: musica.id, resumo: pdfDaMusica } : null}
+        musicaId={musica.id}
+        andamentoBpm={musica.andamentoBpm ?? null}
+      />
+    )
+  }
   return (
     <Tela
       pilha
-      titulo={String(registro[def.principal] ?? '')}
+      titulo={nomeDoItem(def, registro)}
+      {...(temOQueTocar
+        ? {
+            acoes: (
+              <BotaoIcone
+                icone="musica"
+                texto="Palco"
+                rotulo="Abrir o Modo palco"
+                aoPressionar={() => setPalco(true)}
+              />
+            ),
+          }
+        : {})}
       {...(gerencia
         ? {
             acao: (
@@ -310,6 +352,7 @@ function Item({
         def={def}
         registro={registro}
         musica={gerencia ? null : musica}
+        ajustes={ajustes}
       />
       {musica && gerencia ? <QuemToca comunidadeId={comunidadeId} musica={musica} /> : null}
       {musica && liderAnexaPdf ? <PdfDoLider comunidadeId={comunidadeId} musica={musica} /> : null}
@@ -376,12 +419,15 @@ function Leitura({
   def,
   registro,
   musica,
+  ajustes,
 }: {
   comunidadeId: string
   def: DefinicaoDoTipo
   registro: Record<string, unknown>
   /** Música lida por quem não gerencia: "Quem toca" entra como linha dos detalhes. */
   musica: Musica | null
+  /** Tom e capotraste desta leitura, os mesmos do Modo palco. */
+  ajustes: AjustesDaCifra
 }) {
   // Os links têm a seção própria, com os botões "Abrir no YouTube" e "Abrir no Drive" (D80).
   const preenchidos = def.campos.filter(
@@ -391,6 +437,8 @@ function Leitura({
   const detalhes = preenchidos.filter((c) => !c.multilinha)
   const textos = preenchidos.filter((c) => c.multilinha)
   const quemToca = musica
+  // Músico e palestrante: "Alguém da comunidade" ou "Pessoa de fora" (D100).
+  const quemE = textoDeQuemE(def, registro)
   // PDF anexado (D76): primeiro na tela, porque é o que o músico abre. A cifra em texto, se houver,
   // vem logo abaixo: as duas opções ficam à mão.
   const pdf =
@@ -416,7 +464,7 @@ function Leitura({
   const linkAntigo =
     def.tipo === 'musicas' && typeof registro['link'] === 'string' ? registro['link'] : ''
 
-  if (!preenchidos.length && !quemToca && !linkAntigo) {
+  if (!preenchidos.length && !quemToca && !linkAntigo && !quemE) {
     if (cartaoDoPdf || cartaoDosLinks) {
       return (
         <>
@@ -436,10 +484,11 @@ function Leitura({
     <>
       {cartaoDoPdf}
       {cartaoDosLinks}
-      {detalhes.length || quemToca || linkAntigo ? (
+      {detalhes.length || quemToca || linkAntigo || quemE ? (
         <Secao titulo="Detalhes">
           <CartaoDeVidro lista>
             <Lista>
+              {quemE ? <LinhaDeLista key="quem-e" titulo="Quem é" valor={quemE} /> : null}
               {detalhes.map((c) => {
                 const texto = textoParaMostrar(c, registro[c.campo])
                 const comUnidade = c.formato === 'numero' ? `${texto} ${c.unidade ?? 'min'}` : texto
@@ -484,6 +533,11 @@ function Leitura({
             key={c.campo}
             cifra={textoDoCampo(registro[c.campo])}
             tomOriginal={textoDoCampo(registro['tom']) || null}
+            ajustes={ajustes}
+            musicaId={String(registro['id'])}
+            andamentoBpm={
+              typeof registro['andamentoBpm'] === 'number' ? registro['andamentoBpm'] : null
+            }
           />
         ) : (
           <CartaoDeVidro key={c.campo} sobrancelha={c.rotulo}>
@@ -512,9 +566,7 @@ function Edicao({
   registro: Record<string, unknown>
   aoTerminar: () => void
 }) {
-  const [valores, setValores] = useState<Valores>(() =>
-    Object.fromEntries(def.campos.map((c) => [c.campo, textoParaMostrar(c, registro[c.campo])])),
-  )
+  const [valores, setValores] = useState<Valores>(() => valoresIniciais(def, registro))
   const cifraSalva = def.tipo === 'musicas' ? textoDoCampo(registro['cifra']) : null
   const [erros, setErros] = useState<Record<string, string>>({})
   const editar = useEditarConteudo(comunidadeId, def.tipo)
@@ -529,7 +581,7 @@ function Edicao({
   const linkAntigo =
     def.tipo === 'musicas' && typeof registro['link'] === 'string' ? registro['link'] : ''
   const arquivado = estaArquivado(def, registro)
-  const nome = String(registro[def.principal] ?? '')
+  const nome = nomeDoItem(def, registro)
   // Arquivar e salvar usam a mesma mutação: o corpo diz qual das duas está em curso.
   const alternando =
     editar.isPending && !!editar.variables && def.arquivo.campo in editar.variables.corpo
@@ -782,7 +834,7 @@ function QuemToca({ comunidadeId, musica }: { comunidadeId: string; musica: Musi
       {musicos.data.map((m) => (
         <CaixaDeMarcar
           key={m.id}
-          rotulo={m.nome}
+          rotulo={m.nomeDoMembro ?? m.nome}
           {...(m.instrumentos?.length ? { descricao: m.instrumentos.join(', ') } : {})}
           marcada={marcados.includes(m.id)}
           aoMudar={(sim) =>

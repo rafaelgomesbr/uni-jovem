@@ -11,7 +11,8 @@ import { guardarConviteEmEspera } from './conviteEmEspera'
 
 /**
  * "Tenho um link de convite" (3.1.1): folha com o campo "Cole o link" e
- * "Abrir convite". O token fica só em memória até a tela do convite o usar.
+ * "Abrir convite". O token fica em espera (no celular, no cofre do aparelho) até a tela do
+ * convite o usar.
  */
 export function TelaColarConvite() {
   const [texto, setTexto] = useState('')

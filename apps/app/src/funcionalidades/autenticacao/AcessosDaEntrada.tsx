@@ -9,6 +9,7 @@ import { Revelar } from '@/ui/Revelar'
 import { Texto } from '@/ui/Texto'
 import { FaseDoPainel } from '@/ui/TrocaDePainel'
 
+import { ROTULO_DE_USAR_O_CONVITE } from './FolhaDeConvite'
 import type { ItemDoAcesso } from './ordemDosAcessos'
 import { BotaoApple } from './provedores/BotaoApple'
 import { BotaoGoogle } from './provedores/BotaoGoogle'
@@ -41,7 +42,7 @@ interface PropsDosAcessos {
   aoUsarBiometria: () => void
   aoCriarConta: () => void
   aoAbrirConvite: () => void
-  /** Já há um convite guardado: o link "Tenho um convite ou código" some (o cartão o substitui). */
+  /** Já há um convite guardado: o link "Usar o convite" some (o cartão o substitui). */
   temConvite: boolean
   refDoEmail?: Ref<NoDeView>
 }
@@ -125,7 +126,32 @@ export function AcessosDaEntrada({
       </View>
 
       <View style={{ marginTop: RITMO_DE_ACESSO.acessosParaRodape }}>
-        <Revelar atraso={c.rodape1.atraso} duracao={c.rodape1.duracao} dy={ESPACO.e8}>
+        {/* ADR 0012: a página do convite manda tocar em "Usar o convite" depois de instalar. Quem
+            chega por ela é quem mais precisa achar o caminho: vem primeiro, com o mesmo peso do
+            "Criar conta" (revisão de 01/12/2026), e some quando já há convite guardado. */}
+        {temConvite ? null : (
+          <Revelar atraso={c.rodape1.atraso} duracao={c.rodape1.duracao} dy={ESPACO.e8}>
+            <LinkDeAcesso
+              tamanho="rodape"
+              rotulo={ROTULO_DE_USAR_O_CONVITE}
+              dica="Usa o link de convite ou o código que você copiou."
+              aoPressionar={aoAbrirConvite}
+              desabilitado={ocupado}
+            >
+              <Texto variante="meta" cor="textoSuave">
+                Recebeu um convite?
+              </Texto>
+              <Texto variante="botao" cor="destaque">
+                Usar o convite
+              </Texto>
+            </LinkDeAcesso>
+          </Revelar>
+        )}
+        <Revelar
+          atraso={(temConvite ? c.rodape1 : c.rodape2).atraso}
+          duracao={(temConvite ? c.rodape1 : c.rodape2).duracao}
+          dy={ESPACO.e8}
+        >
           <LinkDeAcesso
             tamanho="rodape"
             rotulo="Primeira vez aqui? Criar conta"
@@ -140,19 +166,6 @@ export function AcessosDaEntrada({
             </Texto>
           </LinkDeAcesso>
         </Revelar>
-        {temConvite ? null : (
-          <Revelar atraso={c.rodape2.atraso} duracao={c.rodape2.duracao} dy={ESPACO.e8}>
-            <LinkDeAcesso
-              rotulo="Tenho um convite ou código"
-              aoPressionar={aoAbrirConvite}
-              desabilitado={ocupado}
-            >
-              <Texto variante="meta" cor="textoSuave" style={{ textDecorationLine: 'underline' }}>
-                Tenho um convite ou código
-              </Texto>
-            </LinkDeAcesso>
-          </Revelar>
-        )}
       </View>
     </FaseDoPainel>
   )

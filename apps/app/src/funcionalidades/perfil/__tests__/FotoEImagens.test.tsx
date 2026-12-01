@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native'
 import { StyleSheet } from 'react-native'
 import { Alert } from 'react-native'
 
@@ -197,6 +197,26 @@ describe('foto de perfil (D33)', () => {
     })
     await fireEvent.press(await screen.findByRole('button', { name: 'Escolher da galeria' }))
     expect(await screen.findByText(/Espere alguns minutos/)).toBeOnTheScreen()
+    expect(screen.getByText('Não deu para trocar a imagem')).toBeOnTheScreen()
+  })
+
+  test('erro ao remover diz "remover", não "trocar"', async () => {
+    jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, b) => b?.at(-1)?.onPress?.())
+    await renderizarTela(<TelaEditarPerfil />, {
+      rotas: {
+        'GET /api/v1/eu': () => ({ status: 200, corpo: euComFoto('v1') }),
+        'DELETE /api/v1/eu/foto': () => ({
+          status: 429,
+          corpo: {
+            erro: 'muitas_escritas',
+            mensagem: 'Muitas alterações seguidas. Espere alguns minutos e tente de novo.',
+          },
+        }),
+      },
+    })
+    await fireEvent.press(await screen.findByRole('button', { name: 'Remover foto' }))
+    expect(await screen.findByText('Não deu para remover a imagem')).toBeOnTheScreen()
+    expect(screen.queryByText('Não deu para trocar a imagem')).toBeNull()
   })
 
   test('remover a foto confirma e chama o DELETE', async () => {
@@ -212,6 +232,33 @@ describe('foto de perfil (D33)', () => {
     })
     await fireEvent.press(await screen.findByRole('button', { name: 'Remover foto' }))
     await waitFor(() => expect(pedidosPara(servidor, 'DELETE', '/api/v1/eu/foto')).toHaveLength(1))
+  })
+
+  test('"Remover foto" e "Usar ícone e cor": terciários numa linha própria, com espaço entre eles', async () => {
+    await renderizarTela(<TelaEditarPerfil />, {
+      rotas: { 'GET /api/v1/eu': () => ({ status: 200, corpo: euComFoto('v1') }) },
+    })
+    const remover = await screen.findByRole('button', { name: 'Remover foto' })
+    const linha = screen.getByTestId('acoes-da-imagem')
+    // Os dois na mesma linha, fora da coluna estreita ao lado do avatar (pedido do dono, 01/12/2026).
+    expect(within(linha).getByRole('button', { name: 'Remover foto' })).toBe(remover)
+    expect(within(linha).getByRole('button', { name: 'Usar ícone e cor' })).toBeOnTheScreen()
+    const estilo = StyleSheet.flatten(linha.props.style)
+    // Quebram para a linha de baixo quando não cabem (fonte grande), sem se cobrir: 24 de lado, 8
+    // entre as linhas.
+    expect(estilo).toMatchObject({
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      columnGap: 24,
+      rowGap: 8,
+    })
+    // Terciários: só texto, sem fundo de botão (o alvo continua de 48 de altura e 44 de largura).
+    for (const nome of ['Remover foto', 'Usar ícone e cor']) {
+      const caixa = StyleSheet.flatten(screen.getByRole('button', { name: nome }).props.style)
+      expect(caixa.backgroundColor).toBe('transparent')
+      expect(caixa.minHeight).toBeGreaterThanOrEqual(44)
+      expect(caixa.minWidth).toBeGreaterThanOrEqual(44)
+    }
   })
 })
 

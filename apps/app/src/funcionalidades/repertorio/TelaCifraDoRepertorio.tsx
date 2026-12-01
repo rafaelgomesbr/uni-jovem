@@ -158,6 +158,8 @@ function MusicaAberta({
         aoAnterior={anterior ? () => ir(anterior.id) : null}
         aoProxima={proxima ? () => ir(proxima.id) : null}
         pdf={pdf ? { comunidadeId, musicaId: item.musicaId, resumo: pdf } : null}
+        musicaId={item.musicaId}
+        andamentoBpm={item.andamentoBpm}
       />
     )
   }
@@ -220,6 +222,8 @@ function MusicaAberta({
           tomOriginal={item.tomOriginal}
           tomDoDia={item.tomDoDia}
           ajustes={ajustes}
+          musicaId={item.musicaId}
+          andamentoBpm={item.andamentoBpm}
         />
       )}
       {/* Links do Drive e do YouTube (D80): só como texto no pacote, abrir exige internet. */}

@@ -283,7 +283,9 @@ describe('Agenda com ministérios', () => {
       await screen.findByRole('button', { name: /^Noite de Louvor\..*Ministério Música/ }),
     ).toBeOnTheScreen()
     expect(screen.getByText('Culto')).toBeOnTheScreen()
-    expect(screen.getByRole('radio', { name: 'Todos os ministérios' })).toBeChecked()
+    expect(
+      screen.getByRole('button', { name: 'Ministério: Todos os ministérios' }),
+    ).toBeOnTheScreen()
   })
 
   test('um ministério pede à API só os dele (`?ministerio=`); "Meus ministérios" mostra os meus', async () => {
@@ -293,7 +295,10 @@ describe('Agenda com ministérios', () => {
     })
     const usuario = userEvent.setup()
     await screen.findByText('Noite de Louvor')
-    await usuario.press(screen.getByRole('radio', { name: 'Ministério Recepção' }))
+    // O filtro é um campo que abre a lista numa folha; escolher fecha a folha.
+    await usuario.press(screen.getByRole('button', { name: /^Ministério: / }))
+    await usuario.press(screen.getByRole('radio', { name: 'Recepção' }))
+    expect(screen.getByRole('button', { name: 'Ministério: Recepção' })).toBeOnTheScreen()
     await waitFor(() =>
       expect(
         pedidosPara(servidor, 'GET', `${BASE}/eventos`).some((p) =>
@@ -304,6 +309,7 @@ describe('Agenda com ministérios', () => {
     expect(await screen.findByText('Treino da recepção')).toBeOnTheScreen()
     expect(screen.queryByText('Noite de Louvor')).toBeNull()
 
+    await usuario.press(screen.getByRole('button', { name: /^Ministério: / }))
     await usuario.press(screen.getByRole('radio', { name: 'Meus ministérios' }))
     expect(await screen.findByText('Noite de Louvor')).toBeOnTheScreen()
     expect(screen.queryByText('Treino da recepção')).toBeNull()

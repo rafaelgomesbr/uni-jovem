@@ -73,7 +73,7 @@ export function useGruposDoMais(): GrupoDoMais[] {
     {
       href: '/conteudos',
       rotulo: 'Biblioteca',
-      descricao: 'Músicas, palestrantes e dinâmicas da comunidade.',
+      descricao: 'Músicas, músicos e palestrantes da comunidade.',
       icone: 'conteudo',
     },
   ]

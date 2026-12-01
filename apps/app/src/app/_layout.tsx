@@ -11,6 +11,7 @@ import { DialogoDeConfirmacao } from '@/ui/DialogoDeConfirmacao'
 import { ErroDeRota } from '@/ui/ErroDeRota'
 import { EstilosDaWeb } from '@/ui/EstilosDaWeb'
 import { useDestinoDepoisDeEntrar } from '@/funcionalidades/autenticacao/destinoDepoisDeEntrar'
+import { AberturaPorConvite } from '@/funcionalidades/convite/AberturaPorConvite'
 import { useOpcoesDaPilha } from '@/funcionalidades/navegacao/opcoesDaPilha'
 import { ProvedorOffline } from '@/funcionalidades/offline/ProvedorOffline'
 import { AvisoDeFalha } from '@/ui/Falha'
@@ -101,6 +102,8 @@ function Navegacao({ fontesProntas }: { fontesProntas: boolean }) {
         <Stack.Screen name="+not-found" options={{ title: 'Não encontrado' }} />
         <Stack.Screen name="_catalogo" options={{ title: 'Catálogo' }} />
       </Stack>
+      {/* ADR 0012: o convite guardado no aparelho e o da instalação pelo Google Play. */}
+      <AberturaPorConvite estado={sessao.estado} />
       {/* Confirmações da web (no celular, o diálogo é o do sistema). */}
       <DialogoDeConfirmacao />
       {/* Confirmações transitórias (um toast por vez, acima da barra de abas ou de ação). */}

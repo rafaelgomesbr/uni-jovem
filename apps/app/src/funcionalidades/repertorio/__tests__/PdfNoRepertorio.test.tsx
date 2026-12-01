@@ -1,6 +1,7 @@
 import { onlineManager } from '@tanstack/react-query'
 import { screen, userEvent, waitFor } from '@testing-library/react-native'
 import { router, useLocalSearchParams } from 'expo-router'
+import { Dimensions } from 'react-native'
 
 import { criarDeposito } from '@/funcionalidades/offline/deposito'
 import { ProvedorOffline } from '@/funcionalidades/offline/ProvedorOffline'
@@ -198,6 +199,15 @@ describe('leitura da música com cifra em texto E PDF', () => {
 })
 
 describe('Modo palco com PDF', () => {
+  // Na fonte padrão o tom e a letra ficam no painel do palco; com fonte grande vão para a folha
+  // "Tom e letra". O preset do Jest simula fonte grande: aqui, a padrão.
+  const janelaDoPreset = Dimensions.get('window')
+  beforeEach(() => {
+    const janela = { width: 375, height: 667, scale: 2, fontScale: 1 }
+    Dimensions.set({ window: janela, screen: janela })
+  })
+  afterAll(() => Dimensions.set({ window: janelaDoPreset, screen: janelaDoPreset }))
+
   test('só PDF: botão grande "Abrir PDF", nota de tela cheia e tela acesa, tom desabilitado com o motivo escrito', async () => {
     parametros({ palco: '1' })
     const abrir = visualizador()
@@ -234,6 +244,24 @@ describe('Modo palco com PDF', () => {
     expect(screen.getByLabelText(/Acordes: A, E/)).toBeOnTheScreen()
     expect(screen.getByRole('button', { name: 'Subir tom' })).toBeEnabled()
     expect(screen.queryByText(/O PDF não muda de tom: ele abre/)).toBeNull()
+  })
+
+  test('só PDF com fonte grande: sem a folha "Tom e letra" (nada ali mudaria), o motivo escrito', async () => {
+    const janela = { width: 375, height: 667, scale: 2, fontScale: 2 }
+    Dimensions.set({ window: janela, screen: janela })
+    parametros({ palco: '1' })
+    await renderizarTela(<TelaCifraDoRepertorio />, {
+      papel: 'membro',
+      rotas: { ...rotasDoMeu(true), [`GET ${PDF_DA_PRIMEIRA}`]: PDF_REDE },
+    })
+    expect(
+      await screen.findByRole('button', { name: `Abrir o PDF de ${TITULO}` }),
+    ).toBeOnTheScreen()
+    expect(
+      screen.getByText(/O PDF não muda de tom: ele abre do jeito que foi anexado\./),
+    ).toBeOnTheScreen()
+    expect(screen.queryByRole('button', { name: 'Tom e letra' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Rolar sozinho' })).toBeNull()
   })
 })
 

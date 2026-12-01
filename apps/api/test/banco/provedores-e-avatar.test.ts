@@ -11,7 +11,7 @@ import { CORES_DO_AVATAR, ICONES_DO_AVATAR } from '@uj/tokens'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { hashDoNonce } from '../../src/autenticacao/provedores.ts'
 import { carregarConfig } from '../../src/config.ts'
-import type { Correio } from '../../src/correio/correio.ts'
+import type { Correio, Mensagem } from '../../src/correio/correio.ts'
 import { criarServidor } from '../../src/servidor.ts'
 import { criarComunidade, novoBanco, vincular, type BancoDeTeste } from '../apoio/banco.ts'
 import { envDeTeste } from '../apoio/config.ts'
@@ -30,7 +30,13 @@ const APPLE_APP = 'com.solerte.unijovem.hml'
 const config = carregarConfig(
   envDeTeste({ GOOGLE_CLIENT_IDS: `${GOOGLE_IOS}, ${GOOGLE_WEB}`, APPLE_AUDIENCES: APPLE_APP }),
 )
-const correio: Correio = { modo: 'arquivo', async enviar() {} }
+const caixa: Mensagem[] = []
+const correio: Correio = {
+  modo: 'arquivo',
+  async enviar(m) {
+    caixa.push(m)
+  },
+}
 
 let b: BancoDeTeste
 let app: ReturnType<typeof criarServidor>
@@ -407,10 +413,142 @@ describe('contas conectadas (logado)', () => {
     expect(acoes.rows).toEqual([
       {
         acao: 'conta.provedor_conectado',
-        detalhes: { provedor: 'google', origem: 'tela_de_seguranca' },
+        detalhes: { provedor: 'google', origem: 'tela_de_seguranca', confirmacao: 'senha' },
       },
       { acao: 'conta.provedor_desconectado', detalhes: { provedor: 'google' } },
     ])
+  })
+
+  describe('conectar sem senha quando o e-mail bate (decisão do dono, 01/12/2026)', () => {
+    const conectarGoogle = (p: Pessoa, idToken: string, senhaAtual?: string) =>
+      comSessao(p, 'POST', '/api/v1/eu/provedores/google', {
+        idToken,
+        ...(senhaAtual === undefined ? {} : { senhaAtual }),
+      })
+    const vinculos = async (contaId: string) =>
+      (
+        await b.su.query<{ provedor: string }>(
+          'select provedor from uj.contas_provedores where conta_id = $1 and desconectado_em is null',
+          [contaId],
+        )
+      ).rows
+    /** Conta criada pelo provedor: sem senha. A sessão continua aberta. */
+    const semSenha = async (nome: string) => {
+      const p = await pessoaComSessao(b, app, config, nome)
+      await b.su.query('update uj.contas set senha_hash = null where id = $1', [p.id])
+      return p
+    }
+    const avisosPara = (email: string) => caixa.filter((m) => m.para === email)
+
+    it('mesmo e-mail verificado (com maiúsculas e espaços), sem senha: conecta e avisa por e-mail', async () => {
+      const p = await pessoaComSessao(b, app, config, 'Mesmo Email')
+      const r = await conectarGoogle(p, await tokenGoogle({ email: ` ${p.email.toUpperCase()} ` }))
+      expect(r.statusCode).toBe(200)
+      expect(r.json()).toMatchObject({ provedor: 'google', email: p.email })
+      expect(await vinculos(p.id)).toEqual([{ provedor: 'google' }])
+      const auditoria = await b.su.query(
+        "select detalhes from uj.auditoria where conta_id = $1 and acao = 'conta.provedor_conectado'",
+        [p.id],
+      )
+      expect(auditoria.rows).toEqual([
+        {
+          detalhes: { provedor: 'google', origem: 'tela_de_seguranca', confirmacao: 'mesmo_email' },
+        },
+      ])
+      await app.emAndamento()
+      const avisos = avisosPara(p.email)
+      expect(avisos).toHaveLength(1)
+      expect(avisos[0]!.assunto).toBe('Google conectado à sua conta')
+      expect(avisos[0]!.corpo).toContain('Uma conta Google foi conectada à sua conta')
+      expect(avisos[0]!.corpo).toContain('Se não foi você')
+    })
+
+    it('outro e-mail sem senha: 403 senha_necessaria e nada conectado', async () => {
+      const p = await pessoaComSessao(b, app, config, 'Outro Sem Senha')
+      const r = await conectarGoogle(p, await tokenGoogle({ email: 'outro.dela@gmail.test' }))
+      expect(r.statusCode).toBe(403)
+      expect(r.json()).toMatchObject({
+        erro: 'senha_necessaria',
+        mensagem:
+          'Essa conta do Google tem outro e-mail. Para conectar, digite a senha que você usa no Uni Jovem.',
+      })
+      expect(await vinculos(p.id)).toEqual([])
+      await app.emAndamento()
+      expect(avisosPara(p.email)).toEqual([])
+    })
+
+    it('e-mail igual mas não verificado pelo provedor conta como outro e-mail', async () => {
+      const p = await pessoaComSessao(b, app, config, 'Nao Verificado')
+      const r = await conectarGoogle(
+        p,
+        await tokenGoogle({ email: p.email, email_verified: false }),
+      )
+      expect(r.statusCode).toBe(403)
+      expect(r.json().erro).toBe('senha_necessaria')
+    })
+
+    it('outro e-mail com a senha certa: conecta e avisa', async () => {
+      const p = await pessoaComSessao(b, app, config, 'Outro Com Senha')
+      const r = await conectarGoogle(
+        p,
+        await tokenGoogle({ email: 'outro.com.senha@gmail.test' }),
+        SENHA_PADRAO,
+      )
+      expect(r.statusCode).toBe(200)
+      expect(await vinculos(p.id)).toEqual([{ provedor: 'google' }])
+      await app.emAndamento()
+      expect(avisosPara(p.email)).toHaveLength(1)
+    })
+
+    it('senha errada: 401 senha_incorreta, antes de gastar o token do provedor', async () => {
+      const p = await pessoaComSessao(b, app, config, 'Senha Errada')
+      const token = await tokenGoogle({ email: 'outro.errado@gmail.test' })
+      const r = await conectarGoogle(p, token, 'senha errada aqui')
+      expect(r.statusCode).toBe(401)
+      expect(r.json().erro).toBe('senha_incorreta')
+      expect(await vinculos(p.id)).toEqual([])
+      // O mesmo token ainda vale com a senha certa.
+      expect((await conectarGoogle(p, token, SENHA_PADRAO)).statusCode).toBe(200)
+    })
+
+    it('conta sem senha com o mesmo e-mail: conecta (antes recebia 401 sessao_invalida)', async () => {
+      const p = await semSenha('Sem Senha Igual')
+      const r = await conectarGoogle(p, await tokenGoogle({ email: p.email }))
+      expect(r.statusCode).toBe(200)
+      expect(await vinculos(p.id)).toEqual([{ provedor: 'google' }])
+      await app.emAndamento()
+      expect(avisosPara(p.email)).toHaveLength(1)
+    })
+
+    it('conta sem senha com outro e-mail: 403 use_o_mesmo_email, com ou sem senha no corpo', async () => {
+      const p = await semSenha('Sem Senha Outro')
+      for (const senhaAtual of [undefined, 'qualquer senha']) {
+        const r = await conectarGoogle(
+          p,
+          await tokenGoogle({ email: 'nao.e.o.meu@gmail.test' }),
+          senhaAtual,
+        )
+        expect(r.statusCode).toBe(403)
+        expect(r.json()).toMatchObject({
+          erro: 'use_o_mesmo_email',
+          mensagem: 'Use uma conta Google com o mesmo e-mail da sua conta.',
+        })
+      }
+      expect(await vinculos(p.id)).toEqual([])
+    })
+
+    it('Apple com o mesmo e-mail, sem senha: conecta e o aviso diz Apple', async () => {
+      const p = await pessoaComSessao(b, app, config, 'Mesmo Email Apple')
+      const nonce = randomBytes(16).toString('hex')
+      const r = await comSessao(p, 'POST', '/api/v1/eu/provedores/apple', {
+        identityToken: await tokenApple({ email: p.email, nonceHash: hashDoNonce(nonce) }),
+        nonce,
+      })
+      expect(r.statusCode).toBe(200)
+      expect(await vinculos(p.id)).toEqual([{ provedor: 'apple' }])
+      await app.emAndamento()
+      expect(avisosPara(p.email).map((m) => m.assunto)).toEqual(['Apple conectado à sua conta'])
+    })
   })
 
   it('conta do provedor já ligada a outra pessoa: 409, sem mexer no vínculo dela', async () => {

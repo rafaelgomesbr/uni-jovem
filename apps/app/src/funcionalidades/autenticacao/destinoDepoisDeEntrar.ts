@@ -10,8 +10,8 @@ import type { EstadoDaSessao } from '@/estado/sessao'
  *
  * Só caminho interno do app é aceito, nunca URL externa: o destino vira
  * `router.replace`, e aceitar `//outro.site` ou `https://...` seria um
- * redirecionamento aberto. O destino fica só em memória (como o convite em
- * espera) e é usado uma vez.
+ * redirecionamento aberto. O destino fica só em memória (não é segredo,
+ * mas também não precisa sobreviver ao app fechado) e é usado uma vez.
  */
 
 /** Rotas da entrada e o Início: voltar a elas depois de entrar não é destino. */

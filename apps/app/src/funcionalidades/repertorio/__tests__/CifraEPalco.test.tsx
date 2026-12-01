@@ -3,6 +3,7 @@ import { render, screen, userEvent, waitFor, within } from '@testing-library/rea
 import { lerCifra } from '@uj/dominio'
 import { useKeepAwake } from 'expo-keep-awake'
 import { router, useLocalSearchParams } from 'expo-router'
+import { Dimensions } from 'react-native'
 
 import { lerPreferenciaLocal } from '@/estado/preferenciaLocal'
 import { criarDeposito } from '@/funcionalidades/offline/deposito'
@@ -129,6 +130,15 @@ describe('leitura da cifra do Meu repertório', () => {
 })
 
 describe('Modo palco', () => {
+  // Na fonte padrão o tom e a letra ficam no painel; com fonte grande vão para a folha "Tom e
+  // letra" (ver RolarSozinho.test). O preset do Jest simula fonte grande: aqui, a padrão.
+  const janelaDoPreset = Dimensions.get('window')
+  beforeEach(() => {
+    const janela = { width: 375, height: 667, scale: 2, fontScale: 1 }
+    Dimensions.set({ window: janela, screen: janela })
+  })
+  afterAll(() => Dimensions.set({ window: janelaDoPreset, screen: janelaDoPreset }))
+
   test('o botão Palco abre a tela cheia escura; Sair do palco volta à leitura', async () => {
     parametros()
     await renderizarTela(<TelaCifraDoRepertorio />, { papel: 'membro', rotas: rotas() })
@@ -232,9 +242,30 @@ describe('Modo palco', () => {
       expect(lado.width ?? 56).toBeGreaterThanOrEqual(44)
       await usuario.press(botao)
     }
-    // Sem música antes nem depois, os dois botões ficam desligados, com o nome certo.
+    // Uma música só (como na Biblioteca, D100): sem "1 de 1" e sem Anterior e Próxima desligados.
+    expect(screen.queryByRole('button', { name: 'Música anterior' })).toBeNull()
+    expect(screen.queryByText('1 de 1')).toBeNull()
+  })
+
+  test('na lista, sem música antes: "Música anterior" desligado e "Próxima" ligado', async () => {
+    const ajustes = renderHookDosAjustes()
+    await render(
+      <ModoPalco
+        titulo="Firmes na rocha"
+        cifra={'{key: G}\n[G]Linha de teste'}
+        tomOriginal="G"
+        tomDoDia={null}
+        posicao={1}
+        total={2}
+        ajustes={ajustes}
+        aoSair={jest.fn()}
+        aoAnterior={null}
+        aoProxima={jest.fn()}
+      />,
+    )
+    expect(screen.getByText('1 de 2')).toBeOnTheScreen()
     expect(screen.getByRole('button', { name: 'Música anterior' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Próxima música' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Próxima música' })).toBeEnabled()
   })
 })
 

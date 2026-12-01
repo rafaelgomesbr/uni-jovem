@@ -786,14 +786,15 @@ function paresDaFundacao(tema: NomeDoTema): DefinicaoDePar[] {
     i('progresso: primaria contra o trilho opaco', 'primaria', ['tonalOpaco']),
     // Modo palco: escuro nos dois temas.
     t('texto branco sobre o palco', '#FFFFFF', ['palco']),
-    // Acorde da cifra (D82): o painel de leitura e o palco são escuros nos dois temas.
+    // Acorde da cifra (D82): o palco é escuro nos dois temas.
     t('acorde sobre o palco', TEMAS.escuro.base.acorde, ['palco']),
     t('acordeContraste sobre o palco', TEMAS.escuro.base.acordeContraste, ['palco']),
-    t('acorde sobre o painel de leitura', TEMAS.escuro.base.acorde, [TEMAS.escuro.base.fundo]),
-    t('acordeContraste sobre o painel de leitura', TEMAS.escuro.base.acordeContraste, [
-      TEMAS.escuro.base.fundo,
-    ]),
-    t('letra sobre o painel de leitura', TEMAS.escuro.base.texto, [TEMAS.escuro.base.fundo]),
+    // D100: o cartão da cifra no leitor segue o tema do app (fundo `superficie`, o do cartão
+    // opaco), com o acorde e a letra do tema em vigor. A pré-visualização do formulário também.
+    t('acorde sobre o cartão da cifra', 'acorde', ['superficie']),
+    t('acordeContraste sobre o cartão da cifra', 'acordeContraste', ['superficie']),
+    t('letra sobre o cartão da cifra', 'texto', ['superficie']),
+    t('rótulo de seção sobre o cartão da cifra', 'destaque', ['superficie']),
   ]
 }
 

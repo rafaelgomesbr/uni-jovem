@@ -5,12 +5,14 @@ import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
 import type { ResumoDoMes } from '@/servicos/contratoDaFrequencia'
+import { linkParaBaixarOApp } from '@/servicos/enderecos'
 import { compartilharTexto } from '@/utilidades/compartilhar'
 import { hojeNoFuso } from '@/utilidades/datas'
 import { parametro } from '@/utilidades/parametros'
 import { ehErroDaApi } from '@/servicos/erros'
 import { Aviso } from '@/ui/Aviso'
-import { Botao, ParDeBotoes } from '@/ui/Botao'
+import { ParDeBotoes } from '@/ui/Botao'
+import { BotaoComInfo } from '@/ui/BotaoDeInfo'
 import { BotaoDoCabecalho } from '@/ui/BotaoDoCabecalho'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { BlocoDeEsqueleto, CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
@@ -41,6 +43,14 @@ import {
 } from './resumo'
 
 const TITULO = 'Resumo do mês'
+
+/**
+ * Cada botão de mês na fonte padrão (rótulo, ícone e 12 de cada lado) mais os cerca de 130 do
+ * "Por quê?" que aparece ao lado do desligado. Na metade de um celular não cabe, e o par fica em
+ * coluna sempre, ligado ou desligado: o botão não muda de lugar debaixo do dedo ao chegar no mês
+ * atual.
+ */
+const LARGURA_DO_BOTAO_DE_MES = 280
 
 /**
  * Rota `/resumo-do-mes?mes=AAAA-MM` (F23, só a organização): os números do mês em palavras, as
@@ -112,8 +122,9 @@ export function TelaResumoDoMes({ agora }: { agora?: Date } = {}) {
   }
 
   async function compartilhar(r: ResumoDoMes) {
+    // O link vai no fim: quem recebe o resumo na comissão e ainda não tem o app chega às lojas.
     const resultado = await compartilharTexto(
-      textoParaCompartilhar(r, comunidadeAtiva!.nome, r.mes >= mesAtual),
+      `${textoParaCompartilhar(r, comunidadeAtiva!.nome, r.mes >= mesAtual)}\n\nBaixe o app: ${linkParaBaixarOApp()}`,
     )
     if (resultado === 'copiado') mostrarToast({ texto: 'Texto copiado. É só colar na conversa.' })
     if (resultado === 'falhou') {
@@ -150,8 +161,9 @@ export function TelaResumoDoMes({ agora }: { agora?: Date } = {}) {
           </Texto>
         ) : null}
       </View>
-      <ParDeBotoes>
-        <Botao
+      {/* O porquê do botão desligado fica no "Por quê?" ao lado (pedido do dono, 01/12/2026). */}
+      <ParDeBotoes larguraMinima={LARGURA_DO_BOTAO_DE_MES}>
+        <BotaoComInfo
           titulo="Mês anterior"
           icone="voltar"
           variante="secundario"
@@ -163,7 +175,7 @@ export function TelaResumoDoMes({ agora }: { agora?: Date } = {}) {
           motivo={`A comunidade começou a usar o app em ${nomeDoMes(primeiroMes ?? mes)}. Não há números antes disso.`}
           aoPressionar={() => irPara(somarMes(mes, -1))}
         />
-        <Botao
+        <BotaoComInfo
           titulo="Próximo mês"
           icone="avancar"
           variante="secundario"

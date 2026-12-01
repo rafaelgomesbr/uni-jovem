@@ -102,7 +102,7 @@ describe('conteúdos (3.7.3)', () => {
 describe('Biblioteca no visual A (D71)', () => {
   beforeEach(() => jest.clearAllMocks())
 
-  test('o título é Biblioteca e quem gerencia vê "Nova" escrito, não só um símbolo', async () => {
+  test('o título é Biblioteca e quem gerencia vê "Adicionar" escrito, não só um símbolo', async () => {
     jest.mocked(useLocalSearchParams).mockReturnValue({ tipo: 'musicas' })
     await renderizarTela(<TelaConteudos />, {
       papel: 'organizador',
@@ -111,7 +111,10 @@ describe('Biblioteca no visual A (D71)', () => {
       },
     })
     expect(await screen.findByRole('header', { name: 'Biblioteca' })).toBeOnTheScreen()
-    expect(screen.getByRole('button', { name: 'Adicionar música' })).toHaveTextContent('Nova')
+    // O texto visível está no nome acessível (WCAG 2.5.3) e serve a qualquer tipo.
+    const topo = await screen.findByRole('button', { name: 'Adicionar música' })
+    expect(topo).toHaveTextContent('Adicionar')
+    expect(topo.props.accessibilityLabel.startsWith('Adicionar')).toBe(true)
     // Música sem cifra no texto (a lista só diz que há, nunca traz a cifra).
     expect(screen.queryByText('G D Em C')).toBeNull()
   })
@@ -123,7 +126,40 @@ describe('Biblioteca no visual A (D71)', () => {
       rotas: { [`GET ${BASE}/conteudos/musicas`]: () => ({ status: 200, corpo: { itens: [] } }) },
     })
     expect(await screen.findByText('Nenhuma música cadastrada')).toBeOnTheScreen()
-    expect(screen.getAllByRole('button', { name: 'Adicionar música' })).toHaveLength(2)
+    // Só a ação do meio: no topo seria o mesmo botão repetido (D98).
+    expect(screen.getAllByRole('button', { name: 'Adicionar música' })).toHaveLength(1)
+  })
+
+  test('em Músicos o topo diz "Adicionar" (não "Nova") e o nome é "Adicionar músico"', async () => {
+    jest.mocked(useLocalSearchParams).mockReturnValue({ tipo: 'musicos' })
+    await renderizarTela(<TelaConteudos />, {
+      papel: 'organizador',
+      rotas: {
+        [`GET ${BASE}/conteudos/musicos`]: () => ({
+          status: 200,
+          corpo: {
+            itens: [
+              {
+                id: '77777777-7777-4777-8777-000000000009',
+                nome: 'Zeca',
+                instrumentos: ['Violão'],
+                vinculoId: null,
+                nomeDoMembro: null,
+                observacoes: null,
+                ativo: true,
+                versao: 1,
+                criadoEm: '2026-11-01T12:00:00.000Z',
+                atualizadoEm: '2026-11-01T12:00:00.000Z',
+              },
+            ],
+          },
+        }),
+      },
+    })
+    expect(await screen.findByText('Zeca')).toBeOnTheScreen()
+    const topo = await screen.findByRole('button', { name: 'Adicionar músico' })
+    expect(topo).toHaveTextContent('Adicionar')
+    expect(screen.queryByText('Nova')).toBeNull()
   })
 
   test('vazio para membro: espera a organização, sem botão', async () => {

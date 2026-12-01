@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import {
   ehEtapaDeLouvor,
   ehFuncaoDaBanda,
@@ -14,6 +14,10 @@ import { View } from 'react-native'
 import { useSessao } from '@/estado/sessao'
 import { api } from '@/servicos/api'
 import { participacoesAtivas } from '@/servicos/contratoDasPontas'
+import {
+  ROTAS_DA_CONVOCACAO_SEM_APP,
+  type ConviteDeConvocacaoCriado,
+} from '@/servicos/contratoDosConvites'
 import { chamadasV3 } from '@/servicos/contratoV3'
 import type {
   Atribuicao,
@@ -21,7 +25,8 @@ import type {
   EstadoDaAtribuicao,
   Etapa,
 } from '@/servicos/contratoDosEventos'
-import { ehErroDaApi } from '@/servicos/erros'
+import { ehErroDaApi, mensagemDoErro } from '@/servicos/erros'
+import { Aviso } from '@/ui/Aviso'
 import { Botao } from '@/ui/Botao'
 import { Campo, CampoDeBusca } from '@/ui/Campo'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
@@ -35,7 +40,9 @@ import { useTema } from '@/ui/tema'
 import { mostrarToast } from '@/ui/Toast'
 import { frasePraDesfazer, mostrarDesfazer, useSegundosDoDesfazer } from '@/ui/ToastComDesfazer'
 
+import { LinkCompartilhavel } from '../comunidade/LinkCompartilhavel'
 import { usePessoasAtivas } from '../comunidade/consultas'
+import { comoNaFuncao, mensagemDaConvocacaoSemApp } from '../convite/convocacao'
 import {
   devolverRemovidas,
   esperarConvocados,
@@ -304,10 +311,20 @@ export function FolhaDeConvocar({
     setOutra('')
     // Quem estava marcado para o papel anterior não vem junto: a marcação é deste papel.
     setMarcadas([])
+    // O link criado é da função anterior: a nova pede outro.
+    conviteSemApp.reset()
   }
 
   const pessoas = usePessoasAtivas(comunidadeId)
   const { conta } = useSessao()
+  // ADR 0012: "Convidar quem ainda não tem o app": um link de uma pessoa para esta função.
+  const conviteSemApp = useMutation({
+    mutationFn: (funcao: string) =>
+      api.post<ConviteDeConvocacaoCriado>(
+        ROTAS_DA_CONVOCACAO_SEM_APP.criar(comunidadeId, evento.id),
+        { funcao },
+      ),
+  })
   // Quem convoca e se marca entra já confirmado (D86): só quem convoca abre esta folha.
   const meuVinculo = (pessoas.pessoas ?? []).find((p) => p.contaId === conta?.id)?.vinculoId
   const sugestoes = useQuery({
@@ -670,7 +687,118 @@ export function FolhaDeConvocar({
           {`No máximo ${MAXIMO_POR_LOTE} pessoas de uma vez.`}
         </Texto>
       ) : null}
+      {/* ADR 0012: só o encontro publicado que ainda vai acontecer recebe resposta pelo link. */}
+      {pronta && avisaAoConvocar(evento) ? (
+        <ConvidarSemApp
+          comunidadeId={comunidadeId}
+          evento={evento}
+          funcao={nomeDaFuncao}
+          quemConvida={conta?.nome ?? null}
+          criado={conviteSemApp.data ?? null}
+          criando={conviteSemApp.isPending}
+          erro={conviteSemApp.error}
+          aoCriar={() => conviteSemApp.mutate(nomeDaFuncao)}
+          aoCancelado={() => conviteSemApp.reset()}
+        />
+      ) : null}
     </FolhaNaTela>
+  )
+}
+
+// ------------------------------------------------------------------ quem ainda não tem o app
+
+/** O que o cartão do link diz sobre quem pode usar. */
+export const QUEM_PODE_USAR_O_LINK_DE_CONVOCACAO =
+  'Vale para uma pessoa. Ela toca no link, diz se vai e, se aceitar, cria a conta e fica confirmada.'
+
+/**
+ * "Convidar quem ainda não tem o app" (ADR 0012): para a função escolhida na folha, um link de
+ * uma pessoa. Quem recebe instala, cria a conta e já fica confirmado no encontro. Depois de
+ * criado, o cartão de sempre (Copiar, Compartilhar e o QR) com a mensagem pronta, e "Cancelar
+ * este link" logo abaixo: quem mandou para a pessoa errada desfaz ali mesmo, sem esperar o
+ * encontro passar (revisão de 01/12/2026).
+ */
+function ConvidarSemApp({
+  comunidadeId,
+  evento,
+  funcao,
+  quemConvida,
+  criado,
+  criando,
+  erro,
+  aoCriar,
+  aoCancelado,
+}: {
+  comunidadeId: string
+  evento: Pick<DetalheDoEvento, 'id' | 'titulo' | 'inicio' | 'fuso'>
+  funcao: string
+  quemConvida: string | null
+  criado: ConviteDeConvocacaoCriado | null
+  criando: boolean
+  erro: unknown
+  aoCriar: () => void
+  aoCancelado: () => void
+}) {
+  const cancelar = useMutation({
+    mutationFn: (conviteId: string) =>
+      api
+        .delete(ROTAS_DA_CONVOCACAO_SEM_APP.um(comunidadeId, evento.id, conviteId))
+        // Já cancelado (por outra pessoa da organização, ou em outro aparelho): o resultado é o mesmo.
+        .catch((e: unknown) => {
+          if (!(ehErroDaApi(e) && e.status === 404)) throw e
+        }),
+    onSuccess: () => {
+      mostrarToast({ texto: 'Link cancelado. Ninguém mais responde por ele.' })
+      aoCancelado()
+    },
+  })
+  const convocacao = { titulo: evento.titulo, inicio: evento.inicio, fuso: evento.fuso, funcao }
+  if (criado) {
+    return (
+      <View style={{ gap: ESPACO.e8 }}>
+        <LinkCompartilhavel
+          titulo={evento.titulo}
+          papel={`Convocação ${comoNaFuncao(funcao)}`}
+          destino={evento.titulo}
+          link={criado.link}
+          expiraEm={criado.expiraEm}
+          mensagem={mensagemDaConvocacaoSemApp(convocacao, quemConvida)}
+          quemPodeUsar={QUEM_PODE_USAR_O_LINK_DE_CONVOCACAO}
+          mostrarQr
+        />
+        {cancelar.error ? (
+          <Aviso tipo="erro" titulo="Não deu para cancelar o link" anunciar>
+            {mensagemDoErro(cancelar.error)}
+          </Aviso>
+        ) : null}
+        <Botao
+          titulo="Cancelar este link"
+          variante="secundario"
+          larguraTotal
+          carregando={cancelar.isPending}
+          dica="Quem tocar no link depois disso não consegue responder."
+          aoPressionar={() => cancelar.mutate(criado.id)}
+        />
+      </View>
+    )
+  }
+  return (
+    <View style={{ gap: ESPACO.e8 }}>
+      {erro ? (
+        <Aviso tipo="erro" titulo="Não deu para criar o convite" anunciar>
+          {mensagemDoErro(erro)}
+        </Aviso>
+      ) : null}
+      <Botao
+        titulo="Convidar quem ainda não tem o app"
+        variante="secundario"
+        icone="convidar"
+        larguraTotal
+        carregando={criando}
+        dica="Cria um link para uma pessoa baixar o app e responder a esta convocação."
+        aoPressionar={aoCriar}
+      />
+    </View>
   )
 }
 

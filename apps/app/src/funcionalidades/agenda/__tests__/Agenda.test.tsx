@@ -11,7 +11,10 @@ import { Alert, Dimensions } from 'react-native'
 import type { MinhaEscala, ResumoDoEvento } from '@/servicos/contratoDosEventos'
 import { EVENTO_ID } from '@/testes/fixturas'
 import { BASE, FUSO, MEU_VINCULO, pedidosPara, renderizarTela } from '@/testes/telas'
+import { linkDoEncontroNoApp, linkParaBaixarOApp } from '@/servicos/enderecos'
+import * as Toast from '@/ui/Toast'
 import { confirmarAgora, desfazerAgora, haDesfazerPendente } from '@/ui/ToastComDesfazer'
+import { compartilharTexto } from '@/utilidades/compartilhar'
 import { hojeNoFuso, inicioDaSemana, instanteDeDataEHora, somarDias } from '@/utilidades/datas'
 
 import { reiniciarRespostas } from '../../escalas/respostasOtimistas'
@@ -43,6 +46,10 @@ jest.mock('expo-router', () => ({
   },
   useLocalSearchParams: jest.fn(() => ({})),
   usePreventRemove: jest.fn(() => jest.fn()),
+}))
+jest.mock('@/utilidades/compartilhar', () => ({
+  ...jest.requireActual('@/utilidades/compartilhar'),
+  compartilharTexto: jest.fn(async () => 'compartilhado'),
 }))
 
 const HOJE = hojeNoFuso(FUSO)
@@ -575,6 +582,48 @@ describe('Agenda', () => {
       expect(await screen.findByRole('button', { name: /^Compartilhar/ })).toBeOnTheScreen()
       expect(screen.getByRole('button', { name: /^Copiar este encontro/ })).toBeOnTheScreen()
       expect(screen.getByRole('button', { name: /^Cancelar ou adiar/ })).toBeOnTheScreen()
+    })
+
+    test('compartilhar o encontro manda o link dele no app e, embaixo, onde baixar o app', async () => {
+      const usuario = userEvent.setup()
+      await renderizarTela(<TelaAgenda />, { papel: 'membro', rotas: rotas([E1]) })
+      await usuario.longPress(await screen.findByRole('button', { name: /^Sábado Jovem/ }))
+      await usuario.press(await screen.findByRole('button', { name: /^Compartilhar/ }))
+      await waitFor(() => expect(compartilharTexto).toHaveBeenCalledTimes(1))
+      const linhas = jest.mocked(compartilharTexto).mock.calls[0]![0].split('\n')
+      expect(linhas[0]).toMatch(/^Sábado Jovem, .*, Salão da igreja\.$/)
+      expect(linhas[1]).toBe(linkDoEncontroNoApp('e1'))
+      expect(linhas[1]).toMatch(/\/app\/evento\/e1$/)
+      expect(linhas[2]).toBe(`Ainda não tem o app? ${linkParaBaixarOApp()}`)
+      expect(linhas).toHaveLength(3)
+    })
+
+    test.each([
+      ['copiado', { texto: 'Texto copiado.', tipo: 'info' }],
+      ['falhou', { texto: 'Não foi possível compartilhar agora.', tipo: 'erro' }],
+    ] as const)(
+      'compartilhar que terminou em "%s" avisa como o encontro aberto',
+      async (resultado, aviso) => {
+        const toast = jest.spyOn(Toast, 'mostrarToast').mockImplementation(() => {})
+        jest.mocked(compartilharTexto).mockResolvedValueOnce(resultado)
+        const usuario = userEvent.setup()
+        await renderizarTela(<TelaAgenda />, { papel: 'membro', rotas: rotas([E1]) })
+        await usuario.longPress(await screen.findByRole('button', { name: /^Sábado Jovem/ }))
+        await usuario.press(await screen.findByRole('button', { name: /^Compartilhar/ }))
+        await waitFor(() => expect(toast).toHaveBeenCalledWith(aviso))
+        toast.mockRestore()
+      },
+    )
+
+    test('compartilhado pela folha do sistema não mostra aviso nenhum', async () => {
+      const toast = jest.spyOn(Toast, 'mostrarToast').mockImplementation(() => {})
+      const usuario = userEvent.setup()
+      await renderizarTela(<TelaAgenda />, { papel: 'membro', rotas: rotas([E1]) })
+      await usuario.longPress(await screen.findByRole('button', { name: /^Sábado Jovem/ }))
+      await usuario.press(await screen.findByRole('button', { name: /^Compartilhar/ }))
+      await waitFor(() => expect(compartilharTexto).toHaveBeenCalled())
+      expect(toast).not.toHaveBeenCalled()
+      toast.mockRestore()
     })
   })
 

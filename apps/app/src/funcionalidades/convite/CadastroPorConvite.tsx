@@ -10,6 +10,7 @@ import { api } from '@/servicos/api'
 import type { SessaoAberta } from '@/servicos/contrato'
 import {
   ENTENDE_MINISTERIO,
+  type ConvocacaoDoConvite,
   type MinisterioDoConvite,
   type RespostaDoAceite,
   type SessaoComConvite,
@@ -40,8 +41,9 @@ import { QuadroDeAcesso } from '../autenticacao/QuadroDeAcesso'
 import { guardarUltimoMetodo } from '../autenticacao/ultimoMetodo'
 import { FaltaPouco } from '../cadastro/FaltaPouco'
 import { CadastroTravado, ConsentimentoDeFe, motivoDoConsentimento } from './Consentimentos'
-import { guardarConviteEmEspera } from './conviteEmEspera'
+import { descartarConviteEmEspera, guardarConviteEmEspera } from './conviteEmEspera'
 import {
+  abrirOEncontro,
   abrirOMinisterio,
   ATUALIZE_O_APP,
   atualizarDepoisDoAceite,
@@ -77,7 +79,9 @@ export function CadastroPorConvite({
   comunidade,
   cartaoDoConvite,
   ministerio = null,
+  convocacao = null,
   aoPedidoEnviado,
+  aoVoltar,
 }: {
   token: string
   comunidade: string
@@ -85,8 +89,16 @@ export function CadastroPorConvite({
   cartaoDoConvite?: ReactNode
   /** Convite de ministério: conta criada, a pessoa vai ao ministério (ou espera o pedido). */
   ministerio?: MinisterioDoConvite | null
+  /** ADR 0012: convite de convocação. Conta criada, a pessoa já fica confirmada no encontro. */
+  convocacao?: ConvocacaoDoConvite | null
   /** A conta foi criada, mas a entrada virou pedido (convite de organizador ou de líder). */
   aoPedidoEnviado?: () => void
+  /**
+   * Volta do primeiro passo para a tela anterior do convite. Na convocação, é a decisão (Aceitar
+   * ou Não posso ir): quem tocou em "Aceitar" sem querer volta atrás (revisão de 01/12/2026).
+   * Sem ele, o primeiro passo não tem voltar (o link é a entrada).
+   */
+  aoVoltar?: () => void
 }) {
   const sessao = useSessao()
   const consultas = useQueryClient()
@@ -143,10 +155,12 @@ export function CadastroPorConvite({
       // O pedido vem antes de abrir a sessão: a tela do pedido não pisca no aceite.
       // A sessão traz o resultado do convite em `convite` (o mesmo formato do aceite).
       const convite: RespostaDoAceite = resposta.convite ?? {}
+      // O convite foi usado (entrou ou virou pedido): o token sai do aparelho.
+      descartarConviteEmEspera()
       if (ministerio && convite.resultado === 'pedido_enviado') aoPedidoEnviado?.()
       await sessao.abrirSessao(resposta)
       // Só quem ficou dentro troca de igreja: no pedido enviado, a pessoa ainda não está nela.
-      if (ministerio && convite.comunidadeId && ficouDentro(convite)) {
+      if ((ministerio || convocacao) && convite.comunidadeId && ficouDentro(convite)) {
         await sessao.trocarComunidade(convite.comunidadeId)
       }
       await atualizarDepoisDoAceite(consultas, convite.comunidadeId)
@@ -165,6 +179,8 @@ export function CadastroPorConvite({
         return
       }
       if (ministerio && abrirOMinisterio(resposta, ministerio.nome)) return
+      // Convocação: direto ao encontro, já confirmado (os avisos são pedidos logo depois de entrar).
+      if (convocacao && abrirOEncontro(resposta, convocacao.titulo)) return
       // Conta criada e já dentro da comunidade: o degrau de boas-vindas vem antes do Início.
       router.replace({ pathname: '/boas-vindas', params: { comunidade } })
     },
@@ -215,8 +231,12 @@ export function CadastroPorConvite({
     return (
       <QuadroDeAcesso
         titulo="Crie sua conta"
-        apoio={`Crie sua conta para participar da ${comunidade}.`}
-        semVoltar
+        apoio={
+          convocacao
+            ? `Crie sua conta para responder à convocação da ${comunidade}.`
+            : `Crie sua conta para participar da ${comunidade}.`
+        }
+        {...(aoVoltar ? { aoVoltar } : { semVoltar: true })}
         chaveDoPasso="inicio"
         direcao={direcao}
         refDoTitulo={titulo}

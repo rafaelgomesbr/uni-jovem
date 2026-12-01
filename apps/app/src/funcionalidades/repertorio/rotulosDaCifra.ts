@@ -68,3 +68,37 @@ export function tomDivergente(
   if (!a || !b || (semitonsEntre(a, b) === 0 && a.endsWith('m') === b.endsWith('m'))) return null
   return { cadastrado: simbolosDeAcidente(a), daCifra: simbolosDeAcidente(b) }
 }
+
+// ------------------------------------------------------------------ rolar sozinho (D100)
+
+export const ROTULO_ROLAR_SOZINHO = 'Rolar sozinho'
+export const ROTULO_PARAR = 'Parar'
+export const ROTULO_MAIS_DEVAGAR = 'Mais devagar'
+export const ROTULO_MAIS_RAPIDO = 'Mais rápido'
+export const ROTULO_MARCAR_O_RITMO = 'Marcar o ritmo'
+export const FRASE_ROLANDO = 'Rolando sozinho. Toque na cifra ou em Parar para parar.'
+export const FRASE_PAROU = 'A rolagem parou.'
+export const FRASE_CHEGOU_AO_FIM = 'A cifra chegou ao fim.'
+
+/** "Ritmo: 72 batidas por minuto": sem sigla (bpm) para quem não é músico. */
+export function fraseDoRitmo(ritmo: number): string {
+  return `Ritmo: ${ritmo} batidas por minuto`
+}
+
+/** De onde veio o ritmo que a rolagem usa. */
+export function fraseDaOrigemDoRitmo(origem: 'musica' | 'padrao' | 'escolhido'): string {
+  if (origem === 'musica') return 'Vem do andamento da música.'
+  if (origem === 'escolhido') return 'Escolhido por você, guardado neste aparelho.'
+  return 'A música não tem andamento cadastrado. Ajuste ou marque o ritmo.'
+}
+
+/** O botão de marcar o ritmo diz quantos toques faltam, enquanto a pessoa toca. */
+export function tituloDoBotaoDoRitmo(toques: number, total: number): string {
+  if (toques === 0) return ROTULO_MARCAR_O_RITMO
+  const faltam = total - toques
+  return `Toque mais ${faltam} ${faltam === 1 ? 'vez' : 'vezes'}`
+}
+
+export function fraseDeComoMarcar(total: number): string {
+  return `Toque ${total} vezes no botão, no ritmo da música.`
+}

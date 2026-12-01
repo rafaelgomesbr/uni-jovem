@@ -142,7 +142,7 @@ describe('tela Entrar', () => {
       expect(screen.queryByText('Bem-vindo de volta')).toBeNull()
     })
 
-    test('iOS com tudo: Apple, Google, e-mail, depois "Criar conta" e "Tenho um convite ou código"', async () => {
+    test('iOS com tudo: Apple, Google, e-mail, depois "Usar o convite" e "Criar conta"', async () => {
       process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID = ID_IOS
       disponivelNaApple.mockResolvedValue(true)
       globalThis.fetch = servidorFalso({}).fetch
@@ -152,8 +152,9 @@ describe('tela Entrar', () => {
         'Continuar com a Apple',
         'Continuar com o Google',
         'Entrar com e-mail',
+        // O convite vem antes, com o mesmo peso (revisão de 01/12/2026).
+        'Recebeu um convite? Usar o convite',
         'Primeira vez aqui? Criar conta',
-        'Tenho um convite ou código',
       ])
       // O formulário de e-mail não está aberto: nada de campo nem de "ou com e-mail".
       expect(screen.queryByLabelText('E-mail')).toBeNull()
@@ -201,7 +202,9 @@ describe('tela Entrar', () => {
         await screen.findByRole('button', { name: 'Primeira vez aqui? Criar conta' }),
       )
       expect(router.push).toHaveBeenCalledWith('/criar-conta')
-      await usuario.press(screen.getByRole('button', { name: 'Tenho um convite ou código' }))
+      await usuario.press(
+        screen.getByRole('button', { name: 'Recebeu um convite? Usar o convite' }),
+      )
       expect(router.push).toHaveBeenCalledWith('/colar-convite')
     })
 
@@ -743,18 +746,22 @@ describe('tela Entrar', () => {
       expect(await screen.findByText('Você foi convidado')).toBeOnTheScreen()
       expect(screen.getByText('Seu convite está guardado.')).toBeOnTheScreen()
       expect(screen.getByText('Entre ou crie sua conta para participar.')).toBeOnTheScreen()
-      expect(screen.queryByRole('button', { name: 'Tenho um convite ou código' })).toBeNull()
+      expect(
+        screen.queryByRole('button', { name: 'Recebeu um convite? Usar o convite' }),
+      ).toBeNull()
       expect(screen.getByRole('button', { name: 'Remover o convite' })).toBeOnTheScreen()
     })
 
-    test('"Remover" tira o convite e o link "Tenho um convite ou código" volta', async () => {
+    test('"Remover" tira o convite e o link "Recebeu um convite? Usar o convite" volta', async () => {
       process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID = ID_IOS
       globalThis.fetch = servidorFalso({}).fetch
       guardarConvitePendente({ tipo: 'codigo', codigo: 'ABCD2345' })
       await renderizar()
       await fireEvent.press(await screen.findByRole('button', { name: 'Remover o convite' }))
       await waitFor(() => expect(screen.queryByText('Você foi convidado')).toBeNull())
-      expect(screen.getByRole('button', { name: 'Tenho um convite ou código' })).toBeOnTheScreen()
+      expect(
+        screen.getByRole('button', { name: 'Recebeu um convite? Usar o convite' }),
+      ).toBeOnTheScreen()
     })
   })
 
@@ -771,8 +778,9 @@ describe('tela Entrar', () => {
         'Continuar com a Apple',
         'Continuar com o Google',
         'Entrar com e-mail',
+        // O convite vem antes, com o mesmo peso (revisão de 01/12/2026).
+        'Recebeu um convite? Usar o convite',
         'Primeira vez aqui? Criar conta',
-        'Tenho um convite ou código',
       ])
     })
   })

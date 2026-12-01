@@ -58,6 +58,11 @@ export interface PropsDoBotao {
   desabilitado?: boolean
   /** Por que o botão está desabilitado. Aparece 8 abaixo dele, com um cadeado, e vai para o leitor de tela. */
   motivo?: string
+  /**
+   * O `motivo` não vira linha embaixo: quem chama mostra um "Por quê?" ao lado (`BotaoComInfo`), que
+   * abre a explicação numa folha. O leitor de tela continua ouvindo o motivo como dica.
+   */
+  motivoNaInfo?: boolean
   /** Só quando ajuda a reconhecer a ação (QR, compartilhar, "+"). */
   icone?: NomeDoIcone
   /** Quando o título sozinho não basta fora de contexto (ex.: "Revogar" + nome do aparelho). */
@@ -92,6 +97,11 @@ export interface PropsDoBotao {
 
 /** Dentro do `ParDeBotoes`, cada botão ocupa a sua metade. */
 const ContextoDoPar = createContext(false)
+
+/** O botão está dentro do `ParDeBotoes` (ou do `EmPar`) e ocupa a largura da sua parte. */
+export function useDentroDoPar(): boolean {
+  return useContext(ContextoDoPar)
+}
 
 /**
  * Botão ao lado de um campo (`Campo.botao`): vira peça única com ele, com a
@@ -154,6 +164,7 @@ export function Botao({
   tituloCarregando,
   desabilitado = false,
   motivo,
+  motivoNaInfo = false,
   icone,
   rotuloAcessivel,
   dica,
@@ -337,7 +348,13 @@ export function Botao({
           </Texto>
         </Pressable>
       </Animated.View>
-      {mostrarMotivo && !idDoMotivoNaBarra ? (
+      {mostrarMotivo && !idDoMotivoNaBarra && motivoNaInfo && Platform.OS === 'web' ? (
+        // Só para o `aria-describedby` da web: o texto existe no DOM, escondido da vista.
+        <Texto variante="legenda" nativeID={idDoMotivo} style={{ display: 'none' }}>
+          {motivo}
+        </Texto>
+      ) : null}
+      {mostrarMotivo && !idDoMotivoNaBarra && !motivoNaInfo ? (
         <View
           style={{
             flexDirection: 'row',

@@ -1,6 +1,7 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { runInNewContext } from 'node:vm'
 import Fastify from 'fastify'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { carregarConfig, type Config } from '../src/config.ts'
@@ -333,5 +334,259 @@ describe('link do código da comunidade: /entrar/:codigo (D58)', () => {
     expect(r.headers['content-type']).toContain('text/javascript')
     expect(r.body).toContain("getAttribute('data-codigo')")
     expect(r.body).not.toContain('location')
+  })
+})
+
+/**
+ * Um DOM mínimo, montado do HTML servido, para rodar o script do convite como o navegador rodaria:
+ * só os elementos com `id` e os botões das lojas, com os atributos de verdade da página.
+ */
+interface ElementoFalso {
+  hidden: boolean
+  textContent: string
+  getAttribute(nome: string): string | null
+  setAttribute(nome: string, valor: string): void
+  removeAttribute(nome: string): void
+}
+
+function domDaPagina(html: string) {
+  const porId = new Map<string, ElementoFalso>()
+  const lojas: ElementoFalso[] = []
+  for (const tag of html.matchAll(/<[a-z0-9]+\s([^>]*)>/gi)) {
+    const atributos = new Map<string, string>()
+    for (const a of tag[1]!.matchAll(/([\w-]+)(?:="([^"]*)")?/g)) {
+      atributos.set(a[1]!, (a[2] ?? '').replaceAll('&amp;', '&'))
+    }
+    const id = atributos.get('id')
+    if (!id && !atributos.has('data-loja')) continue
+    const el: ElementoFalso = {
+      hidden: atributos.has('hidden'),
+      textContent: '',
+      getAttribute: (nome) => atributos.get(nome) ?? null,
+      setAttribute: (nome, valor) => void atributos.set(nome, valor),
+      removeAttribute: (nome) => void atributos.delete(nome),
+    }
+    if (id) porId.set(id, el)
+    if (atributos.has('data-loja')) lojas.push(el)
+  }
+  return { porId, lojas }
+}
+
+async function rodarScriptDoConvite(o: {
+  html: string
+  script: string
+  hash: string
+  userAgent: string
+  previa: object | null
+}) {
+  const { porId, lojas } = domDaPagina(o.html)
+  const pedidos: unknown[] = []
+  runInNewContext(o.script, {
+    document: {
+      getElementById: (id: string) => porId.get(id) ?? null,
+      querySelectorAll: (seletor: string) => (seletor === '[data-loja]' ? lojas : []),
+    },
+    location: { hash: o.hash, pathname: '/convite', origin: 'https://unijovem.exemplo.test' },
+    history: { replaceState: () => {} },
+    navigator: { userAgent: o.userAgent },
+    fetch: async (url: string, opcoes: unknown) => {
+      pedidos.push({ url, opcoes })
+      return { ok: true, json: async () => o.previa }
+    },
+    encodeURIComponent,
+    JSON,
+  })
+  for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0))
+  return { el: (id: string) => porId.get(id)!, lojas, pedidos }
+}
+
+const TOKEN_DE_TESTE = 'abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG'
+const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/131.0 Mobile'
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/604.1'
+const PLAY = 'https://play.google.com/store/apps/details?id=com.solerte.unijovem'
+
+describe('script da página do convite, rodando (ADR 0012, revisão de 01/12/2026)', () => {
+  async function pagina() {
+    const app = servidorDasPaginas(producao, pastaCompleta)
+    const html = (await app.inject({ method: 'GET', url: '/convite' })).body
+    const script = (await app.inject({ method: 'GET', url: '/publico/convite.js' })).body
+    return { html, script }
+  }
+  const link = `https://unijovem.exemplo.test/convite#t=${TOKEN_DE_TESTE}`
+
+  it('convocação de uma pessoa no Android: referenciador no Play e "abrir" só para o pacote', async () => {
+    const { el, lojas } = await rodarScriptDoConvite({
+      ...(await pagina()),
+      hash: `#t=${TOKEN_DE_TESTE}`,
+      userAgent: ANDROID,
+      previa: {
+        tipo: 'convocacao',
+        comunidade: 'Igreja Central',
+        encontro: { titulo: 'Sábado Jovem', quando: 'sábado, 5/12, às 19h' },
+        funcao: 'como Violão',
+        podeIrNaLoja: true,
+      },
+    })
+    expect(el('loja-android').getAttribute('href')).toBe(
+      `${PLAY}&referrer=${encodeURIComponent(link)}`,
+    )
+    expect(el('abrir').getAttribute('href')).toBe(
+      `intent://convite?t=${TOKEN_DE_TESTE}#Intent;scheme=unijovem;package=com.solerte.unijovem;` +
+        `S.browser_fallback_url=${encodeURIComponent(PLAY)};end`,
+    )
+    expect(el('nao-pode-ir').hidden).toBe(false)
+    expect(el('passos').hidden).toBe(false)
+    expect(el('passo-loja').textContent).toBe('Toque em "Baixar no Google Play" e instale.')
+    expect(el('convite-titulo').textContent).toBe('Você foi convocado para Sábado Jovem')
+    expect(lojas.every((l) => l.getAttribute('data-copiar') === link)).toBe(true)
+  })
+
+  it('convite de várias pessoas (ou de admin, ou com e-mail): o link não vai ao Google Play', async () => {
+    const { el, lojas } = await rodarScriptDoConvite({
+      ...(await pagina()),
+      hash: `#t=${TOKEN_DE_TESTE}`,
+      userAgent: ANDROID,
+      previa: {
+        tipo: 'ministerio',
+        comunidade: 'Igreja Central',
+        ministerio: 'Música',
+        podeIrNaLoja: false,
+      },
+    })
+    expect(el('loja-android').getAttribute('href')).toBe(PLAY)
+    expect(el('nao-pode-ir').hidden).toBe(true)
+    // A cópia continua: quem instala ainda usa o convite em "Usar o convite".
+    expect(lojas.every((l) => l.getAttribute('data-copiar') === link)).toBe(true)
+  })
+
+  it('no iPhone, "abrir" continua pelo esquema do app, com o token no fragmento', async () => {
+    const { el } = await rodarScriptDoConvite({
+      ...(await pagina()),
+      hash: `#t=${TOKEN_DE_TESTE}`,
+      userAgent: IPHONE,
+      previa: { tipo: 'comunidade', comunidade: 'Igreja Central', podeIrNaLoja: true },
+    })
+    expect(el('abrir').getAttribute('href')).toBe(`unijovem://convite#t=${TOKEN_DE_TESTE}`)
+    expect(el('passo-loja').textContent).toBe('Toque em "Baixar na App Store" e instale.')
+  })
+
+  it('convite que não vale: some abrir, navegador, passos e a cópia nas lojas', async () => {
+    const { el, lojas } = await rodarScriptDoConvite({
+      ...(await pagina()),
+      hash: `#t=${TOKEN_DE_TESTE}`,
+      userAgent: ANDROID,
+      previa: { tipo: null },
+    })
+    for (const id of ['abrir', 'navegador', 'passos', 'nao-pode-ir']) {
+      expect(el(id).hidden, id).toBe(true)
+    }
+    expect(lojas.some((l) => l.getAttribute('data-copiar') !== null)).toBe(false)
+    expect(el('loja-android').getAttribute('href')).toBe(PLAY)
+    expect(el('convite-titulo').textContent).toBe('Este convite não vale mais')
+  })
+
+  it('sem token: nada é pedido à API e nada leva o convite adiante', async () => {
+    const { el, lojas, pedidos } = await rodarScriptDoConvite({
+      ...(await pagina()),
+      hash: '',
+      userAgent: ANDROID,
+      previa: null,
+    })
+    expect(pedidos).toEqual([])
+    expect(el('passos').hidden).toBe(true)
+    expect(lojas.some((l) => l.getAttribute('data-copiar') !== null)).toBe(false)
+  })
+})
+
+describe('páginas de instalação: /convite, /baixar e as lojas no /entrar (ADR 0012)', () => {
+  it('/convite: página única para todo convite, prévia do WhatsApp genérica, sem script embutido', async () => {
+    const app = servidorDasPaginas(producao, pastaCompleta)
+    const r = await app.inject({ method: 'GET', url: '/convite' })
+    expect(r.statusCode).toBe(200)
+    expect(r.headers['x-robots-tag']).toBe('noindex, nofollow')
+    expect(r.headers['content-security-policy']).toContain("script-src 'self'")
+    expect(r.headers['cache-control']).toBe('no-store')
+    expect(r.body).toContain('<meta name="referrer" content="no-referrer" />')
+    expect(r.body).toContain('noindex')
+    // A prévia (og) não diz igreja, encontro nem pessoa.
+    expect(r.body).toContain('<meta property="og:title" content="Convite para o Uni Jovem" />')
+    expect(r.body).toContain('Toque para ver o convite e baixar o app.')
+    expect(r.body).toContain('href="https://apps.apple.com/app/id6835004481"')
+    expect(r.body).toContain(
+      'href="https://play.google.com/store/apps/details?id=com.solerte.unijovem"',
+    )
+    expect(r.body).toContain('href="unijovem://convite"')
+    expect(r.body).toContain('data-pacote="com.solerte.unijovem"')
+    expect(r.body).toContain('href="/app/convite">Usar sem baixar o app</a>')
+    expect(r.body).not.toContain('Continuar no navegador')
+    // Os passos vêm ANTES dos botões das lojas.
+    const passos = r.body.indexOf('<ol id="passos">')
+    expect(passos).toBeGreaterThan(0)
+    expect(passos).toBeLessThan(r.body.indexOf('id="loja-ios"'))
+    expect(r.body).toContain('Se o celular perguntar, toque em "Permitir')
+    expect(r.body).toContain('Não pode ir? É só avisar quem mandou o link.')
+    // O servidor nunca põe o referenciador: só o script, quando a prévia permite.
+    expect(r.body).not.toContain('referrer=')
+    expect(r.body).toContain('Usar o convite')
+    expect(r.body).toContain('<script src="/publico/lojas.js" defer>')
+    expect(r.body).toContain('<script src="/publico/convite.js" defer>')
+    expect(r.body.replace(/<script src="[^"]*" defer><\/script>/g, '')).not.toContain('<script')
+    // O mesmo HTML com qualquer consulta: o servidor nunca vê o token (fica no fragmento).
+    const outra = await app.inject({ method: 'GET', url: '/convite?x=1' })
+    expect(outra.body).toBe(r.body)
+  })
+
+  it('o script do convite lê o fragmento, apaga da barra e só escreve texto (nunca HTML)', async () => {
+    const app = servidorDasPaginas(producao, pastaCompleta)
+    const r = await app.inject({ method: 'GET', url: '/publico/convite.js' })
+    expect(r.headers['content-type']).toContain('text/javascript')
+    expect(r.body).toContain('location.hash')
+    expect(r.body).toContain('history.replaceState')
+    expect(r.body).toContain("'/api/auth/convite/previa'")
+    expect(r.body).toContain("referrerPolicy:'no-referrer'")
+    expect(r.body).toContain('&referrer=')
+    expect(r.body).toContain('textContent')
+    expect(r.body).not.toContain('innerHTML')
+    const lojas = await app.inject({ method: 'GET', url: '/publico/lojas.js' })
+    expect(lojas.body).toContain("getAttribute('data-copiar')")
+    expect(lojas.body).not.toContain('innerHTML')
+  })
+
+  it('/baixar: as duas lojas, com o pacote do ambiente', async () => {
+    const hml = servidorDasPaginas(
+      carregarConfig(
+        envDeTeste({
+          UJ_AMBIENTE: 'homologacao',
+          URL_PUBLICA: 'https://unijovem-hml.exemplo.test',
+          TURNSTILE_SEGREDO: 'ts',
+        }),
+      ),
+      pastaCompleta,
+    )
+    const r = await hml.inject({ method: 'GET', url: '/baixar' })
+    expect(r.statusCode).toBe(200)
+    expect(r.body).toContain('Baixe o Uni Jovem')
+    expect(r.body).toContain('você precisa de um convite da liderança')
+    expect(r.body).not.toContain('ou crie uma')
+    expect(r.body).toContain('Baixar na App Store')
+    expect(r.body).toContain(
+      'href="https://play.google.com/store/apps/details?id=com.solerte.unijovem.hml"',
+    )
+    expect(r.headers['x-robots-tag']).toBe('noindex, nofollow')
+  })
+
+  it('/entrar/:codigo: as lojas copiam o link do código, mas ele não vai ao Google Play', async () => {
+    const app = servidorDasPaginas(producao, pastaCompleta)
+    const r = await app.inject({ method: 'GET', url: '/entrar/XPHVYHFS' })
+    const link = 'https://unijovem.exemplo.test/entrar/XPHVYHFS'
+    expect(r.body).toContain(`data-copiar="${link}"`)
+    // O código vale para muita gente e não vence: o Google não o recebe no referenciador.
+    expect(r.body).not.toContain('referrer=')
+    expect(r.body).toContain(
+      'href="https://play.google.com/store/apps/details?id=com.solerte.unijovem"',
+    )
+    expect(r.body).toContain('Baixar no Google Play')
+    expect(r.body).toContain('<script src="/publico/lojas.js" defer>')
+    expect(r.body).toContain('Usar o convite')
   })
 })

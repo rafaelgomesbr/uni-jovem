@@ -1,5 +1,8 @@
 import { render, screen, userEvent } from '@testing-library/react-native'
+import { contraste, MINIMO, TEMAS } from '@uj/tokens'
 import { StyleSheet } from 'react-native'
+
+import { ProvedorDeTemaForcado } from '@/ui/tema'
 
 import { LeitorDeCifra } from '../LeitorDeCifra'
 
@@ -146,9 +149,97 @@ describe('leitor de cifra (D61, D82)', () => {
     const letra = estiloDe(screen.getByText('Firme '))
     expect(acorde.fontFamily).toMatch(/(Bold|SemiBold|600|700)/i)
     expect(letra.fontFamily).not.toMatch(/(Bold|SemiBold|600|700)/i)
-    // A cor do acorde é o token próprio (âmbar), não a da letra nem a do rótulo coral.
-    expect(acorde.color).toBe('#FFD166')
+    // A cor do acorde é o token próprio, não a da letra nem a do rótulo coral. O leitor segue o
+    // tema do app (D100): no claro (o padrão dos testes), o acorde é #7A4300.
+    expect(acorde.color).toBe(TEMAS.claro.base.acorde)
     expect(acorde.color).not.toBe(letra.color)
+  })
+})
+
+describe('o leitor segue o tema do app (D100)', () => {
+  const corDe = (texto: string) =>
+    (
+      Object.assign(
+        {},
+        ...([] as object[]).concat(screen.getByText(texto).props.style).flat(3),
+      ) as {
+        color: string
+      }
+    ).color
+  const fundoDoCartao = () =>
+    (
+      Object.assign(
+        {},
+        ...([] as object[]).concat(screen.getByLabelText('Cifra para tocar').props.style).flat(3),
+      ) as { backgroundColor: string }
+    ).backgroundColor
+
+  test('claro: cartão branco, letra escura e acorde #7A4300, todos com AA medido', async () => {
+    await render(<LeitorDeCifra cifra={CIFRA} tomOriginal="G" />)
+    const claro = TEMAS.claro.base
+    expect(fundoDoCartao()).toBe(claro.superficie)
+    expect(corDe('G ')).toBe(claro.acorde)
+    expect(corDe('Sobre ')).toBe(claro.texto)
+    expect(contraste(corDe('G '), fundoDoCartao())).toBeGreaterThanOrEqual(MINIMO.texto)
+    expect(contraste(corDe('Sobre '), fundoDoCartao())).toBeGreaterThanOrEqual(MINIMO.texto)
+  })
+
+  test('escuro: cartão do tema escuro e acorde #FFD166', async () => {
+    await render(
+      <ProvedorDeTemaForcado nome="escuro">
+        <LeitorDeCifra cifra={CIFRA} tomOriginal="G" />
+      </ProvedorDeTemaForcado>,
+    )
+    const escuro = TEMAS.escuro.base
+    expect(fundoDoCartao()).toBe(escuro.superficie)
+    expect(corDe('G ')).toBe(escuro.acorde)
+    expect(contraste(corDe('G '), fundoDoCartao())).toBeGreaterThanOrEqual(MINIMO.texto)
+    expect(contraste(corDe('Sobre '), fundoDoCartao())).toBeGreaterThanOrEqual(MINIMO.texto)
+  })
+})
+
+describe('cifra colada de site: acorde na cor do acorde (D100)', () => {
+  // O caso do dono: acordes sobre a letra ("A", depois "Às vezes parece que ser um cristão",
+  // "F#m E"), com a seção "[Intro]" e a repetição "(2x)" na mesma linha, e um espaço invisível
+  // colado no acorde. Antes, essas linhas iam para a tela como letra, na cor da letra.
+  const COLADA = [
+    '[Intro] A  F#m  E  (2x)',
+    '',
+    'A\u200B',
+    'Às vezes parece que ser um cristão',
+    'F#m     E',
+    'Pede um passo a mais',
+  ].join('\n')
+  const corDe = (no: { props: { style?: unknown } }) =>
+    (
+      Object.assign({}, ...([] as object[]).concat(no.props.style as object[]).flat(3)) as {
+        color: string
+      }
+    ).color
+
+  test('todos os acordes com a cor do acorde, e "Intro" como rótulo', async () => {
+    await render(<LeitorDeCifra cifra={COLADA} tomOriginal={null} />)
+    const claro = TEMAS.claro.base
+    expect(
+      screen.getByLabelText('Às vezes parece que ser um cristão. Acordes: A'),
+    ).toBeOnTheScreen()
+    expect(screen.getByLabelText('Pede um passo a mais. Acordes: F♯m, E')).toBeOnTheScreen()
+    for (const no of screen.getAllByText('F♯m ')) expect(corDe(no)).toBe(claro.acorde)
+    for (const no of screen.getAllByText('A ')) expect(corDe(no)).toBe(claro.acorde)
+    expect(screen.getByText('Intro')).toBeOnTheScreen()
+    // "Intro" é rótulo de seção (cabeçalho, cor do rótulo), não acorde.
+    expect(corDe(screen.getByText('Intro'))).not.toBe(claro.acorde)
+    expect(screen.getByText('Intro')).toHaveProp('accessibilityRole', 'header')
+  })
+
+  test('Subir tom e Descer tom mudam os acordes da cifra colada', async () => {
+    await render(<LeitorDeCifra cifra={COLADA} tomOriginal={null} />)
+    const usuario = userEvent.setup()
+    await usuario.press(screen.getByRole('button', { name: 'Subir tom' }))
+    expect(screen.getByLabelText('Pede um passo a mais. Acordes: Gm, F')).toBeOnTheScreen()
+    await usuario.press(screen.getByRole('button', { name: 'Descer tom' }))
+    await usuario.press(screen.getByRole('button', { name: 'Descer tom' }))
+    expect(screen.getByLabelText('Pede um passo a mais. Acordes: Fm, E♭')).toBeOnTheScreen()
   })
 })
 

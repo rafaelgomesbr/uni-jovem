@@ -92,6 +92,10 @@ const CASOS: Record<string, Record<string, unknown> | undefined> = {
     vinculoId: '00000000-0000-4000-8000-000000000000',
   },
   'DELETE /api/v1/c/:comunidadeId/eventos/:eventoId/atribuicoes/:atribuicaoId': undefined,
+  // D101: convocar quem ainda não tem o app (o eventoId de B é um encontro da comunidade B).
+  'POST /api/v1/c/:comunidadeId/eventos/:eventoId/convites-de-convocacao': { funcao: 'Violão' },
+  // Cancelar o link (o conviteId de B é um convite da comunidade B; o eventoId, um encontro dela).
+  'DELETE /api/v1/c/:comunidadeId/eventos/:eventoId/convites-de-convocacao/:conviteId': undefined,
   'POST /api/v1/c/:comunidadeId/eventos/:eventoId/tarefas': { titulo: 'Tarefa' },
   'PATCH /api/v1/c/:comunidadeId/eventos/:eventoId/tarefas/:tarefaId': { titulo: 'Tomada' },
   'DELETE /api/v1/c/:comunidadeId/eventos/:eventoId/tarefas/:tarefaId': undefined,

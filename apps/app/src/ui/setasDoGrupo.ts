@@ -8,6 +8,9 @@ interface EventoDeTecla {
   preventDefault: () => void
 }
 
+/** De onde veio a escolha: um toque (ou clique, ou Enter) ou as setas do teclado. */
+export type OrigemDaEscolha = 'toque' | 'teclado'
+
 const PROXIMO = new Set(['ArrowRight', 'ArrowDown'])
 const ANTERIOR = new Set(['ArrowLeft', 'ArrowUp'])
 
@@ -19,7 +22,7 @@ const ANTERIOR = new Set(['ArrowLeft', 'ArrowUp'])
 export function useSetasDoGrupo<T extends string>(
   valores: readonly { valor: T; desabilitada?: boolean }[],
   valorAtual: T | null,
-  aoMudar: (valor: T) => void,
+  aoMudar: (valor: T, origem: OrigemDaEscolha) => void,
 ) {
   const nos = useRef(new Map<T, HTMLElement>())
   const ativos = valores.filter((v) => !v.desabilitada).map((v) => v.valor)
@@ -29,7 +32,7 @@ export function useSetasDoGrupo<T extends string>(
     const i = ativos.indexOf(de)
     const proximo = ativos[(i + passo + ativos.length) % ativos.length]
     if (proximo === undefined) return
-    aoMudar(proximo)
+    aoMudar(proximo, 'teclado')
     nos.current.get(proximo)?.focus()
   }
 

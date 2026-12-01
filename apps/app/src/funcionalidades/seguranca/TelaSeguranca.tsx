@@ -7,8 +7,13 @@ import { Platform, View } from 'react-native'
 import { NOME_DO_APP } from '@/constantes'
 import { useSessao, type CredencialDoProvedor } from '@/estado/sessao'
 import { api } from '@/servicos/api'
-import type { ContaConectada, Provedor, RespostaProvedores } from '@/servicos/contrato'
-import { mensagemDoErro, SemConexao } from '@/servicos/erros'
+import type {
+  ContaConectada,
+  PedidoDeConectarProvedor,
+  Provedor,
+  RespostaProvedores,
+} from '@/servicos/contrato'
+import { ehErroDaApi, mensagemDoErro, SemConexao } from '@/servicos/erros'
 import { confirmar } from '@/utilidades/confirmar'
 import { Aviso } from '@/ui/Aviso'
 import { Botao } from '@/ui/Botao'
@@ -33,6 +38,18 @@ import { googleConfigurado } from '../autenticacao/provedores/configuracao'
 import { mensagemDaBiometria } from './mensagens'
 
 const NOME: Record<Provedor, string> = { google: 'Google', apple: 'Apple' }
+/** "do Google", "da Apple": a frase do aviso fala como a pessoa fala. */
+const DO_PROVEDOR: Record<Provedor, string> = { google: 'do Google', apple: 'da Apple' }
+
+/**
+ * O aviso de quando a conta do provedor tem outro e-mail: diz o que aconteceu e QUAL senha digitar
+ * (a do app, não a do Google nem a da Apple), sem "senha atual" (revisão de 01/12/2026).
+ */
+export function avisoDeOutroEmail(provedor: Provedor): string {
+  return `Essa conta ${DO_PROVEDOR[provedor]} tem outro e-mail. Para conectar, digite a senha que você usa no ${NOME_DO_APP}.`
+}
+
+export const ROTULO_DA_SENHA_DO_APP = `Sua senha do ${NOME_DO_APP}`
 const CHAVE_PROVEDORES = ['eu', 'provedores'] as const
 
 /**
@@ -157,10 +174,14 @@ function SecaoBiometria() {
 function SecaoContasConectadas() {
   const consultas = useQueryClient()
   const appleDisponivel = useAppleDisponivel()
-  const [conectando, setConectando] = useState<Provedor | null>(null)
+  // O provedor para o qual a API pediu a senha (`senha_necessaria`): só então o campo aparece.
+  const [senhaPara, setSenhaPara] = useState<Provedor | null>(null)
   const [senhaAtual, setSenhaAtual] = useState('')
   const [erroDaSenha, setErroDaSenha] = useState<string | null>(null)
-  const [falhaDoProvedor, setFalhaDoProvedor] = useState<string | null>(null)
+  const [falhaDoProvedor, setFalhaDoProvedor] = useState<{
+    provedor: Provedor
+    mensagem: string
+  } | null>(null)
 
   const provedores = useQuery({
     queryKey: CHAVE_PROVEDORES,
@@ -169,20 +190,32 @@ function SecaoContasConectadas() {
   const atualizar = () => consultas.invalidateQueries({ queryKey: CHAVE_PROVEDORES })
 
   const conectar = useMutation({
-    mutationFn: async (pedido: { provedor: Provedor; credencial: CredencialDoProvedor | null }) => {
+    mutationFn: async (pedido: {
+      provedor: Provedor
+      credencial: CredencialDoProvedor | null
+      senhaAtual: string | null
+    }) => {
       let credencial = pedido.credencial
       if (pedido.provedor === 'apple') credencial = await pedirCredencialDaApple()
       if (!credencial) return null
-      return api.post<ContaConectada>(`/api/v1/eu/provedores/${pedido.provedor}`, {
+      const corpo: PedidoDeConectarProvedor = {
         ...credencial,
-        senhaAtual,
-      })
+        ...(pedido.senhaAtual ? { senhaAtual: pedido.senhaAtual } : {}),
+      }
+      return api.post<ContaConectada>(`/api/v1/eu/provedores/${pedido.provedor}`, corpo)
     },
     onSuccess: (r) => {
       if (!r) return
-      setConectando(null)
+      setSenhaPara(null)
       setSenhaAtual('')
       void atualizar()
+    },
+    onError: (erro, pedido) => {
+      // Outro e-mail: a senha passa a ser pedida, no lugar de um erro genérico.
+      if (ehErroDaApi(erro, 'senha_necessaria')) setSenhaPara(pedido.provedor)
+      if (ehErroDaApi(erro, 'senha_incorreta')) {
+        setErroDaSenha(`Senha incorreta. Digite a senha que você usa no ${NOME_DO_APP}.`)
+      }
     },
   })
   const desconectar = useMutation({
@@ -191,13 +224,14 @@ function SecaoContasConectadas() {
   })
 
   function iniciar(provedor: Provedor, credencial: CredencialDoProvedor | null) {
-    if (!senhaAtual) {
-      setErroDaSenha('Informe a sua senha atual para conectar.')
+    const comSenha = senhaPara === provedor
+    if (comSenha && !senhaAtual) {
+      setErroDaSenha('Informe a sua senha atual.')
       return
     }
     setErroDaSenha(null)
     setFalhaDoProvedor(null)
-    conectar.mutate({ provedor, credencial })
+    conectar.mutate({ provedor, credencial, senhaAtual: comSenha ? senhaAtual : null })
   }
 
   async function pedirDesconexao(provedor: Provedor) {
@@ -243,6 +277,17 @@ function SecaoContasConectadas() {
   const visiveis = (['apple', 'google'] as const).filter(
     (p) => conectadas.has(p) || (provedores.data.disponiveis.includes(p) && daPlataforma[p]),
   )
+  const ligadas = visiveis.filter((p) => conectadas.has(p))
+  const aConectar = visiveis.filter((p) => !conectadas.has(p))
+  // O erro da última tentativa fica embaixo do botão do provedor que falhou. A senha pedida não é
+  // erro (vira o campo), e a senha errada aparece no próprio campo.
+  const erroDe = (p: Provedor) =>
+    conectar.error &&
+    conectar.variables?.provedor === p &&
+    !ehErroDaApi(conectar.error, 'senha_necessaria') &&
+    !ehErroDaApi(conectar.error, 'senha_incorreta')
+      ? conectar.error
+      : null
 
   return (
     <Secao
@@ -256,23 +301,17 @@ function SecaoContasConectadas() {
           </Texto>
         ) : null}
         {desconectar.error ? <ErroDaAcao erro={desconectar.error} /> : null}
-        <Lista>
-          {visiveis.map((provedor) => {
-            const conectada = conectadas.get(provedor)
-            return (
-              <LinhaDeLista
-                key={provedor}
-                icone="link"
-                titulo={NOME[provedor]}
-                descricao={
-                  conectada
-                    ? conectada.email
-                      ? `Conectada: ${conectada.email}`
-                      : 'Conectada'
-                    : 'Não conectada'
-                }
-                extra={
-                  conectada ? (
+        {ligadas.length > 0 ? (
+          <Lista>
+            {ligadas.map((provedor) => {
+              const conectada = conectadas.get(provedor)
+              return (
+                <LinhaDeLista
+                  key={provedor}
+                  icone="link"
+                  titulo={NOME[provedor]}
+                  descricao={conectada?.email ? `Conectada: ${conectada.email}` : 'Conectada'}
+                  extra={
                     <Botao
                       titulo="Desconectar"
                       variante="destrutivo"
@@ -280,71 +319,64 @@ function SecaoContasConectadas() {
                       carregando={desconectar.isPending && desconectar.variables === provedor}
                       aoPressionar={() => void pedirDesconexao(provedor)}
                     />
-                  ) : conectando !== provedor ? (
-                    <Botao
-                      titulo="Conectar"
-                      variante="secundario"
-                      rotuloAcessivel={`Conectar a conta ${NOME[provedor]}`}
-                      aoPressionar={() => {
-                        conectar.reset()
-                        setFalhaDoProvedor(null)
-                        setConectando(provedor)
-                      }}
-                    />
-                  ) : undefined
-                }
-              />
-            )
-          })}
-        </Lista>
-        {conectando && !conectadas.has(conectando) ? (
-          <View style={{ gap: ESPACO.e12 }}>
-            <Campo
-              rotulo="Senha atual"
-              ajuda={`Para conectar a conta ${NOME[conectando]}, confirme que é você.`}
-              senha
-              value={senhaAtual}
-              onChangeText={setSenhaAtual}
-              erro={erroDaSenha}
-              autoCapitalize="none"
-              autoCorrect={false}
-              autoComplete="current-password"
-              textContentType="password"
-            />
-            {conectar.error ? <ErroDaAcao erro={conectar.error} /> : null}
-            {falhaDoProvedor ? (
-              <Aviso tipo="erro" titulo="Não deu para conectar" anunciar>
-                {falhaDoProvedor}
-              </Aviso>
-            ) : null}
-            {conectando === 'apple' ? (
-              <BotaoApple
-                tipo="continuar"
-                carregando={conectar.isPending}
-                aoPressionar={() => iniciar('apple', null)}
-              />
-            ) : (
-              <BotaoGoogle
-                titulo="Conectar com Google"
-                carregando={conectar.isPending}
-                desabilitado={!senhaAtual}
-                motivo="Informe a senha atual primeiro."
-                aoObterToken={(idToken) => iniciar('google', { idToken })}
-                aoFalhar={setFalhaDoProvedor}
-              />
-            )}
-            <Botao
-              titulo="Cancelar"
-              variante="terciario"
-              alinhado
-              aoPressionar={() => {
-                setConectando(null)
-                setSenhaAtual('')
-                setErroDaSenha(null)
-              }}
-            />
-          </View>
+                  }
+                />
+              )
+            })}
+          </Lista>
         ) : null}
+        {/* Um botão por provedor, já habilitado: a senha só é pedida quando a API pede (o e-mail
+            do provedor é outro). Sem "Cancelar": não há nada aberto para fechar (D98). */}
+        {aConectar.map((provedor) => {
+          const pedeSenha = senhaPara === provedor
+          const erro = erroDe(provedor)
+          return (
+            <View key={provedor} style={{ gap: ESPACO.e12 }}>
+              {pedeSenha ? (
+                <>
+                  <Aviso tipo="info" titulo={avisoDeOutroEmail(provedor)} anunciar />
+                  <Campo
+                    rotulo={ROTULO_DA_SENHA_DO_APP}
+                    senha
+                    value={senhaAtual}
+                    onChangeText={(t) => {
+                      setSenhaAtual(t)
+                      setErroDaSenha(null)
+                    }}
+                    erro={erroDaSenha}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    autoComplete="current-password"
+                    textContentType="password"
+                  />
+                </>
+              ) : null}
+              {provedor === 'apple' ? (
+                <BotaoApple
+                  tipo="continuar"
+                  carregando={conectar.isPending && conectar.variables?.provedor === 'apple'}
+                  aoPressionar={() => iniciar('apple', null)}
+                />
+              ) : (
+                <BotaoGoogle
+                  titulo="Conectar com o Google"
+                  carregando={conectar.isPending && conectar.variables?.provedor === 'google'}
+                  // Sem a senha, abrir o Google de novo só gastaria a escolha da conta.
+                  desabilitado={pedeSenha && !senhaAtual}
+                  motivo={`Digite primeiro a sua senha do ${NOME_DO_APP}.`}
+                  aoObterToken={(idToken) => iniciar('google', { idToken })}
+                  aoFalhar={(mensagem) => setFalhaDoProvedor({ provedor: 'google', mensagem })}
+                />
+              )}
+              {erro ? <ErroDaAcao erro={erro} /> : null}
+              {falhaDoProvedor?.provedor === provedor ? (
+                <Aviso tipo="erro" titulo="Não deu para conectar" anunciar>
+                  {falhaDoProvedor.mensagem}
+                </Aviso>
+              ) : null}
+            </View>
+          )
+        })}
       </CartaoDeVidro>
     </Secao>
   )

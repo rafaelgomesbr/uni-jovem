@@ -2,6 +2,15 @@
 
 Atualizado em 01/12/2026.
 
+## Ajustes do teste do build 20, Biblioteca e cifra, links que levam ao app e convocar quem não tem o app, em 01/12/2026 (D99, D100, D101, ADR 0012, F24)
+
+- **Pedido do dono:** depois de testar o iOS 20: o "i" no lugar do texto longo do botão desligado, a Agenda sem "buraco" nos filtros, os botões da foto e o aniversário sem 43 botões, conectar o Google sem senha, músicos e palestrantes da comunidade, instrumentos em lista, sem dinâmicas, acordes coloridos, cifra no tema claro, rolagem automática, e "compartilhar no WhatsApp um link que leve a baixar o app e já mostre o que a pessoa precisa ver", inclusive convocar quem ainda não tem o app. Idiomas (inglês e espanhol) ficaram para a fase F25, por escolha do dono.
+- **Feito:** D99 (campo de escolha, "Por quê?", Google sem senha com o mesmo e-mail e aviso por e-mail), D100 (cifra colada reconhecida e colorida, leitor no tema do app, rolar sozinho e marcar o ritmo, palco pela Biblioteca, pessoas da comunidade na Biblioteca, dinâmicas fora do app), D101 e ADR 0012 (migração `0042_convites_de_convocacao.sql`, página `/convite` com as lojas e a prévia, `/baixar`, referenciador do Play, "Usar o convite", convite de convocação já confirmado, cancelar o link, encontro por link).
+- **Revisões independentes:** segurança (1 alto: o link de um líder trazia de volta quem o admin removeu; 1 médio: o link de qualquer convite ia ao Google pelo Play; 4 baixos) e uso por uma pessoa de 70 anos (17 itens); tudo corrigido com teste.
+- **E-mail:** `contact@solerte.com.br` passou a encaminhar para o Gmail do dono (Email Routing ligado no Cloudflare com o "sim" do dono; MX e SPF conferidos no DNS público). Falta o e-mail de teste do dono (PH-19).
+- **Evidência:** `convites-de-convocacao.test.ts` (26), `paginas-publicas.test.ts` (25), `provedores-e-avatar.test.ts` (32), `sugestoes-avisos-conteudos.test.ts` (7), domínio e tokens (285), app 2013 testes; `npm run verificar` em 01/12/2026.
+- **Próxima fase (F25):** idiomas inglês e espanhol, com i18next e expo-localization, preferência de idioma na conta e textos revisados.
+
 ## Sem redundância no app, em 30/11/2026, iOS 20 e Android 23 em 01/12/2026 (D98, F23-E04 e E05)
 
 - **Pedido do dono:** "por que essa redundância de botões?" (o lembrete do aniversário com três botões) e "verifique outras possíveis redundâncias no app, não queremos isso".

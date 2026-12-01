@@ -5,7 +5,7 @@
 > **Publicar só junto com a API que implementa a ADR 0007.** Os itens desta versão que dependem dessa API estão no anexo, com o que conferir antes de publicar. A versão 0.2 foi conferida contra o código em 15/11/2026 (migrações `0001` a `0019`); o que não mudou continua valendo.
 > Os trechos `[REVISÃO JURÍDICA: ...]` são dúvidas para o advogado e os trechos `[IMPLEMENTAÇÃO: ...]` descrevem algo que o texto afirma e o código ainda não faz por completo. Os dois saem do texto publicado.
 
-Versão de 15/11/2026.
+Versão de 15/11/2026, com acréscimos de 30/11/2026 (aniversário e frequência) e de 01/12/2026 (convites e links compartilhados, seção 3.13).
 
 Esta política explica, em linguagem direta, quais dados o Uni Jovem guarda, por quê, quem vê, por quanto tempo e como você controla tudo isso. Ela vale para o aplicativo (iPhone, Android e web) e para as páginas públicas de [unijovem.solerte.com.br](https://unijovem.solerte.com.br).
 
@@ -114,6 +114,7 @@ Organizadores podem registrar o nome de músicos, palestrantes e de quem chegou 
 - Só no celular, quando você prepara um evento para uso sem internet: a programação, a escala, as tarefas, os materiais e os checklists; para organizadores, também a lista de inscritos e de membros para o check-in, com o telefone mascarado. Tudo fica num banco local **cifrado**, separado por conta e por comunidade, que vence em 7 dias sem contato com o servidor (cada comunidade pode ajustar entre 3 e 30 dias) e é apagado quando você sai da conta ou da comunidade, ou quando o servidor informa que você perdeu o acesso. Na web, nada é guardado para uso sem internet.
 - Os versículos do dia já agendados como notificação local. O servidor guarda só se o versículo está ligado e o horário que você escolheu.
 - **Pedidos de oração nunca ficam guardados no aparelho para uso offline.**
+- Só no celular (acrescentado em 01/12/2026): o convite que você abriu antes de ter conta, no cofre do sistema, até você aceitar ou desistir, e por no máximo 7 dias (seção 3.13). Na web, ele fica só na memória da página.
 
 ### 3.9 Notificações
 
@@ -147,6 +148,18 @@ _Acrescentado em 30/11/2026._
 - **Por quanto tempo:** enquanto existir a presença em que ela se baseia (seção 9). Ao sair da comunidade, seu histórico deixa de ter o seu nome e você sai da lista.
 
 [REVISÃO JURÍDICA: confirmar se a contagem de frequência e o "sumido", mesmo sem ação automática e restritos à liderança, pedem menção específica no momento do consentimento da participação (art. 11, I) e se cabem no art. 20 (revisão de decisão automatizada), que entendemos não se aplicar por não haver decisão.]
+
+### 3.13 Convites e links compartilhados
+
+_Acrescentado em 01/12/2026 (ADR 0012)._
+
+- **O link do convite** (`/convite#t=...`) leva um código secreto depois do `#`, que o navegador nunca manda ao servidor. A página do convite é a mesma para todo mundo, e a prévia que aparece no WhatsApp é genérica, sem o nome da comunidade, do encontro ou de pessoa.
+- **O que a página mostra a quem abriu o link:** com o convite valendo, o nome da comunidade e, quando for o caso, o do ministério ou o do encontro (título, dia e hora) e a função para a qual a pessoa foi convidada. Só quem tem o link vê, e só enquanto ele vale; convite vencido, usado ou cancelado não mostra nada. Quem manda o link escolhe para quem manda: trate-o como um convite pessoal.
+- **Baixar o app pelo convite:** ao tocar no botão da loja, a página copia o link do convite para a área de transferência do seu aparelho, para o app recém-instalado continuar de onde você parou. No Android, quando o convite é só para você (vale uma vez, como membro e sem e-mail de destino), o link do Google Play também leva o link do convite, e o Google Play o entrega ao app na primeira abertura (referenciador da instalação). **O Google vê esse link.** Ele vale uma vez e vence em até 7 dias, e o servidor guarda só uma impressão dele (HMAC), então ele não identifica você nem abre nada sem a sua conta e o seu consentimento. Convites para várias pessoas e o código da comunidade nunca vão ao Google.
+- **No aparelho:** o app só lê a área de transferência quando você toca em "Usar o convite". O convite guardado fica no cofre do sistema (seção 3.8) até você criar a conta e aceitar, desistir ou passarem 7 dias.
+- **Convocação por link:** quem organiza um encontro pode mandar um link para convocar alguém que ainda não tem o app. Ao aceitar, a pessoa cria a conta (se não tiver), entra na comunidade como membro (com o consentimento da seção 4, se ainda não era dela) e fica convocada, já confirmada, para aquele encontro e aquela função. Quem mandou o link recebe um aviso genérico de que a pessoa aceitou. "Não posso ir" não cria conta nem guarda nada.
+
+[REVISÃO JURÍDICA: confirmar se o link do convite entregue ao Google Play pelo referenciador da instalação (que não identifica a pessoa e vale uma vez, por até 7 dias) pede menção na seção 8 (transferência internacional) e se a página do convite, que mostra o nome da igreja a quem tem o link, precisa de base legal própria além do legítimo interesse da comunidade em convidar.]
 
 ## 4. Dado sensível: sua fé (e o que você escreve na oração)
 
@@ -237,7 +250,7 @@ Nenhum serviço novo passa a receber dado seu sem antes entrar nesta lista (seç
 
 Também tratam dados, segundo as políticas deles e como controladores independentes:
 
-- **Apple e Google, como lojas**, quando você baixa o app.
+- **Apple e Google, como lojas**, quando você baixa o app. Se você baixar pelo botão do Google Play na página de um convite, o Google Play recebe também o link do convite (seção 3.13).
 - **Google e Apple, como contas de acesso**, se você escolher criar a conta ou entrar com Google ou com a Apple: eles ficam sabendo que você usou o Uni Jovem, e nós recebemos deles só o identificador da sua conta, o e-mail e, no cadastro, o nome (seção 3.1).
 - **O app de mapas** que você escolher, quando toca em "Abrir no app de mapas": ele recebe o endereço do evento.
 

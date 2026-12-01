@@ -40,17 +40,17 @@ beforeEach(() => {
 describe('Convidar: o papel à vista', () => {
   test('a mensagem do WhatsApp diz quem convidou e o papel, em palavras comuns', () => {
     expect(mensagemDoConvite('organizador', 'Jovens Centro', 'Ana Souza')).toBe(
-      'Ana Souza convidou você para coordenar a igreja Jovens Centro no app Uni Jovem. Toque no link para entrar:',
+      'Ana Souza convidou você para coordenar a igreja Jovens Centro no app Uni Jovem. Toque no link para entrar (se ainda não tiver o app, o link mostra como baixar):',
     )
     expect(mensagemDoConvite('admin', 'Jovens Centro', 'Ana Souza')).toBe(
-      'Ana Souza convidou você para administrar a igreja Jovens Centro no app Uni Jovem. Toque no link para entrar:',
+      'Ana Souza convidou você para administrar a igreja Jovens Centro no app Uni Jovem. Toque no link para entrar (se ainda não tiver o app, o link mostra como baixar):',
     )
     expect(mensagemDoConvite('membro', 'Jovens Centro', 'Ana Souza')).toBe(
-      'Ana Souza convidou você para participar da igreja Jovens Centro no app Uni Jovem. Toque no link para entrar:',
+      'Ana Souza convidou você para participar da igreja Jovens Centro no app Uni Jovem. Toque no link para entrar (se ainda não tiver o app, o link mostra como baixar):',
     )
     // Sem o nome da conta: sem erro de gênero.
     expect(mensagemDoConvite('organizador', 'Jovens Centro', null)).toBe(
-      'Você foi convidado ou convidada para coordenar a igreja Jovens Centro no app Uni Jovem. Toque no link para entrar:',
+      'Você foi convidado ou convidada para coordenar a igreja Jovens Centro no app Uni Jovem. Toque no link para entrar (se ainda não tiver o app, o link mostra como baixar):',
     )
   })
 
@@ -82,7 +82,7 @@ describe('Convidar: o papel à vista', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Compartilhar' }))
     await waitFor(() =>
       expect(compartilharTexto).toHaveBeenCalledWith(
-        `Ana Souza convidou você para coordenar a igreja Jovens Centro no app Uni Jovem. Toque no link para entrar:\n${LINK}`,
+        `Ana Souza convidou você para coordenar a igreja Jovens Centro no app Uni Jovem. Toque no link para entrar (se ainda não tiver o app, o link mostra como baixar):\n${LINK}`,
       ),
     )
   })

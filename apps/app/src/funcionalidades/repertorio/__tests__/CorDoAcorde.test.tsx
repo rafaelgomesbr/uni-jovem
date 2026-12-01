@@ -1,6 +1,7 @@
 import { prepararCifra } from '@uj/dominio'
 import { contraste, MINIMO, TEMAS } from '@uj/tokens'
 import { render, screen, userEvent } from '@testing-library/react-native'
+import { Dimensions } from 'react-native'
 
 import { ProvedorDeTemaForcado } from '@/ui/tema'
 
@@ -39,7 +40,7 @@ function corDe(texto: string): string {
 
 const ESCURO = TEMAS.escuro.base
 
-/** Como a tela desenha: a cifra sempre dentro do painel escuro forçado. */
+/** A cifra no tema escuro (o do Modo palco, sempre; o do leitor, quando o app está escuro, D100). */
 function Painel() {
   return (
     <ProvedorDeTemaForcado nome="escuro">
@@ -106,6 +107,15 @@ function PalcoComAjustes({ tomDoDia }: { tomDoDia: string | null }) {
 }
 
 describe('Modo palco: controles claros e acorde colorido (D82)', () => {
+  // Na fonte padrão o tom e a letra ficam no painel do palco; com fonte grande vão para a folha
+  // "Tom e letra". O preset do Jest simula fonte grande: aqui, a padrão.
+  const janelaDoPreset = Dimensions.get('window')
+  beforeEach(() => {
+    const janela = { width: 375, height: 667, scale: 2, fontScale: 1 }
+    Dimensions.set({ window: janela, screen: janela })
+  })
+  afterAll(() => Dimensions.set({ window: janelaDoPreset, screen: janelaDoPreset }))
+
   test('Subir tom muda o tom escrito e os acordes; Voltar ao tom do dia desfaz', async () => {
     preferencias(false)
     await render(<PalcoComAjustes tomDoDia="A" />)

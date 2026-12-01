@@ -299,13 +299,18 @@ export function registrarRotasDeConteudos(app: FastifyInstance, api: pg.Pool): v
       }
     })
 
-  /** Quem toca cada música (para a lista e o detalhe de músicas). */
+  /**
+   * Quem toca cada música (para a lista e o detalhe de músicas). O músico ligado a alguém da
+   * comunidade aparece com o nome atual do perfil (D100), lido de `pessoas_da_comunidade()`, que só
+   * mostra os vínculos da comunidade do pedido e que quem pede pode ver.
+   */
   async function musicosDas(c: pg.PoolClient, musicaIds: string[]) {
     if (musicaIds.length === 0) return new Map<string, { id: string; nome: string }[]>()
     const { rows } = await c.query<{ musicaId: string; id: string; nome: string }>(
-      `select mm.musica_id as "musicaId", m.id, m.nome
+      `select mm.musica_id as "musicaId", m.id, coalesce(pc.nome, m.nome) as nome
          from uj.musica_musicos mm join uj.musicos m on m.id = mm.musico_id
-        where mm.musica_id = any ($1::uuid[]) order by m.nome`,
+         left join uj.pessoas_da_comunidade() pc on pc.vinculo_id = m.vinculo_id
+        where mm.musica_id = any ($1::uuid[]) order by 3`,
       [musicaIds],
     )
     const mapa = new Map<string, { id: string; nome: string }[]>()
@@ -317,10 +322,41 @@ export function registrarRotasDeConteudos(app: FastifyInstance, api: pg.Pool): v
     return mapa
   }
 
+  /**
+   * Músico e palestrante ligados a alguém da comunidade (D100): o nome atual do perfil vai em
+   * `nomeDoMembro`, para a tela não mostrar o nome escrito no dia do cadastro. Vem de
+   * `pessoas_da_comunidade()` (a comunidade do pedido, com a visibilidade de quem pede): vínculo
+   * que a pessoa não pode ver fica sem nome, e nunca sai nome de outra comunidade.
+   */
+  async function comNomeDoMembro<T extends object>(
+    c: pg.PoolClient,
+    itens: T[],
+  ): Promise<(T & { nomeDoMembro: string | null })[]> {
+    const vinculoDe = (i: T) => {
+      const v = (i as { vinculoId?: unknown }).vinculoId
+      return typeof v === 'string' && v ? v : null
+    }
+    const vinculos = [...new Set(itens.map(vinculoDe).filter((v): v is string => v !== null))]
+    const nomes = new Map<string, string>()
+    if (vinculos.length) {
+      const { rows } = await c.query<{ vinculoId: string; nome: string }>(
+        `select vinculo_id as "vinculoId", nome from uj.pessoas_da_comunidade()
+          where vinculo_id = any ($1::uuid[])`,
+        [vinculos],
+      )
+      for (const r of rows) nomes.set(r.vinculoId, r.nome)
+    }
+    return itens.map((i) => {
+      const v = vinculoDe(i)
+      return { ...i, nomeDoMembro: (v && nomes.get(v)) || null }
+    })
+  }
+
   for (const t of TIPOS) {
     const base = `${raiz}/${t.caminho}`
     const doItem = `${base}/:${t.parametro}`
     const ehMusica = t.tabela === 'musicas'
+    const ehPessoa = t.tabela === 'musicos' || t.tabela === 'palestrantes'
 
     app.get(base, naCom, async (pedido) => {
       exigir(pedido, 'conteudo', 'ler')
@@ -330,6 +366,7 @@ export function registrarRotasDeConteudos(app: FastifyInstance, api: pg.Pool): v
             where comunidade_id = $1 order by ${t.ordem} limit 1000`,
           [pedido.comunidade!.id],
         )
+        if (ehPessoa) return { itens: await comNomeDoMembro(c, rows) }
         if (!ehMusica) return { itens: rows }
         const mapa = await musicosDas(
           c,
@@ -360,6 +397,7 @@ export function registrarRotasDeConteudos(app: FastifyInstance, api: pg.Pool): v
           [id, pedido.comunidade!.id],
         )
         if (!rows[0]) throw NAO_ENCONTRADO()
+        if (ehPessoa) return (await comNomeDoMembro(c, [rows[0]]))[0]
         if (!ehMusica) return rows[0]
         // Quem cadastrou não vai para o app; só a resposta "posso anexar o PDF" (0038).
         const { criado_por: criadoPor, ...musica } = rows[0]

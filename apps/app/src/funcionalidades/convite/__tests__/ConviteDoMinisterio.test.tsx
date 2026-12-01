@@ -116,6 +116,7 @@ describe('a prévia do convite de ministério', () => {
     expect(pedidosPara(servidor, 'POST', '/api/auth/convite/aceitar')[0]!.corpo).toEqual({
       token: TOKEN,
       entendeMinisterio: true,
+      entendeConvocacao: true,
       consentimentoFe: false,
       responsavelCiente: false,
     })
@@ -123,6 +124,7 @@ describe('a prévia do convite de ministério', () => {
     expect(pedidosPara(servidor, 'POST', '/api/auth/convite/consultar')[0]!.corpo).toEqual({
       token: TOKEN,
       entendeMinisterio: true,
+      entendeConvocacao: true,
     })
   })
 

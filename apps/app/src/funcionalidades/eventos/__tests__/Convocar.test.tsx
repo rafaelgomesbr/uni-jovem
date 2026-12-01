@@ -6,6 +6,7 @@
  */
 import { act, screen, userEvent, waitFor } from '@testing-library/react-native'
 import { useLocalSearchParams } from 'expo-router'
+import { Share } from 'react-native'
 
 import type { Atribuicao } from '@/servicos/contratoDosEventos'
 import { ETAPAS, EVENTO_ID, eventoDeTeste } from '@/testes/fixturas'
@@ -759,5 +760,131 @@ describe('convocar quem já serve o encontro: o bloqueio é só da mesma combina
     await usuario.press(await screen.findByRole('button', { name: 'Convocar pessoas' }))
     const carla = await screen.findByLabelText(/^Carla Dias\. Já está nesta função/)
     expect(carla).toBeDisabled()
+  })
+})
+
+describe('"Convidar quem ainda não tem o app" (ADR 0012)', () => {
+  beforeEach(limpar)
+
+  const LINK = 'https://unijovem.exemplo/convite#t=' + 'x'.repeat(43)
+  const ROTA_DO_CONVITE = `POST ${CAMINHO}/convites-de-convocacao`
+
+  test('cria o link da função escolhida e abre o cartão de compartilhar com a mensagem pronta', async () => {
+    const compartilhar = jest
+      .spyOn(Share, 'share')
+      .mockResolvedValue({ action: 'sharedAction', activityType: undefined })
+    const usuario = userEvent.setup()
+    const { servidor } = await montar([], {
+      [ROTA_DO_CONVITE]: () => ({
+        status: 200,
+        corpo: { id: 'conv-1', link: LINK, expiraEm: '2026-12-05T22:00:00.000Z' },
+      }),
+    })
+    await usuario.press(await screen.findByRole('button', { name: 'Convocar pessoas' }))
+    await usuario.press(await screen.findByRole('radio', { name: 'Violão' }))
+    await usuario.press(
+      await screen.findByRole('button', { name: 'Convidar quem ainda não tem o app' }),
+    )
+    expect(await screen.findByText('Convite criado')).toBeOnTheScreen()
+    expect(pedidosPara(servidor, 'POST', `${CAMINHO}/convites-de-convocacao`)[0]!.corpo).toEqual({
+      funcao: 'Violão',
+    })
+    // O "Compartilhar" do cartão do convite (o do topo é o do encontro).
+    await usuario.press(screen.getAllByRole('button', { name: 'Compartilhar' }).at(-1)!)
+    await waitFor(() => expect(compartilhar).toHaveBeenCalled())
+    const mensagem = compartilhar.mock.calls[0]![0].message as string
+    expect(mensagem).toMatch(
+      /^Ana Souza convocou você para Sábado com a juventude \(sábado, \d{1,2}\/\d{1,2}, 16h\) como Violão\. Toque no link para baixar o app e responder:\n/,
+    )
+    expect(mensagem.endsWith(LINK)).toBe(true)
+    // Quem pode usar, em palavras de quem recebe (revisão de 01/12/2026).
+    expect(
+      screen.getByText(
+        'Vale para uma pessoa. Ela toca no link, diz se vai e, se aceitar, cria a conta e fica confirmada.',
+      ),
+    ).toBeOnTheScreen()
+    compartilhar.mockRestore()
+  })
+
+  test('"Cancelar este link": quem criou cancela ali mesmo e o botão de criar volta', async () => {
+    const usuario = userEvent.setup()
+    const { servidor } = await montar([], {
+      [ROTA_DO_CONVITE]: () => ({
+        status: 200,
+        corpo: { id: 'conv-1', link: LINK, expiraEm: '2026-12-05T22:00:00.000Z' },
+      }),
+      [`DELETE ${CAMINHO}/convites-de-convocacao/conv-1`]: () => ({
+        status: 200,
+        corpo: { ok: true },
+      }),
+    })
+    await usuario.press(await screen.findByRole('button', { name: 'Convocar pessoas' }))
+    await usuario.press(await screen.findByRole('radio', { name: 'Violão' }))
+    await usuario.press(
+      await screen.findByRole('button', { name: 'Convidar quem ainda não tem o app' }),
+    )
+    // Um botão só para cancelar, visível junto do link.
+    const cancelar = await screen.findByRole('button', { name: 'Cancelar este link' })
+    expect(screen.getAllByRole('button', { name: /Cancelar este link/ })).toHaveLength(1)
+    await usuario.press(cancelar)
+    await waitFor(() =>
+      expect(
+        pedidosPara(servidor, 'DELETE', `${CAMINHO}/convites-de-convocacao/conv-1`),
+      ).toHaveLength(1),
+    )
+    expect(
+      await screen.findByRole('button', { name: 'Convidar quem ainda não tem o app' }),
+    ).toBeOnTheScreen()
+    expect(screen.queryByText('Convite criado')).toBeNull()
+  })
+
+  test('cancelar falhou: o link continua e o erro diz o que houve', async () => {
+    const usuario = userEvent.setup()
+    await montar([], {
+      [ROTA_DO_CONVITE]: () => ({
+        status: 200,
+        corpo: { id: 'conv-1', link: LINK, expiraEm: '2026-12-05T22:00:00.000Z' },
+      }),
+      [`DELETE ${CAMINHO}/convites-de-convocacao/conv-1`]: () => ({
+        status: 403,
+        corpo: { erro: 'sem_permissao', mensagem: 'Você não tem permissão para isso.' },
+      }),
+    })
+    await usuario.press(await screen.findByRole('button', { name: 'Convocar pessoas' }))
+    await usuario.press(await screen.findByRole('radio', { name: 'Violão' }))
+    await usuario.press(
+      await screen.findByRole('button', { name: 'Convidar quem ainda não tem o app' }),
+    )
+    await usuario.press(await screen.findByRole('button', { name: 'Cancelar este link' }))
+    expect(await screen.findByText('Não deu para cancelar o link')).toBeOnTheScreen()
+    expect(screen.getByText('Convite criado')).toBeOnTheScreen()
+  })
+
+  test('erro da API em linguagem humana; no rascunho o botão nem aparece', async () => {
+    const usuario = userEvent.setup()
+    await montar([], {
+      [ROTA_DO_CONVITE]: () => ({
+        status: 409,
+        corpo: {
+          erro: 'encontro_indisponivel',
+          mensagem:
+            'Este encontro já aconteceu. Crie o convite para um encontro que ainda vai acontecer.',
+        },
+      }),
+    })
+    await usuario.press(await screen.findByRole('button', { name: 'Convocar pessoas' }))
+    await usuario.press(
+      await screen.findByRole('button', { name: 'Convidar quem ainda não tem o app' }),
+    )
+    expect(await screen.findByText('Não deu para criar o convite')).toBeOnTheScreen()
+    expect(screen.getByText(/Este encontro já aconteceu/)).toBeOnTheScreen()
+  })
+
+  test('encontro em rascunho: sem o botão (a pessoa não teria o que responder)', async () => {
+    const usuario = userEvent.setup()
+    await montar([], {}, 'organizador', { status: 'rascunho' })
+    await usuario.press(await screen.findByRole('button', { name: 'Convocar pessoas' }))
+    await screen.findByRole('radio', { name: 'Quem ajuda' })
+    expect(screen.queryByRole('button', { name: 'Convidar quem ainda não tem o app' })).toBeNull()
   })
 })

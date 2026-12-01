@@ -11,12 +11,15 @@ import { EntradaEmCascata } from '@/ui/primitivasDeMovimento'
 import { EstadoVazio } from '@/ui/EstadoVazio'
 import { ErroDaTela } from '@/ui/Falha'
 import { LinhaDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
+import { CampoDeEscolha } from '@/ui/CampoDeEscolha'
 import { MenuDeAcoes } from '@/ui/FolhaNaTela'
 import { Secao } from '@/ui/Secao'
 import { PilulasDeFiltro } from '@/ui/PilulasDeFiltro'
 import { Segmentos } from '@/ui/Segmentos'
 import { Sol } from '@/ui/Sol'
 import { Texto } from '@/ui/Texto'
+import { mostrarToast } from '@/ui/Toast'
+import { linkDoEncontroNoApp, linkParaBaixarOApp } from '@/servicos/enderecos'
 import { compartilharTexto } from '@/utilidades/compartilhar'
 import {
   dataDoInstante,
@@ -298,11 +301,16 @@ function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
             ) : null}
           </View>
           {listaDeMinisterios.length > 0 ? (
-            // Quebram em linhas em vez de rolar de lado: nenhum ministério fica escondido à direita.
-            <PilulasDeFiltro<FiltroDeMinisterio>
-              rotulo="Filtrar por ministério"
-              quebrar
-              pilulas={[
+            // Um campo com a escolha à vista, no lugar das pílulas que quebravam em várias linhas
+            // e deixavam buraco à direita (pedido do dono, 01/12/2026). A lista inteira abre numa
+            // folha: nenhum ministério fica escondido.
+            <CampoDeEscolha<FiltroDeMinisterio>
+              rotulo="Ministério"
+              tituloDaFolha="Mostrar encontros de"
+              rotuloDaLista="Ministério"
+              valor={filtroDoMinisterio}
+              aoMudar={setFiltroDoMinisterio}
+              opcoes={[
                 { valor: 'todos', rotulo: 'Todos os ministérios' },
                 ...(euParticipo.length > 0
                   ? [{ valor: 'meus' as const, rotulo: 'Meus ministérios' }]
@@ -310,18 +318,13 @@ function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
                 {
                   valor: 'geral' as const,
                   rotulo: 'Geral',
-                  rotuloAcessivel: 'Geral, só os encontros de toda a igreja',
+                  descricao: 'Só os encontros de toda a igreja',
                 },
                 ...listaDeMinisterios.map((m) => ({
                   valor: `ministerio:${m.id}` as const,
                   rotulo: m.nome,
-                  rotuloAcessivel: `Ministério ${m.nome}`,
                 })),
               ]}
-              selecionadas={[filtroDoMinisterio]}
-              aoMudar={(v) => {
-                if (v[0]) setFiltroDoMinisterio(v[0])
-              }}
             />
           ) : null}
         </View>
@@ -621,9 +624,18 @@ function MenuDaLinha({
   const podeCancelar = evento !== null && pode('evento', 'cancelar_ou_adiar')
   async function compartilhar(e: ResumoDoEvento) {
     const dia = dataCurtaDoEncontro(e.inicio, e.fuso)
-    await compartilharTexto(
-      `${e.titulo}, ${dia}, ${formatarHora(e.inicio, e.fuso)}${e.localNome ? `, ${e.localNome}` : ''}.`,
+    // O link abre o encontro no app (ou na web, para quem não tem); a linha de baixo leva às lojas.
+    const r = await compartilharTexto(
+      [
+        `${e.titulo}, ${dia}, ${formatarHora(e.inicio, e.fuso)}${e.localNome ? `, ${e.localNome}` : ''}.`,
+        linkDoEncontroNoApp(e.id),
+        `Ainda não tem o app? ${linkParaBaixarOApp()}`,
+      ].join('\n'),
     )
+    // Os mesmos avisos do encontro aberto: sem eles, quem copiou (na web) ou viu falhar não sabia.
+    if (r === 'copiado') mostrarToast({ texto: 'Texto copiado.', tipo: 'info' })
+    else if (r === 'falhou')
+      mostrarToast({ texto: 'Não foi possível compartilhar agora.', tipo: 'erro' })
   }
   const e = evento
   return (

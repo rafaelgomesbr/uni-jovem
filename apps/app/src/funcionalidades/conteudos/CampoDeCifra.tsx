@@ -1,5 +1,5 @@
-import { converterParaChordPro, detectarFormato, lerCifra } from '@uj/dominio'
-import { ESPACO, RAIO, TEMAS } from '@uj/tokens'
+import { converterParaChordPro, detectarFormato, prepararCifra } from '@uj/dominio'
+import { BORDA, ESPACO, RAIO } from '@uj/tokens'
 import { useState } from 'react'
 import { View } from 'react-native'
 
@@ -9,7 +9,7 @@ import { CaixaDeMarcar } from '@/ui/CaixaDeMarcar'
 import { Campo } from '@/ui/Campo'
 import { Chip } from '@/ui/Chip'
 import { Texto } from '@/ui/Texto'
-import { ProvedorDeTemaForcado } from '@/ui/tema'
+import { ProvedorDeSuperficie, useTema } from '@/ui/tema'
 
 import { CifraNaTela } from '../repertorio/CifraNaTela'
 import { AVISO_DE_DIREITOS, TEXTO_DA_CONFIRMACAO_DE_DIREITOS } from './tipos'
@@ -110,7 +110,7 @@ export function CampoDeCifra({
             expandido={previa}
             aoPressionar={() => setPrevia((p) => !p)}
           />
-          {previa ? <PreVisualizacao texto={valor} chordpro={formato === 'chordpro'} /> : null}
+          {previa ? <PreVisualizacao texto={valor} /> : null}
           <Aviso tipo="info" titulo="Direitos autorais">
             {AVISO_DE_DIREITOS}
           </Aviso>
@@ -128,25 +128,34 @@ export function CampoDeCifra({
   )
 }
 
-function PreVisualizacao({ texto, chordpro }: { texto: string; chordpro: boolean }) {
+/**
+ * A cifra como o leitor vai mostrar: a mesma leitura (`prepararCifra`), então a cifra colada já
+ * aparece com os acordes na cor deles, antes mesmo de converter (D100; antes ela aparecia como
+ * texto corrido, com os acordes na cor da letra). No tema do app, como o leitor.
+ */
+function PreVisualizacao({ texto }: { texto: string }) {
+  const { cores } = useTema()
+  const pronta = prepararCifra(texto)
   return (
-    <ProvedorDeTemaForcado nome="escuro">
+    <ProvedorDeSuperficie superficie="opaca">
       <View
         accessibilityLabel="Pré-visualização da cifra"
         style={{
-          backgroundColor: TEMAS.escuro.base.fundo,
+          backgroundColor: cores.superficie,
           borderRadius: RAIO.cartao,
+          borderWidth: BORDA.fina,
+          borderColor: cores.superficieBorda,
           padding: ESPACO.e16,
         }}
       >
-        {chordpro ? (
-          <CifraNaTela linhas={lerCifra(texto)} tamanho={18} />
+        {pronta.transpoe ? (
+          <CifraNaTela linhas={pronta.linhas} tamanho={18} />
         ) : (
           <Texto variante="leitura" selectable>
             {texto}
           </Texto>
         )}
       </View>
-    </ProvedorDeTemaForcado>
+    </ProvedorDeSuperficie>
   )
 }

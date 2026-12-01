@@ -875,6 +875,9 @@ describe('S4 e S5: o líder fora do ministério dele', () => {
     'PUT /api/v1/c/:comunidadeId/eventos/:eventoId/etapas/ordem': { ids: [ZERO] },
     'POST /api/v1/c/:comunidadeId/eventos/:eventoId/atribuicoes': { vinculoId: ZERO },
     'DELETE /api/v1/c/:comunidadeId/eventos/:eventoId/atribuicoes/:atribuicaoId': undefined,
+    // D101: convocar quem ainda não tem o app é convocar (só nos encontros do ministério dele).
+    'POST /api/v1/c/:comunidadeId/eventos/:eventoId/convites-de-convocacao': { funcao: 'Voz' },
+    'DELETE /api/v1/c/:comunidadeId/eventos/:eventoId/convites-de-convocacao/:conviteId': undefined,
     'POST /api/v1/c/:comunidadeId/eventos/:eventoId/tarefas': { titulo: 'Tarefa' },
     'PATCH /api/v1/c/:comunidadeId/eventos/:eventoId/tarefas/:tarefaId': { titulo: 'Tomada' },
     'DELETE /api/v1/c/:comunidadeId/eventos/:eventoId/tarefas/:tarefaId': undefined,
@@ -950,6 +953,8 @@ describe('S4 e S5: o líder fora do ministério dele', () => {
       }),
     }
     await publicar(p['olga']!, ev.id)
+    // O link de convocação só nasce em encontro publicado.
+    ids['conviteId'] = await id('convites-de-convocacao', { funcao: 'Voz' })
     return ids
   }
 
@@ -966,6 +971,7 @@ describe('S4 e S5: o líder fora do ministério dele', () => {
               (select json_agg(row(ordem, tom_do_dia, versao) order by id) from uj.repertorio_itens where evento_id = any ($1)) as r,
               (select count(*) from uj.presencas where evento_id = any ($1)) as p,
               (select count(*) from uj.andamentos where evento_id = any ($1)) as av,
+              (select json_agg(row(revogado_em) order by id) from uj.convites where evento_id = any ($1)) as cv,
               (select count(*) from uj.eventos where comunidade_id = $2) as total`,
       [eventoIds, com],
     )

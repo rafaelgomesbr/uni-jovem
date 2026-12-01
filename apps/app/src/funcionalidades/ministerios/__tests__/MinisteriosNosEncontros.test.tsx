@@ -599,9 +599,11 @@ describe('A6 e B6: o filtro da Agenda', () => {
     })
     const usuario = userEvent.setup()
     await screen.findByText('Noite de Louvor')
-    await usuario.press(
-      screen.getByRole('radio', { name: 'Geral, só os encontros de toda a igreja' }),
-    )
+    await usuario.press(screen.getByRole('button', { name: /^Ministério: / }))
+    const geral = screen.getByRole('radio', { name: 'Geral' })
+    // A explicação do Geral fica escrita na opção e vai ao leitor de tela.
+    expect(geral.props.accessibilityHint).toBe('Só os encontros de toda a igreja')
+    await usuario.press(geral)
     await waitFor(() =>
       expect(
         pedidosPara(servidor, 'GET', `${BASE}/eventos`).some((p) =>
@@ -617,7 +619,8 @@ describe('A6 e B6: o filtro da Agenda', () => {
     await renderizarTela(<TelaAgenda />, { papel: 'organizador', rotas: rotasDaAgenda() })
     const usuario = userEvent.setup()
     await screen.findByText('Noite de Louvor')
-    await usuario.press(screen.getByRole('radio', { name: 'Ministério Recepção' }))
+    await usuario.press(screen.getByRole('button', { name: /^Ministério: / }))
+    await usuario.press(screen.getByRole('radio', { name: 'Recepção' }))
     expect(await screen.findByText('Nenhum encontro do ministério Recepção.')).toBeOnTheScreen()
     await usuario.press(screen.getByRole('button', { name: 'Novo encontro do ministério' }))
     expect(router.push).toHaveBeenCalledWith({
@@ -635,7 +638,8 @@ describe('A6 e B6: o filtro da Agenda', () => {
     })
     const usuario = userEvent.setup()
     await screen.findByText('Noite de Louvor')
-    await usuario.press(screen.getByRole('radio', { name: 'Ministério Recepção' }))
+    await usuario.press(screen.getByRole('button', { name: /^Ministério: / }))
+    await usuario.press(screen.getByRole('radio', { name: 'Recepção' }))
     expect(await screen.findByText('Nenhum encontro do ministério Recepção.')).toBeOnTheScreen()
     expect(screen.queryByRole('button', { name: 'Novo encontro do ministério' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Ver todos os encontros' })).toBeOnTheScreen()
@@ -649,12 +653,15 @@ describe('A6 e B6: o filtro da Agenda', () => {
     })
     const usuario = userEvent.setup()
     await screen.findByText('Noite de Louvor')
-    await usuario.press(screen.getByRole('radio', { name: 'Ministério Recepção' }))
+    await usuario.press(screen.getByRole('button', { name: /^Ministério: / }))
+    await usuario.press(screen.getByRole('radio', { name: 'Recepção' }))
     expect(await screen.findByText('Nenhum encontro do ministério Recepção.')).toBeOnTheScreen()
     lista = { ...LISTA, ministerios: LISTA.ministerios.filter((m) => m.id !== RECEPCAO) }
     await act(async () => consultas.invalidateQueries())
     expect(await screen.findByText('Noite de Louvor')).toBeOnTheScreen()
-    expect(screen.getByRole('radio', { name: 'Todos os ministérios' })).toBeChecked()
+    expect(
+      screen.getByRole('button', { name: 'Ministério: Todos os ministérios' }),
+    ).toBeOnTheScreen()
     expect(screen.queryByText(/Nenhum encontro do ministério/)).toBeNull()
   })
 })

@@ -6,6 +6,7 @@ import { Tela } from '@/ui/Tela'
 
 import { SemComunidade } from '../navegacao/SemComunidade'
 import { DetalheDoEvento } from './DetalheDoEvento'
+import { EncontroPorLink } from './EncontroPorLink'
 
 /** Rota `/evento/[eventoId]`: o detalhe em tela cheia (celular e web estreita), com a própria tela. */
 export function TelaEvento() {
@@ -45,14 +46,17 @@ export function TelaEvento() {
       </Tela>
     )
   }
+  // Aberto por link (ADR 0012): se o encontro é de outra comunidade da pessoa, troca para ela.
   return (
-    <DetalheDoEvento
-      comunidadeId={comunidadeAtiva.id}
-      eventoId={eventoId}
-      {...(abaInicial ? { abaInicial } : {})}
-      {...(convocarInicial ? { convocarInicial } : {})}
-      avisadasAoPublicar={avisadasAoPublicar}
-      {...(editarInicial ? { editarInicial } : {})}
-    />
+    <EncontroPorLink comunidadeId={comunidadeAtiva.id} eventoId={eventoId}>
+      <DetalheDoEvento
+        comunidadeId={comunidadeAtiva.id}
+        eventoId={eventoId}
+        {...(abaInicial ? { abaInicial } : {})}
+        {...(convocarInicial ? { convocarInicial } : {})}
+        avisadasAoPublicar={avisadasAoPublicar}
+        {...(editarInicial ? { editarInicial } : {})}
+      />
+    </EncontroPorLink>
   )
 }

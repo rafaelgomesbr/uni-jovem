@@ -20,6 +20,7 @@ import { registrarRotasDeSeries } from './rotas/series.ts'
 import { registrarRotasDeEscalas } from './rotas/escalas.ts'
 import { registrarRotasDeInteresses } from './rotas/interesses.ts'
 import { registrarRotasDeMinisterios } from './rotas/ministerios.ts'
+import { registrarRotasDeConvitesDeConvocacao } from './rotas/convites-de-convocacao.ts'
 import { registrarRotaDeInicio } from './rotas/inicio.ts'
 import { registrarRotaDeVisaoGeral } from './rotas/visao-geral.ts'
 import { registrarRotasDeFrequenciaAniversariosResumo } from './rotas/frequencia-aniversarios-resumo.ts'
@@ -44,6 +45,7 @@ import { registrarRotasDeRepertorio } from './rotas/repertorio.ts'
 import { registrarRotasDeMontarEncontro } from './rotas/montar-encontro.ts'
 import { registrarRotaDeMural } from './rotas/mural.ts'
 import { registrarDocumentosPublicos } from './publico/documentos.ts'
+import { registrarPreviaDoConvite } from './publico/paginaDoConvite.ts'
 
 export interface Recursos {
   api: pg.Pool
@@ -227,6 +229,7 @@ export function criarServidor(
       registrarRotasDeEscalas(app, recursos.api)
       registrarRotasDeInteresses(app, recursos.api)
       registrarRotasDeMinisterios(app, recursos.api, config)
+      registrarRotasDeConvitesDeConvocacao(app, recursos.api, config)
       registrarRotaDeInicio(app, recursos.api)
       registrarRotaDeVisaoGeral(app, recursos.api)
       registrarRotasDeFrequenciaAniversariosResumo(app, recursos.api)
@@ -254,6 +257,13 @@ export function criarServidor(
       registrarRotasDeMontarEncontro(app, recursos.api)
       registrarRotaDeMural(app, recursos.api)
       registrarDocumentosPublicos(app, { config })
+      registrarPreviaDoConvite(app, {
+        config,
+        auth: recursos.auth,
+        ...(recursos.fatorDeLimitePorIp === undefined
+          ? {}
+          : { fatorDeLimitePorIp: recursos.fatorDeLimitePorIp }),
+      })
       registrarPaginasPublicas(app, {
         config,
         api: recursos.api,

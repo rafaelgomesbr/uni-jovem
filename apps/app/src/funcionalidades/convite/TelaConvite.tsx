@@ -1,14 +1,15 @@
 import { useQuery } from '@tanstack/react-query'
 import { NOME_DO_PAPEL, type Papel } from '@uj/dominio'
 import { ESPACO } from '@uj/tokens'
-import { router } from 'expo-router'
-import { useState } from 'react'
-import { View } from 'react-native'
+import { router, useLocalSearchParams } from 'expo-router'
+import { useState, type ReactNode } from 'react'
+import { Platform, View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
 import { api } from '@/servicos/api'
 import {
   ENTENDE_MINISTERIO,
+  type ConvocacaoDoConvite,
   type MinisterioDoConvite,
   type PreviaDoConvite,
   type SituacaoDaPrevia,
@@ -17,6 +18,8 @@ import { ehErroDaApi } from '@/servicos/erros'
 import { AvisoDeFalha } from '@/ui/Falha'
 import { useTokenDoFragmento } from '@/utilidades/fragmento'
 import { Avatar } from '@/ui/Avatar'
+import { BarraDeAcao } from '@/ui/BarraDeAcao'
+import { Botao } from '@/ui/Botao'
 import { Cartao } from '@/ui/Cartao'
 import { Chip } from '@/ui/Chip'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
@@ -27,7 +30,13 @@ import { Texto } from '@/ui/Texto'
 import { AceitarComConta, JaParticipa } from './AceitarComConta'
 import { CadastroPorConvite } from './CadastroPorConvite'
 import { descartarConviteEmEspera, lerConviteEmEspera } from './conviteEmEspera'
-import { ATUALIZE_O_APP, PedidoDoMinisterio, PrecisaAtualizar } from './ResultadoDoMinisterio'
+import { comoNaFuncao, diaDaConvocacao, fraseDaConvocacao, horaDaConvocacao } from './convocacao'
+import {
+  ATUALIZE_O_APP,
+  NaoPossoIr,
+  PedidoDoMinisterio,
+  PrecisaAtualizar,
+} from './ResultadoDoMinisterio'
 
 const SITUACAO: Readonly<Record<Exclude<SituacaoDaPrevia, 'valido'>, [string, string]>> = {
   expirado: ['Este convite venceu', 'Peça um convite novo a quem administra a comunidade.'],
@@ -40,6 +49,21 @@ const SITUACAO: Readonly<Record<Exclude<SituacaoDaPrevia, 'valido'>, [string, st
     'Convite não encontrado',
     'Confira se o link chegou inteiro. Se continuar, peça um convite novo.',
   ],
+}
+
+/** O token como a API gera (base64url), com a mesma folga de `lerTokenDoConvite`. */
+const FORMATO_DO_TOKEN = /^[A-Za-z0-9_-]{20,200}$/
+
+/**
+ * O token que chegou na CONSULTA (`unijovem://convite?t=...`): é assim que o "Já tenho o app:
+ * abrir" da página do convite chega no Android, por `intent://` com o pacote do app (só ele
+ * recebe; o fragmento ali é da sintaxe do intent). Só fora da web: no navegador, a consulta vai ao
+ * servidor e ao log, e o token só vale no fragmento.
+ */
+export function tokenDaConsulta(valor: string | string[] | undefined, plataforma: string) {
+  if (plataforma === 'web' || typeof valor !== 'string') return null
+  const limpo = valor.trim()
+  return FORMATO_DO_TOKEN.test(limpo) ? limpo : null
 }
 
 /** No convite de ministério, quem manda um novo é quem convidou (pode ser o líder, não o admin). */
@@ -65,6 +89,107 @@ export function frasesDoMinisterioNoConvite(ministerio: MinisterioDoConvite, igr
     lider:
       ministerio.funcao === 'lider' ? `Você vai ser líder do ministério ${ministerio.nome}.` : null,
   }
+}
+
+/**
+ * ADR 0012: o convite de convocação em destaque. O encontro no título, o dia, a hora e a função
+ * logo abaixo (no relógio do encontro), e a igreja com a cor dela. A função aparece uma vez só,
+ * na frase ("para conduzir", "como Violão"): o chip repetia a mesma coisa com outras palavras
+ * (revisão de 01/12/2026). O leitor de tela ouve a frase inteira: "Você foi convocado para Sábado Jovem, sábado, 5/12, às 19h, como Violão, na Igreja
+ * Central."
+ */
+export function CartaoDaConvocacao({
+  comunidade,
+  convocacao,
+  compacto = false,
+}: {
+  comunidade: { nome: string; cor: string }
+  convocacao: ConvocacaoDoConvite
+  compacto?: boolean
+}) {
+  const rotulo = `${fraseDaConvocacao(convocacao)}, na ${comunidade.nome}.`
+  const quando = `${diaDaConvocacao(convocacao.inicio, convocacao.fuso)}, às ${horaDaConvocacao(convocacao.inicio, convocacao.fuso)}, ${comoNaFuncao(convocacao.funcao)}`
+  const corpo = (
+    <>
+      <Texto variante="corpo" peso="medio">
+        {quando}
+      </Texto>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e12 }}>
+        <Avatar nome={comunidade.nome} cor={comunidade.cor} lado={44} decorativo />
+        <Texto variante="corpo" style={{ flex: 1 }}>
+          {comunidade.nome}
+        </Texto>
+      </View>
+    </>
+  )
+  if (compacto) {
+    return (
+      <Cartao>
+        <View accessible accessibilityLabel={rotulo} style={{ gap: ESPACO.e8 }}>
+          <Texto variante="legenda" cor="textoSuave">
+            Você foi convocado para
+          </Texto>
+          <Texto variante="tituloItem">{convocacao.titulo}</Texto>
+          {corpo}
+        </View>
+      </Cartao>
+    )
+  }
+  return (
+    <Cartao
+      variante="momento"
+      pose="nascendo"
+      etiqueta="Você foi convocado para"
+      titulo={convocacao.titulo}
+      rotuloAcessivel={rotulo}
+    >
+      {/* O título já foi lido no cabeçalho do cartão: aqui, o resto da frase de uma vez. */}
+      <View
+        accessible
+        accessibilityLabel={`${quando}, na ${comunidade.nome}.`}
+        style={{ gap: ESPACO.e12 }}
+      >
+        {corpo}
+      </View>
+    </Cartao>
+  )
+}
+
+/**
+ * ADR 0012, sem sessão: a pessoa decide primeiro (uma pergunta por tela). "Aceitar" segue para
+ * criar a conta (ou entrar) e responder; "Não posso ir" não cria nada.
+ */
+function DecisaoDaConvocacao({
+  cartao,
+  aoAceitar,
+  aoNaoPoder,
+}: {
+  cartao: ReactNode
+  aoAceitar: () => void
+  aoNaoPoder: () => void
+}) {
+  return (
+    <Tela
+      pilha
+      semVoltar
+      aurora={1}
+      titulo="Você foi convocado"
+      descricao="Toque em Aceitar para confirmar que vai. Se ainda não tiver conta, você cria uma agora."
+      barraDeAcao={
+        <BarraDeAcao>
+          <Botao
+            titulo="Não posso ir"
+            variante="secundario"
+            tamanho="grande"
+            aoPressionar={aoNaoPoder}
+          />
+          <Botao titulo="Aceitar" tamanho="grande" aoPressionar={aoAceitar} />
+        </BarraDeAcao>
+      }
+    >
+      {cartao}
+    </Tela>
+  )
 }
 
 interface PropsDoCartaoDoConvite {
@@ -167,13 +292,18 @@ export function CartaoDoConvite({
  */
 export function TelaConvite() {
   const tokenDoLink = useTokenDoFragmento()
+  const { t } = useLocalSearchParams<{ t?: string }>()
   const [tokenGuardado] = useState(lerConviteEmEspera)
-  const token = tokenDoLink ?? tokenGuardado
+  const token = tokenDoLink ?? tokenDaConsulta(t, Platform.OS) ?? tokenGuardado
   const sessao = useSessao()
   const conectado = sessao.estado === 'autenticado'
   // Conta nova por convite de ministério que virou pedido: a tela do pedido fica, mesmo com a
   // sessão já aberta (que trocaria o cadastro pelo aceite).
   const [pedido, setPedido] = useState<{ igreja: string; ministerio: string } | null>(null)
+  // Convocação (ADR 0012): "Não posso ir" encerra sem criar nada (e guarda o encontro, para a
+  // mensagem a quem convidou); "Aceitar" (sem sessão) segue para a conta nova.
+  const [naoPode, setNaoPode] = useState<ConvocacaoDoConvite | null>(null)
+  const [aceitou, setAceitou] = useState(false)
 
   const consulta = useQuery({
     queryKey: ['convite', token],
@@ -198,6 +328,7 @@ export function TelaConvite() {
   }
 
   if (pedido) return <PedidoDoMinisterio igreja={pedido.igreja} ministerio={pedido.ministerio} />
+  if (naoPode) return <NaoPossoIr conectado={conectado} convocacao={naoPode} />
 
   if (!token) {
     return (
@@ -234,7 +365,12 @@ export function TelaConvite() {
   }
 
   const convite = consulta.data
-  const deMinisterio = (convite.ministerio ?? null) !== null
+  const deConvocacao = (convite.convocacao ?? null) !== null
+  const convocacao: ConvocacaoDoConvite | null = convite.convocacao?.titulo
+    ? { ...convite.convocacao, titulo: convite.convocacao.titulo }
+    : null
+  // Na convocação, como no ministério, quem manda um convite novo é quem mandou o link.
+  const deMinisterio = (convite.ministerio ?? null) !== null || deConvocacao
   // Os nomes podem vir nulos no convite que não vale: sem nome, a prévia não tem o que mostrar.
   const ministerio: MinisterioDoConvite | null = convite.ministerio?.nome
     ? { nome: convite.ministerio.nome, funcao: convite.ministerio.funcao }
@@ -248,7 +384,8 @@ export function TelaConvite() {
     convite.situacao !== 'valido' ||
     !comunidadeDoConvite ||
     !papel ||
-    (deMinisterio && !ministerio)
+    (deMinisterio && !deConvocacao && !ministerio) ||
+    (deConvocacao && !convocacao)
   ) {
     const [titulo, descricao] = textosDaSituacao(
       convite.situacao === 'valido' ? 'inexistente' : convite.situacao,
@@ -268,9 +405,49 @@ export function TelaConvite() {
   const daSessao = conectado
     ? sessao.comunidades.filter((c) => c.nome === nome && c.cor === cor)
     : []
-  // Convite de ministério de quem já é da igreja: não é "já faz parte"; entra direto no ministério.
-  if (daSessao.length === 1 && !ministerio) {
+  // Convite de ministério ou de convocação de quem já é da igreja: não é "já faz parte"; entra
+  // direto no ministério ou no encontro.
+  if (daSessao.length === 1 && !ministerio && !convocacao) {
     return <JaParticipa comunidade={nome} comunidadeId={daSessao[0]!.id} />
+  }
+
+  if (convocacao) {
+    const jaDaIgreja = daSessao.length === 1
+    if (conectado) {
+      return (
+        <AceitarComConta
+          token={token}
+          comunidade={nome}
+          papel={NOME_DO_PAPEL[papel]}
+          cartaoDoConvite={
+            <CartaoDaConvocacao comunidade={comunidadeDoConvite} convocacao={convocacao} />
+          }
+          convocacao={convocacao}
+          jaDaIgreja={jaDaIgreja}
+          aoNaoPoder={() => setNaoPode(convocacao)}
+        />
+      )
+    }
+    if (!aceitou) {
+      return (
+        <DecisaoDaConvocacao
+          cartao={<CartaoDaConvocacao comunidade={comunidadeDoConvite} convocacao={convocacao} />}
+          aoAceitar={() => setAceitou(true)}
+          aoNaoPoder={() => setNaoPode(convocacao)}
+        />
+      )
+    }
+    return (
+      <CadastroPorConvite
+        token={token}
+        comunidade={nome}
+        convocacao={convocacao}
+        aoVoltar={() => setAceitou(false)}
+        cartaoDoConvite={
+          <CartaoDaConvocacao comunidade={comunidadeDoConvite} convocacao={convocacao} compacto />
+        }
+      />
+    )
   }
 
   const cartao = (

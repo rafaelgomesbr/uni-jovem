@@ -64,14 +64,19 @@ export async function criarConvite(
     criadoPor: string
     /** D97: convite de ministério (o papel na comunidade é sempre membro). */
     ministerio?: { id: string; funcao: 'membro' | 'lider' }
+    /**
+     * D101: convite de convocação (uma pessoa, papel de membro). O banco encurta a validade até o
+     * fim do encontro, se ele vier antes.
+     */
+    convocacao?: { eventoId: string; funcao: string }
     usosMaximos?: number
   },
 ): Promise<{ id: string; token: string; expiraEm: Date; usosMaximos: number }> {
   const token = gerarToken()
   const { rows } = await c.query<{ id: string; expira_em: Date; usos_maximos: number }>(
     `insert into uj.convites (comunidade_id, papel, email_destino, token_hmac, expira_em, criado_por,
-                              ministerio_id, funcao_no_ministerio, usos_maximos)
-     values ($1, $2, $3, $4, now() + make_interval(days => $5), $6, $7, $8, $9)
+                              ministerio_id, funcao_no_ministerio, usos_maximos, evento_id, funcao)
+     values ($1, $2, $3, $4, now() + make_interval(days => $5), $6, $7, $8, $9, $10, $11)
      returning id, expira_em, usos_maximos`,
     [
       dados.comunidadeId,
@@ -83,6 +88,8 @@ export async function criarConvite(
       dados.ministerio?.id ?? null,
       dados.ministerio?.funcao ?? null,
       dados.usosMaximos ?? 1,
+      dados.convocacao?.eventoId ?? null,
+      dados.convocacao?.funcao ?? null,
     ],
   )
   return {
@@ -744,8 +751,9 @@ export function registrarRotasDeComunidade(app: FastifyInstance, d: Dependencias
                      when expira_em <= now() then 'expirado'
                      else 'valido' end as situacao
            from uj.convites
-          -- Os de ministério (D97) ficam na tela do ministério.
-          where comunidade_id = $1 and ministerio_id is null
+          -- Os de ministério (D97) ficam na tela do ministério; os de convocação (D101), no
+          -- encontro (são de uma pessoa e vencem com ele).
+          where comunidade_id = $1 and ministerio_id is null and evento_id is null
           order by criado_em desc limit 200`,
         [pedido.comunidade!.id],
       )

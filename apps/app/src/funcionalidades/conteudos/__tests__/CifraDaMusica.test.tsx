@@ -207,6 +207,38 @@ describe('cifra da música: formulário e aviso de direitos autorais (D61)', () 
     ).toMatchObject({ cifra: '[A]Outra cifra', direitosConfirmados: true, versao: 3 })
   })
 
+  test('pré-visualização da cifra colada: os acordes já aparecem como acordes, antes de converter (D100)', async () => {
+    await abrirNova()
+    await fireEvent.changeText(await screen.findByLabelText(/^Cifra ou letra/), COLADA)
+    await userEvent.setup().press(screen.getByRole('button', { name: 'Ver como vai aparecer' }))
+    expect(await screen.findByLabelText('Sobre a rocha. Acordes: G, D')).toBeOnTheScreen()
+    expect(screen.getByLabelText('Quando o vento. Acordes: Em, C')).toBeOnTheScreen()
+  })
+
+  test('Modo palco abre da música na Biblioteca, com o mesmo tom da leitura (D100)', async () => {
+    jest.mocked(useLocalSearchParams).mockReturnValue({ tipo: 'musicas', itemId: MUSICA.id })
+    await renderizarTela(<TelaConteudo />, {
+      papel: 'membro',
+      rotas: {
+        [`GET ${BASE}/conteudos/musicas/${MUSICA.id}`]: () => ({ status: 200, corpo: MUSICA }),
+      },
+    })
+    const usuario = userEvent.setup()
+    await usuario.press(await screen.findByRole('button', { name: 'Abrir o Modo palco' }))
+    expect(screen.getByRole('button', { name: 'Sair do palco' })).toBeOnTheScreen()
+    // O ritmo da rolagem parte do andamento cadastrado (72).
+    expect(screen.getByText('Ritmo: 72 batidas por minuto')).toBeOnTheScreen()
+    // O preset do Jest simula fonte grande: o tom mora na folha "Tom e letra".
+    await usuario.press(screen.getByRole('button', { name: 'Tom e letra' }))
+    await usuario.press(await screen.findByRole('button', { name: 'Subir tom' }))
+    expect(screen.getByLabelText('Sobre a rocha. Acordes: A♭, E♭')).toBeOnTheScreen()
+    await usuario.press(screen.getByRole('button', { name: 'Fechar' }))
+    await usuario.press(screen.getByRole('button', { name: 'Sair do palco' }))
+    // De volta à leitura, no tom em que estava no palco.
+    expect(await screen.findByLabelText('Sobre a rocha. Acordes: A♭, E♭')).toBeOnTheScreen()
+    expect(screen.getByRole('button', { name: 'Abrir o Modo palco' })).toBeOnTheScreen()
+  })
+
   test('leitura: cifra em ChordPro abre o leitor com tom e a lista mostra "Sem cifra"', async () => {
     jest.mocked(useLocalSearchParams).mockReturnValue({ tipo: 'musicas', itemId: MUSICA.id })
     await renderizarTela(<TelaConteudo />, {

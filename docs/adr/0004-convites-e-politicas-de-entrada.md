@@ -2,7 +2,7 @@
 
 - **Estado:** aceita
 - **Data:** 14/11/2026
-- **Decisões relacionadas:** D3, D6, P4 e D97 (convites de ministério, 30/11/2026) em [`../DECISOES.md`](../DECISOES.md)
+- **Decisões relacionadas:** D3, D6, P4, D97 (convites de ministério, 30/11/2026) e D101 (links com página de instalação e convite de convocação, 01/12/2026) em [`../DECISOES.md`](../DECISOES.md); revogado em parte pelo [ADR 0012](0012-links-com-pagina-de-instalacao.md) (ver a seção de 01/12/2026)
 
 ## Contexto
 
@@ -68,6 +68,14 @@ Pedido do dono: convidar pessoas para um ministério por um link que se manda pe
 - **Compatibilidade com o app antigo das lojas** (build 18 e a web `/app` antiga, que não conhecem convite de ministério): a prévia, o aceite e os cadastros por convite (`/criar`, `/concluir`) aceitam `entendeMinisterio?: boolean` no corpo, e o app novo manda `true`. Sem ele, o convite de ministério aparece como `indisponivel` na prévia (valor que o app antigo já trata) e o aceite e os cadastros respondem 409 `atualize_o_app` ("Atualize o Uni Jovem para entrar no ministério."), sem criar conta, vínculo, participação nem pedido. Convite comum não muda nada.
 
 Rotas: `POST`, `GET` e `DELETE /api/v1/c/:comunidadeId/ministerios/:ministerioId/convites[/:conviteId]`. A prévia (`POST /api/auth/convite/consultar`) ganha `ministerio: { nome, funcao } | null` (nomes nulos quando não vale); o aceite (`POST /api/auth/convite/aceitar`) responde `{ resultado: 'entrou' | 'pedido_enviado' | 'ja_participava', comunidadeId, ministerioId, vinculoId }`, e os cadastros por convite devolvem o mesmo em `convite`. A aprovação (`POST /api/v1/c/:comunidadeId/pedidos/:id/aceitar`) responde `{ estado, vinculoId, ministerio: { id, nome, funcao } | null }`; a lista de pedidos dá `convidadoPor: { nome } | null`; o detalhe do ministério dá `possoConvidar`.
+
+## Página de instalação e convite de convocação (01/12/2026, D101, ADR 0012)
+
+Nota de 01/12/2026: o [ADR 0012](0012-links-com-pagina-de-instalacao.md) revoga em parte este ADR. O que muda aqui:
+
+- **A página do convite** (`/convite`) passa a ser servida pela API, não mais redirecionada para a web interna. Continua `noindex` e `no-referrer`, e o token continua no fragmento, mas a página mostra, no aparelho de quem abriu, o nome da comunidade, do ministério e do encontro quando o convite vale (prévia `POST /api/auth/convite/previa`). A prévia do WhatsApp continua genérica. Aceito pelo dono em 01/12/2026.
+- **O link do convite pode ir ao Google** no referenciador da instalação do Play (para o app recém-instalado no Android abrir o convite sozinho), só quando o convite é de uma pessoa, de membro, sem e-mail de destino e sem liderança de ministério (`podeIrNaLoja`, revisão de 01/12/2026). Aceitável pelo uso único, pelos 7 dias e pelo HMAC. O link do código da comunidade nunca vai.
+- **Convite de convocação:** o convite ganha encontro e função (migração 0042). É exceção à regra da D97 acima: pelo convite de convocação, organizador e líder também põem a pessoa direto como membro (uma pessoa, um encontro, poucos dias, e o link morre se quem criou perde o poder de convocar). A convocação nasce confirmada.
 
 ## Inspiração
 

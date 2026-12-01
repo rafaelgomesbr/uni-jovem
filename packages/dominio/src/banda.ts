@@ -69,6 +69,20 @@ export function normalizarFuncaoDaBanda(texto: string | null | undefined): Funca
   return melhor?.funcao ?? 'Outro'
 }
 
+/**
+ * A função da banda que o texto É, por inteiro ("violao", "Voz", "Bateria"), ou nulo. Diferente de
+ * `normalizarFuncaoDaBanda`, que acha a função DENTRO do texto: aqui "Violão de 12 cordas" não é
+ * "Violão". Serve para marcar a pílula certa ao editar o músico sem perder o que foi escrito (D100).
+ */
+export function funcaoExataDaBanda(texto: string | null | undefined): FuncaoDaBanda | null {
+  const base = semAcento(texto ?? '')
+  if (!base) return null
+  for (const { funcao, palavras } of PALAVRAS_DA_FUNCAO) {
+    if (base === semAcento(funcao) || palavras.includes(base)) return funcao
+  }
+  return null
+}
+
 /** O texto é uma função da banda reconhecida (isto é, não caiu em "Outro")? */
 export function ehFuncaoDaBanda(texto: string | null | undefined): boolean {
   return normalizarFuncaoDaBanda(texto) !== 'Outro'

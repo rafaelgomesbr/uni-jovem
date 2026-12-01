@@ -47,9 +47,10 @@ export function palavrasDaLinha(trechos: readonly Trecho[]): Coluna[][] {
  * da letra (âmbar, token `acorde`; nunca só a cor: a linha própria e o negrito também o separam), e
  * as seções (Verso, Refrão) têm rótulo em texto. Cada linha é um bloco para o leitor de tela: a
  * letra e depois os acordes. Com a letra grande a linha quebra por palavra, levando o acorde junto
- * (`palavrasDaLinha`). A cor vem do tema em vigor: dentro do painel escuro de leitura e do
- * Modo palco é a paleta escura, com contraste AA (acorde `#FFD166` sobre o painel `#12102A`:
- * 12,85, e sobre o palco `#07061A`: 13,87; com Aumentar contraste, `#FFE08A`).
+ * (`palavrasDaLinha`). A cor vem do tema em vigor (D100): no leitor, o do app, sobre o cartão
+ * (claro: acorde `#7A4300` sobre `#FFFFFF`, 7,98; escuro: `#FFD166` sobre `#1F1B44`, 11,22); no
+ * Modo palco, sempre a paleta escura (`#FFD166` sobre `#07061A`, 13,87). Com Aumentar contraste,
+ * `acordeContraste` (claro `#5A3000`, 11,31; escuro `#FFE08A`, 12,54).
  *
  * `tetoDaEscala` limita quanto a fonte do sistema ainda aumenta a letra: no Modo palco a pessoa já
  * escolhe o tamanho, e dobrar por cima disso tira a linha da tela.

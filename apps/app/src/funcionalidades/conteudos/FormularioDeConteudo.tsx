@@ -10,6 +10,7 @@ import { Campo } from '@/ui/Campo'
 import { conferirPdfEscolhido, seletorDePdf, type PdfConferido } from '../pdf/seletorDePdf'
 import { CampoDeCifra } from './CampoDeCifra'
 import { CampoDeLinks } from './CampoDeLinks'
+import { CampoDeInstrumentos, CampoDePessoa } from './CampoDePessoa'
 import { CampoDePdf, MENSAGEM_DE_CONFIRMAR_O_PDF } from './CampoDePdf'
 import { escreverLinhas, lerLinhas } from './links'
 import {
@@ -24,7 +25,8 @@ export type Valores = Record<string, string>
 
 /**
  * Os campos de um conteúdo, da definição (`tipos.ts`): a cifra com o aviso de direitos, os links do
- * Drive e do YouTube, e os demais como campo de texto. É a MESMA peça da Biblioteca (música nova e
+ * Drive e do YouTube, quem é o músico ou o palestrante e os instrumentos em pílulas (D100), e os
+ * demais como campo de texto. É a MESMA peça da Biblioteca (música nova e
  * edição) e da folha "Cadastrar nova música" do repertório: uma regra só.
  */
 export function Formulario({
@@ -49,7 +51,25 @@ export function Formulario({
       {def.campos
         .filter((c) => !somente || somente.includes(c.campo))
         .map((c) =>
-          c.formato === 'cifra' ? (
+          c.formato === 'pessoa' ? (
+            <CampoDePessoa
+              key={c.campo}
+              def={def}
+              campo={c}
+              valores={valores}
+              aoMudar={aoMudar}
+              erros={erros}
+            />
+          ) : c.formato === 'instrumentos' ? (
+            <CampoDeInstrumentos
+              key={c.campo}
+              def={def}
+              campo={c}
+              valores={valores}
+              aoMudar={aoMudar}
+              erros={erros}
+            />
+          ) : c.formato === 'cifra' ? (
             <CampoDeCifra
               key={c.campo}
               rotulo={c.rotulo}

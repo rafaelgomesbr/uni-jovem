@@ -67,7 +67,7 @@ export function mensagemDoConviteDoMinisterio(
     funcao === 'lider'
       ? `para ser líder do ministério ${ministerio}`
       : `para o ministério ${ministerio}`
-  return `${comecoDaMensagem(quemConvida)} ${para}, na igreja ${igreja}, no app ${NOME_DO_APP}. Toque no link para entrar:`
+  return `${comecoDaMensagem(quemConvida)} ${para}, na igreja ${igreja}, no app ${NOME_DO_APP}. Toque no link para entrar (se ainda não tiver o app, o link mostra como baixar):`
 }
 
 /**

@@ -10,10 +10,11 @@ import type { ConsultaDeConvite, SituacaoDoConvite } from './contrato'
 
 /**
  * Vai no corpo da prévia, do aceite e dos cadastros por convite: diz à API que este app sabe levar
- * a pessoa ao ministério. Sem ele (app antigo), a API recusa o convite de ministério com 409
- * `atualize_o_app` em vez de deixar a pessoa entrar só na igreja sem saber.
+ * a pessoa ao ministério (D97) e ao encontro para o qual foi convocada (ADR 0012). Sem eles (app
+ * antigo), a API recusa esses convites com 409 `atualize_o_app` em vez de deixar a pessoa entrar
+ * só na igreja sem saber.
  */
-export const ENTENDE_MINISTERIO = { entendeMinisterio: true } as const
+export const ENTENDE_MINISTERIO = { entendeMinisterio: true, entendeConvocacao: true } as const
 
 /** Quantas pessoas cada escolha de "Para quantas pessoas" deixa entrar pelo mesmo link. */
 export const USOS_DE_UMA_PESSOA = 1
@@ -122,6 +123,45 @@ export interface MinisterioDoConvite {
 export interface PreviaDoConvite extends Omit<ConsultaDeConvite, 'comunidade'> {
   comunidade?: { nome: string | null; cor: string } | null
   ministerio?: { nome: string | null; funcao: FuncaoNoMinisterio } | null
+  /** ADR 0012: convite de convocação (o título só quando o convite vale). */
+  convocacao?: ConvocacaoNaPrevia | null
+}
+
+/** O encontro e a função do convite de convocação, como a prévia manda. */
+export interface ConvocacaoNaPrevia {
+  eventoId: string
+  titulo: string | null
+  /** Instante ISO do começo do encontro. */
+  inicio: string
+  /** Fuso do encontro (a data e a hora aparecem no relógio dele). */
+  fuso: string
+  funcao: string
+}
+
+/** A convocação já pronta para a tela (com título). */
+export interface ConvocacaoDoConvite {
+  eventoId: string
+  titulo: string
+  inicio: string
+  fuso: string
+  funcao: string
+}
+
+/** As rotas da API do convite de convocação (quem ainda não tem o app). */
+export const ROTAS_DA_CONVOCACAO_SEM_APP = {
+  /** `POST` com `{ funcao }`: cria o link (uma pessoa, até 7 dias ou o fim do encontro). */
+  criar: (comunidadeId: string, eventoId: string) =>
+    `/api/v1/c/${comunidadeId}/eventos/${eventoId}/convites-de-convocacao`,
+  /** `DELETE` cancela o link (quem criou, ou a organização). 404 se já não está aberto. */
+  um: (comunidadeId: string, eventoId: string, conviteId: string) =>
+    `/api/v1/c/${comunidadeId}/eventos/${eventoId}/convites-de-convocacao/${conviteId}`,
+}
+
+/** Resposta do `POST`: o link aparece só aqui (a API guarda só o HMAC do token). */
+export interface ConviteDeConvocacaoCriado {
+  id: string
+  link: string
+  expiraEm: string
 }
 
 /**
@@ -153,6 +193,8 @@ export interface RespostaDoAceite {
   comunidadeId?: string | null
   ministerioId?: string | null
   vinculoId?: string | null
+  /** ADR 0012: o encontro da convocação aceita (a pessoa já fica confirmada nele). */
+  eventoId?: string | null
 }
 
 /** A conta nova por convite (`/convite/criar`, e `/convite/concluir`): a sessão traz `convite`. */
@@ -185,6 +227,16 @@ export const ERROS_QUE_ENCERRAM_O_CONVITE: Readonly<Record<string, readonly [str
   atualize_o_app: [
     `Atualize o ${NOME_DO_APP}`,
     `Para entrar no ministério, atualize o ${NOME_DO_APP} na loja de aplicativos do seu celular. Depois, toque no link do convite de novo.`,
+  ],
+  // Revisão de 01/12/2026: quem saiu ou foi removido só volta por link de um admin.
+  vinculo_removido: [
+    'Você não pode entrar por este link',
+    'Você não pode entrar nesta comunidade por este link. Fale com a liderança.',
+  ],
+  // ADR 0012: o encontro da convocação foi cancelado, encerrado ou já aconteceu.
+  encontro_indisponivel: [
+    'Este encontro não recebe mais respostas',
+    'O encontro deste convite foi cancelado ou já aconteceu. Fale com quem mandou o link.',
   ],
   proprio_convite_de_lider: [
     'Este convite é para outra pessoa',

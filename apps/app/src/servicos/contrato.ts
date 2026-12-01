@@ -154,6 +154,16 @@ export interface ContaConectada {
   conectadaEm: string
 }
 
+/**
+ * Corpo de `POST /api/v1/eu/provedores/:provedor`: o token do provedor e, só quando a API pede
+ * (`senha_necessaria`: o e-mail do provedor é outro), a senha atual. Com o mesmo e-mail da conta,
+ * a senha não vai (01/12/2026). Recusas: 403 `senha_necessaria`, 401 `senha_incorreta`, 403
+ * `use_o_mesmo_email` (conta sem senha e e-mail diferente) e 409 `provedor_em_outra_conta`.
+ */
+export type PedidoDeConectarProvedor = (
+  { idToken: string } | { identityToken: string; nonce: string; nome?: string }
+) & { senhaAtual?: string }
+
 export interface RespostaProvedores {
   provedores: ContaConectada[]
   /** Provedores ligados na API (com IDs de cliente configurados). */

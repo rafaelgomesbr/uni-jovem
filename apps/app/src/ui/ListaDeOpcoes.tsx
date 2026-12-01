@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native'
 
 import { ALFA_DESABILITADO, comOpacidade } from './cor'
 import { CartaoDeVidro } from './CartaoDeVidro'
-import { useSetasDoGrupo } from './setasDoGrupo'
+import { useSetasDoGrupo, type OrigemDaEscolha } from './setasDoGrupo'
 import { Texto } from './Texto'
 import { useTema } from './tema'
 
@@ -21,7 +21,8 @@ export interface PropsDaListaDeOpcoes<T extends string> {
   rotulo: string
   opcoes: readonly Opcao<T>[]
   valor: T | null
-  aoMudar: (valor: T) => void
+  /** `origem` diz se veio de um toque (ou clique) ou das setas do teclado, na web. */
+  aoMudar: (valor: T, origem: OrigemDaEscolha) => void
 }
 
 /**
@@ -49,7 +50,7 @@ export function ListaDeOpcoes<T extends string>({
             opcao={opcao}
             marcada={opcao.valor === valor}
             sangrar={dentroDeCartao}
-            aoEscolher={() => aoMudar(opcao.valor)}
+            aoEscolher={() => aoMudar(opcao.valor, 'toque')}
             extra={propsDaOpcao(opcao.valor)}
           />
         </Fragment>

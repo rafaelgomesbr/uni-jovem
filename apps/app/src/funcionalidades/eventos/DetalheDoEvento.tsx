@@ -4,7 +4,7 @@ import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
 import type { DetalheDoEvento as Evento } from '@/servicos/contratoDosEventos'
-import { linkPublicoDoEvento } from '@/servicos/enderecos'
+import { linkDoEncontroNoApp, linkParaBaixarOApp, linkPublicoDoEvento } from '@/servicos/enderecos'
 import { ehErroDaApi, SemConexao } from '@/servicos/erros'
 import { Aviso } from '@/ui/Aviso'
 import { BotaoIcone } from '@/ui/Botao'
@@ -51,6 +51,11 @@ import { ResumoDoEncontro } from './ResumoDoEncontro'
 import { SecaoEtapas } from './SecaoEtapas'
 import { SuaParte } from './SuaParte'
 import { useLembrete } from './useLembrete'
+
+/** O texto do encontro interno para compartilhar: a linha, o link do app e o das lojas. */
+export function textoDoEncontroInterno(linha: string, eventoId: string): string {
+  return `${linha}\n${linkDoEncontroNoApp(eventoId)}\nAinda não tem o app? ${linkParaBaixarOApp()}`
+}
 
 /** As três abas da organização (D69). O membro não tem abas: a página é uma só. */
 export type Visao = 'resumo' | 'roteiro' | 'convocados'
@@ -284,8 +289,12 @@ function Conteudo({
   async function compartilhar() {
     const linha = `${e.titulo}, ${dataCurtaDoEncontro(e.inicio, e.fuso)}, ${formatarHora(e.inicio, e.fuso)}${e.local ? `, ${e.local.nome}` : ''}.`
     const publica = e.visibilidade === 'publica' && e.status === 'publicado'
+    // ADR 0012: o encontro interno leva o link do app (abre direto nele, na comunidade certa) e,
+    // para quem ainda não tem o app, a página das lojas. O público segue com a página `/e/`.
     const r = await compartilharTexto(
-      publica ? `${linha}\n${linkPublicoDoEvento(e.idPublico)}` : linha,
+      publica
+        ? `${linha}\n${linkPublicoDoEvento(e.idPublico)}`
+        : textoDoEncontroInterno(linha, e.id),
     )
     if (r === 'copiado') mostrarToast({ texto: 'Texto copiado.', tipo: 'info' })
     else if (r === 'falhou')

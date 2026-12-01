@@ -20,20 +20,19 @@ import { usePode, usePodeCadastrarMusica } from '../comunidade/permissoes'
 import { VazioComSol } from '../inscricoes/VazioComSol'
 import { SemComunidade } from '../navegacao/SemComunidade'
 import { useConteudos } from './consultas'
-import { ehTipoDeConteudo, estaArquivado, TIPOS_DE_CONTEUDO, type DefinicaoDoTipo } from './tipos'
-
-/** Pessoas aparecem com avatar; músicas e dinâmicas, com o ladrilho do tipo. */
-const DE_PESSOA: Readonly<Record<TipoDeConteudo, boolean>> = {
-  musicas: false,
-  musicos: true,
-  palestrantes: true,
-  dinamicas: false,
-}
+import {
+  ehTipoDeConteudo,
+  estaArquivado,
+  nomeDoItem,
+  TIPOS_DE_CONTEUDO,
+  type DefinicaoDoTipo,
+} from './tipos'
 
 /**
- * Rota `/conteudos?tipo=`, a Biblioteca (D71): título com "Nova" escrito (para quem gerencia),
+ * Rota `/conteudos?tipo=`, a Biblioteca (D71): título com "Adicionar" escrito (para quem gerencia),
  * segmentos do tipo (fica na URL para voltar ao mesmo lugar), busca e o cartão lista. Músicas,
- * músicos, palestrantes e dinâmicas da comunidade; a letra e a cifra ficam só dentro dela.
+ * músicos e palestrantes da comunidade; a letra e a cifra ficam só dentro dela. As dinâmicas
+ * saíram do app (D100): um link antigo com `?tipo=dinamicas` abre em Músicas.
  */
 export function TelaConteudos() {
   const doParametro = parametro(useLocalSearchParams<{ tipo?: string }>().tipo)
@@ -41,26 +40,34 @@ export function TelaConteudos() {
   const { comunidadeAtiva } = useSessao()
   const pode = usePode()
   const gerencia = pode('conteudo', 'gerenciar')
-  // Música nova também é de quem lidera um ministério; músicos, palestrantes e dinâmicas, não.
+  // Música nova também é de quem lidera um ministério; músicos e palestrantes, não.
   const cadastraMusica = usePodeCadastrarMusica()
   const adiciona = gerencia || (tipo === 'musicas' && cadastraMusica)
   const def = TIPOS_DE_CONTEUDO[tipo]
   const novo = () => router.push({ pathname: '/conteudos/[tipo]/novo', params: { tipo } })
+  // A mesma consulta da lista (o cache é um só). Com a lista vazia, "Adicionar" mora só no estado
+  // vazio, no meio da tela: dois botões que fazem a mesma coisa confundem (D98). Enquanto carrega,
+  // o do topo espera, para não aparecer e sumir em seguida.
+  const itens = useConteudos(comunidadeAtiva?.id ?? '', tipo, !!comunidadeAtiva)
+  const adicionarNoTopo =
+    !!comunidadeAtiva && adiciona && !itens.isPending && itens.data?.length !== 0
   return (
     <Tela
       pilha
       titulo="Biblioteca"
       descricao={
         gerencia
-          ? 'Músicas e cifras, músicos, palestrantes e dinâmicas da comunidade.'
-          : 'Músicas, músicos, palestrantes e dinâmicas da comunidade.'
+          ? 'Músicas e cifras, músicos e palestrantes da comunidade.'
+          : 'Músicas, músicos e palestrantes da comunidade.'
       }
-      {...(comunidadeAtiva && adiciona
+      {...(adicionarNoTopo
         ? {
             acoes: (
+              // "Adicionar" serve aos três tipos ("Nova" errava o gênero em Músicos), e o nome
+              // acessível começa pelo texto visível (WCAG 2.5.3).
               <BotaoIcone
                 icone="adicionar"
-                texto="Nova"
+                texto="Adicionar"
                 rotulo={`Adicionar ${def.singular}`}
                 circular
                 aoPressionar={novo}
@@ -120,12 +127,6 @@ function descricaoDoItem(def: DefinicaoDoTipo, item: Record<string, unknown>): s
       partes.push(
         item['temas'] ? String(item['temas']) : null,
         item['origem'] ? String(item['origem']) : null,
-      )
-      break
-    case 'dinamicas':
-      partes.push(
-        item['objetivo'] ? String(item['objetivo']) : null,
-        item['duracaoMin'] ? `${String(item['duracaoMin'])} min` : null,
       )
       break
   }
@@ -195,7 +196,7 @@ function ListaDoTipo({
   const registros = itens.data.map((item) => item as unknown as Record<string, unknown>)
   const visiveis = termo
     ? registros.filter((r) =>
-        normalizar(`${String(r[def.principal] ?? '')} ${descricaoDoItem(def, r)}`).includes(termo),
+        normalizar(`${nomeDoItem(def, r)} ${descricaoDoItem(def, r)}`).includes(termo),
       )
     : registros
 
@@ -217,7 +218,8 @@ function ListaDoTipo({
           <Cartao lista>
             <Lista>
               {visiveis.map((registro) => {
-                const nome = String(registro[def.principal] ?? '')
+                // Ligado a alguém da comunidade, o nome atual do perfil (D100).
+                const nome = nomeDoItem(def, registro)
                 const arquivado = estaArquivado(def, registro)
                 const temPdf = def.tipo === 'musicas' && registro['temPdf'] === true
                 // Com PDF anexado a música não está "sem cifra": o selo é o texto "PDF" (D76).
@@ -232,7 +234,7 @@ function ListaDoTipo({
                 return (
                   <LinhaDeLista
                     key={String(registro['id'])}
-                    {...(DE_PESSOA[def.tipo] ? { avatar: { nome } } : { icone: def.icone })}
+                    {...(def.pessoa ? { avatar: { nome } } : { icone: def.icone })}
                     titulo={nome}
                     descricao={descricao}
                     linhasDaDescricao={3}
