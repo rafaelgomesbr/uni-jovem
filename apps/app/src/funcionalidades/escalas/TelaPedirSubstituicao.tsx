@@ -122,7 +122,7 @@ function PedirSubstituicao({
           sobrancelha={dataCurtaDoEncontro(escala.eventoInicio, fuso, idioma)}
           comecaComTitulo
         >
-          <Texto variante="tituloItem">{nomeDaParte(escala)}</Texto>
+          <Texto variante="tituloItem">{nomeDaParte(escala, idioma)}</Texto>
           <Texto variante="meta" cor="textoSuave">
             {escala.eventoTitulo}
           </Texto>

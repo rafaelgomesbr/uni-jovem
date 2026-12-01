@@ -13,12 +13,18 @@ import {
 } from '../src/correio/textos.ts'
 import { CATALOGOS_DO_SERVIDOR, idiomaDe, interpolar } from '../src/idiomas/traducao.ts'
 import {
+  areasEmFraseNoIdioma,
+  assuntoDoInteresseNoIdioma,
+  NOMES_DAS_AREAS,
+} from '../src/notificacoes/textosDaCaixa.ts'
+import {
   FRASES_DO_PUSH,
   textoDaNotificacao,
   traduzirFraseDoPush,
 } from '../src/notificacoes/textosDoPush.ts'
 // Importado pelo efeito: registra o catálogo das páginas em CATALOGOS_DO_SERVIDOR.
 import '../src/publico/textos.ts'
+import { leiaMeDosMeusDados, textoDoArquivo, valorDoArquivo } from '../src/relatorios/textos.ts'
 
 /**
  * F25-E02 (D102): os catálogos do servidor (push, e-mail e páginas públicas) em inglês e
@@ -31,8 +37,10 @@ const variaveis = (texto: string) => [...texto.matchAll(/\{\{(\w+)\}\}/g)].map((
 const TRAVESSAO = /[—–]/
 
 describe('catálogos do servidor', () => {
-  it('push, e-mail e páginas estão registrados', () => {
+  it('push, caixa do sino, arquivos, e-mail e páginas estão registrados', () => {
     expect(Object.keys(CATALOGOS_DO_SERVIDOR).sort()).toEqual([
+      'arquivos exportados',
+      'caixa do sino',
       'e-mail',
       'push',
       'páginas públicas',
@@ -248,5 +256,98 @@ describe('e-mails nos três idiomas', () => {
     const es = textoDoAviso('atraso_7', c, 'es')
     expect(es.assunto).toBe('Uni Jovem: cobro pendiente de Igreja Central')
     expect(es.corpo).toContain('Hasta el 25/12/2026')
+  })
+})
+
+describe('caixa do sino: o assunto do interesse no idioma do pedido (01/12/2026)', () => {
+  const lideranca = { nome: 'Larissa Duarte', paraMim: false, quem: null }
+
+  it('a liderança lê quem quer ajudar e em quê, com a junção do idioma', () => {
+    const areas = ['recepcao', 'cozinha']
+    expect(assuntoDoInteresseNoIdioma('pt-BR', { ...lideranca, areas })).toBe(
+      'Larissa Duarte quer ajudar em Recepção e Cozinha',
+    )
+    expect(assuntoDoInteresseNoIdioma('en', { ...lideranca, areas })).toBe(
+      'Larissa Duarte wants to help with Welcome team and Kitchen',
+    )
+    expect(assuntoDoInteresseNoIdioma('es', { ...lideranca, areas })).toBe(
+      'Larissa Duarte quiere ayudar en Recepción y Cocina',
+    )
+    expect(assuntoDoInteresseNoIdioma('en', { ...lideranca, areas: [] })).toBe(
+      'Larissa Duarte wants to help',
+    )
+  })
+
+  it('a pessoa lê quem vai falar com ela; sem nome, "a liderança"', () => {
+    const areas = ['cozinha']
+    expect(
+      assuntoDoInteresseNoIdioma('en', { nome: 'Ana', areas, paraMim: true, quem: 'Olga' }),
+    ).toBe('Olga saw your interest in Kitchen and will talk to you')
+    expect(
+      assuntoDoInteresseNoIdioma('es', { nome: 'Ana', areas, paraMim: true, quem: null }),
+    ).toBe('Los líderes vieron tu interés en Cocina y van a hablar contigo')
+    expect(
+      assuntoDoInteresseNoIdioma('pt-BR', { nome: 'Ana', areas: [], paraMim: true, quem: null }),
+    ).toBe('A liderança viu seu interesse e vai falar com você')
+    expect(
+      assuntoDoInteresseNoIdioma('pt-BR', { nome: 'Ana', areas, paraMim: true, quem: 'Olga' }),
+    ).toBe('Olga viu seu interesse em Cozinha e vai falar com você')
+  })
+
+  it('lista longa: três nomes e "mais N", na ordem do catálogo', () => {
+    const ids = ['secretaria', 'cozinha', 'recepcao', 'musica_tocar', 'saude']
+    expect(areasEmFraseNoIdioma('pt-BR', ids)).toBe('Música: tocar, Recepção, Cozinha e mais 2')
+    expect(areasEmFraseNoIdioma('en', ids)).toBe('Music: playing, Welcome team, Kitchen and 2 more')
+    expect(areasEmFraseNoIdioma('es', ids)).toBe('Música: tocar, Recepción, Cocina y 2 más')
+    expect(areasEmFraseNoIdioma('es', ['area_que_nao_existe'])).toBe('')
+  })
+
+  it('o nome com caractere de troca ($&) entra literal', () => {
+    expect(
+      assuntoDoInteresseNoIdioma('en', { ...lideranca, nome: '$& {{areas}}', areas: [] }),
+    ).toBe('$& {{areas}} wants to help')
+  })
+
+  it('os nomes das áreas são os mesmos do catálogo do app', () => {
+    const PASTA = join(import.meta.dirname, '..', '..', 'app', 'src', 'i18n', 'catalogos')
+    for (const idioma of ['en', 'es'] as const) {
+      const doApp = JSON.parse(readFileSync(join(PASTA, `${idioma}.json`), 'utf8')) as Record<
+        string,
+        string
+      >
+      for (const [pt, traducao] of Object.entries(NOMES_DAS_AREAS[idioma])) {
+        expect(traducao, `${idioma}: ${pt}`).toBe(doApp[pt])
+      }
+    }
+  })
+})
+
+describe('arquivos exportados no idioma do pedido (01/12/2026)', () => {
+  it('cabeçalho e valores do CSV; o que a pessoa escreveu não passa por aqui', () => {
+    expect(textoDoArquivo('en', 'Data do evento')).toBe('Event date')
+    expect(textoDoArquivo('es', 'sem resposta')).toBe('sin respuesta')
+    expect(textoDoArquivo('pt-BR', 'lista de espera')).toBe('lista de espera')
+    expect(valorDoArquivo('en', true)).toBe('yes')
+    expect(valorDoArquivo('es', true)).toBe('sí')
+    expect(valorDoArquivo('pt-BR', false)).toBe('não')
+    expect(valorDoArquivo('en', 'Sábado Jovem')).toBe('Sábado Jovem')
+  })
+
+  it('o leia-me da cópia dos meus dados: o português de antes e as chaves do JSON intactas', () => {
+    const pt = leiaMeDosMeusDados('pt-BR')
+    expect(pt[0]).toBe('Cópia dos seus dados no Uni Jovem, gerada a seu pedido.')
+    expect(pt).toHaveLength(12)
+    for (const idioma of ['en', 'es'] as const) {
+      const traduzido = leiaMeDosMeusDados(idioma)
+      expect(traduzido).toHaveLength(pt.length)
+      // Cada linha começa pela mesma chave do JSON ("conta.foto:", "pedidosDeOracao:").
+      pt.forEach((linha, i) => {
+        const chave = /^([A-Za-z.]+(?:, [A-Za-z.]+)*):/.exec(linha)?.[1]
+        if (chave) expect(traduzido[i]!.startsWith(`${chave}:`), `${idioma}: ${chave}`).toBe(true)
+      })
+    }
+    expect(leiaMeDosMeusDados('en')[0]).toBe(
+      'Copy of your data in Uni Jovem, made at your request.',
+    )
   })
 })

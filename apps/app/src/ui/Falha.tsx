@@ -1,6 +1,7 @@
 import { mensagemDoErro, SemConexao } from '@/servicos/erros'
 
 import { useIdioma } from '@/i18n'
+import { juntarFrases } from '@/utilidades/frases'
 
 import { Aviso } from './Aviso'
 import { EstadoVazio } from './EstadoVazio'
@@ -71,7 +72,7 @@ export function ErroDaTela({
         ? t('Não deu para carregar {{oQue}}', { oQue })
         : t('Não deu para abrir'))
   const descricao = mensagemDoErro(erro)
-  useAnunciar(`${tituloFinal}. ${descricao}`)
+  useAnunciar(juntarFrases([tituloFinal, descricao]))
   return (
     <EstadoVazio
       icone={semConexao ? 'semConexao' : 'erro'}

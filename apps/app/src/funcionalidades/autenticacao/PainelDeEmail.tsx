@@ -195,7 +195,7 @@ export function PainelDeEmail({
             invalido={erroGeral?.tipo === 'credencial'}
             disparoDeErro={disparoDeErro}
             somenteLeitura={carregando}
-            exemplo="nome@exemplo.com"
+            exemplo={t('nome@exemplo.com')}
             keyboardType="email-address"
             inputMode="email"
             autoCapitalize="none"

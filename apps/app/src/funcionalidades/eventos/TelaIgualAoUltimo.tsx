@@ -65,6 +65,7 @@ import {
   useInvalidarEventos,
 } from './consultas'
 import { FolhaDeConvocar, pessoasDistintas, quantasPessoas } from './Convocacao'
+import { funcaoNoIdioma } from './funcaoNoIdioma'
 import { noMinisterio } from './noMinisterio'
 import { RoteiroDoEncontro } from './SecaoEtapas'
 import {
@@ -631,7 +632,8 @@ function Conferencia({
                     const naoPode = indisponiveis.find(
                       (i) => i.vinculoId === p.vinculoId && i.funcao === p.funcao,
                     )
-                    const funcao = p.onde ? `${p.funcao} · ${p.onde}` : p.funcao
+                    const nomeDaFuncao = funcaoNoIdioma(p.funcao, idioma)
+                    const funcao = p.onde ? `${nomeDaFuncao} · ${p.onde}` : nomeDaFuncao
                     return (
                       <LinhaDeLista
                         key={p.chave}
@@ -653,7 +655,7 @@ function Conferencia({
                                   desabilitado={!detalhe || ocupada}
                                   rotuloAcessivel={t('Trocar {{nome}}: {{funcao}}', {
                                     nome: p.nome,
-                                    funcao: p.funcao,
+                                    funcao: nomeDaFuncao,
                                   })}
                                   aoPressionar={() => void trocar(naoPode)}
                                 />

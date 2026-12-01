@@ -70,15 +70,15 @@ describe('datas e números no idioma', () => {
 
   test('por extenso', () => {
     expect(formatarDataPorExtenso(sabado, true, 'pt-BR')).toBe('sábado, 14 de novembro de 2026')
-    expect(formatarDataPorExtenso(sabado, true, 'en')).toBe('Saturday, November 14, 2026')
-    expect(formatarDataPorExtenso(sabado, false, 'en')).toBe('Saturday, November 14')
+    expect(formatarDataPorExtenso(sabado, true, 'en')).toBe('Saturday 14 November 2026')
+    expect(formatarDataPorExtenso(sabado, false, 'en')).toBe('Saturday 14 November')
     expect(formatarDataPorExtenso(sabado, true, 'es')).toBe('sábado, 14 de noviembre de 2026')
   })
 
   test('curto e com hora: dia, mês e ano nos três idiomas', () => {
-    expect(formatarDiaCurto(sabado, 'en')).toBe('Sat, 14/11')
+    expect(formatarDiaCurto(sabado, 'en')).toBe('Sat 14/11')
     expect(formatarQuando(instante, fuso, 'pt-BR')).toBe('sáb, 14/11/2026 às 16:00')
-    expect(formatarQuando(instante, fuso, 'en')).toBe('Sat, 14/11/2026 at 16:00')
+    expect(formatarQuando(instante, fuso, 'en')).toBe('Sat 14/11/2026 at 16:00')
     expect(formatarQuando(instante, fuso, 'es')).toBe('sáb, 14/11/2026 a las 16:00')
     expect(falarQuando(instante, fuso, 'es')).toBe('sábado, 14 de noviembre de 2026, a las 16:00')
   })
@@ -96,7 +96,7 @@ describe('datas e números no idioma', () => {
   test('sem o idioma, vale o ativo; o padrão é português', () => {
     expect(formatarDataPorExtenso(sabado)).toBe('sábado, 14 de novembro de 2026')
     definirIdiomaAtivo('en')
-    expect(formatarDataPorExtenso(sabado)).toBe('Saturday, November 14, 2026')
+    expect(formatarDataPorExtenso(sabado)).toBe('Saturday 14 November 2026')
   })
 
   test('data do aparelho e números pelo Intl', () => {

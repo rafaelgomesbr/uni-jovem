@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native'
 
 import { useIdioma } from '@/i18n'
+import { juntarFrases } from '@/utilidades/frases'
 
 import { usePreferenciasDeAcessibilidade } from './acessibilidade'
 import { Icone, type NomeDoIcone } from './Icone'
@@ -203,12 +204,10 @@ export function CartaoDoMomento({
             {aoPressionar ? (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={[
-                  rotuloAcessivel ?? [etiqueta, titulo, meta].filter(Boolean).join('. '),
+                accessibilityLabel={juntarFrases([
+                  rotuloAcessivel ?? juntarFrases([etiqueta, titulo, meta]),
                   semChamada ? null : chamada,
-                ]
-                  .filter(Boolean)
-                  .join('. ')}
+                ])}
                 accessibilityHint={dica}
                 onPress={aoPressionar}
                 style={({ pressed }) => ({

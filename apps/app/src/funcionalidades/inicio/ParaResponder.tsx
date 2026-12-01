@@ -50,7 +50,7 @@ export function textosDaLinhaParaResponder(
   idioma: Idioma = idiomaAtivo(),
 ): { titulo: string; descricao: string } {
   const t = tradutorPara(idioma)
-  const parte = descreverParte(item)
+  const parte = descreverParte(item, idioma)
   const parteComInicial = parte.charAt(0).toLocaleUpperCase('pt-BR') + parte.slice(1)
   return {
     titulo: item.eventoTitulo,

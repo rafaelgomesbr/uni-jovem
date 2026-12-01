@@ -28,6 +28,7 @@ import { formatarDuracao, formatarHora } from '@/utilidades/datas'
 import { usePode } from '../comunidade/permissoes'
 import { naComunidade, useInvalidarEventos } from './consultas'
 import { FolhaDeConvocar, useTirarDaConvocacao } from './Convocacao'
+import { funcaoNoIdioma } from './funcaoNoIdioma'
 import { useConvocadosEmEspera, useRemovidasEmEspera } from './convocadosOtimistas'
 import { montarQuemVai, type PessoaNaLista } from './listaDeQuemVai'
 import { LinhaDaPessoaNaEquipe } from './QuemVai'
@@ -311,13 +312,14 @@ function EtapaEmAcordeao({
   gerenciar: boolean
   aoMover: (de: number, para: number) => void
 }) {
-  const { t } = useIdioma()
+  const { t, idioma } = useIdioma()
   const quantas = evento.etapas.length
   const pessoas = evento.atribuicoes.filter((a) => a.etapaId === etapa.id)
   const hora = formatarHora(etapa.inicioPrevisto, evento.fuso)
   const fim = formatarHora(etapa.fimPrevisto, evento.fuso)
   const nomes = pessoas.map((p) => p.nome.split(' ')[0]).join(', ')
-  const quem = pessoas.map((p) => `${p.nome} (${p.funcao})`).join(', ')
+  // A função padrão ("Vocal", "integrante") sai no idioma; a escrita à mão, como foi escrita.
+  const quem = pessoas.map((p) => `${p.nome} (${funcaoNoIdioma(p.funcao, idioma)})`).join(', ')
   const duracao = formatarDuracao(etapa.duracaoMin)
   const resumo = `${duracao} · ${nomes ? t('Com {{nomes}}', { nomes }) : t('Ninguém convocado')}`
   const partesDaFala = {

@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { usePreferenciasDeAcessibilidade } from '@/ui/acessibilidade'
 import { CabecalhoDeTela } from '@/ui/CabecalhoDeTela'
+import { useFecharComEsc } from '@/ui/fecharComEsc'
 import { focar, type NoDeTexto } from '@/ui/foco'
 import { AlcaDaFolha } from '@/ui/FolhaNaTela'
 import { ProvedorDeSuperficie, sombra, useTema } from '@/ui/tema'
@@ -46,13 +47,15 @@ export function FolhaComRodape({ aberta, titulo, aoFechar, children, rodape }: P
   useEffect(() => {
     if (aberta) focar(tituloRef)
   }, [aberta])
+  useFecharComEsc(aberta, aoFechar)
 
   return (
     <Modal
       visible={aberta}
       transparent
       animationType={reduzirMovimento ? 'fade' : 'slide'}
-      onRequestClose={aoFechar}
+      // Na web, o Esc é do `useFecharComEsc` (só a folha de cima fecha); o do Modal fecharia de novo.
+      {...(Platform.OS === 'web' ? {} : { onRequestClose: aoFechar })}
       statusBarTranslucent
     >
       <View style={{ flex: 1, justifyContent: 'flex-end' }}>

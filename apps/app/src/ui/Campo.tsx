@@ -284,7 +284,7 @@ export function BlocoDoCampo({
               {rotulo}
               {opcional ? (
                 <Texto variante="rotulo" peso="regular" cor="textoSuave">
-                  {' (opcional)'}
+                  {` ${t('(opcional)')}`}
                 </Texto>
               ) : null}
             </Texto>

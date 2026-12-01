@@ -1,9 +1,10 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import type pg from 'pg'
 import { z } from 'zod'
-import { areasEmFrase, TIPOS_DE_NOTIFICACAO, VERSICULO_PADRAO, type Idioma } from '@uj/dominio'
+import { TIPOS_DE_NOTIFICACAO, VERSICULO_PADRAO, type Idioma } from '@uj/dominio'
 import { emTransacao } from '../banco/contexto.ts'
 import { idiomaDoPedido } from '../idiomas/traducao.ts'
+import { assuntoDoInteresseNoIdioma } from '../notificacoes/textosDaCaixa.ts'
 import { textoDaNotificacao } from '../notificacoes/textosDoPush.ts'
 import { ErroHttp, NAO_ENCONTRADO, traduzirErroDoBanco, validar } from '../http.ts'
 import { exigir, idDoCaminho, naComunidade } from './contexto.ts'
@@ -101,20 +102,19 @@ function destinoDe(l: LinhaDaCaixa): DestinoDaNotificacao {
 }
 
 /**
- * O assunto da notificação de interesse, só dentro do app: "Ana quer ajudar em Cozinha e
- * Música: tocar" para a liderança; "Olga viu seu interesse em Cozinha e vai falar com você"
- * para a pessoa. Nulo quando a pessoa desmarcou tudo, saiu ou quem lê deixou a liderança.
+ * O assunto da notificação de interesse, só dentro do app, no idioma do pedido (D102): "Ana quer
+ * ajudar em Cozinha e Música: tocar" para a liderança; "Olga viu seu interesse em Cozinha e vai
+ * falar com você" para a pessoa. Nulo quando a pessoa desmarcou tudo, saiu ou quem lê deixou a
+ * liderança.
  */
-function assuntoDoInteresse(l: LinhaDaCaixa): string | null {
+function assuntoDoInteresse(l: LinhaDaCaixa, idioma: Idioma): string | null {
   if (!l.interesse_nome || !l.interesse_areas) return null
-  const areas = areasEmFrase(l.interesse_areas)
-  if (l.interesse_para_mim) {
-    const quem = l.interesse_quem ?? 'A liderança'
-    return areas
-      ? `${quem} viu seu interesse em ${areas} e vai falar com você`
-      : `${quem} viu seu interesse e vai falar com você`
-  }
-  return areas ? `${l.interesse_nome} quer ajudar em ${areas}` : `${l.interesse_nome} quer ajudar`
+  return assuntoDoInteresseNoIdioma(idioma, {
+    nome: l.interesse_nome,
+    areas: l.interesse_areas,
+    paraMim: l.interesse_para_mim === true,
+    quem: l.interesse_quem,
+  })
 }
 
 /**
@@ -134,7 +134,7 @@ function itemDaCaixa(l: LinhaDaCaixa, idioma: Idioma) {
     destino: destinoDe(l),
     // Título real do aviso ou do encontro (D66): só dentro do app, para quem já o vê.
     // O texto acima segue genérico (NOT-02); pedido de oração, música e pessoa nunca entram.
-    assunto: l.tipo === 'interesses' ? assuntoDoInteresse(l) : l.assunto,
+    assunto: l.tipo === 'interesses' ? assuntoDoInteresse(l, idioma) : l.assunto,
     eventoId: l.evento_id,
     lida: l.lida_em !== null,
     lidaEm: l.lida_em,

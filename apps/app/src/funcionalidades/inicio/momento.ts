@@ -6,6 +6,8 @@ import { tradutorPara } from '@/i18n/traduzir'
 import type { MomentoDoInicio, ParteDoMomento } from '@/servicos/contratoV3'
 import { formatarHora } from '@/utilidades/datas'
 
+import { funcaoNoIdioma } from '../eventos/funcaoNoIdioma'
+
 import { dataCurta, diaEMes, diasAte } from './quando'
 
 /**
@@ -33,13 +35,23 @@ export function momentoDoDia(m: MomentoDoInicio): MomentoDoDia {
   }
 }
 
-/** "Louvor · Vocal": a etapa e a função (a convocação ao encontro todo é só a função). */
-export function descreverParte(p: Pick<ParteDoMomento, 'funcao' | 'etapaTitulo'>): string {
-  return p.etapaTitulo ? `${p.etapaTitulo} · ${p.funcao}` : p.funcao
+/**
+ * "Louvor · Vocal": a etapa e a função (a convocação ao encontro todo é só a função). A função
+ * padrão sai no idioma; o título da etapa é da comunidade.
+ */
+export function descreverParte(
+  p: Pick<ParteDoMomento, 'funcao' | 'etapaTitulo'>,
+  idioma: Idioma = idiomaAtivo(),
+): string {
+  const funcao = funcaoNoIdioma(p.funcao, idioma)
+  return p.etapaTitulo ? `${p.etapaTitulo} · ${funcao}` : funcao
 }
 
-function nomeDoLugar(p: Pick<ParteDoMomento, 'funcao' | 'etapaTitulo'>): string {
-  const onde = p.etapaTitulo ?? p.funcao
+function nomeDoLugar(
+  p: Pick<ParteDoMomento, 'funcao' | 'etapaTitulo'>,
+  idioma: Idioma = idiomaAtivo(),
+): string {
+  const onde = p.etapaTitulo ?? funcaoNoIdioma(p.funcao, idioma)
   return onde.charAt(0).toLocaleUpperCase('pt-BR') + onde.slice(1)
 }
 
@@ -55,7 +67,7 @@ export function textoDoAceite(
   idioma: Idioma = idiomaAtivo(),
 ): string {
   const t = tradutorPara(idioma)
-  const onde = nomeDoLugar(p)
+  const onde = nomeDoLugar(p, idioma)
   // O nome do lugar é da comunidade e não se traduz; só o "no" do Louvor muda a frase em português.
   return onde === 'Louvor'
     ? t('Que bom ter você no {{onde}}.', { onde })
@@ -377,7 +389,7 @@ export function textoDaFuncaoQueFalta(
 ): string {
   const t = tradutorPara(idioma)
   return t('Falta: {{funcoes}}', {
-    funcoes: funcoes.map((f) => f.toLocaleLowerCase('pt-BR')).join(', '),
+    funcoes: funcoes.map((f) => funcaoNoIdioma(f, idioma).toLocaleLowerCase('pt-BR')).join(', '),
   })
 }
 

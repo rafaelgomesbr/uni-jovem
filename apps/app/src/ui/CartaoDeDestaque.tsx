@@ -2,6 +2,8 @@ import { ESPACO, RAIO, RITMO } from '@uj/tokens'
 import { useState, type ReactNode } from 'react'
 import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native'
 
+import { juntarFrases } from '@/utilidades/frases'
+
 import { usePreferenciasDeAcessibilidade } from './acessibilidade'
 import { escurecer } from './cor'
 import { Texto } from './Texto'
@@ -116,7 +118,7 @@ function Caixa({
       {aoPressionar ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={rotuloAcessivel ?? [meta, titulo].filter(Boolean).join('. ')}
+          accessibilityLabel={rotuloAcessivel ?? juntarFrases([meta, titulo])}
           accessibilityHint={dica}
           onPress={aoPressionar}
           onPressIn={() => setPressionado(true)}

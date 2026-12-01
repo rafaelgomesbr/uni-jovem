@@ -80,7 +80,8 @@ export function CartaoDoVersiculo({ fixoAberto = false }: Props) {
 
   const conteudo = (
     <>
-      <Texto variante="leitura" selectable>
+      {/* O texto é da Bíblia Livre, em português nos três idiomas: o leitor de tela lê com a voz certa. */}
+      <Texto variante="leitura" selectable accessibilityLanguage="pt-BR">
         {texto}
       </Texto>
       <Texto variante="legenda" cor="textoSuave">
@@ -142,6 +143,7 @@ export function CartaoDoVersiculo({ fixoAberto = false }: Props) {
                   cor="textoSuave"
                   numberOfLines={fonteGrande ? 2 : 1}
                   accessibilityRole="text"
+                  accessibilityLanguage="pt-BR"
                 >
                   {comecoDoVersiculo(v.texto)}
                 </Texto>

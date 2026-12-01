@@ -4,6 +4,7 @@ import { ScrollView, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { CabecalhoDeTela, voltar } from './CabecalhoDeTela'
+import { useFecharComEsc } from './fecharComEsc'
 import { alturaMaximaDaFolha } from './opcoesDaFolha'
 import { ProvedorDeSuperficie } from './tema'
 
@@ -26,6 +27,8 @@ interface PropsDaFolha {
  */
 export function Folha({ titulo, children, aoFechar = voltar }: PropsDaFolha) {
   const margens = useSafeAreaInsets()
+  // Na web, o Esc fecha a folha de rota como o "Fechar" (a de cima, se houver outra aberta).
+  useFecharComEsc(true, aoFechar)
   const { height: alturaDaJanela } = useWindowDimensions()
   return (
     <ProvedorDeSuperficie superficie="opaca">

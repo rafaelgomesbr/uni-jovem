@@ -7,6 +7,7 @@ import { Cartao } from '@/ui/Cartao'
 import { Sol } from '@/ui/Sol'
 import { Texto } from '@/ui/Texto'
 import { useAnunciar } from '@/ui/useAnunciar'
+import { juntarFrases } from '@/utilidades/frases'
 
 interface AcaoDoVazio {
   titulo: string
@@ -44,7 +45,7 @@ export function VazioComSol({
   anunciar = false,
   rodape,
 }: PropsDoVazioComSol) {
-  useAnunciar(anunciar ? `${titulo}. ${descricao}` : null)
+  useAnunciar(anunciar ? juntarFrases([titulo, descricao]) : null)
   return (
     <Cartao>
       <View style={{ alignItems: 'center', gap: ESPACO.e8, paddingVertical: ESPACO.e8 }}>

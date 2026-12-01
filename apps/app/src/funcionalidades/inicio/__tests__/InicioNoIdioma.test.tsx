@@ -62,15 +62,17 @@ describe('Início no idioma do celular', () => {
     await abrirInicio()
 
     expect(await screen.findByText('IN 5 DAYS')).toBeOnTheScreen()
-    expect(screen.getByText('Your part: Louvor · Vocal')).toBeOnTheScreen()
+    // A função padrão da banda sai em inglês; o título da etapa ("Louvor") é da comunidade.
+    expect(screen.getByText('Your part: Louvor · Vocals')).toBeOnTheScreen()
     expect(screen.getByText('Waiting for your answer')).toBeOnTheScreen()
     expect(
       screen.getByRole('button', {
-        name: 'Accept the call to serve at Sábado Jovem, Louvor · Vocal',
+        name: 'Accept the call to serve at Sábado Jovem, Louvor · Vocals',
       }),
     ).toBeOnTheScreen()
-    // "Sat, Nov 28 · 16:00": dia da semana e mês em inglês; o nome do encontro não muda.
-    expect(screen.getByText(/^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d+ · 16:00$/)).toBeOnTheScreen()
+    // "Sat 28 Nov · 16:00": dia da semana e mês em inglês, na ordem britânica; o nome do encontro
+    // não muda.
+    expect(screen.getByText(/^[A-Z][a-z]{2} \d+ [A-Z][a-z]{2} · 16:00$/)).toBeOnTheScreen()
     expect(screen.getByText('Sábado Jovem')).toBeOnTheScreen()
     expect(screen.queryByText('EM 5 DIAS')).toBeNull()
   })
@@ -80,7 +82,7 @@ describe('Início no idioma do celular', () => {
     await abrirInicio()
 
     expect(await screen.findByText('EN 5 DÍAS')).toBeOnTheScreen()
-    expect(screen.getByText('Tu parte: Louvor · Vocal')).toBeOnTheScreen()
+    expect(screen.getByText('Tu parte: Louvor · Voz')).toBeOnTheScreen()
     expect(screen.getByText('Esperando tu respuesta')).toBeOnTheScreen()
     expect(
       screen.getByRole('button', { name: /^No puedo ir: avisar a los líderes/ }),

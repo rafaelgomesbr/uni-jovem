@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { usePreferenciasDeAcessibilidade } from './acessibilidade'
 import { CabecalhoDeTela } from './CabecalhoDeTela'
 import { Chip } from './Chip'
+import { useFecharComEsc } from './fecharComEsc'
 import { focar, type NoDeTexto } from './foco'
 import type { NomeDoIcone } from './Icone'
 import { LinhaDeLista, Lista } from './LinhaDeLista'
@@ -76,7 +77,7 @@ interface PropsDaFolhaNaTela {
  * de vidro (desfoque de 30, com fallback opaco `superficieElevada` com Reduzir transparência,
  * Aumentar contraste e no Android), alça no topo, topo com raio 28, padding de 20 nas
  * laterais e a área segura mais 16 embaixo. Fechar existe sempre (botão de 44, voltar do
- * Android, escape do leitor de tela e toque no véu): nada fica só em gesto. Com
+ * Android, escape do leitor de tela, Esc na web e toque no véu): nada fica só em gesto. Com
  * `semFecharNoTopo`, o botão de 44 é o de saída da própria folha. Com "Reduzir movimento", a
  * folha só dissolve. Ao abrir, o leitor de tela vai para o título.
  *
@@ -101,13 +102,15 @@ export function FolhaNaTela({
   useEffect(() => {
     if (aberta) focar(tituloRef)
   }, [aberta])
+  useFecharComEsc(aberta, aoFechar)
 
   return (
     <Modal
       visible={aberta}
       transparent
       animationType={reduzirMovimento ? 'fade' : 'slide'}
-      onRequestClose={aoFechar}
+      // Na web, o Esc é do `useFecharComEsc` (só a folha de cima fecha); o do Modal fecharia de novo.
+      {...(Platform.OS === 'web' ? {} : { onRequestClose: aoFechar })}
       statusBarTranslucent
     >
       <View style={{ flex: 1, justifyContent: 'flex-end' }}>

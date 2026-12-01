@@ -410,6 +410,9 @@ describe('a folha "Convocar" em lote', () => {
     const montagem = await montar(NO_LOUVOR, { ...ROTA_DO_LOTE, ...rotas }, 'organizador', evento)
     await usuario.press(await screen.findByRole('button', { name: 'Convocar para Bateria' }))
     await screen.findByText('Convocar para Bateria')
+    // Espera a lista de pessoas chegar: sob carga (suíte inteira) ela passa de 1 s e o primeiro
+    // `findByRole` de uma pessoa desistia antes, dando falha intermitente.
+    await screen.findByTestId('dica-da-busca', {}, { timeout: 10_000 })
     return { usuario, ...montagem }
   }
 

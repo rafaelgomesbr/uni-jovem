@@ -61,7 +61,7 @@ function CartaoDaParte({
   comunidadeId: string
   atribuicao: Atribuicao
 }) {
-  const { t } = useIdioma()
+  const { t, idioma } = useIdioma()
   const online = useEstaOnline()
   const otimistas = useRespostasOtimistas()
   const { aceitar, recusar } = useResponderComDesfazer(comunidadeId)
@@ -69,7 +69,10 @@ function CartaoDaParte({
   const escalas = useMinhasEscalas(comunidadeId)
   const estado = estadoEfetivo(atribuicao.id, atribuicao.estado, otimistas)
   const etapa = evento.etapas.find((e) => e.id === atribuicao.etapaId) ?? null
-  const nome = nomeDaParte({ funcao: atribuicao.funcao, etapaTitulo: etapa?.titulo ?? null })
+  const nome = nomeDaParte(
+    { funcao: atribuicao.funcao, etapaTitulo: etapa?.titulo ?? null },
+    idioma,
+  )
   const pedidoAberto = escalas.data?.find((e) => e.id === atribuicao.id)?.substituicaoAberta ?? null
   const toca = ehConvocacaoDeLouvor({
     funcao: atribuicao.funcao,

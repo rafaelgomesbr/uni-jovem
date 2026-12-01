@@ -1,3 +1,4 @@
+import type { Idioma } from '@uj/dominio'
 import { ESPACO, type PoseDoSol } from '@uj/tokens'
 import type { ReactNode } from 'react'
 import { View } from 'react-native'
@@ -57,8 +58,12 @@ interface Props {
 }
 
 /** "Louvor · Vocal", ou "Louvor · Vocal, Recepção e mais 1" quando são várias. */
-function descricaoDasPartes(partes: readonly ParteDoMomento[], t: Traduzir): string {
-  const [a, b, ...mais] = partes.map(descreverParte)
+function descricaoDasPartes(
+  partes: readonly ParteDoMomento[],
+  t: Traduzir,
+  idioma: Idioma,
+): string {
+  const [a, b, ...mais] = partes.map((p) => descreverParte(p, idioma))
   if (!a) return ''
   if (!b) return a
   if (!mais.length) return `${a}, ${b}`
@@ -124,7 +129,7 @@ export function CartaoDoMembro({
           {...(trava.motivo ? { dica: trava.motivo } : {})}
           rotuloAcessivel={t('Aceitar a convocação em {{encontro}}, {{parte}}', {
             encontro: evento.titulo,
-            parte: descreverParte(pendente),
+            parte: descreverParte(pendente, idioma),
           })}
           aoPressionar={() => aoAceitar(pendente)}
         />
@@ -140,7 +145,7 @@ export function CartaoDoMembro({
           {...(trava.motivo ? { dica: trava.motivo } : {})}
           rotuloAcessivel={t('Não posso ir: avisar a liderança sobre {{encontro}}, {{parte}}', {
             encontro: evento.titulo,
-            parte: descreverParte(pendente),
+            parte: descreverParte(pendente, idioma),
           })}
           aoPressionar={() => aoRecusar(pendente)}
         />
@@ -234,7 +239,7 @@ export function CartaoDoMembro({
                   }}
                 >
                   <Texto variante="corpo" peso="medio">
-                    {t('Sua parte: {{partes}}', { partes: descricaoDasPartes(ativas, t) })}
+                    {t('Sua parte: {{partes}}', { partes: descricaoDasPartes(ativas, t, idioma) })}
                   </Texto>
                   {pendente ? (
                     <Chip situacao="aguardando" texto={t('Aguardando sua resposta')} />

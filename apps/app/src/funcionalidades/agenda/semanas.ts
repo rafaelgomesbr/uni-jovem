@@ -18,6 +18,8 @@ import {
   type DataLocal,
 } from '@/utilidades/datas'
 
+import { funcaoNoIdioma } from '../eventos/funcaoNoIdioma'
+
 export function primeiraMaiuscula(texto: string): string {
   return texto.charAt(0).toLocaleUpperCase('pt-BR') + texto.slice(1)
 }
@@ -44,9 +46,15 @@ export interface ParteDaPessoa {
   estado: 'pendente' | 'confirmada' | 'recusada' | 'substituicao_pedida'
 }
 
-/** "Louvor · Vocal": a etapa e a função; sem etapa, só a função (a pessoa serve no encontro todo). */
-export function nomeDaParte(p: Pick<ParteDaPessoa, 'funcao' | 'etapaTitulo'>): string {
-  const funcao = primeiraMaiuscula(p.funcao)
+/**
+ * "Louvor · Vocal": a etapa e a função; sem etapa, só a função (a pessoa serve no encontro todo).
+ * A função padrão sai no idioma ("Louvor · Vocals"); o título da etapa é da comunidade e não muda.
+ */
+export function nomeDaParte(
+  p: Pick<ParteDaPessoa, 'funcao' | 'etapaTitulo'>,
+  idioma: Idioma = idiomaAtivo(),
+): string {
+  const funcao = primeiraMaiuscula(funcaoNoIdioma(p.funcao, idioma))
   return p.etapaTitulo ? `${p.etapaTitulo} · ${funcao}` : funcao
 }
 
@@ -60,7 +68,9 @@ export function textoDaSuaParte(
 ): string | null {
   const ativas = partes.filter((p) => p.estado !== 'recusada')
   if (ativas.length > 0) {
-    return traduzirPara(idioma, 'Você: {{partes}}', { partes: ativas.map(nomeDaParte).join(', ') })
+    return traduzirPara(idioma, 'Você: {{partes}}', {
+      partes: ativas.map((p) => nomeDaParte(p, idioma)).join(', '),
+    })
   }
   if (partes.length > 0) return traduzirPara(idioma, 'Você avisou que não pode.')
   return null
@@ -106,22 +116,22 @@ const MESES_CURTOS: Readonly<Record<Idioma, readonly string[]>> = {
 
 /**
  * "5 de dez.": o dia e o mês abreviado (o ano nunca importa numa agenda de semanas). Em inglês,
- * "Dec 5"; em espanhol, "5 de dic.".
+ * "5 Dec" (a ordem britânica, a mesma das datas em número); em espanhol, "5 de dic.".
  */
 export function diaEMesCurto(data: DataLocal, idioma: Idioma = idiomaAtivo()): string {
   const dia = Number(data.slice(8, 10))
   const mes = MESES_CURTOS[idioma][Number(data.slice(5, 7)) - 1] ?? ''
-  return idioma === 'en' ? `${mes} ${dia}` : `${dia} de ${mes}`
+  return idioma === 'en' ? `${dia} ${mes}` : `${dia} de ${mes}`
 }
 
 /**
  * "Sáb., 28 de nov.": o dia da semana abreviado com a data (o formato da linha e do cartão).
- * Em inglês, "Sat, Nov 28" (lá a abreviatura do dia não leva ponto).
+ * Em inglês, "Sat 28 Nov" (sem ponto na abreviatura e sem vírgula, na forma britânica).
  */
 export function dataCurtaDoDia(dia: DataLocal, idioma: Idioma = idiomaAtivo()): string {
   const semana = primeiraMaiuscula(diasCurtos(idioma)[diaDaSemana(dia)] ?? '')
-  const ponto = idioma === 'en' ? '' : '.'
-  return `${semana}${ponto}, ${diaEMesCurto(dia, idioma)}`
+  const ligacao = idioma === 'en' ? ' ' : '., '
+  return `${semana}${ligacao}${diaEMesCurto(dia, idioma)}`
 }
 
 /** O mesmo, a partir do instante do encontro e do fuso dele. */

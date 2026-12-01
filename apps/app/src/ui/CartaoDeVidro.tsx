@@ -2,6 +2,8 @@ import { ESPACO, RAIO, RITMO } from '@uj/tokens'
 import { createContext, useContext, useState, type ReactNode } from 'react'
 import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native'
 
+import { juntarFrases } from '@/utilidades/frases'
+
 import { usePreferenciasDeAcessibilidade } from './acessibilidade'
 import { Icone } from './Icone'
 import { Texto } from './Texto'
@@ -139,7 +141,7 @@ export function CartaoDeVidro({
   const corpoTocavel = aoPressionar ? (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={rotuloAcessivel ?? [sobrancelha, titulo].filter(Boolean).join('. ')}
+      accessibilityLabel={rotuloAcessivel ?? juntarFrases([sobrancelha, titulo])}
       accessibilityHint={dica}
       onPress={aoPressionar}
       onPressIn={() => setPressionado(true)}

@@ -1,4 +1,4 @@
-import type { FastifyRequest } from 'fastify'
+import type { FastifyBaseLogger, FastifyRequest } from 'fastify'
 import type pg from 'pg'
 import {
   ehConvocacaoDeLouvor,
@@ -273,7 +273,7 @@ export async function montarMomento(
         : 'fechada'
 
   let lider: Record<string, unknown> | null = null
-  if (organizaEste) lider = await montarLider(c, comunidadeId, evento, inscritos, estado)
+  if (organizaEste) lider = await montarLider(c, comunidadeId, evento, inscritos, pedido.log)
   const doDia = await montarDoDia(c, comunidadeId, evento, agora)
 
   return {
@@ -387,12 +387,43 @@ async function montarDoDia(
   })
 }
 
+/**
+ * Quantas pessoas o "Lembrar" alcançaria agora. Quem decide se o lembrete ainda vale é o banco
+ * (`uj.lembraveis_do_encontro`, migração 0045: publicado ou adiado, antes do fim marcado, com
+ * permissão), não o relógio do cartão: com o ao vivo rodando depois do fim marcado o cartão diz
+ * "acontecendo", mas o lembrete já não vale, e a função responde zero.
+ *
+ * É um número auxiliar: se ainda assim der erro, o cartão segue com zero (um ponto de salvamento
+ * desfaz só esta consulta) e o Início nunca cai por causa dele.
+ */
+async function contarLembraveis(
+  c: pg.PoolClient,
+  eventoId: string,
+  log: FastifyBaseLogger,
+): Promise<number> {
+  await c.query('savepoint lembraveis')
+  try {
+    const { rows } = await c.query<{ n: number }>('select uj.lembraveis_do_encontro($1) as n', [
+      eventoId,
+    ])
+    await c.query('release savepoint lembraveis')
+    return rows[0]?.n ?? 0
+  } catch (erro) {
+    await c.query('rollback to savepoint lembraveis')
+    log.warn(
+      { eventoId, codigo: (erro as { code?: string }).code ?? null },
+      'contagem do lembrete falhou; o cartão segue com zero',
+    )
+    return 0
+  }
+}
+
 async function montarLider(
   c: pg.PoolClient,
   comunidadeId: string,
   evento: LinhaDoEvento,
   inscritos: number,
-  estado: EstadoDoMomento,
+  log: FastifyBaseLogger,
 ): Promise<Record<string, unknown>> {
   const convocacoes = (
     await c.query<{
@@ -447,19 +478,7 @@ async function montarLider(
   ).rows[0]!
 
   // O mesmo número que "Lembrar" vai usar (já sem quem foi lembrado nas últimas 24 h).
-  let lembraveis = 0
-  if (
-    estado !== 'terminou' &&
-    pendentes.size > 0 &&
-    (evento.status === 'publicado' || evento.status === 'adiado')
-  ) {
-    lembraveis = (
-      await c.query<{ lembraveis: number }>(
-        'select lembraveis from uj.lembrar_pendentes($1, true)',
-        [evento.id],
-      )
-    ).rows[0]!.lembraveis
-  }
+  const lembraveis = pendentes.size > 0 ? await contarLembraveis(c, evento.id, log) : 0
 
   return {
     convocados: pessoas.size,

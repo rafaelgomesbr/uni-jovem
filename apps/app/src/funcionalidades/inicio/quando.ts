@@ -55,33 +55,33 @@ export function proximidadeDoEncontro(dias: number, idioma: Idioma = idiomaAtivo
 }
 
 /**
- * "Sábado, 21 de nov." (inglês: "Saturday, Nov 21"): o dia da semana e a data completa (o encontro
- * de daqui a 12 dias não diz só "Sábado").
+ * "Sábado, 21 de nov." (inglês: "Saturday 21 Nov", na ordem britânica como as outras datas em
+ * inglês): o dia da semana e a data completa (o encontro de daqui a 12 dias não diz só "Sábado").
  */
 export function dataCompleta(inicio: string, fuso: string, idioma: Idioma = idiomaAtivo()): string {
   const p = pecas(inicio, fuso, idioma)
-  return idioma === 'en' ? `${p.longo}, ${p.mes} ${p.dia}` : `${p.longo}, ${p.dia} de ${p.mes}.`
+  return idioma === 'en' ? `${p.longo} ${p.dia} ${p.mes}` : `${p.longo}, ${p.dia} de ${p.mes}.`
 }
 
 /**
- * "Sáb., 28 de nov." (inglês: "Sat, Nov 28"): o dia da semana abreviado e a data (o formato do
+ * "Sáb., 28 de nov." (inglês: "Sat 28 Nov"): o dia da semana abreviado e a data (o formato do
  * cartão do momento, D68).
  */
 export function dataCurta(inicio: string, fuso: string, idioma: Idioma = idiomaAtivo()): string {
   const p = pecas(inicio, fuso, idioma)
-  return idioma === 'en' ? `${p.curto}, ${p.mes} ${p.dia}` : `${p.curto}., ${p.dia} de ${p.mes}.`
+  return idioma === 'en' ? `${p.curto} ${p.dia} ${p.mes}` : `${p.curto}., ${p.dia} de ${p.mes}.`
 }
 
 /** "Dom., 29 nov.": o dia da semana e o dia, sem o "de" (cabe numa linha só ao lado do sol do cartão). */
 export function dataCompacta(inicio: string, fuso: string, idioma: Idioma = idiomaAtivo()): string {
   const p = pecas(inicio, fuso, idioma)
-  return idioma === 'en' ? `${p.curto}, ${p.mes} ${p.dia}` : `${p.curto}., ${p.dia} ${p.mes}.`
+  return idioma === 'en' ? `${p.curto} ${p.dia} ${p.mes}` : `${p.curto}., ${p.dia} ${p.mes}.`
 }
 
-/** "29 nov." (inglês: "Nov 29"): só o dia e o mês, para frases ("O encontro de 21 nov. terminou."). */
+/** "29 nov." (inglês: "29 Nov"): só o dia e o mês, para frases ("O encontro de 21 nov. terminou."). */
 export function diaEMes(inicio: string, fuso: string, idioma: Idioma = idiomaAtivo()): string {
   const p = pecas(inicio, fuso, idioma)
-  return idioma === 'en' ? `${p.mes} ${p.dia}` : `${p.dia} ${p.mes}.`
+  return idioma === 'en' ? `${p.dia} ${p.mes}` : `${p.dia} ${p.mes}.`
 }
 
 /** "Dom., 29 nov. · 16:00": a linha de data e hora do cartão do momento (D79); a duração fica no encontro. */

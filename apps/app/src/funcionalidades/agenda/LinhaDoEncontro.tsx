@@ -83,7 +83,7 @@ export function LinhaDoEncontro({
             <Chip situacao="aguardando" texto={t('Aguardando sua resposta')} />
             <EtiquetaDoMinisterio ministerio={evento.ministerio} />
             <Texto variante="apoio">
-              {t('Você: {{partes}}', { partes: nomeDaParte(pendente) })}
+              {t('Você: {{partes}}', { partes: nomeDaParte(pendente, idioma) })}
             </Texto>
             {aviso ? <AvisoDeHorario texto={aviso} /> : null}
           </View>

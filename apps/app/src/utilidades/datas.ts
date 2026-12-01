@@ -8,8 +8,11 @@
  * seguem o idioma do app. Cada função que escreve texto aceita o `idioma` no fim;
  * sem ele, vale o idioma ativo. Num componente, passe o `idioma` de `useIdioma()`:
  * o React Compiler guarda o resultado pelos argumentos, e sem o idioma neles a
- * data ficaria no idioma antigo depois da troca. A ordem numérica é dia, mês e
- * ano nos três idiomas (15/11/2026), a mesma que `lerDataDigitada` aceita.
+ * data ficaria no idioma antigo depois da troca. A ordem é dia, mês e ano nos
+ * três idiomas (15/11/2026), a mesma que `lerDataDigitada` aceita. Inglês segue a
+ * forma britânica também por extenso, sem vírgula depois do dia da semana:
+ * "Saturday 15 November 2026", "Sat 15/11" (teste da web de 01/12/2026: a forma
+ * americana, "November 15", misturava as duas ordens no mesmo app).
  */
 import {
   dataNoFuso,
@@ -226,7 +229,7 @@ export function formatarDataLocal(data: DataLocal): string {
 }
 
 /**
- * sábado, 15 de novembro de 2026 · Saturday, November 15, 2026 · sábado, 15 de noviembre de 2026
+ * sábado, 15 de novembro de 2026 · Saturday 15 November 2026 · sábado, 15 de noviembre de 2026
  */
 export function formatarDataPorExtenso(
   data: DataLocal,
@@ -236,22 +239,26 @@ export function formatarDataPorExtenso(
   const [a, m, d] = partes(data)
   const dia = DIAS[idioma][diaDaSemana(data)]
   const mes = MESES[idioma][m - 1]
-  if (idioma === 'en') return comAno ? `${dia}, ${mes} ${d}, ${a}` : `${dia}, ${mes} ${d}`
+  if (idioma === 'en') return comAno ? `${dia} ${d} ${mes} ${a}` : `${dia} ${d} ${mes}`
   const base = `${dia}, ${d} de ${mes}`
   return comAno ? `${base} de ${a}` : base
 }
 
-/** sáb, 15/11 */
+/** Inglês britânico não põe vírgula entre o dia da semana e a data ("Sat 15/11"). */
+const depoisDoDia = (idioma: Idioma) => (idioma === 'en' ? ' ' : ', ')
+
+/** sáb, 15/11 (inglês: "Sat 15/11") */
 export function formatarDiaCurto(data: DataLocal, idioma: Idioma = idiomaAtivo()): string {
   const [, m, d] = partes(data)
-  return `${CURTOS[idioma][diaDaSemana(data)]}, ${dois(d)}/${dois(m)}`
+  return `${CURTOS[idioma][diaDaSemana(data)]}${depoisDoDia(idioma)}${dois(d)}/${dois(m)}`
 }
 
-/** sáb, 15/11/2026 às 16:00 (sempre absoluto). Inglês: "Sat, 15/11/2026 at 16:00". */
+/** sáb, 15/11/2026 às 16:00 (sempre absoluto). Inglês: "Sat 15/11/2026 at 16:00". */
 export function formatarQuando(iso: string, fuso: string, idioma: Idioma = idiomaAtivo()): string {
   const data = dataDoInstante(iso, fuso)
   const curto = CURTOS[idioma][diaDaSemana(data)]
-  return `${curto}, ${formatarDataLocal(data)} ${LIGACOES[idioma].as} ${formatarHora(iso, fuso)}`
+  const quando = `${curto}${depoisDoDia(idioma)}${formatarDataLocal(data)}`
+  return `${quando} ${LIGACOES[idioma].as} ${formatarHora(iso, fuso)}`
 }
 
 /** Por extenso, para o leitor de tela: "sábado, 15 de novembro de 2026, às 16:00". */

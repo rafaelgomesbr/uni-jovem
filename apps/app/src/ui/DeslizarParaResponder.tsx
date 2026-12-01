@@ -17,6 +17,7 @@ import Animated, {
 import { scheduleOnRN } from 'react-native-worklets'
 
 import { useIdioma } from '@/i18n'
+import { juntarFrases } from '@/utilidades/frases'
 
 import { usePreferenciasDeAcessibilidade } from './acessibilidade'
 import { Botao, ParDeBotoes } from './Botao'
@@ -253,7 +254,7 @@ export function DeslizarParaResponder({
                   <View style={{ gap: ESPACO.e6 }}>
                     <Pressable
                       accessibilityRole={aoPressionar ? 'button' : 'text'}
-                      accessibilityLabel={[titulo, descricao].filter(Boolean).join('. ')}
+                      accessibilityLabel={juntarFrases([titulo, descricao])}
                       accessibilityActions={acoesDeAcessibilidade}
                       onAccessibilityAction={(e) => {
                         if (e.nativeEvent.actionName === 'aceitar') aceitar()

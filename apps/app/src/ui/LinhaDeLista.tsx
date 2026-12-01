@@ -3,6 +3,7 @@ import { Children, Fragment, isValidElement, type ReactNode } from 'react'
 import { Pressable, View, type ViewStyle } from 'react-native'
 
 import { useIdioma } from '@/i18n'
+import { juntarFrases } from '@/utilidades/frases'
 
 import { usePreferenciasDeAcessibilidade } from './acessibilidade'
 import { Avatar, type DadosDoAvatar } from './Avatar'
@@ -307,8 +308,7 @@ export function LinhaDeLista({
       // Linha que marca e desmarca (presença no check-in) é uma caixa de marcar para o leitor de tela.
       accessibilityRole={marcada !== undefined ? 'checkbox' : externo ? 'link' : 'button'}
       accessibilityLabel={
-        rotuloAcessivel ??
-        [titulo, descricao, valor, palavraDoChip(extra, t)].filter(Boolean).join('. ')
+        rotuloAcessivel ?? juntarFrases([titulo, descricao, valor, palavraDoChip(extra, t)])
       }
       accessibilityHint={dica}
       {...(selecionado !== undefined ? { 'aria-selected': selecionado } : {})}

@@ -139,6 +139,23 @@ describe('aviso à liderança quando alguém quer ajudar', () => {
     )
   })
 
+  it('no idioma do app (Accept-Language): frase e áreas em inglês e espanhol (01/12/2026)', async () => {
+    const assunto = async (idioma: string) => {
+      const r = await app.inject({
+        method: 'GET',
+        url: '/api/v1/eu/notificacoes/caixa',
+        headers: { ...olga.auth, 'accept-language': idioma },
+      })
+      expect(r.statusCode).toBe(200)
+      return r.json().notificacoes[0].assunto as string
+    }
+    expect(await assunto('en-US')).toBe(
+      'Ana wants to help with Music: playing, Welcome team and Kitchen',
+    )
+    expect(await assunto('es-419')).toBe('Ana quiere ayudar en Música: tocar, Recepción y Cocina')
+    expect(await assunto('pt-BR')).toBe('Ana quer ajudar em Música: tocar, Recepção e Cozinha')
+  })
+
   it('só tirar área ou mudar o recado não avisa ninguém', async () => {
     const antes = (await b.su.query('select count(*)::int as n from uj.notificacoes')).rows[0].n
     await req('PUT', '/interesses/meus', ana, {
@@ -231,6 +248,20 @@ describe('acompanhamento', () => {
       assunto: 'Olga viu seu interesse em Música: tocar e Cozinha e vai falar com você',
       destino: { tela: 'tenho_interesse', comunidadeId: com },
     })
+    for (const [idioma, esperado] of [
+      ['en', 'Olga saw your interest in Music: playing and Kitchen and will talk to you'],
+      ['es', 'Olga vio tu interés en Música: tocar y Cocina y va a hablar contigo'],
+    ] as const) {
+      const r = await app.inject({
+        method: 'GET',
+        url: '/api/v1/eu/notificacoes/caixa',
+        headers: { ...ana.auth, 'accept-language': idioma },
+      })
+      expect(r.json().notificacoes[0]).toMatchObject({
+        titulo: idioma === 'en' ? 'About your offer to help' : expect.any(String),
+        assunto: esperado,
+      })
+    }
     const meus = (await req('GET', '/interesses/meus', ana)).json()
     expect(meus.acompanhamento).toEqual({ estado: 'vou_falar', quemVaiFalar: 'Olga' })
   })

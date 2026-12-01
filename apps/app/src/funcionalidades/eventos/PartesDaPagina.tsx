@@ -27,6 +27,7 @@ import { useMeuVinculo } from '../comunidade/consultas'
 import { usePodePeloPapel } from '../comunidade/permissoes'
 import { MinhaInscricao } from '../inscricoes/MinhaInscricao'
 import { pessoasDistintas } from './Convocacao'
+import { funcaoNoIdioma } from './funcaoNoIdioma'
 import { SecaoAnexos, SecaoChecklist, SecaoNotas } from './SecaoChecklist'
 import { SecaoMateriais, SecaoTarefas } from './SecaoTarefas'
 
@@ -171,7 +172,7 @@ export function RoteiroEnxuto({ evento }: { evento: DetalheDoEvento }) {
 
 /** "Quem serve (9)": os avatares e "Ver todos", que abre a lista com a função de cada um. */
 export function QuemServe({ evento }: { evento: DetalheDoEvento }) {
-  const { t } = useIdioma()
+  const { t, idioma } = useIdioma()
   const [todos, setTodos] = useState(false)
   const ativas = evento.atribuicoes.filter((a) => a.estado !== 'recusada')
   const total = pessoasDistintas(evento.atribuicoes)
@@ -211,7 +212,7 @@ export function QuemServe({ evento }: { evento: DetalheDoEvento }) {
                 key={a.id}
                 avatar={{ nome: a.nome }}
                 titulo={a.nome}
-                descricao={a.funcao}
+                descricao={funcaoNoIdioma(a.funcao, idioma)}
                 semSeta
               />
             ))}

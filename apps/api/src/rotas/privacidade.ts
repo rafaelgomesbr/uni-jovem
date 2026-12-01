@@ -1,4 +1,3 @@
-import { NOME_DO_APP } from '@uj/dominio'
 import type { FastifyInstance, FastifyReply } from 'fastify'
 import type pg from 'pg'
 import { z } from 'zod'
@@ -20,6 +19,7 @@ import {
 import { emTransacao } from '../banco/contexto.ts'
 import { idiomaDoPedido } from '../idiomas/traducao.ts'
 import { ErroHttp, NAO_ENCONTRADO, traduzirErroDoBanco, validar } from '../http.ts'
+import { leiaMeDosMeusDados } from '../relatorios/textos.ts'
 import { faixaEtaria, nomeDoCookieDeRefresh } from './autenticacao.ts'
 import { aniversarioDaLinha } from './comunidades.ts'
 import { exigir, idDoCaminho, naComunidade } from './contexto.ts'
@@ -32,21 +32,6 @@ import { exigir, idDoCaminho, naComunidade } from './contexto.ts'
  * - declarar a faixa de idade (TC-01) de conta criada antes da F18;
  * - denunciar conteúdo (Apple 1.2) e a fila de denúncias dos administradores.
  */
-
-const LEIA_ME = [
-  `Cópia dos seus dados no ${NOME_DO_APP}, gerada a seu pedido.`,
-  'conta: seus dados de cadastro, o avatar e o aniversário (dia e mês, se você informou; sem senha nem segredo do autenticador).',
-  'conta.foto: sua foto de perfil, se houver; a imagem (WebP) está em conteudoBase64.',
-  'contasConectadas: contas do Google ou da Apple ligadas à sua, com o e-mail que elas informaram.',
-  'consentimentos: o que você aceitou, com a versão do texto e a data.',
-  'comunidades: seus vínculos, inclusive os encerrados que ainda estão ligados a você.',
-  'escalas, substituicoes, disponibilidades, inscricoes, presencas: sua participação.',
-  'pedidosDeOracao: seus pedidos, com o texto decifrado. De quem orou, só a contagem.',
-  'sugestoes, avisos, notasInternas, denuncias: o que você escreveu.',
-  'bloqueios: em que comunidade e quando você bloqueou alguém (sem dados da outra pessoa).',
-  'sessoes, aparelhosDeNotificacao, auditoria: aparelhos conectados e registro das suas ações.',
-  'Guarde este arquivo com cuidado: ele contém seus pedidos de oração sem cifragem.',
-]
 
 export function registrarRotasDePrivacidade(
   app: FastifyInstance,
@@ -159,7 +144,12 @@ export function registrarRotasDePrivacidade(
     })
     return resposta
       .header('Content-Disposition', 'attachment; filename="meus-dados-uni-jovem.json"')
-      .send({ geradoEm: new Date().toISOString(), leiaMe: LEIA_ME, ...dados })
+      .send({
+        geradoEm: new Date().toISOString(),
+        // O "leia-me" no idioma do pedido (D102); as chaves do JSON não mudam.
+        leiaMe: leiaMeDosMeusDados(idiomaDoPedido(pedido)),
+        ...dados,
+      })
   })
 
   // ---------------------------------------------------------------- excluir conta

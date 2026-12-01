@@ -409,6 +409,111 @@ describe('visão do líder', () => {
   })
 })
 
+/**
+ * Defeito de 01/12/2026 (também na produção): com o ao vivo ainda rodando depois do fim marcado, o
+ * cartão diz "acontecendo" (o ao vivo vence o relógio), mas o banco já considera o encontro
+ * terminado, e a contagem do "Lembrar" (`uj.lembrar_pendentes`) erguia "encontro nao publicado ou
+ * ja terminou": o `GET /inicio` inteiro caía com 500. A regra de "ainda dá para lembrar" agora é só
+ * do banco, e o número auxiliar nunca derruba o Início.
+ */
+describe('"Lembrar" fora da janela do banco não derruba o Início', () => {
+  it('ao vivo que estourou o horário, com gente pendente: cartão normal e nada a lembrar', async () => {
+    await limpar()
+    const e = await encontro('Estourou com pendentes', new Date(Date.now() - 90 * 60_000), {
+      duracaoMin: 60,
+    })
+    await convocar(e, v['ana']!, 'Vocal', 'confirmada')
+    await convocar(e, v['bruno']!, 'Violão', 'pendente')
+    await b.dono.query(
+      `insert into uj.andamentos (comunidade_id, evento_id, situacao, iniciado_em)
+       values ($1, $2, 'em_andamento', now() - interval '90 minutes')`,
+      [com, e],
+    )
+    const m = (await inicio(org)).momento
+    expect(m.evento.id).toBe(e)
+    expect(m.estado).toBe('acontecendo')
+    expect(m.lider).toMatchObject({ convocados: 2, pendentes: 1, lembraveis: 0 })
+    // Pausado também segura o cartão depois do fim: o mesmo número.
+    await b.dono.query(`update uj.andamentos set situacao = 'pausado' where evento_id = $1`, [e])
+    expect((await inicio(org)).momento.lider.lembraveis).toBe(0)
+    // E o botão, se alguém insistir, responde em linguagem humana (409), não 500.
+    const r = await app.inject({
+      method: 'POST',
+      url: `/api/v1/c/${com}/eventos/${e}/lembrar-pendentes`,
+      headers: org.auth,
+    })
+    expect(r.statusCode).toBe(409)
+    expect(r.json().erro).toBe('encontro_fora_do_ar')
+  })
+
+  it('o mesmo encontro, ainda dentro do horário: o número volta', async () => {
+    await limpar()
+    const e = await encontro('Dentro do horário', new Date(Date.now() - 30 * 60_000), {
+      duracaoMin: 60,
+    })
+    await convocar(e, v['bruno']!, 'Violão', 'pendente')
+    await b.dono.query(
+      `insert into uj.andamentos (comunidade_id, evento_id, situacao, iniciado_em)
+       values ($1, $2, 'em_andamento', now() - interval '30 minutes')`,
+      [com, e],
+    )
+    const m = (await inicio(org)).momento
+    expect(m.estado).toBe('acontecendo')
+    expect(m.lider.lembraveis).toBe(1)
+  })
+
+  it('igreja só para consulta (cobrança): o Início abre, sem nada a lembrar', async () => {
+    await limpar()
+    const e = await encontro('Sem gravação', new Date(Date.now() + 2 * DIA))
+    await convocar(e, v['bruno']!, 'Violão', 'pendente')
+    expect((await inicio(org)).momento.lider.lembraveis).toBe(1)
+    await b.dono.query(
+      'update uj.configuracao_da_cobranca set ativa = true, ligada_por = $1 where id = 1',
+      [org.id],
+    )
+    await b.dono.query(
+      `insert into uj.assinaturas (comunidade_id, situacao) values ($1, 'so_leitura')
+       on conflict (comunidade_id) do update set situacao = 'so_leitura'`,
+      [com],
+    )
+    try {
+      const m = (await inicio(org)).momento
+      expect(m.evento.id).toBe(e)
+      expect(m.lider).toMatchObject({ pendentes: 1, lembraveis: 0 })
+    } finally {
+      await b.dono.query(
+        'update uj.configuracao_da_cobranca set ativa = false, desligada_por = $1 where id = 1',
+        [org.id],
+      )
+      await b.dono.query(`update uj.assinaturas set situacao = 'teste' where comunidade_id = $1`, [
+        com,
+      ])
+    }
+  })
+
+  it('a contagem do banco nunca ergue erro: terminado, rascunho, de outra igreja ou sem permissão', async () => {
+    await limpar()
+    const terminado = await encontro('Terminado', new Date(Date.now() - 3 * HORA))
+    const rascunho = await encontro('Rascunho', new Date(Date.now() + DIA), { status: 'rascunho' })
+    const deB = await encontro('De B', new Date(Date.now() + DIA), { comunidade: comB })
+    const aberto = await encontro('Aberto', new Date(Date.now() + DIA))
+    for (const id of [terminado, rascunho, aberto])
+      await convocar(id, v['bruno']!, 'Violão', 'pendente')
+    const contar = (conta: string, id: string) =>
+      b.comoApi(
+        { contaId: conta, comunidadeId: com },
+        'select uj.lembraveis_do_encontro($1) as n',
+        [id],
+      )
+    for (const id of [terminado, rascunho, deB]) {
+      expect(await contar(org.id, id)).toEqual([{ n: 0 }])
+    }
+    expect(await contar(org.id, aberto)).toEqual([{ n: 1 }])
+    // Membro não organiza: zero, sem "sem permissao".
+    expect(await contar(ana.id, aberto)).toEqual([{ n: 0 }])
+  })
+})
+
 describe('encontro que acabou de terminar', () => {
   it('até 24 h depois: o líder vê presentes; quem serviu sabe que serviu; depois some', async () => {
     await limpar()

@@ -2,6 +2,8 @@ import { ESPACO, RAIO, type Paleta } from '@uj/tokens'
 import type { ReactNode } from 'react'
 import { View } from 'react-native'
 
+import { juntarFrases } from '@/utilidades/frases'
+
 import { usePreferenciasDeAcessibilidade } from './acessibilidade'
 import { Botao } from './Botao'
 import { Icone, type NomeDoIcone } from './Icone'
@@ -45,7 +47,7 @@ export function Aviso({ tipo = 'info', titulo, children, acao, anunciar = false 
   const { aumentarContraste } = usePreferenciasDeAcessibilidade()
   const a = APARENCIA[tipo]
   const soTexto = !acao && (children === undefined || typeof children === 'string')
-  const falado = [titulo, typeof children === 'string' ? children : null].filter(Boolean).join('. ')
+  const falado = juntarFrases([titulo, typeof children === 'string' ? children : null])
   // Com texto, o papel `alert` já fala na web; com botões dentro, não há alerta e a web anuncia.
   useAnunciar(anunciar || tipo === 'erro' ? falado : null, { naWeb: !soTexto })
   return (

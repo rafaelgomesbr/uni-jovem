@@ -2,6 +2,13 @@
 
 Atualizado em 01/12/2026.
 
+## Teste da web nos três idiomas e o Início que caía, em 01/12/2026 (D104, F25-E04)
+
+- **Teste:** a web local em pt-BR, en e es, em Chromium, WebKit e Firefox, 23 telas, tema claro e escuro, mais as páginas públicas; folha de contato no scratchpad da sessão.
+- **Achados e correções:** o Início dava 500 para quem organiza depois do fim marcado com o ao vivo aberto (também em produção; migração 0045); notificações de interesse, CSV e leia-me no idioma do pedido; "(opcional)", funções da banda, placeholder de e-mail, nomes repetidos no inglês, ponto duplicado, Esc na web, datas britânicas em inglês, descrições curtas em espanhol.
+- **Evidência:** API 1542 testes (inclui `momento-do-inicio` com a janela do ao vivo estourado), app 2090 testes (inclui `TesteDaWebNosIdiomas`), `fumaca:web`; `npm run verificar` em 01/12/2026 (o `Convocar.test.tsx` falhava sob carga porque o teste não esperava a lista carregar; corrigido no teste).
+- **Para subir:** migrações 0043, 0044 e 0045 com a API, web, e build novo (iOS 22 e Android 25), com o "sim" do dono.
+
 ## Seletor nativo nas listas que crescem, em 01/12/2026 (D103, F25-E03)
 
 - **Pedido do dono:** escolher pessoas, mês e dia e outras listas longas pelo seletor do próprio celular; na Convocar (várias pessoas), manter a busca sem mostrar a comunidade inteira.

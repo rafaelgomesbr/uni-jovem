@@ -312,7 +312,7 @@ export function CadastroPorConvite({
             }}
             erro={erros.email ?? null}
             disparoDeErro={disparoDeErro}
-            exemplo="nome@exemplo.com"
+            exemplo={t('nome@exemplo.com')}
             keyboardType="email-address"
             inputMode="email"
             autoCapitalize="none"

@@ -331,6 +331,37 @@ describe('exportações', () => {
     expect(csvEscalas).toMatch(/"recepção";"Ana";"confirmada";"Bia"/)
   })
 
+  it('no idioma do pedido (D102): cabeçalho e valores da API traduzidos, o resto igual', async () => {
+    const gerar = async (tipo: string, idioma: string) => {
+      const r = await app.inject({
+        method: 'POST',
+        url: `/api/v1/c/${com}/exportacoes`,
+        headers: { ...admin.auth, 'accept-language': idioma },
+        payload: { ...PERIODO, tipo },
+      })
+      expect(r.statusCode, r.body).toBe(200)
+      const e = r.json() as { id: string; token: string }
+      // Sem o BOM do início (é da entrega do arquivo, não do texto).
+      return (await baixar(admin, e.id, e.token)).body.replace(/^\uFEFF/, '')
+    }
+    const en = await gerar('escalas', 'en-US')
+    expect(en.split('\r\n')[0]).toBe(
+      '"Event";"Event date";"Step";"Role";"Person";"Status";"Replacing"',
+    )
+    // A função ("recepção") é texto da comunidade: não muda.
+    expect(en).toMatch(/"recepção";"Ana";"confirmed";"Bia"/)
+    const es = await gerar('inscricoes', 'es')
+    expect(es.split('\r\n')[0]).toMatch(
+      /^"Evento";"Fecha del evento";"Nombre";"Origen";"Situación"/,
+    )
+    expect(es).toContain('"Carla Pública";"página pública";"confirmada";"sí"')
+    expect(es).toContain('"Ana";"miembro";"confirmada";"sí"')
+    expect(es).not.toMatch(/"sim"|"não"/)
+    const membros = await gerar('membros', 'en')
+    expect(membros.split('\r\n')[0]).toBe('"Name";"Role";"Status";"Prayer team";"Since"')
+    expect(membros).toMatch(/"Ana";"(Member|Organizer|Administrator)";"active";"(yes|no)"/)
+  })
+
   it('o link exige o token certo e a dona; cada geração e download vai para a auditoria sem o conteúdo', async () => {
     const e = await exportar(org, { tipo: 'inscricoes' })
     expect((await baixar(org, e.id, 'token-errado-mas-com-formato-valido-123')).statusCode).toBe(

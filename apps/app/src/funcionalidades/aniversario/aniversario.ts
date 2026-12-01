@@ -17,13 +17,13 @@ export function diasNoMes(mes: number): number {
   return DIAS_NO_MES[mes - 1] ?? 31
 }
 
-/** "6 de dezembro" · "December 6" · "6 de diciembre" */
+/** "6 de dezembro" · "6 December" (ordem britânica) · "6 de diciembre" */
 export function textoDoAniversario(
   { dia, mes }: { dia: number; mes: number },
   idioma: Idioma = idiomaAtivo(),
 ): string {
   const nome = nomesDosMeses(idioma)[mes - 1] ?? ''
-  return idioma === 'en' ? `${nome} ${dia}` : `${dia} de ${nome}`
+  return idioma === 'en' ? `${dia} ${nome}` : `${dia} de ${nome}`
 }
 
 const DIA_MS = 86_400_000
@@ -39,7 +39,9 @@ export function diasAte(de: DataLocal, ate: DataLocal): number {
 
 function diaDaSemanaComData(data: DataLocal, dia: number, mes: number, idioma: Idioma): string {
   const nome = (nomesDosDias(idioma)[diaDaSemana(data)] ?? '').replace('-feira', '')
-  return `${nome.charAt(0).toUpperCase()}${nome.slice(1)}, ${dia}/${mes}`
+  // Inglês britânico: "Saturday 6/12", sem vírgula (como as outras datas em inglês).
+  const ligacao = idioma === 'en' ? ' ' : ', '
+  return `${nome.charAt(0).toUpperCase()}${nome.slice(1)}${ligacao}${dia}/${mes}`
 }
 
 /**

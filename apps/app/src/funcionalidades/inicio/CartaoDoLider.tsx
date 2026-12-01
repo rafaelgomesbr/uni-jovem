@@ -18,6 +18,7 @@ import { formatarHora } from '@/utilidades/datas'
 
 import { useTravaDeGravacao } from '../comunidade/permissoes'
 import { naComunidade, useInvalidarEventos } from '../eventos/consultas'
+import { funcaoNoIdioma } from '../eventos/funcaoNoIdioma'
 import { falaDoMinisterio } from '../ministerios/EtiquetaDoMinisterio'
 import type { TipoDeEncanto } from './encantos'
 import {
@@ -349,7 +350,9 @@ export function CartaoDoLider({
         )
       }
       case 'convocarFuncao': {
-        const funcao = (lider?.faltaFuncao[0] ?? '').toLocaleLowerCase('pt-BR')
+        const funcao = funcaoNoIdioma(lider?.faltaFuncao[0] ?? '', idioma).toLocaleLowerCase(
+          'pt-BR',
+        )
         return (
           <Botao
             key={acao}

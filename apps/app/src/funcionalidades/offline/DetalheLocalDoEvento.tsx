@@ -14,6 +14,7 @@ import { Secao } from '@/ui/Secao'
 import { Texto } from '@/ui/Texto'
 
 import { NoEncontro, usePode } from '../comunidade/permissoes'
+import { funcaoNoIdioma } from '../eventos/funcaoNoIdioma'
 import { NOME_DO_STATUS, TOM_DO_STATUS } from '../eventos/nomes'
 import { podeIrAoVivo } from '../eventos/regras'
 import { SecaoChecklist } from '../eventos/SecaoChecklist'
@@ -184,7 +185,7 @@ function CabecalhoLocal({ evento }: { evento: DetalheDoEvento }) {
 }
 
 function ProgramacaoLocal({ evento }: { evento: DetalheDoEvento }) {
-  const { t } = useIdioma()
+  const { t, idioma } = useIdioma()
   const geral = evento.atribuicoes.filter((a) => a.etapaId === null)
   return (
     <>
@@ -199,7 +200,7 @@ function ProgramacaoLocal({ evento }: { evento: DetalheDoEvento }) {
               {evento.etapas.map((e) => {
                 const equipe = evento.atribuicoes
                   .filter((a) => a.etapaId === e.id)
-                  .map((a) => `${a.nome} (${a.funcao})`)
+                  .map((a) => `${a.nome} (${funcaoNoIdioma(a.funcao, idioma)})`)
                 return (
                   <LinhaDeLista
                     key={e.id}
@@ -229,7 +230,7 @@ function ProgramacaoLocal({ evento }: { evento: DetalheDoEvento }) {
                   key={a.id}
                   avatar={{ nome: a.nome }}
                   titulo={a.nome}
-                  descricao={a.funcao}
+                  descricao={funcaoNoIdioma(a.funcao, idioma)}
                 />
               ))}
             </Lista>

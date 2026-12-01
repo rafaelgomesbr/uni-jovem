@@ -45,8 +45,11 @@ export function rotuloDoDia(
 }
 
 /** "Ana · Louvor · Violão": quem e o quê, numa linha. */
-export function linhaDaEscala(p: Pick<PessoaDaEscalaDaSemana, 'nome' | 'funcao' | 'etapaTitulo'>) {
-  return `${p.nome} · ${nomeDaParte(p)}`
+export function linhaDaEscala(
+  p: Pick<PessoaDaEscalaDaSemana, 'nome' | 'funcao' | 'etapaTitulo'>,
+  idioma: Idioma = idiomaAtivo(),
+) {
+  return `${p.nome} · ${nomeDaParte(p, idioma)}`
 }
 
 /** "3 encontros nos próximos 7 dias" (ou nenhum). */
@@ -204,7 +207,7 @@ function CartaoDoEncontroDaSemana({
   fuso: string
 }) {
   const { cores } = useTema()
-  const { t } = useIdioma()
+  const { t, idioma } = useIdioma()
   const minhas = e.escala.filter((p) => p.eu)
   const outras = e.escala.filter((p) => !p.eu)
   const mostradas = outras.slice(0, PESSOAS_VISIVEIS)
@@ -219,11 +222,13 @@ function CartaoDoEncontroDaSemana({
     situacao,
     minhas.length
       ? t('Sua parte: {{partes}}', {
-          partes: minhas.map((p) => `${nomeDaParte(p)}, ${estado(p)}`).join('; '),
+          partes: minhas.map((p) => `${nomeDaParte(p, idioma)}, ${estado(p)}`).join('; '),
         })
       : null,
     outras.length
-      ? t('Escala: {{pessoas}}', { pessoas: outras.map(linhaDaEscala).join('; ') })
+      ? t('Escala: {{pessoas}}', {
+          pessoas: outras.map((p) => linhaDaEscala(p, idioma)).join('; '),
+        })
       : minhas.length
         ? null
         : t('Ninguém escalado ainda'),
@@ -284,7 +289,7 @@ function CartaoDoEncontroDaSemana({
           >
             <Icone nome="pessoa" cor={cores.destaque} tamanho={18} />
             <Texto variante="corpo" peso="medio" style={{ flex: 1 }}>
-              {t('Você: {{parte}}', { parte: nomeDaParte(p) })}
+              {t('Você: {{parte}}', { parte: nomeDaParte(p, idioma) })}
             </Texto>
             <Chip texto={estado(p)} tom={CHIP_DO_ESTADO_DA_ATRIBUICAO[p.estado].tom} />
           </View>
@@ -300,7 +305,7 @@ function CartaoDoEncontroDaSemana({
                   tamanho={16}
                 />
                 <Texto variante="apoio" style={{ flex: 1 }}>
-                  {linhaDaEscala(p)}
+                  {linhaDaEscala(p, idioma)}
                 </Texto>
               </View>
             ))}

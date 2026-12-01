@@ -1,10 +1,12 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import type pg from 'pg'
 import { z } from 'zod'
-import { dataValida, ehPapel, NOME_DO_PAPEL } from '@uj/dominio'
+import { dataValida, ehPapel, NOME_DO_PAPEL, type Idioma } from '@uj/dominio'
 import { gerarToken, hashDeToken } from '../autenticacao/cripto.ts'
 import { ErroHttp, NAO_ENCONTRADO, traduzirErroDoBanco, validar } from '../http.ts'
+import { idiomaDoPedido } from '../idiomas/traducao.ts'
 import { BOM_UTF8, gerarCsv, type Celula } from '../relatorios/csv.ts'
+import { textoDoArquivo, valorDoArquivo, type TextoDoArquivo } from '../relatorios/textos.ts'
 import { auditar, exigir, idDoCaminho, naComunidade } from './contexto.ts'
 
 /**
@@ -82,21 +84,36 @@ const taxa = (parte: number, todo: number) => (todo > 0 ? Math.round((parte / to
 export const TIPOS_DE_EXPORTACAO = ['presenca', 'inscricoes', 'escalas', 'membros'] as const
 type TipoDeExportacao = (typeof TIPOS_DE_EXPORTACAO)[number]
 
-const ORIGEM_DA_PRESENCA: Record<string, string> = {
+// Os valores que a API escreve no arquivo, em português; `textoDoArquivo` traduz (D102).
+const ORIGEM_DA_PRESENCA: Record<string, TextoDoArquivo> = {
   qr: 'QR',
   manual: 'manual',
   offline: 'sem internet',
 }
-const SITUACAO_DA_ESCALA: Record<string, string> = {
+const SITUACAO_DA_ESCALA: Record<string, TextoDoArquivo> = {
   confirmada: 'confirmada',
   recusada: 'recusada',
   pendente: 'sem resposta',
   substituicao_pedida: 'substituição pedida',
 }
-const SITUACAO_DA_INSCRICAO: Record<string, string> = {
+const SITUACAO_DA_INSCRICAO: Record<string, TextoDoArquivo> = {
   confirmada: 'confirmada',
   espera: 'lista de espera',
   cancelada: 'cancelada',
+}
+const TIPO_DA_PRESENCA: Record<string, TextoDoArquivo> = {
+  inscricao: 'inscrição',
+  membro: 'membro',
+  avulsa: 'sem inscrição',
+}
+const ORIGEM_DA_INSCRICAO: Record<string, TextoDoArquivo> = {
+  publica: 'página pública',
+  membro: 'membro',
+}
+const SITUACAO_DO_VINCULO: Record<string, TextoDoArquivo> = {
+  ativo: 'ativo',
+  desativado: 'desativado',
+  removido: 'removido',
 }
 
 type LinhaSql = Record<string, Celula>
@@ -111,7 +128,15 @@ async function linhasDaExportacao(
   tipo: TipoDeExportacao,
   comContatos: boolean,
   p: Periodo,
+  idioma: Idioma,
 ): Promise<{ cabecalho: string[]; linhas: Celula[][] }> {
+  const t = (texto: TextoDoArquivo) => textoDoArquivo(idioma, texto)
+  /** Um código num mapa de valores, traduzido; desconhecido volta como veio. */
+  const valor = (mapa: Record<string, TextoDoArquivo>, codigo: Celula) => {
+    const texto = mapa[String(codigo)]
+    return texto ? t(texto) : codigo
+  }
+  const colunas = (...nomes: TextoDoArquivo[]) => nomes.map(t)
   const contatosDasPessoas = comContatos ? ', email, whatsapp' : ''
   const pessoas = `pessoas as materialized (
     select vinculo_id, nome${contatosDasPessoas} from uj.pessoas_da_comunidade())`
@@ -134,9 +159,9 @@ async function linhasDaExportacao(
       const rows = await consultar(
         `with ${pessoas}
          select e.titulo, ${data('e.inicio')} as data, e.categoria,
-                coalesce(i.nome, pc.nome, p.nome_avulso, 'Pessoa inativa') as nome,
-                case when p.inscricao_id is not null then 'inscrição'
-                     when p.vinculo_id is not null then 'membro' else 'sem inscrição' end as tipo,
+                coalesce(i.nome, pc.nome, p.nome_avulso) as nome,
+                case when p.inscricao_id is not null then 'inscricao'
+                     when p.vinculo_id is not null then 'membro' else 'avulsa' end as tipo,
                 p.origem, ${data('p.ocorrida_em')} as registrada
                 ${comContatos ? ', coalesce(i.telefone, pc.whatsapp) as telefone, coalesce(i.email, pc.email) as email' : ''}
            from uj.presencas p
@@ -148,7 +173,7 @@ async function linhasDaExportacao(
         params,
       )
       return {
-        cabecalho: [
+        cabecalho: colunas(
           'Evento',
           'Data do evento',
           'Categoria',
@@ -156,15 +181,15 @@ async function linhasDaExportacao(
           'Tipo',
           'Registro',
           'Registrada em',
-          ...(comContatos ? ['Telefone', 'E-mail'] : []),
-        ],
+          ...(comContatos ? (['Telefone', 'E-mail'] as const) : []),
+        ),
         linhas: rows.map((r) => [
           r['titulo'],
           r['data'],
           r['categoria'],
-          r['nome'],
-          r['tipo'],
-          ORIGEM_DA_PRESENCA[String(r['origem'])] ?? r['origem'],
+          r['nome'] ?? t('Pessoa inativa'),
+          valor(TIPO_DA_PRESENCA, r['tipo']),
+          valor(ORIGEM_DA_PRESENCA, r['origem']),
           r['registrada'],
           ...(comContatos ? [r['telefone'], r['email']] : []),
         ]),
@@ -174,7 +199,7 @@ async function linhasDaExportacao(
       const rows = await consultar(
         `with ${pessoas}
          select e.titulo, ${data('e.inicio')} as data, i.nome,
-                case i.origem when 'publica' then 'página pública' else 'membro' end as origem,
+                case i.origem when 'publica' then 'publica' else 'membro' end as origem,
                 i.estado, exists (select 1 from uj.presencas x where x.inscricao_id = i.id) as presente,
                 ${data('i.criado_em')} as inscrita
                 ${comContatos ? ', coalesce(i.telefone, pc.whatsapp) as telefone, coalesce(i.email, pc.email) as email' : ''}
@@ -186,7 +211,7 @@ async function linhasDaExportacao(
         params,
       )
       return {
-        cabecalho: [
+        cabecalho: colunas(
           'Evento',
           'Data do evento',
           'Nome',
@@ -194,15 +219,15 @@ async function linhasDaExportacao(
           'Situação',
           'Presente',
           'Inscrita em',
-          ...(comContatos ? ['Telefone', 'E-mail'] : []),
-        ],
+          ...(comContatos ? (['Telefone', 'E-mail'] as const) : []),
+        ),
         linhas: rows.map((r) => [
           r['titulo'],
           r['data'],
           r['nome'],
-          r['origem'],
-          SITUACAO_DA_INSCRICAO[String(r['estado'])] ?? r['estado'],
-          r['presente'],
+          valor(ORIGEM_DA_INSCRICAO, r['origem']),
+          valor(SITUACAO_DA_INSCRICAO, r['estado']),
+          valorDoArquivo(idioma, r['presente']),
           r['inscrita'],
           ...(comContatos ? [r['telefone'], r['email']] : []),
         ]),
@@ -211,9 +236,10 @@ async function linhasDaExportacao(
     case 'escalas': {
       const rows = await consultar(
         `with ${pessoas}
-         select e.titulo, ${data('e.inicio')} as data, coalesce(t.titulo, 'Evento inteiro') as etapa,
-                a.funcao, coalesce(pc.nome, 'Pessoa inativa') as pessoa, a.estado,
-                (select coalesce(px.nome, 'Pessoa inativa') from uj.substituicoes s
+         select e.titulo, ${data('e.inicio')} as data, t.titulo as etapa,
+                a.funcao, pc.nome as pessoa, a.estado,
+                -- Vazia: ninguém foi substituído; com nulo: quem pediu já não está ativo.
+                array(select px.nome from uj.substituicoes s
                    left join pessoas px on px.vinculo_id = s.pedida_por
                   where s.atribuicao_id = a.id and s.estado = 'assumida'
                   order by s.resolvida_em desc limit 1) as substituiu
@@ -227,7 +253,7 @@ async function linhasDaExportacao(
         params,
       )
       return {
-        cabecalho: [
+        cabecalho: colunas(
           'Evento',
           'Data do evento',
           'Etapa',
@@ -235,18 +261,21 @@ async function linhasDaExportacao(
           'Pessoa',
           'Situação',
           'No lugar de',
-          ...(comContatos ? ['Telefone', 'E-mail'] : []),
-        ],
-        linhas: rows.map((r) => [
-          r['titulo'],
-          r['data'],
-          r['etapa'],
-          r['funcao'],
-          r['pessoa'],
-          SITUACAO_DA_ESCALA[String(r['estado'])] ?? r['estado'],
-          r['substituiu'],
-          ...(comContatos ? [r['telefone'], r['email']] : []),
-        ]),
+          ...(comContatos ? (['Telefone', 'E-mail'] as const) : []),
+        ),
+        linhas: rows.map((r) => {
+          const substituiu = r['substituiu'] as unknown as readonly (string | null)[]
+          return [
+            r['titulo'],
+            r['data'],
+            r['etapa'] ?? t('Evento inteiro'),
+            r['funcao'],
+            r['pessoa'] ?? t('Pessoa inativa'),
+            valor(SITUACAO_DA_ESCALA, r['estado']),
+            substituiu.length === 0 ? null : (substituiu[0] ?? t('Pessoa inativa')),
+            ...(comContatos ? [r['telefone'], r['email']] : []),
+          ]
+        }),
       }
     }
     case 'membros': {
@@ -257,19 +286,19 @@ async function linhasDaExportacao(
         [p.fuso],
       )
       return {
-        cabecalho: [
+        cabecalho: colunas(
           'Nome',
           'Papel',
           'Situação',
           'Equipe de oração',
           'Desde',
-          ...(comContatos ? ['E-mail', 'WhatsApp'] : []),
-        ],
+          ...(comContatos ? (['E-mail', 'WhatsApp'] as const) : []),
+        ),
         linhas: rows.map((r) => [
           r['nome'],
-          ehPapel(r['papel']) ? NOME_DO_PAPEL[r['papel']] : r['papel'],
-          r['estado'],
-          r['equipe'],
+          ehPapel(r['papel']) ? t(NOME_DO_PAPEL[r['papel']] as TextoDoArquivo) : r['papel'],
+          valor(SITUACAO_DO_VINCULO, r['estado']),
+          valorDoArquivo(idioma, r['equipe']),
           r['desde'],
           ...(comContatos ? [r['email'], r['whatsapp']] : []),
         ]),
@@ -556,6 +585,7 @@ export function registrarRotasDeRelatorios(app: FastifyInstance, api: pg.Pool): 
         e.tipo,
         e.comContatos,
         p,
+        idiomaDoPedido(pedido),
       )
       const nomeArquivo =
         e.tipo === 'membros' ? `membros_${p.hoje}.csv` : `${e.tipo}_${p.de}_a_${p.ate}.csv`
