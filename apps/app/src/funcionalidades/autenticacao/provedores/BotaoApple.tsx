@@ -2,6 +2,7 @@ import * as AppleAuthentication from 'expo-apple-authentication'
 import * as Crypto from 'expo-crypto'
 import { useEffect, useState } from 'react'
 
+import { useIdioma } from '@/i18n'
 import { BotaoDeAcesso, type NivelDoAcesso } from '@/ui/BotaoDeAcesso'
 
 import { appleNaPlataforma } from './configuracao'
@@ -109,12 +110,13 @@ export function BotaoApple({
   aoPressionar,
 }: PropsDoBotaoApple) {
   const disponivel = useAppleDisponivel()
+  const { t } = useIdioma()
   if (!disponivel) return null
   return (
     <BotaoDeAcesso
       marca="apple"
       nivel={nivel}
-      titulo={tipo === 'continuar' ? 'Continuar com a Apple' : 'Entrar com a Apple'}
+      titulo={tipo === 'continuar' ? t('Continuar com a Apple') : t('Entrar com a Apple')}
       {...(selo ? { selo } : {})}
       carregando={carregando}
       sucesso={sucesso}

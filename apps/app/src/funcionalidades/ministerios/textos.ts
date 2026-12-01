@@ -1,5 +1,6 @@
 import { NOME_DO_ENCONTRO_GERAL, type FuncaoNoMinisterio } from '@uj/dominio'
 
+import { paraTraduzir } from '@/i18n/traduzir'
 import type { MinisterioDoEncontro } from '@/servicos/contratoDosMinisterios'
 import type { TomDoChip } from '@/ui/Chip'
 import type { NomeDoIcone } from '@/ui/Icone'
@@ -35,8 +36,11 @@ export function textoDosLideres(lideres: readonly { nome: string }[]): string {
 export function seloDaMinhaFuncao(
   funcao: FuncaoNoMinisterio | null,
 ): { texto: string; tom: TomDoChip; icone: NomeDoIcone } | null {
-  if (funcao === 'lider') return { texto: 'Você lidera', tom: 'quente', icone: 'missao' }
-  if (funcao === 'membro') return { texto: 'Você participa', tom: 'sucesso', icone: 'check' }
+  // D102: textos marcados; quem mostra traduz com `t(selo.texto)`.
+  if (funcao === 'lider')
+    return { texto: paraTraduzir('Você lidera'), tom: 'quente', icone: 'missao' }
+  if (funcao === 'membro')
+    return { texto: paraTraduzir('Você participa'), tom: 'sucesso', icone: 'check' }
   return null
 }
 

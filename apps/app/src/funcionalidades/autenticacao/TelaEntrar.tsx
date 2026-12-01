@@ -7,12 +7,14 @@ import { Dimensions, Platform, ScrollView, useWindowDimensions, View } from 'rea
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { useSessao, type ResultadoDeEntrar } from '@/estado/sessao'
+import { useIdioma } from '@/i18n'
 import { SemConexao } from '@/servicos/erros'
 import { anunciar } from '@/ui/anunciar'
 import { Aviso } from '@/ui/Aviso'
 import { focar, type NoDeTexto, type NoDeView } from '@/ui/foco'
 import { FundoAurora } from '@/ui/FundoAurora'
 import { useSemConexao } from '@/ui/IndicadorDeConexao'
+import { ALVO } from '@/ui/medidas'
 import { calcularMedidasDoAcesso, calcularMedidasDoPainel } from '@/ui/medidasDoAcesso'
 import { ProvedorDeRevelacao, type ModoDeRevelacao } from '@/ui/Revelar'
 import { useTecladoAberto } from '@/ui/teclado'
@@ -20,6 +22,7 @@ import { useTema } from '@/ui/tema'
 import { TrocaDePainel, type PainelDaEntrada } from '@/ui/TrocaDePainel'
 import { parametro } from '@/utilidades/parametros'
 
+import { BotaoDeIdioma } from '../idioma/BotaoDeIdioma'
 import { AlteracoesDescartadas } from '../offline/AlteracoesDescartadas'
 import { consumirAberturaCompleta } from './aberturaDaEntrada'
 import { AcessosDaEntrada, type AcessoEmAndamento } from './AcessosDaEntrada'
@@ -85,6 +88,7 @@ function useDemorou(ativo: boolean): boolean {
 export function TelaEntrar() {
   const sessao = useSessao()
   const { cores } = useTema()
+  const { t } = useIdioma()
   const semConexao = useSemConexao()
   const margens = useSafeAreaInsets()
   const { height: alturaDaJanela, fontScale } = useWindowDimensions()
@@ -169,7 +173,7 @@ export function TelaEntrar() {
         }
         setSucesso(true)
         setPulso((n) => n + 1)
-        anunciar('Você entrou.')
+        anunciar(t('Você entrou.'))
         soltarRedirecionamento()
         return
       }
@@ -301,8 +305,8 @@ export function TelaEntrar() {
   function removerConvite() {
     const desfazer = removerConvitePendente()
     mostrarToast({
-      texto: 'Convite removido.',
-      acao: { titulo: 'Desfazer', aoPressionar: desfazer },
+      texto: t('Convite removido.'),
+      acao: { titulo: t('Desfazer'), aoPressionar: desfazer },
     })
   }
 
@@ -330,12 +334,22 @@ export function TelaEntrar() {
         <AlteracoesDescartadas />
         {semConexao ? (
           <View style={{ paddingTop: RITMO.topoDaTela }}>
-            <Aviso tipo="alerta" titulo="Sem internet">
-              Para entrar, o aparelho precisa estar conectado.
+            <Aviso tipo="alerta" titulo={t('Sem internet')}>
+              {t('Para entrar, o aparelho precisa estar conectado.')}
             </Aviso>
           </View>
         ) : null}
-        <View style={{ flex: 2, minHeight: RITMO_DE_ACESSO.respiroMinimo }} />
+        {/* D102: o idioma mora no respiro de cima, no canto (sem mexer nas medidas do palco e dos
+            acessos); o respiro nunca fica menor que o alvo de 44 dele. */}
+        <View
+          style={{
+            flex: 2,
+            minHeight: Math.max(RITMO_DE_ACESSO.respiroMinimo, ALVO),
+            alignItems: 'flex-end',
+          }}
+        >
+          <BotaoDeIdioma />
+        </View>
         <PalcoDaEntrada
           sol={medidas.sol}
           mostraApoio={medidas.mostraApoio}

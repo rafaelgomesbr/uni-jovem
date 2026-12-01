@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { TabList, TabSlot, Tabs } from 'expo-router/ui'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { useIdioma } from '@/i18n'
 import { ContextoDaBarraDeAbas } from '@/ui/Tela'
 import { useTema } from '@/ui/tema'
 import { registrarRodape } from '@/ui/Toast'
@@ -20,6 +21,7 @@ import {
  */
 export function AbasDoApp() {
   const { cores } = useTema()
+  const { t } = useIdioma()
   const margens = useSafeAreaInsets()
   const teclado = useTecladoAberto()
   const espaco = espacoDaBarra(margens.bottom)
@@ -29,7 +31,7 @@ export function AbasDoApp() {
     <ContextoDaBarraDeAbas.Provider value={espaco}>
       <Tabs style={{ flex: 1, backgroundColor: cores.fundo }}>
         <TabSlot key="conteudo" style={{ flex: 1 }} />
-        <TabList key="abas" {...propsDaBarraFlutuante(margens.bottom, teclado)}>
+        <TabList key="abas" {...propsDaBarraFlutuante(margens.bottom, t, teclado)}>
           {itensDaBarraFlutuante()}
         </TabList>
       </Tabs>

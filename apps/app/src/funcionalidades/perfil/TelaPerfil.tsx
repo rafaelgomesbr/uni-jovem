@@ -9,6 +9,7 @@ import { View } from 'react-native'
 import { NOME_DO_APP } from '@/constantes'
 import { CHAVES } from '@/estado/clienteDeConsulta'
 import { useSessao } from '@/estado/sessao'
+import { useIdioma, type Traduzir } from '@/i18n'
 import { api } from '@/servicos/api'
 import type { Conta } from '@/servicos/contrato'
 import { confirmar } from '@/utilidades/confirmar'
@@ -26,6 +27,8 @@ import { mostrarToast } from '@/ui/Toast'
 
 import { CabecalhoDeAcordeao } from '../comunidade/CabecalhoDeAcordeao'
 import { useDetalheDaComunidade } from '../comunidade/consultas'
+import { FolhaDeIdioma, useNomeDaEscolha } from '../idioma/FolhaDeIdioma'
+import { useTrocarIdioma } from '../idioma/useTrocarIdioma'
 import { MeusMinisterios } from '../ministerios/MeusMinisterios'
 import { TelaDoApp } from '../navegacao/TelaDoApp'
 import { mensagemDePendencias } from '../offline/avisoAntesDeApagar'
@@ -67,7 +70,8 @@ const SAIR_ARMADO_MS = 4000
 
 /**
  * Perfil (D70, UX 3.7 e protótipo da direção A): o cartão da pessoa (abre Editar perfil),
- * cinco linhas (Ajustes de notificação, Segurança, Privacidade e dados, Comunidades, Ajuda),
+ * seis linhas (Ajustes de notificação, Idioma, Segurança, Privacidade e dados, Comunidades,
+ * Ajuda),
  * a Plataforma só para o Criador, "Mais opções" dobrado com o resto (uso sem internet,
  * denunciar) e "Sair", que pede um segundo toque no próprio botão em vez de um diálogo. Nada
  * aparece duas vezes: entrar, criar e sair de comunidade moram na folha "Comunidades"; o
@@ -76,6 +80,10 @@ const SAIR_ARMADO_MS = 4000
  */
 export function TelaPerfil({ naPilha = false }: { naPilha?: boolean }) {
   const { conta, sair, comunidadeAtiva } = useSessao()
+  const { t, escolha } = useIdioma()
+  const trocarIdioma = useTrocarIdioma()
+  const nomeDoIdioma = useNomeDaEscolha(escolha)
+  const [escolhendoIdioma, setEscolhendoIdioma] = useState(false)
   const offline = useOffline()
   const idPublico = useDetalheDaComunidade(comunidadeAtiva?.id ?? null).data?.idPublico ?? null
   const transferenciaPendente = useTransferenciaPendente(conta !== null)
@@ -97,9 +105,9 @@ export function TelaPerfil({ naPilha = false }: { naPilha?: boolean }) {
     const naoEnviadas = await offline.naoEnviadas()
     if (naoEnviadas.length) {
       const ok = await confirmar({
-        titulo: 'Sair e apagar o que não foi enviado?',
+        titulo: t('Sair e apagar o que não foi enviado?'),
         mensagem: mensagemDePendencias(naoEnviadas),
-        confirmar: 'Sair e apagar',
+        confirmar: t('Sair e apagar'),
         destrutivo: true,
       })
       if (!ok) {
@@ -109,11 +117,11 @@ export function TelaPerfil({ naPilha = false }: { naPilha?: boolean }) {
     }
     setSaindo(true)
     await sair()
-    mostrarToast({ texto: 'Você saiu. Seus dados neste aparelho foram apagados.' })
+    mostrarToast({ texto: t('Você saiu. Seus dados neste aparelho foram apagados.') })
   }
 
   const funcao = comunidadeAtiva
-    ? `${NOME_DO_PAPEL[comunidadeAtiva.papel]} · ${comunidadeAtiva.nome}`
+    ? `${t(NOME_DO_PAPEL[comunidadeAtiva.papel])} · ${comunidadeAtiva.nome}`
     : null
   const conteudo = (
     <>
@@ -124,51 +132,67 @@ export function TelaPerfil({ naPilha = false }: { naPilha?: boolean }) {
         <Lista>
           <LinhaDeLista
             icone="sino"
-            titulo="Ajustes de notificação"
-            descricao="Encontros, convocações, avisos, versículo"
+            titulo={t('Ajustes de notificação')}
+            descricao={t('Encontros, convocações, avisos, versículo')}
             aoPressionar={() => router.push('/notificacoes')}
+          />
+          {/* D102: o idioma é de cada pessoa e troca o app na hora. O nome escolhido aparece
+              no próprio idioma, e o globo, para quem caiu num idioma que não lê. */}
+          <LinhaDeLista
+            icone="idioma"
+            titulo={t('Idioma')}
+            descricao={nomeDoIdioma}
+            rotuloAcessivel={t('Idioma. {{idioma}}', { idioma: nomeDoIdioma })}
+            dica={t('Abre a lista de idiomas')}
+            aoPressionar={() => setEscolhendoIdioma(true)}
           />
           <LinhaDeLista
             icone="seguranca"
-            titulo="Segurança"
-            descricao="Código extra, Face ID, aparelhos"
+            titulo={t('Segurança')}
+            descricao={t('Código extra, Face ID, aparelhos')}
             {...(conta.doisFatores
-              ? { extra: <Chip texto="Ligado" tom="sucesso" /> }
+              ? { extra: <Chip texto={t('Ligado')} tom="sucesso" /> }
               : administra
-                ? { extra: <Chip texto="Desligado" tom="alerta" /> }
+                ? { extra: <Chip texto={t('Desligado')} tom="alerta" /> }
                 : {})}
-            rotuloAcessivel={`Segurança.${
+            rotuloAcessivel={
               conta.doisFatores
-                ? ' Código extra ao entrar ligado.'
+                ? t('Segurança. Código extra ao entrar ligado.')
                 : administra
-                  ? ' Código extra ao entrar desligado.'
-                  : ''
-            }`}
+                  ? t('Segurança. Código extra ao entrar desligado.')
+                  : t('Segurança.')
+            }
             aoPressionar={() => router.push(ROTA_DA_SEGURANCA)}
           />
           <LinhaDeLista
             icone="cadeado"
-            titulo="Privacidade e dados"
-            descricao="Exportar dados, pessoas bloqueadas, excluir a conta"
+            titulo={t('Privacidade e dados')}
+            descricao={t('Exportar dados, pessoas bloqueadas, excluir a conta')}
             aoPressionar={() => router.push('/privacidade')}
           />
           <LinhaDeLista
             icone="pessoas"
-            titulo="Comunidades"
+            titulo={t('Comunidades')}
             descricao={
               comunidadeAtiva
-                ? `${comunidadeAtiva.nome} · trocar, entrar, criar, sair`
-                : 'Entrar ou criar uma comunidade'
+                ? t('{{comunidade}} · trocar, entrar, criar, sair', {
+                    comunidade: comunidadeAtiva.nome,
+                  })
+                : t('Entrar ou criar uma comunidade')
             }
-            rotuloAcessivel={`Comunidades. ${
-              comunidadeAtiva ? `Agora em ${comunidadeAtiva.nome}. ` : ''
-            }Trocar, entrar, criar ou sair`}
+            rotuloAcessivel={
+              comunidadeAtiva
+                ? t('Comunidades. Agora em {{comunidade}}. Trocar, entrar, criar ou sair', {
+                    comunidade: comunidadeAtiva.nome,
+                  })
+                : t('Comunidades. Trocar, entrar, criar ou sair')
+            }
             aoPressionar={() => router.push('/trocar-comunidade')}
           />
           <LinhaDeLista
             icone="ajuda"
-            titulo="Ajuda"
-            descricao="Primeiros passos, termos, versão, falar com a gente"
+            titulo={t('Ajuda')}
+            descricao={t('Primeiros passos, termos, versão, falar com a gente')}
             aoPressionar={() => router.push('/ajuda')}
           />
         </Lista>
@@ -180,20 +204,22 @@ export function TelaPerfil({ naPilha = false }: { naPilha?: boolean }) {
             {conta.criador ? (
               <LinhaDeLista
                 icone="plataforma"
-                titulo="Plataforma do Criador"
-                descricao="Comunidades, saúde e auditoria"
+                titulo={t('Plataforma do Criador')}
+                descricao={t('Comunidades, saúde e auditoria')}
                 aoPressionar={() => router.push('/plataforma')}
               />
             ) : null}
             <LinhaDeLista
               icone="trocar"
-              titulo="Transferência de propriedade"
+              titulo={t('Transferência de propriedade')}
               descricao={
                 transferenciaPendente
-                  ? 'Há uma transferência esperando a sua resposta.'
-                  : 'Passar a plataforma para outra pessoa.'
+                  ? t('Há uma transferência esperando a sua resposta.')
+                  : t('Passar a plataforma para outra pessoa.')
               }
-              {...(transferenciaPendente ? { extra: <Chip texto="Pendente" tom="alerta" /> } : {})}
+              {...(transferenciaPendente
+                ? { extra: <Chip texto={t('Pendente')} tom="alerta" /> }
+                : {})}
               aoPressionar={() => router.push('/plataforma/transferencia')}
             />
           </Lista>
@@ -201,20 +227,21 @@ export function TelaPerfil({ naPilha = false }: { naPilha?: boolean }) {
       ) : null}
 
       <MaisOpcoes
+        t={t}
         pendentes={offline.pendentes}
         denunciar={comunidadeAtiva && idPublico ? { idPublico, nome: comunidadeAtiva.nome } : null}
       />
 
       <View style={{ alignItems: 'center' }}>
         <Botao
-          titulo={armado ? 'Toque de novo para sair' : 'Sair'}
+          titulo={armado ? t('Toque de novo para sair') : t('Sair')}
           icone="sair"
           variante="destrutivo"
           carregando={saindo}
           desabilitado={saindo}
           {...(armado
             ? {}
-            : { dica: 'Você vai precisar entrar de novo, do mesmo jeito que entrou.' })}
+            : { dica: t('Você vai precisar entrar de novo, do mesmo jeito que entrou.') })}
           aoPressionar={() => {
             if (!armado) {
               setArmado(true)
@@ -227,15 +254,21 @@ export function TelaPerfil({ naPilha = false }: { naPilha?: boolean }) {
       <Texto variante="apoio" tabular selectable style={{ textAlign: 'center' }}>
         {NOME_DO_APP} {versaoDoApp()}
       </Texto>
+      <FolhaDeIdioma
+        aberta={escolhendoIdioma}
+        aoFechar={() => setEscolhendoIdioma(false)}
+        escolha={escolha}
+        aoEscolher={trocarIdioma}
+      />
     </>
   )
 
   return naPilha ? (
-    <Tela pilha titulo="Perfil">
+    <Tela pilha titulo={t('Perfil')}>
       {conteudo}
     </Tela>
   ) : (
-    <TelaDoApp titulo="Perfil">{conteudo}</TelaDoApp>
+    <TelaDoApp titulo={t('Perfil')}>{conteudo}</TelaDoApp>
   )
 }
 
@@ -244,26 +277,31 @@ export function TelaPerfil({ naPilha = false }: { naPilha?: boolean }) {
  * cabeçalho mesmo fechado, em texto (nada se perde sem a pessoa saber).
  */
 function MaisOpcoes({
+  t,
   pendentes,
   denunciar,
 }: {
+  t: Traduzir
   pendentes: number
   denunciar: { idPublico: string; nome: string } | null
 }) {
+  const aEnviar = t('{{n}} a enviar', { n: pendentes })
   return (
     <Cartao lista>
       <Acordeao
         chave="perfil-mais-opcoes"
         recuo={RECUO_DA_LISTA.texto}
-        rotuloRecolhido={`Mais opções${pendentes ? `, ${pendentes} a enviar` : ''}. Recolhido, toque para ver.`}
-        rotuloAberto="Mais opções. Aberto, toque para recolher."
+        rotuloRecolhido={
+          pendentes
+            ? t('Mais opções, {{n}} a enviar. Recolhido, toque para ver.', { n: pendentes })
+            : t('Mais opções. Recolhido, toque para ver.')
+        }
+        rotuloAberto={t('Mais opções. Aberto, toque para recolher.')}
         cabecalho={() => (
           <CabecalhoDeAcordeao
             icone="mais"
-            titulo="Mais opções"
-            {...(pendentes > 0
-              ? { extra: <Chip texto={`${pendentes} a enviar`} tom="alerta" /> }
-              : {})}
+            titulo={t('Mais opções')}
+            {...(pendentes > 0 ? { extra: <Chip texto={aEnviar} tom="alerta" /> } : {})}
           />
         )}
       >
@@ -272,16 +310,18 @@ function MaisOpcoes({
         <Lista>
           <LinhaDeLista
             icone="sincronizar"
-            titulo="Uso sem internet"
-            descricao="O que está neste aparelho e o que falta enviar"
-            {...(pendentes ? { extra: <Chip texto={`${pendentes} a enviar`} tom="alerta" /> } : {})}
+            titulo={t('Uso sem internet')}
+            descricao={t('O que está neste aparelho e o que falta enviar')}
+            {...(pendentes ? { extra: <Chip texto={aEnviar} tom="alerta" /> } : {})}
             aoPressionar={() => router.push('/pendencias')}
           />
           {denunciar ? (
             <LinhaDeLista
               icone="denuncia"
-              titulo="Denunciar comunidade"
-              descricao={`Algo errado em ${denunciar.nome}? A equipe do app olha`}
+              titulo={t('Denunciar comunidade')}
+              descricao={t('Algo errado em {{comunidade}}? A equipe do app olha', {
+                comunidade: denunciar.nome,
+              })}
               aoPressionar={() =>
                 router.push({
                   pathname: '/denunciar-comunidade',
@@ -303,10 +343,15 @@ function MaisOpcoes({
  */
 function Identidade({ conta, funcao }: { conta: Conta; funcao: string | null }) {
   const { cores } = useTema()
+  const { t } = useIdioma()
   return (
     <Cartao
       aoPressionar={() => router.push('/editar-perfil')}
-      rotuloAcessivel={`Editar perfil. ${conta.nome}${funcao ? `, ${funcao}` : ''}`}
+      rotuloAcessivel={
+        funcao
+          ? t('Editar perfil. {{nome}}, {{funcao}}', { nome: conta.nome, funcao })
+          : t('Editar perfil. {{nome}}', { nome: conta.nome })
+      }
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e12 }}>
         <Avatar

@@ -1,7 +1,12 @@
 /**
  * Erros que as telas sabem mostrar. A API sempre responde `{ erro, mensagem }`
- * com a mensagem pronta para a tela; aqui ela só é carregada adiante.
+ * com a mensagem pronta para a tela, em português; aqui ela é traduzida para o
+ * idioma do app (D102) na hora em que o erro nasce. A mensagem em português é a
+ * chave do catálogo (`mensagensDaApi.json` lista as da API). Quem cria um erro
+ * passa sempre o texto em português, nunca um já traduzido.
  */
+import { traduzirAgora } from '@/i18n/idiomaAtivo'
+import { paraTraduzir } from '@/i18n/traduzir'
 
 export class ErroDaApi extends Error {
   readonly status: number
@@ -22,31 +27,38 @@ export class ErroDaApi extends Error {
     atual?: unknown,
     extra: Record<string, unknown> = {},
   ) {
-    super(mensagem)
+    const traduzida = traduzirAgora(mensagem)
+    super(traduzida)
     this.name = 'ErroDaApi'
     this.status = status
     this.codigo = codigo
-    this.mensagem = mensagem
+    this.mensagem = traduzida
     this.atual = atual
     this.extra = extra
   }
 }
 
-export const MENSAGEM_SEM_CONEXAO = 'Sem conexão com a internet. Confira sua rede e tente de novo.'
+export const MENSAGEM_SEM_CONEXAO = paraTraduzir(
+  'Sem conexão com a internet. Confira sua rede e tente de novo.',
+)
 
 export class SemConexao extends Error {
-  readonly mensagem = MENSAGEM_SEM_CONEXAO
+  readonly mensagem: string
 
   constructor() {
-    super(MENSAGEM_SEM_CONEXAO)
+    const traduzida = traduzirAgora(MENSAGEM_SEM_CONEXAO)
+    super(traduzida)
     this.name = 'SemConexao'
+    this.mensagem = traduzida
   }
 }
 
-export const MENSAGEM_GENERICA = 'Algo deu errado. Tente de novo em instantes.'
+export const MENSAGEM_GENERICA = paraTraduzir('Algo deu errado. Tente de novo em instantes.')
 
 /** 429 ao abrir o app (renovar a sessão) num encontro com muita gente na mesma rede (D44). */
-export const MENSAGEM_MUITA_GENTE = 'Muita gente entrando agora. Tente de novo em instantes.'
+export const MENSAGEM_MUITA_GENTE = paraTraduzir(
+  'Muita gente entrando agora. Tente de novo em instantes.',
+)
 
 /**
  * Erro do próprio aparelho com texto pronto para a tela (ex.: ação sem
@@ -55,10 +67,12 @@ export const MENSAGEM_MUITA_GENTE = 'Muita gente entrando agora. Tente de novo e
 export class ErroLocal extends Error {
   readonly mensagem: string
 
+  /** `mensagem` em português, marcada com `paraTraduzir` onde nasce (o extrator acha por ela). */
   constructor(mensagem: string) {
-    super(mensagem)
+    const traduzida = traduzirAgora(mensagem)
+    super(traduzida)
     this.name = 'ErroLocal'
-    this.mensagem = mensagem
+    this.mensagem = traduzida
   }
 }
 
@@ -67,7 +81,7 @@ export function mensagemDoErro(erro: unknown): string {
   if (erro instanceof ErroDaApi || erro instanceof SemConexao || erro instanceof ErroLocal) {
     return erro.mensagem
   }
-  return MENSAGEM_GENERICA
+  return traduzirAgora(MENSAGEM_GENERICA)
 }
 
 export function ehErroDaApi(erro: unknown, codigo?: string): erro is ErroDaApi {

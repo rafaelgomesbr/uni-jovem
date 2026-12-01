@@ -21,6 +21,8 @@ import { iniciarServidor } from './previa/servidor.ts'
 const RAIZ = join(import.meta.dirname, '..')
 const PORTA = 8097
 const PORTA_DA_API_FALSA = 8098
+/** O navegador em português (D102): o app segue o idioma do navegador, e os textos conferidos são os em português. */
+const LOCAL = 'pt-BR'
 
 /**
  * API falsa: responde 401 a tudo, como a API real responde a quem não entrou.
@@ -69,7 +71,7 @@ function exportar(destino: string) {
 
 /** Percorre o cadastro web com um desafio controlado, sem rede ou e-mail real. */
 async function conferirCadastro(navegador: Browser) {
-  const page = await navegador.newPage({ viewport: { width: 390, height: 844 } })
+  const page = await navegador.newPage({ viewport: { width: 390, height: 844 }, locale: LOCAL })
   const envios: Record<string, unknown>[] = []
   let desafios = 0
   try {
@@ -138,7 +140,10 @@ async function principal() {
     const navegador = await chromium.launch()
     try {
       for (const tela of TELAS) {
-        const page = await navegador.newPage({ viewport: { width: 390, height: 844 } })
+        const page = await navegador.newPage({
+          viewport: { width: 390, height: 844 },
+          locale: LOCAL,
+        })
         const erros: string[] = []
         page.on('pageerror', (e) => erros.push(e.message))
         await page.goto(`http://127.0.0.1:${PORTA}${tela.caminho}`)

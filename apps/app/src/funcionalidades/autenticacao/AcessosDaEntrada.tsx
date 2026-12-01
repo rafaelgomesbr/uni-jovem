@@ -2,6 +2,7 @@ import { CASCATA_DE_ABERTURA, ESPACO, RITMO_DE_ACESSO } from '@uj/tokens'
 import type { Ref } from 'react'
 import { View } from 'react-native'
 
+import { useIdioma } from '@/i18n'
 import { BotaoDeAcesso } from '@/ui/BotaoDeAcesso'
 import type { NoDeView } from '@/ui/foco'
 import { LinkDeAcesso } from '@/ui/LinkDeAcesso'
@@ -67,6 +68,7 @@ export function AcessosDaEntrada({
   refDoEmail,
 }: PropsDosAcessos) {
   const c = CASCATA_DE_ABERTURA
+  const { t } = useIdioma()
   const ocupado = emAndamento !== null
   const outroTrabalhando = (meu: AcessoEmAndamento) => ocupado && emAndamento !== meu
 
@@ -75,7 +77,7 @@ export function AcessosDaEntrada({
       <View style={{ gap: RITMO_DE_ACESSO.entreAcessos }}>
         {itens.map((item, i) => {
           const passo = CASCATA_DOS_BOTOES[Math.min(i, CASCATA_DOS_BOTOES.length - 1)]!
-          const selo = item.selo ? 'Usado da última vez' : undefined
+          const selo = item.selo ? t('Usado da última vez') : undefined
           return (
             <Revelar key={item.marca} atraso={passo.atraso} duracao={passo.duracao} dy={ESPACO.e16}>
               {item.marca === 'apple' ? (
@@ -104,7 +106,7 @@ export function AcessosDaEntrada({
                 <BotaoDeAcesso
                   marca="biometria"
                   nivel="primario"
-                  titulo={`Entrar com ${nomeDaBiometria}`}
+                  titulo={t('Entrar com {{biometria}}', { biometria: nomeDaBiometria })}
                   carregando={emAndamento === 'biometria'}
                   inativo={outroTrabalhando('biometria')}
                   aoPressionar={aoUsarBiometria}
@@ -114,7 +116,7 @@ export function AcessosDaEntrada({
                   ref={refDoEmail}
                   marca="email"
                   nivel={item.nivel}
-                  titulo="Entrar com e-mail"
+                  titulo={t('Entrar com e-mail')}
                   {...(selo ? { selo } : {})}
                   inativo={ocupado}
                   aoPressionar={aoEscolherEmail}
@@ -133,16 +135,16 @@ export function AcessosDaEntrada({
           <Revelar atraso={c.rodape1.atraso} duracao={c.rodape1.duracao} dy={ESPACO.e8}>
             <LinkDeAcesso
               tamanho="rodape"
-              rotulo={ROTULO_DE_USAR_O_CONVITE}
-              dica="Usa o link de convite ou o código que você copiou."
+              rotulo={t(ROTULO_DE_USAR_O_CONVITE)}
+              dica={t('Usa o link de convite ou o código que você copiou.')}
               aoPressionar={aoAbrirConvite}
               desabilitado={ocupado}
             >
               <Texto variante="meta" cor="textoSuave">
-                Recebeu um convite?
+                {t('Recebeu um convite?')}
               </Texto>
               <Texto variante="botao" cor="destaque">
-                Usar o convite
+                {t('Usar o convite')}
               </Texto>
             </LinkDeAcesso>
           </Revelar>
@@ -154,15 +156,15 @@ export function AcessosDaEntrada({
         >
           <LinkDeAcesso
             tamanho="rodape"
-            rotulo="Primeira vez aqui? Criar conta"
+            rotulo={t('Primeira vez aqui? Criar conta')}
             aoPressionar={aoCriarConta}
             desabilitado={ocupado}
           >
             <Texto variante="meta" cor="textoSuave">
-              Primeira vez aqui?
+              {t('Primeira vez aqui?')}
             </Texto>
             <Texto variante="botao" cor="destaque">
-              Criar conta
+              {t('Criar conta')}
             </Texto>
           </LinkDeAcesso>
         </Revelar>

@@ -5,6 +5,7 @@ import { Pressable, useWindowDimensions, View } from 'react-native'
 
 import { LARGURA_DA_BARRA_LATERAL, LARGURA_DA_LATERAL, NOME_DO_APP } from '@/constantes'
 import { useSessao } from '@/estado/sessao'
+import { useIdioma } from '@/i18n'
 import { Avatar } from '@/ui/Avatar'
 import { FundoAurora } from '@/ui/FundoAurora'
 import { Icone, type NomeDoIcone } from '@/ui/Icone'
@@ -33,12 +34,18 @@ interface PropsDoItemLateral extends Omit<TabTriggerSlotProps, 'ref'> {
 function ItemLateral({ rotulo, icone, isFocused, onPress, onLongPress }: PropsDoItemLateral) {
   const { cores } = useTema()
   const { conta } = useSessao()
+  const { t } = useIdioma()
   const ativo = !!isFocused
   const cor = ativo ? cores.destaque : cores.textoSuave
+  const texto = t(rotulo)
   return (
     <Pressable
       accessibilityRole="link"
-      accessibilityLabel={icone === 'avatar' && conta ? `${rotulo} de ${conta.nome}` : rotulo}
+      accessibilityLabel={
+        icone === 'avatar' && conta
+          ? t('{{aba}} de {{nome}}', { aba: texto, nome: conta.nome })
+          : texto
+      }
       {...soNaWeb({ 'aria-current': ativo ? 'page' : undefined })}
       onPress={onPress}
       onLongPress={onLongPress}
@@ -72,7 +79,7 @@ function ItemLateral({ rotulo, icone, isFocused, onPress, onLongPress }: PropsDo
         />
       )}
       <Texto variante={ativo ? 'tituloItem' : 'corpo'} style={{ color: cor }}>
-        {rotulo}
+        {texto}
       </Texto>
     </Pressable>
   )
@@ -140,6 +147,7 @@ const ID_DO_CONTEUDO = 'uj-conteudo'
  */
 function PularParaOConteudo() {
   const { cores } = useTema()
+  const { t } = useIdioma()
   return (
     <Pressable
       nativeID="uj-pular"
@@ -158,7 +166,7 @@ function PularParaOConteudo() {
       }}
     >
       <Texto variante="tituloItem" cor="sobrePrimaria">
-        Pular para o conteúdo
+        {t('Pular para o conteúdo')}
       </Texto>
     </Pressable>
   )
@@ -173,6 +181,7 @@ function PularParaOConteudo() {
  */
 export function AbasDoApp() {
   const { cores } = useTema()
+  const { t } = useIdioma()
   const { width } = useWindowDimensions()
   const lateral = width >= LARGURA_DA_BARRA_LATERAL
 
@@ -193,7 +202,7 @@ export function AbasDoApp() {
         <Tabs style={{ flex: 1, backgroundColor: cores.fundo }}>
           <PularParaOConteudo key="pular" />
           {conteudo}
-          <TabList key="abas" {...propsDaBarraFlutuante(0)}>
+          <TabList key="abas" {...propsDaBarraFlutuante(0, t)}>
             {itensDaBarraFlutuante()}
           </TabList>
         </Tabs>
@@ -207,7 +216,7 @@ export function AbasDoApp() {
       <TabList
         key="abas"
         {...soNaWeb({ role: 'navigation' })}
-        aria-label="Navegação principal"
+        aria-label={t('Navegação principal')}
         style={{
           width: LARGURA_DA_LATERAL,
           flexDirection: 'column',

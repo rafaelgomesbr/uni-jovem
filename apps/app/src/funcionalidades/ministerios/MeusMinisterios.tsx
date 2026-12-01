@@ -3,6 +3,7 @@ import { router } from 'expo-router'
 import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
+import { useIdioma } from '@/i18n'
 import { participacoesAtivas } from '@/servicos/contratoDasPontas'
 import { Cartao } from '@/ui/Cartao'
 import { Chip } from '@/ui/Chip'
@@ -21,6 +22,7 @@ import { seloDaMinhaFuncao } from './textos'
  */
 export function MeusMinisterios() {
   const { comunidadeAtiva } = useSessao()
+  const { t } = useIdioma()
   const cria = usePode()('ministerio', 'gerenciar')
   // Quem lidera vem primeiro: é o que pede ação.
   const meus = participacoesAtivas(comunidadeAtiva?.ministerios).sort((a, b) =>
@@ -36,41 +38,44 @@ export function MeusMinisterios() {
   return (
     <View style={{ gap: ESPACO.e8 }}>
       <Texto variante="secao" accessibilityRole="header">
-        Meus ministérios
+        {t('Meus ministérios')}
       </Texto>
       <Cartao lista>
         <Lista>
           {igrejaSemMinisterios ? (
             <LinhaDeLista
               icone="adicionar"
-              titulo="Criar o primeiro ministério"
-              descricao="A igreja ainda não tem ministérios, como Música e Recepção."
+              titulo={t('Criar o primeiro ministério')}
+              descricao={t('A igreja ainda não tem ministérios, como Música e Recepção.')}
               linhasDaDescricao={3}
-              dica="Abre o formulário de ministério novo"
+              dica={t('Abre o formulário de ministério novo')}
               aoPressionar={() => router.push('/ministerios/novo')}
             />
           ) : meus.length === 0 ? (
             <LinhaDeLista
               icone="comunidade"
-              titulo="Ver os ministérios da igreja"
-              descricao="Você ainda não participa de nenhum. Escolha um e toque em Quero participar."
+              titulo={t('Ver os ministérios da igreja')}
+              descricao={t(
+                'Você ainda não participa de nenhum. Escolha um e toque em Quero participar.',
+              )}
               linhasDaDescricao={3}
-              dica="Abre a lista dos ministérios"
+              dica={t('Abre a lista dos ministérios')}
               aoPressionar={() => router.push('/ministerios')}
             />
           ) : (
             meus.map((m) => {
               const selo = seloDaMinhaFuncao(m.funcao)
+              const textoDoSelo = selo ? t(selo.texto) : ''
               return (
                 <LinhaDeLista
                   key={m.id}
                   icone="comunidade"
                   titulo={m.nome}
                   {...(selo
-                    ? { extra: <Chip texto={selo.texto} tom={selo.tom} icone={selo.icone} /> }
+                    ? { extra: <Chip texto={textoDoSelo} tom={selo.tom} icone={selo.icone} /> }
                     : {})}
-                  rotuloAcessivel={`${m.nome}. ${selo?.texto ?? ''}`}
-                  dica="Abre o ministério"
+                  rotuloAcessivel={`${m.nome}. ${textoDoSelo}`}
+                  dica={t('Abre o ministério')}
                   aoPressionar={() =>
                     router.push({
                       pathname: '/ministerios/[ministerioId]',

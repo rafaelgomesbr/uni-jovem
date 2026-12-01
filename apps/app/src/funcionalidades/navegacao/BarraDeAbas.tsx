@@ -4,6 +4,7 @@ import { useEffect } from 'react'
 import { Platform, StyleSheet, useWindowDimensions } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
+import { useIdioma, type Traduzir } from '@/i18n'
 import { definirAbaAtiva } from '@/ui/abaAtiva'
 import type { NomeDoTraco } from '@/ui/IconeDeTraco'
 import { escalaDoRotuloDaBarra, ItemDaBarraDeAbas } from '@/ui/ItemDaBarraDeAbas'
@@ -29,13 +30,11 @@ export function espacoDaBarra(margemDeBaixo: number): number {
   return distanciaDaBarra(margemDeBaixo) + ALTURA_DA_BARRA
 }
 
-/** Os rótulos escritos de todas as abas, a do Perfil inclusive (avatar mais texto). */
-const ROTULOS_ESCRITOS = ABAS.map((a) => a.rotulo)
-
 /** Reexportado daqui porque a barra e quem a monta leem o teclado juntos. */
 export { useTecladoAberto }
 
 interface PropsDoItem extends Omit<TabTriggerSlotProps, 'ref'> {
+  /** O rótulo em português (a chave): a posição da aba é achada por ele, e o texto, traduzido. */
   rotulo: string
   icone: NomeDoTraco | 'avatar'
 }
@@ -47,16 +46,21 @@ interface PropsDoItem extends Omit<TabTriggerSlotProps, 'ref'> {
  */
 function ItemDaBarra({ rotulo, icone, isFocused, onPress, onLongPress }: PropsDoItem) {
   const { conta } = useSessao()
+  const { t } = useIdioma()
   const { width, fontScale } = useWindowDimensions()
   // O item marcado diz à pílula luminosa onde ela deve estar (um só fundo para as abas e a pilha).
   const posicao = ABAS.findIndex((a) => a.rotulo === rotulo)
   useEffect(() => {
     if (isFocused && posicao >= 0) definirAbaAtiva(posicao)
   }, [isFocused, posicao])
+  const texto = t(rotulo)
+  // A escala vale para os rótulos escritos de todas as abas, no idioma da tela ("Comunidad" é
+  // maior que "Comunidade"): todas encolhem juntas, como antes.
+  const escritos = ABAS.map((a) => t(a.rotulo))
   return (
     <ItemDaBarraDeAbas
-      rotulo={rotulo}
-      escalaDoRotulo={escalaDoRotuloDaBarra(ROTULOS_ESCRITOS, ABAS.length, width, fontScale)}
+      rotulo={texto}
+      escalaDoRotulo={escalaDoRotuloDaBarra(escritos, ABAS.length, width, fontScale)}
       icone={icone === 'avatar' ? null : icone}
       avatar={
         icone === 'avatar' && conta
@@ -64,7 +68,11 @@ function ItemDaBarra({ rotulo, icone, isFocused, onPress, onLongPress }: PropsDo
           : null
       }
       ativo={!!isFocused}
-      nomeAcessivel={icone === 'avatar' && conta ? `${rotulo} de ${conta.nome}` : rotulo}
+      nomeAcessivel={
+        icone === 'avatar' && conta
+          ? t('{{aba}} de {{nome}}', { aba: texto, nome: conta.nome })
+          : texto
+      }
       onPress={onPress}
       onLongPress={onLongPress}
     />
@@ -79,12 +87,12 @@ function ItemDaBarra({ rotulo, icone, isFocused, onPress, onLongPress }: PropsDo
  * expo-router só acha os gatilhos em `<TabList>` filha direta dele: por isso
  * aqui saem as props da lista e os filhos, e quem monta a lista é o `AbasDoApp`.
  */
-export function propsDaBarraFlutuante(margemDeBaixo: number, escondida = false) {
+export function propsDaBarraFlutuante(margemDeBaixo: number, t: Traduzir, escondida = false) {
   return {
     ...(Platform.OS === 'web'
       ? soNaWeb({ role: 'navigation' })
       : { accessibilityRole: 'tablist' as const }),
-    'aria-label': 'Navegação principal',
+    'aria-label': t('Navegação principal'),
     style: {
       position: 'absolute' as const,
       left: BARRA_DE_ABAS.margemLateral,

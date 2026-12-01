@@ -3,6 +3,13 @@
  * o horário do encontro como ele é lá. A conversão usa as funções puras de
  * `@uj/dominio` (as mesmas da API), sem depender do Intl do aparelho para
  * calcular; o Intl só entra para descobrir o fuso do próprio aparelho.
+ *
+ * Idioma (D102): os nomes de meses e dias e as palavras de ligação ("às", "de")
+ * seguem o idioma do app. Cada função que escreve texto aceita o `idioma` no fim;
+ * sem ele, vale o idioma ativo. Num componente, passe o `idioma` de `useIdioma()`:
+ * o React Compiler guarda o resultado pelos argumentos, e sem o idioma neles a
+ * data ficaria no idioma antigo depois da troca. A ordem numérica é dia, mês e
+ * ano nos três idiomas (15/11/2026), a mesma que `lerDataDigitada` aceita.
  */
 import {
   dataNoFuso,
@@ -10,12 +17,16 @@ import {
   deslocamentoDoFuso,
   instanteNoFuso,
   type DataLocal,
+  type Idioma,
 } from '@uj/dominio'
+
+import { idiomaAtivo } from '@/i18n/idiomaAtivo'
 
 export type { DataLocal } from '@uj/dominio'
 
 const FUSO_PADRAO = 'America/Sao_Paulo'
 
+/** Em português. Para o idioma do app, use `nomesDosMeses(idioma)`. */
 export const NOMES_DOS_MESES = [
   'janeiro',
   'fevereiro',
@@ -31,6 +42,7 @@ export const NOMES_DOS_MESES = [
   'dezembro',
 ] as const
 
+/** Em português. Para o idioma do app, use `nomesDosDias(idioma)`. */
 export const NOMES_DOS_DIAS = [
   'domingo',
   'segunda-feira',
@@ -41,7 +53,116 @@ export const NOMES_DOS_DIAS = [
   'sábado',
 ] as const
 
+/** Em português. Para o idioma do app, use `diasCurtos(idioma)`. */
 export const DIAS_CURTOS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'] as const
+
+type Doze = readonly [
+  string,
+  string,
+  string,
+  string,
+  string,
+  string,
+  string,
+  string,
+  string,
+  string,
+  string,
+  string,
+]
+type Sete = readonly [string, string, string, string, string, string, string]
+
+const MESES: Readonly<Record<Idioma, Doze>> = {
+  'pt-BR': NOMES_DOS_MESES,
+  en: [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ],
+  es: [
+    'enero',
+    'febrero',
+    'marzo',
+    'abril',
+    'mayo',
+    'junio',
+    'julio',
+    'agosto',
+    'septiembre',
+    'octubre',
+    'noviembre',
+    'diciembre',
+  ],
+}
+
+const DIAS: Readonly<Record<Idioma, Sete>> = {
+  'pt-BR': NOMES_DOS_DIAS,
+  en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+  es: ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'],
+}
+
+const CURTOS: Readonly<Record<Idioma, Sete>> = {
+  'pt-BR': DIAS_CURTOS,
+  en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+  es: ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'],
+}
+
+interface Ligacoes {
+  as: string
+  e: string
+  hora: readonly [string, string]
+  minuto: readonly [string, string]
+  segundo: readonly [string, string]
+}
+
+/** As palavras que ligam data, hora e duração em cada idioma. */
+const LIGACOES: Readonly<Record<Idioma, Ligacoes>> = {
+  'pt-BR': {
+    as: 'às',
+    e: 'e',
+    hora: ['hora', 'horas'],
+    minuto: ['minuto', 'minutos'],
+    segundo: ['segundo', 'segundos'],
+  },
+  en: {
+    as: 'at',
+    e: 'and',
+    hora: ['hour', 'hours'],
+    minuto: ['minute', 'minutes'],
+    segundo: ['second', 'seconds'],
+  },
+  es: {
+    as: 'a las',
+    e: 'y',
+    hora: ['hora', 'horas'],
+    minuto: ['minuto', 'minutos'],
+    segundo: ['segundo', 'segundos'],
+  },
+}
+
+/** Janeiro a dezembro no idioma (em português e espanhol, com inicial minúscula). */
+export function nomesDosMeses(idioma: Idioma = idiomaAtivo()): Doze {
+  return MESES[idioma]
+}
+
+/** Domingo a sábado no idioma. */
+export function nomesDosDias(idioma: Idioma = idiomaAtivo()): Sete {
+  return DIAS[idioma]
+}
+
+/** "dom" a "sáb" (inglês: "Sun" a "Sat"). */
+export function diasCurtos(idioma: Idioma = idiomaAtivo()): Sete {
+  return CURTOS[idioma]
+}
 
 export function fusoDoAparelho(): string {
   try {
@@ -104,28 +225,39 @@ export function formatarDataLocal(data: DataLocal): string {
   return `${dois(d)}/${dois(m)}/${a}`
 }
 
-/** sábado, 15 de novembro de 2026 */
-export function formatarDataPorExtenso(data: DataLocal, comAno = true): string {
+/**
+ * sábado, 15 de novembro de 2026 · Saturday, November 15, 2026 · sábado, 15 de noviembre de 2026
+ */
+export function formatarDataPorExtenso(
+  data: DataLocal,
+  comAno = true,
+  idioma: Idioma = idiomaAtivo(),
+): string {
   const [a, m, d] = partes(data)
-  const base = `${NOMES_DOS_DIAS[diaDaSemana(data)]}, ${d} de ${NOMES_DOS_MESES[m - 1]}`
+  const dia = DIAS[idioma][diaDaSemana(data)]
+  const mes = MESES[idioma][m - 1]
+  if (idioma === 'en') return comAno ? `${dia}, ${mes} ${d}, ${a}` : `${dia}, ${mes} ${d}`
+  const base = `${dia}, ${d} de ${mes}`
   return comAno ? `${base} de ${a}` : base
 }
 
 /** sáb, 15/11 */
-export function formatarDiaCurto(data: DataLocal): string {
+export function formatarDiaCurto(data: DataLocal, idioma: Idioma = idiomaAtivo()): string {
   const [, m, d] = partes(data)
-  return `${DIAS_CURTOS[diaDaSemana(data)]}, ${dois(d)}/${dois(m)}`
+  return `${CURTOS[idioma][diaDaSemana(data)]}, ${dois(d)}/${dois(m)}`
 }
 
-/** sáb, 15/11/2026 às 16:00 (sempre absoluto). */
-export function formatarQuando(iso: string, fuso: string): string {
+/** sáb, 15/11/2026 às 16:00 (sempre absoluto). Inglês: "Sat, 15/11/2026 at 16:00". */
+export function formatarQuando(iso: string, fuso: string, idioma: Idioma = idiomaAtivo()): string {
   const data = dataDoInstante(iso, fuso)
-  return `${DIAS_CURTOS[diaDaSemana(data)]}, ${formatarDataLocal(data)} às ${formatarHora(iso, fuso)}`
+  const curto = CURTOS[idioma][diaDaSemana(data)]
+  return `${curto}, ${formatarDataLocal(data)} ${LIGACOES[idioma].as} ${formatarHora(iso, fuso)}`
 }
 
 /** Por extenso, para o leitor de tela: "sábado, 15 de novembro de 2026, às 16:00". */
-export function falarQuando(iso: string, fuso: string): string {
-  return `${formatarDataPorExtenso(dataDoInstante(iso, fuso))}, às ${formatarHora(iso, fuso)}`
+export function falarQuando(iso: string, fuso: string, idioma: Idioma = idiomaAtivo()): string {
+  const data = formatarDataPorExtenso(dataDoInstante(iso, fuso), true, idioma)
+  return `${data}, ${LIGACOES[idioma].as} ${formatarHora(iso, fuso)}`
 }
 
 /** 45 min · 1 h · 1 h 05 min */
@@ -182,10 +314,12 @@ export function gradeDoMes(data: DataLocal): DataLocal[] {
   return Array.from({ length: 42 }, (_, i) => somarDias(primeiro, i))
 }
 
-export function nomeDoMesEAno(data: DataLocal): string {
+/** Novembro de 2026 · November 2026 · Noviembre de 2026 */
+export function nomeDoMesEAno(data: DataLocal, idioma: Idioma = idiomaAtivo()): string {
   const [a, m] = partes(data)
-  const nome = NOMES_DOS_MESES[m - 1] ?? ''
-  return `${nome.charAt(0).toUpperCase()}${nome.slice(1)} de ${a}`
+  const nome = MESES[idioma][m - 1] ?? ''
+  const mes = `${nome.charAt(0).toUpperCase()}${nome.slice(1)}`
+  return idioma === 'en' ? `${mes} ${a}` : `${mes} de ${a}`
 }
 
 /** Minutos inteiros entre dois instantes (b - a). */
@@ -202,16 +336,19 @@ export function formatarCronometro(ms: number): string {
   return h ? `${h}:${dois(m)}:${dois(s)}` : `${dois(m)}:${dois(s)}`
 }
 
-/** Para o leitor de tela: "5 minutos e 7 segundos". */
-export function falarCronometro(ms: number): string {
+/** Para o leitor de tela: "5 minutos e 7 segundos" (inglês: "5 minutes and 7 seconds"). */
+export function falarCronometro(ms: number, idioma: Idioma = idiomaAtivo()): string {
   const total = Math.max(0, Math.floor(ms / 1000))
   const h = Math.floor(total / 3600)
   const m = Math.floor((total % 3600) / 60)
   const s = total % 60
+  const l = LIGACOES[idioma]
+  const unidade = (n: number, [um, varios]: readonly [string, string]) =>
+    `${n} ${n === 1 ? um : varios}`
   const pedacos = [
-    h ? `${h} ${h === 1 ? 'hora' : 'horas'}` : null,
-    m ? `${m} ${m === 1 ? 'minuto' : 'minutos'}` : null,
-    !h && s ? `${s} ${s === 1 ? 'segundo' : 'segundos'}` : null,
+    h ? unidade(h, l.hora) : null,
+    m ? unidade(m, l.minuto) : null,
+    !h && s ? unidade(s, l.segundo) : null,
   ].filter(Boolean)
-  return pedacos.length ? pedacos.join(' e ') : '0 segundos'
+  return pedacos.length ? pedacos.join(` ${l.e} `) : unidade(0, l.segundo)
 }

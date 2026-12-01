@@ -1,17 +1,39 @@
-/** Datas sempre absolutas e em pt-BR (ex.: 14/11/2026). */
-export function formatarData(iso: string | null | undefined): string {
+import type { Idioma } from '@uj/dominio'
+
+import { localDoIntl } from '@/i18n/formatos'
+import { idiomaAtivo } from '@/i18n/idiomaAtivo'
+
+/**
+ * Datas sempre absolutas (ex.: 14/11/2026), no fuso do aparelho. Dia, mês e ano nos três
+ * idiomas (D102): o inglês usa a ordem britânica, a mesma das outras datas do app.
+ */
+export function formatarData(
+  iso: string | null | undefined,
+  idioma: Idioma = idiomaAtivo(),
+): string {
   if (!iso) return ''
   const data = new Date(iso)
   if (Number.isNaN(data.getTime())) return ''
-  return data.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })
+  return data.toLocaleDateString(localDoIntl(idioma), {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  })
 }
 
-export function formatarDataEHora(iso: string | null | undefined): string {
+const LIGACAO_DA_HORA: Readonly<Record<Idioma, string>> = { 'pt-BR': 'às', en: 'at', es: 'a las' }
+
+/** 14/11/2026 às 16:00 · 14/11/2026 at 16:00 · 14/11/2026 a las 16:00 */
+export function formatarDataEHora(
+  iso: string | null | undefined,
+  idioma: Idioma = idiomaAtivo(),
+): string {
   if (!iso) return ''
   const data = new Date(iso)
   if (Number.isNaN(data.getTime())) return ''
-  const hora = data.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
-  return `${formatarData(iso)} às ${hora}`
+  // Os três locais do Intl (pt-BR, en-GB, es) já contam as horas de 0 a 23.
+  const hora = data.toLocaleTimeString(localDoIntl(idioma), { hour: '2-digit', minute: '2-digit' })
+  return `${formatarData(iso, idioma)} ${LIGACAO_DA_HORA[idioma]} ${hora}`
 }
 
 export function primeiroNome(nome: string | null | undefined): string {

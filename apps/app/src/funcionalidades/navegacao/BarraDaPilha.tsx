@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactElement, type ReactNode } from 'react'
 import { Platform, View, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { useIdioma } from '@/i18n'
 import { ContextoDaBarraDeAbas } from '@/ui/Tela'
 import { registrarRodape } from '@/ui/Toast'
 
@@ -65,6 +66,7 @@ export function BarraDaPilha() {
   const margem = useMargemDaBarra()
   const naJanela = useBarraNaJanela()
   const teclado = useTecladoAberto()
+  const { t } = useIdioma()
   const abaAberta = abaDosSegmentos(segmentos)
   const [ultimaAba, setUltimaAba] = useState<DefinicaoDaAba['rota']>(abaAberta ?? 'index')
   // Guarda a aba ao trocar (informação da renderização anterior, sem efeito).
@@ -80,7 +82,7 @@ export function BarraDaPilha() {
 
   if (!visivel) return null
   return (
-    <View {...propsDaBarraFlutuante(margem, teclado)}>
+    <View {...propsDaBarraFlutuante(margem, t, teclado)}>
       {itensDaBarraNaPilha(ultimaAba, (aba) => router.dismissTo(aba.href))}
     </View>
   )

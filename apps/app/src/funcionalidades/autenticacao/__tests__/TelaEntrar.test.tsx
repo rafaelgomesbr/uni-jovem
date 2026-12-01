@@ -106,7 +106,8 @@ const nomesDosBotoes = () =>
   screen
     .getAllByRole('button')
     .map((b) => b.props.accessibilityLabel as string)
-    .filter((n) => n !== 'Mostrar senha')
+    // O idioma (D102) fica no canto de cima, fora da ordem dos acessos: tem teste próprio.
+    .filter((n) => n !== 'Mostrar senha' && !n.startsWith('Idioma: '))
 
 describe('tela Entrar', () => {
   const fetchOriginal = globalThis.fetch

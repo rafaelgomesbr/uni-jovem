@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify'
 import type pg from 'pg'
 import { z } from 'zod'
 import {
+  IDIOMAS,
   LIMITES_DA_COMUNIDADE_NOVA,
   modoDeEntradaHabilitado,
   MODOS_DE_ENTRADA,
@@ -131,6 +132,15 @@ const aniversario = z
   .nullable()
   .optional()
 
+/**
+ * Idioma da pessoa (D102): um dos três do app, ou `null` para seguir o idioma do celular; ausente,
+ * não mexe. O banco confere a mesma lista.
+ */
+const idioma = z
+  .enum(IDIOMAS, { message: 'Escolha um dos idiomas da lista.' })
+  .nullable()
+  .optional()
+
 /** `{ dia, mes, mostrar }` ou `null` (sem aniversário cadastrado). */
 export function aniversarioDaLinha(linha: {
   aniversario_dia: number | null
@@ -168,13 +178,14 @@ export function registrarRotasDeComunidade(app: FastifyInstance, d: Dependencias
             aniversario_dia: number | null
             aniversario_mes: number | null
             mostrar_aniversario: boolean
+            idioma: string | null
             tem_senha: boolean
             termos_atuais: boolean
           }>(
             `select a.id, a.nome, a.email, a.whatsapp, a.plataforma_proprietario as criador,
                   a.totp_ativado_em is not null as dois_fatores, a.avatar_icone, a.avatar_cor,
                   encode(f.hash, 'hex') as foto_hash, a.faixa_etaria,
-                  a.aniversario_dia, a.aniversario_mes, a.mostrar_aniversario,
+                  a.aniversario_dia, a.aniversario_mes, a.mostrar_aniversario, a.idioma,
                   a.senha_hash is not null as tem_senha,
                   exists (select 1 from uj.consentimentos t
                            where t.conta_id = a.id and t.texto_id = 'TC-02' and t.versao >= 2
@@ -228,6 +239,8 @@ export function registrarRotasDeComunidade(app: FastifyInstance, d: Dependencias
             // senha de quem tem senha (quem entra com Google ou Apple não tem).
             faixaEtaria: conta.faixa_etaria,
             aniversario: aniversarioDaLinha(conta),
+            // D102: 'pt-BR', 'en' ou 'es'; `null` = o app segue o idioma do celular.
+            idioma: conta.idioma,
             temSenha: conta.tem_senha,
             // Termos 0.3 = TC-02 v2: quem já aceitou não vê o aviso de mudança no Início.
             versaoDosTermosAceita: conta.termos_atuais ? '0.3' : null,
@@ -261,9 +274,13 @@ export function registrarRotasDeComunidade(app: FastifyInstance, d: Dependencias
   app.patch('/api/v1/eu', { preHandler: app.exigirSessao }, async (pedido) => {
     const corpo = validar(
       z
-        .object({ nome: campoNome.optional(), whatsapp: campoWhatsapp, aniversario })
+        .object({ nome: campoNome.optional(), whatsapp: campoWhatsapp, aniversario, idioma })
         .refine(
-          (o) => o.nome !== undefined || o.whatsapp !== undefined || o.aniversario !== undefined,
+          (o) =>
+            o.nome !== undefined ||
+            o.whatsapp !== undefined ||
+            o.aniversario !== undefined ||
+            o.idioma !== undefined,
           'Nada para alterar.',
         ),
       pedido.body,
@@ -278,7 +295,8 @@ export function registrarRotasDeComunidade(app: FastifyInstance, d: Dependencias
                   whatsapp = case when $3::boolean then $4 else whatsapp end,
                   aniversario_dia = case when $5::boolean then $6 else aniversario_dia end,
                   aniversario_mes = case when $5::boolean then $7 else aniversario_mes end,
-                  mostrar_aniversario = case when $5::boolean then $8 else mostrar_aniversario end
+                  mostrar_aniversario = case when $5::boolean then $8 else mostrar_aniversario end,
+                  idioma = case when $9::boolean then $10 else idioma end
             where id = $1`,
           [
             s.contaId,
@@ -289,13 +307,19 @@ export function registrarRotasDeComunidade(app: FastifyInstance, d: Dependencias
             niver?.dia ?? null,
             niver?.mes ?? null,
             niver?.mostrar ?? false,
+            corpo.idioma !== undefined,
+            corpo.idioma ?? null,
           ],
         )
       } catch (e) {
         traduzirErroDoBanco(e)
       }
     })
-    return { ok: true, ...(niver !== undefined ? { aniversario: niver } : {}) }
+    return {
+      ok: true,
+      ...(niver !== undefined ? { aniversario: niver } : {}),
+      ...(corpo.idioma !== undefined ? { idioma: corpo.idioma } : {}),
+    }
   })
 
   /**

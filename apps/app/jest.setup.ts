@@ -212,6 +212,20 @@ jest.mock('expo-notifications', () => {
 
 jest.mock('expo-keep-awake', () => ({ useKeepAwake: jest.fn() }))
 
+// Idioma do aparelho (D102): os testes rodam em português, como o app sempre foi. O dublê oficial
+// do expo-localization diz en-US; o teste que troca de idioma muda `__locais`.
+jest.mock('expo-localization', () => {
+  const portugues = { languageTag: 'pt-BR', languageCode: 'pt', regionCode: 'BR' }
+  const estado = { locais: [portugues] }
+  return {
+    __definirLocais: (locais: { languageTag: string }[]) => {
+      estado.locais = locais.length ? (locais as (typeof estado)['locais']) : [portugues]
+    },
+    getLocales: () => estado.locais,
+    useLocales: () => estado.locais,
+  }
+})
+
 // Arquivo e compartilhamento: o teste confere o conteúdo entregue, não o sistema.
 jest.mock('expo-sharing', () => ({
   isAvailableAsync: jest.fn(async () => true),

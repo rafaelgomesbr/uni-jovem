@@ -2,6 +2,7 @@ import * as Clipboard from 'expo-clipboard'
 import { router } from 'expo-router'
 import { useState } from 'react'
 
+import { paraTraduzir } from '@/i18n/traduzir'
 import { origemPublica } from '@/servicos/enderecos'
 import { Botao } from '@/ui/Botao'
 import { Campo } from '@/ui/Campo'
@@ -11,7 +12,8 @@ import { voltarOu } from '@/ui/navegacao'
 import { guardarConvitePendente, reconhecerConvite, type ConvitePendente } from './convitePendente'
 
 /** O link da entrada: a mesma frase que a página do convite manda procurar (ADR 0012). */
-export const ROTULO_DE_USAR_O_CONVITE = 'Recebeu um convite? Usar o convite'
+/** Em português (a chave, D102): quem mostra traduz com `t(ROTULO_DE_USAR_O_CONVITE)`. */
+export const ROTULO_DE_USAR_O_CONVITE = paraTraduzir('Recebeu um convite? Usar o convite')
 
 /** O token como a API gera (`gerarToken`: 32 bytes em base64url, 43 caracteres). */
 const TOKEN_DA_API = /^[A-Za-z0-9_-]{43}$/

@@ -11,6 +11,8 @@
  */
 import { Platform } from 'react-native'
 
+import { idiomaAtivo } from '@/i18n/idiomaAtivo'
+
 import { plataformaAtual } from './aparelho'
 import { criarArmazenamentoDoRefresh } from './armazenamentoDoRefresh'
 import type { Plataforma, SessaoAberta } from './contrato'
@@ -297,6 +299,9 @@ export function criarClienteDaApi(opcoes: OpcoesDoCliente): ClienteDaApi {
       const binario = op.formato === 'binario'
       const headers: Record<string, string> = {
         accept: binario ? 'application/pdf, application/json' : 'application/json',
+        // D102: o idioma do app. A API ainda responde em português (o app traduz a `mensagem`);
+        // o cabeçalho prepara a resposta já traduzida.
+        'accept-language': idiomaAtivo(),
         ...(op.cabecalhos ?? {}),
       }
       if (op.corpo !== undefined) headers['content-type'] = 'application/json'

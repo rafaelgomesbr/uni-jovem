@@ -2,6 +2,14 @@
 
 Atualizado em 01/12/2026.
 
+## Idiomas, a base (F25-E01), em 01/12/2026 (D102)
+
+- **Pedido do dono:** "o app pode ser completamente traduzido para inglês e espanhol; o usuário altera nas configurações; isso vale para cada indivíduo".
+- **Feito:** i18n própria (`apps/app/src/i18n/`, chave = texto em português, catálogos `en.json` e `es.json`, `useIdioma()`); idioma por conta (migração `0043_idioma_da_conta.sql`, `GET/PATCH /api/v1/eu`); Perfil > Idioma com troca na hora e o globo na Entrar; datas e números pelo idioma; `Accept-Language` e mensagens da API traduzidas no app; `npm run i18n:extrair` e o guia `docs/i18n.md`. Convertidos: Perfil, barra de abas e Entrar.
+- **Evidência:** `idioma-da-conta.test.ts` (6), `idiomas.test.ts` (4), raiz 1495 testes, app 2038 testes; `npm run verificar` em 01/12/2026.
+- **Não verificado:** aparelho. O `expo-localization` exige build novo.
+- **Próximo passo:** frentes de tradução das demais telas; depois push, e-mail e páginas públicas no idioma da conta, e os textos nativos do sistema antes do build da F25.
+
 ## Ajustes do teste do build 20, Biblioteca e cifra, links que levam ao app e convocar quem não tem o app, em 01/12/2026 (D99, D100, D101, ADR 0012, F24)
 
 - **Pedido do dono:** depois de testar o iOS 20: o "i" no lugar do texto longo do botão desligado, a Agenda sem "buraco" nos filtros, os botões da foto e o aniversário sem 43 botões, conectar o Google sem senha, músicos e palestrantes da comunidade, instrumentos em lista, sem dinâmicas, acordes coloridos, cifra no tema claro, rolagem automática, e "compartilhar no WhatsApp um link que leve a baixar o app e já mostre o que a pessoa precisa ver", inclusive convocar quem ainda não tem o app. Idiomas (inglês e espanhol) ficaram para a fase F25, por escolha do dono.

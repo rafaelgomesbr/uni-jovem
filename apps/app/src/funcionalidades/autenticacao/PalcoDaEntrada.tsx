@@ -12,6 +12,8 @@ import type { Ref } from 'react'
 import { View } from 'react-native'
 
 import { NOME_DO_APP } from '@/constantes'
+import { paraTraduzir } from '@/i18n/traduzir'
+import { useIdioma } from '@/i18n'
 import type { NoDeTexto } from '@/ui/foco'
 import { Icone } from '@/ui/Icone'
 import { LinkDeAcesso } from '@/ui/LinkDeAcesso'
@@ -26,8 +28,11 @@ import { usePreferenciasDeAcessibilidade } from '@/ui/acessibilidade'
 
 import type { ConvitePendente } from './convitePendente'
 
-export const APOIO_DA_ENTRADA = 'Agenda, escalas e recados da sua comunidade, num lugar só.'
-export const APOIO_COM_CONVITE = 'Entre ou crie sua conta para participar.'
+/** Em português (as chaves, D102); o palco mostra traduzido. */
+export const APOIO_DA_ENTRADA = paraTraduzir(
+  'Agenda, escalas e recados da sua comunidade, num lugar só.',
+)
+export const APOIO_COM_CONVITE = paraTraduzir('Entre ou crie sua conta para participar.')
 
 interface PropsDoPalco {
   /** Lado do sol (`calcularMedidasDoAcesso`). */
@@ -67,13 +72,14 @@ export function PalcoDaEntrada({
   refDoTitulo,
 }: PropsDoPalco) {
   const { cores, superficie } = useTema()
+  const { t } = useIdioma()
   const { reduzirTransparencia } = usePreferenciasDeAcessibilidade()
   const c = CASCATA_DE_ABERTURA
   const espacoDoSol =
     sol > LADO_DO_SOL.medio ? RITMO_DE_ACESSO.solGrandeParaTitulo : RITMO_DE_ACESSO.solParaTitulo
   useAnunciar(erroDoProvedor)
 
-  const apoio = convite ? APOIO_COM_CONVITE : APOIO_DA_ENTRADA
+  const apoio = t(convite ? APOIO_COM_CONVITE : APOIO_DA_ENTRADA)
   const textoDeApoio = erroDoProvedor ? null : (dica ?? apoio)
 
   return (
@@ -117,9 +123,9 @@ export function PalcoDaEntrada({
                 </Texto>
               </View>
               {aoTentarDeNovo ? (
-                <LinkDeAcesso rotulo="Tentar de novo" aoPressionar={aoTentarDeNovo}>
+                <LinkDeAcesso rotulo={t('Tentar de novo')} aoPressionar={aoTentarDeNovo}>
                   <Texto variante="botao" cor="destaque">
-                    Tentar de novo
+                    {t('Tentar de novo')}
                   </Texto>
                 </LinkDeAcesso>
               ) : null}
@@ -159,18 +165,18 @@ export function PalcoDaEntrada({
           >
             <Icone nome="convidar" cor={cores.destaque} tamanho={20} />
             <View style={{ flex: 1 }}>
-              <Texto variante="tituloItem">Você foi convidado</Texto>
+              <Texto variante="tituloItem">{t('Você foi convidado')}</Texto>
               <Texto variante="legenda" cor="textoSuave">
-                Seu convite está guardado.
+                {t('Seu convite está guardado.')}
               </Texto>
             </View>
             <LinkDeAcesso
-              rotulo="Remover o convite"
+              rotulo={t('Remover o convite')}
               aoPressionar={aoRemoverConvite}
               tamanho="curto"
             >
               <Texto variante="botao" cor="destaque">
-                Remover
+                {t('Remover')}
               </Texto>
             </LinkDeAcesso>
           </View>

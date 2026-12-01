@@ -159,7 +159,8 @@ const config: ExpoConfig = {
     ],
   },
   web: {
-    // O leitor de tela da web lê em português (atributo lang do documento).
+    // O leitor de tela da web lê em português (atributo lang do documento); com outro idioma
+    // escolhido (D102), o app troca o `lang` da página.
     lang: 'pt-BR',
     output: 'single',
     favicon: './assets/images/favicon.png',
@@ -174,6 +175,9 @@ const config: ExpoConfig = {
         ]
       : []),
     'expo-router',
+    // Idioma do aparelho (D102): sem `supportedLocales`, os textos do sistema continuam em
+    // português (CFBundleLocalizations acima); só o app troca de idioma, pela escolha da pessoa.
+    'expo-localization',
     [
       'expo-splash-screen',
       {

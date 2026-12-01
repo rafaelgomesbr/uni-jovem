@@ -2,7 +2,7 @@
  * Formato das respostas da API (apps/api). Só tipos: a API é a fonte da
  * verdade e valida tudo; o app não reimplementa regra de negócio.
  */
-import type { Papel } from '@uj/dominio'
+import type { Idioma, Papel } from '@uj/dominio'
 
 import type { CamposDaAssinaturaNaComunidade } from './contratoDaAssinatura'
 import type { AniversarioDaConta } from './contratoDaFrequencia'
@@ -52,6 +52,8 @@ export interface Conta {
   versaoDosTermosAceita?: string | null
   /** Dia e mês, sem ano (F23). Ausente em API anterior; `null` quando a pessoa não preencheu. */
   aniversario?: AniversarioDaConta | null
+  /** D102: o idioma escolhido; `null` segue o celular. Ausente em API anterior à migração 0043. */
+  idioma?: Idioma | null
 }
 
 /** ADR 0011: `soLeitura` e, só para o admin, `assinaturaPrecisaDeAtencao` (ver `contratoDaAssinatura`). */

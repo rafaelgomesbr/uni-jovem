@@ -9,6 +9,7 @@ import type { Papel } from '@uj/dominio'
 import type { ReactElement } from 'react'
 
 import { ProvedorDeSessao } from '@/estado/sessao'
+import { IdiomaDaSessao } from '@/funcionalidades/idioma/IdiomaDaSessao'
 import { api } from '@/servicos/api'
 
 import { clienteDeConsultaDeTeste, servidorFalso, type Rota } from './dubles'
@@ -104,7 +105,10 @@ export async function renderizarTela(
   const consultas = clienteDeConsultaDeTeste()
   const resultado = await render(
     <QueryClientProvider client={consultas}>
-      <ProvedorDeSessao>{ui}</ProvedorDeSessao>
+      <ProvedorDeSessao>
+        {/* O idioma da conta, como no app (D102); sem escolha, o do aparelho (pt-BR no Jest). */}
+        <IdiomaDaSessao>{ui}</IdiomaDaSessao>
+      </ProvedorDeSessao>
     </QueryClientProvider>,
   )
   return { servidor, consultas, ...resultado }

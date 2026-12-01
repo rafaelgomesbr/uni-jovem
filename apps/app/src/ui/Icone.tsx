@@ -92,6 +92,8 @@ export const ICONES = {
   sino: { ios: 'bell', android: 'notifications', web: 'notifications' },
   sinoDesligado: { ios: 'bell.slash', android: 'notifications_off', web: 'notifications_off' },
   ajustes: { ios: 'gearshape', android: 'settings', web: 'settings' },
+  // Idioma (D102): o globo, que se reconhece em qualquer idioma.
+  idioma: { ios: 'globe', android: 'language', web: 'language' },
   denuncia: { ios: 'flag.badge.ellipsis', android: 'report', web: 'report' },
   documento: { ios: 'doc.text', android: 'description', web: 'description' },
   ajuda: { ios: 'questionmark.circle', android: 'help', web: 'help' },

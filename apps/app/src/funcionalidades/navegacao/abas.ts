@@ -1,9 +1,11 @@
+import { paraTraduzir } from '@/i18n/traduzir'
 import type { NomeDoTraco } from '@/ui/IconeDeTraco'
 
 export interface DefinicaoDaAba {
   /** Nome da rota dentro de `(autenticado)/(abas)`. */
   rota: 'index' | 'agenda' | 'comunidade' | 'perfil'
   href: '/' | '/agenda' | '/comunidade' | '/perfil'
+  /** Em português (a chave): quem mostra traduz com `t(aba.rotulo)` (D102). */
   rotulo: string
   /** A aba Perfil mostra o avatar da pessoa no lugar do ícone. */
   icone: NomeDoTraco | 'avatar'
@@ -19,8 +21,13 @@ export interface DefinicaoDaAba {
  * lugar de "tem novidade".
  */
 export const ABAS: readonly DefinicaoDaAba[] = [
-  { rota: 'index', href: '/', rotulo: 'Início', icone: 'sol' },
-  { rota: 'agenda', href: '/agenda', rotulo: 'Agenda', icone: 'abaAgenda' },
-  { rota: 'comunidade', href: '/comunidade', rotulo: 'Comunidade', icone: 'abaComunidade' },
-  { rota: 'perfil', href: '/perfil', rotulo: 'Perfil', icone: 'avatar' },
+  { rota: 'index', href: '/', rotulo: paraTraduzir('Início'), icone: 'sol' },
+  { rota: 'agenda', href: '/agenda', rotulo: paraTraduzir('Agenda'), icone: 'abaAgenda' },
+  {
+    rota: 'comunidade',
+    href: '/comunidade',
+    rotulo: paraTraduzir('Comunidade'),
+    icone: 'abaComunidade',
+  },
+  { rota: 'perfil', href: '/perfil', rotulo: paraTraduzir('Perfil'), icone: 'avatar' },
 ]

@@ -7,11 +7,13 @@ import { useEffect, useState } from 'react'
 
 import { criarClienteDeConsulta, ligarGerentesDoReactQuery } from '@/estado/clienteDeConsulta'
 import { ProvedorDeSessao, useSessao } from '@/estado/sessao'
+import { useIdioma } from '@/i18n'
 import { DialogoDeConfirmacao } from '@/ui/DialogoDeConfirmacao'
 import { ErroDeRota } from '@/ui/ErroDeRota'
 import { EstilosDaWeb } from '@/ui/EstilosDaWeb'
 import { useDestinoDepoisDeEntrar } from '@/funcionalidades/autenticacao/destinoDepoisDeEntrar'
 import { AberturaPorConvite } from '@/funcionalidades/convite/AberturaPorConvite'
+import { IdiomaDaSessao } from '@/funcionalidades/idioma/IdiomaDaSessao'
 import { useOpcoesDaPilha } from '@/funcionalidades/navegacao/opcoesDaPilha'
 import { ProvedorOffline } from '@/funcionalidades/offline/ProvedorOffline'
 import { AvisoDeFalha } from '@/ui/Falha'
@@ -41,11 +43,14 @@ export default function LayoutRaiz() {
   return (
     <QueryClientProvider client={clienteDeConsulta}>
       <ProvedorDeSessao>
-        {/* Camada offline (F13): fica acima da navegação para sobreviver à troca de conta. */}
-        <ProvedorOffline>
-          {/* Sem a fonte, o app segue com a do sistema: melhor que travar na abertura. */}
-          <Navegacao fontesProntas={fontesCarregadas || erroDeFonte !== null} />
-        </ProvedorOffline>
+        {/* D102: o idioma da conta, senão o escolhido neste aparelho, senão o do celular. */}
+        <IdiomaDaSessao>
+          {/* Camada offline (F13): fica acima da navegação para sobreviver à troca de conta. */}
+          <ProvedorOffline>
+            {/* Sem a fonte, o app segue com a do sistema: melhor que travar na abertura. */}
+            <Navegacao fontesProntas={fontesCarregadas || erroDeFonte !== null} />
+          </ProvedorOffline>
+        </IdiomaDaSessao>
       </ProvedorDeSessao>
     </QueryClientProvider>
   )
@@ -54,8 +59,10 @@ export default function LayoutRaiz() {
 function Navegacao({ fontesProntas }: { fontesProntas: boolean }) {
   const sessao = useSessao()
   const { cores, escuro } = useTema()
+  const { t, pronto: idiomaPronto } = useIdioma()
   const opcoesDaPilha = useOpcoesDaPilha()
-  const pronto = fontesProntas && (sessao.pronto || sessao.falhaAoIniciar !== null)
+  // A abertura espera o idioma escolhido neste aparelho: a primeira tela já nasce nele.
+  const pronto = fontesProntas && idiomaPronto && (sessao.pronto || sessao.falhaAoIniciar !== null)
   // A4: o endereço pedido sem sessão (web e link no celular) é o destino depois de entrar.
   useDestinoDepoisDeEntrar(sessao.estado)
 
@@ -82,7 +89,7 @@ function Navegacao({ fontesProntas }: { fontesProntas: boolean }) {
     return (
       <ThemeProvider value={tema}>
         <EstilosDaWeb />
-        <Tela titulo="Não foi possível abrir">
+        <Tela titulo={t('Não foi possível abrir')}>
           <AvisoDeFalha erro={sessao.falhaAoIniciar} aoTentarDeNovo={sessao.tentarDeNovo} />
         </Tela>
       </ThemeProvider>

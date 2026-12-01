@@ -85,9 +85,10 @@ export function registrarRotasDePrivacidade(
             aniversario_dia: number | null
             aniversario_mes: number | null
             mostrar_aniversario: boolean
+            idioma: string | null
           }>(
             `select avatar_icone as icone, avatar_cor as cor, aniversario_dia, aniversario_mes,
-                    mostrar_aniversario
+                    mostrar_aniversario, idioma
                from uj.contas where id = $1`,
             [contaId],
           )
@@ -97,6 +98,8 @@ export function registrarRotasDePrivacidade(
           conta['avatar'] = avatar?.icone ? { icone: avatar.icone, cor: avatar.cor } : null
           // D94: dia, mês e se aparece para as comunidades (o ano nunca foi guardado).
           conta['aniversario'] = avatar ? aniversarioDaLinha(avatar) : null
+          // D102: o idioma escolhido (nulo = segue o celular).
+          conta['idioma'] = avatar?.idioma ?? null
           // A foto vai inteira, em base64: o arquivo exportado não depende de
           // link nem de sessão para ser aberto depois (D33).
           const foto = (

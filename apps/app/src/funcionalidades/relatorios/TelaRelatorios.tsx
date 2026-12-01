@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
+import { formatarNumero, useIdioma } from '@/i18n'
 import type { Agrupamento } from '@/servicos/contratoDosModulos'
 import {
   dataDoInstante,
@@ -201,6 +202,7 @@ function Estado({
 const dataCurta = (iso: string, fuso: string) => formatarDataLocal(dataDoInstante(iso, fuso))
 
 function Presenca({ comunidadeId, filtros, fuso }: PropsDoRelatorio & { fuso: string }) {
+  const { idioma } = useIdioma()
   const r = useRelatorio(comunidadeId, 'presenca', filtros)
   if (!r.data) return <Estado consulta={r} />
   const { totais, porPeriodo, porEvento } = r.data
@@ -209,7 +211,7 @@ function Presenca({ comunidadeId, filtros, fuso }: PropsDoRelatorio & { fuso: st
       <GradeDeNumeros>
         <Numero rotulo="encontros" valor={totais.eventos} />
         <Numero rotulo="presenças" valor={totais.presentes} />
-        <Numero rotulo="média por encontro" valor={totais.mediaPorEvento.toLocaleString('pt-BR')} />
+        <Numero rotulo="média por encontro" valor={formatarNumero(totais.mediaPorEvento, idioma)} />
         <Numero rotulo="membros diferentes" valor={totais.membrosDistintos} />
       </GradeDeNumeros>
       <GraficoDeBarras

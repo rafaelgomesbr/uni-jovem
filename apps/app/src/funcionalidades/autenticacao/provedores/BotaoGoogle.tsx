@@ -7,6 +7,7 @@ import {
 import { useRef, useState } from 'react'
 import { Platform } from 'react-native'
 
+import { useIdioma } from '@/i18n'
 import { BotaoDeAcesso, type NivelDoAcesso } from '@/ui/BotaoDeAcesso'
 import { googleConfigurado, idsDoGoogle } from './configuracao'
 
@@ -28,7 +29,7 @@ interface PropsDoBotaoGoogle {
 
 /** No celular, usa o SDK nativo; na web, o módulo .web mantém o fluxo do navegador. */
 export function BotaoGoogle({
-  titulo = 'Continuar com o Google',
+  titulo,
   nivel = 'secundario',
   selo,
   carregando = false,
@@ -40,6 +41,7 @@ export function BotaoGoogle({
   aoFalhar,
   aoCancelar,
 }: PropsDoBotaoGoogle) {
+  const { t } = useIdioma()
   const [pedindo, setPedindo] = useState(false)
   const ocupado = useRef(false)
   if (!googleConfigurado()) return null
@@ -60,11 +62,11 @@ export function BotaoGoogle({
       const resposta = await GoogleSignin.signIn()
       if (isSuccessResponse(resposta)) {
         if (resposta.data.idToken) aoObterToken(resposta.data.idToken)
-        else aoFalhar('O Google não confirmou a entrada. Tente de novo.')
+        else aoFalhar(t('O Google não confirmou a entrada. Tente de novo.'))
       } else aoCancelar?.()
     } catch (erro) {
       if (!isErrorWithCode(erro) || erro.code !== statusCodes.SIGN_IN_CANCELLED) {
-        aoFalhar('Não foi possível entrar com o Google. Confira sua conexão e tente de novo.')
+        aoFalhar(t('Não foi possível entrar com o Google. Confira sua conexão e tente de novo.'))
       } else aoCancelar?.()
     } finally {
       ocupado.current = false
@@ -76,7 +78,7 @@ export function BotaoGoogle({
     <BotaoDeAcesso
       marca="google"
       nivel={nivel}
-      titulo={titulo}
+      titulo={titulo ?? t('Continuar com o Google')}
       {...(selo ? { selo } : {})}
       carregando={carregando || pedindo}
       sucesso={sucesso}

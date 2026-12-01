@@ -3,6 +3,7 @@ import { router, usePathname } from 'expo-router'
 import { useState } from 'react'
 
 import { gravarPreferenciaLocal, lerPreferenciaLocal } from '@/estado/preferenciaLocal'
+import { CHAVE_DO_IDIOMA } from '@/i18n'
 import { renderizarTela } from '@/testes/telas'
 import { Texto } from '@/ui/Texto'
 import { HospedeiroDeToast } from '@/ui/Toast'
@@ -60,6 +61,10 @@ async function abrir(estado: Estado) {
     { papel: 'membro' },
   )
 }
+
+/** Leituras do aparelho feitas pelo pedido de notificação (o idioma, D102, também lê na abertura). */
+const leiturasDoPedido = () =>
+  jest.mocked(lerPreferenciaLocal).mock.calls.filter(([chave]) => chave !== CHAVE_DO_IDIOMA).length
 
 describe('pedido de notificação ao abrir o app', () => {
   beforeEach(() => {
@@ -184,7 +189,7 @@ describe('pedido de notificação ao abrir o app', () => {
       }
       jest.mocked(usePermissaoDoSistema).mockReturnValue('nao_perguntada')
       await renderizarTela(<App />, { papel: 'membro' })
-      await waitFor(() => expect(lerPreferenciaLocal).toHaveBeenCalledTimes(2))
+      await waitFor(() => expect(leiturasDoPedido()).toBe(2))
       return aparelho
     }
 
@@ -196,7 +201,7 @@ describe('pedido de notificação ao abrir o app', () => {
         Date.now() + ADIAR_POR_MS - 60_000,
       )
       // Releu o aparelho ao sair das boas-vindas: a leitura de antes estava velha.
-      await waitFor(() => expect(lerPreferenciaLocal).toHaveBeenCalledTimes(4))
+      await waitFor(() => expect(leiturasDoPedido()).toBe(4))
       await act(async () => {})
       expect(screen.queryByText(TITULO_DO_PEDIDO)).toBeNull()
     })

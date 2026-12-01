@@ -1,6 +1,7 @@
 import * as Google from 'expo-auth-session/providers/google'
 import { useEffect, useEffectEvent } from 'react'
 
+import { useIdioma } from '@/i18n'
 import { BotaoDeAcesso, type NivelDoAcesso } from '@/ui/BotaoDeAcesso'
 
 import { googleConfigurado, idsDoGoogle, retornoDoGoogle } from './configuracao'
@@ -35,7 +36,7 @@ export function BotaoGoogle(props: PropsDoBotaoGoogle) {
 }
 
 function BotaoGoogleConfigurado({
-  titulo = 'Continuar com o Google',
+  titulo,
   nivel = 'secundario',
   selo,
   carregando = false,
@@ -47,6 +48,7 @@ function BotaoGoogleConfigurado({
   aoFalhar,
   aoCancelar,
 }: PropsDoBotaoGoogle) {
+  const { t } = useIdioma()
   const [pedido, resposta, pedirAoGoogle] = Google.useIdTokenAuthRequest({
     ...idsDoGoogle(),
     ...(retornoDoGoogle() ? { redirectUri: retornoDoGoogle() } : {}),
@@ -59,9 +61,9 @@ function BotaoGoogleConfigurado({
     if (resposta.type === 'success') {
       const token = resposta.params['id_token'] ?? resposta.authentication?.idToken
       if (token) aoObterToken(token)
-      else aoFalhar('O Google não confirmou a entrada. Tente de novo.')
+      else aoFalhar(t('O Google não confirmou a entrada. Tente de novo.'))
     } else if (resposta.type === 'error') {
-      aoFalhar('Não foi possível falar com o Google. Tente de novo em instantes.')
+      aoFalhar(t('Não foi possível falar com o Google. Tente de novo em instantes.'))
     } else if (resposta.type === 'cancel' || resposta.type === 'dismiss') {
       aoCancelar?.()
     }
@@ -74,7 +76,7 @@ function BotaoGoogleConfigurado({
     <BotaoDeAcesso
       marca="google"
       nivel={nivel}
-      titulo={titulo}
+      titulo={titulo ?? t('Continuar com o Google')}
       {...(selo ? { selo } : {})}
       carregando={carregando}
       sucesso={sucesso}
