@@ -47,11 +47,13 @@ ssh -o BatchMode=yes "$SERVIDOR" "zsh -lc 'set -e
     exit 1
   fi
   # Configuração do Docker sem o chaveiro do macOS (travado em sessão SSH).
+  # A entrada vazia em auths impede o Docker de escolher o chaveiro sozinho ao baixar a
+  # imagem base, que é pública (07/12/2026).
   mkdir -p .docker
   ln -sfn ~/.docker/contexts .docker/contexts
   ln -sfn ~/.docker/cli-plugins .docker/cli-plugins
   ln -sfn ~/.docker/buildx .docker/buildx
-  [ -f .docker/config.json ] || printf %s \"{\\\"currentContext\\\":\\\"colima\\\"}\" > .docker/config.json
+  printf %s \"{\\\"currentContext\\\":\\\"colima\\\",\\\"auths\\\":{\\\"https://index.docker.io/v1/\\\":{}}}\" > .docker/config.json
   export DOCKER_CONFIG=\$PWD/.docker
   docker compose build api
   docker compose up -d --wait banco
