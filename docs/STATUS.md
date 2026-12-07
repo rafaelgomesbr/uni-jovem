@@ -9,6 +9,9 @@ Atualizado em 07/12/2026.
 - **Como é servida:** `scripts/apresentacao/como-funciona.ts` monta os arquivos a partir de `docs/apresentacao/uni-jovem-para-a-igreja.html` (fontes no próprio domínio, scripts em arquivos); Caddy serve estático com CSP; publicar com `infra/prod/publicar-como-funciona.sh`.
 - **Evidência antes de publicar:** Chromium em 1280 e 320 px com a mesma CSP: sem erro de console, sem requisição a outro domínio, sem rolagem lateral, protótipo e tema funcionando. WebKit não rodou (navegador do Playwright não instalado nesta máquina).
 - **Base antes da mudança:** `npm run verificar` falhava só na formatação de `docs/lojas/estado-das-lojas.md`, por fim de linha na cópia local (sem mudança no git depois do Prettier). Depois da mudança, `npm run verificar` passou em 07/12/2026.
+- **Publicada (pedido do dono, 07/12/2026):** commit `134db59`, `publicar-como-funciona.sh`; `/como-funciona` responde 200 com a CSP, e `/`, `/app/`, `/convite`, `/baixar`, `/privacidade`, `/termos`, `/suporte` e `/api/saude` seguem 200. Chromium em 1280 e 320 px no ar: protótipo e tema funcionando. API e banco não foram tocados.
+- **Achado:** a Cloudflare injeta o script de Web Analytics nas páginas do domínio (PH-20).
+- **Android x iOS (07/12/2026):** App Store com a 1.0.1; Play Console só com a 1.0.0 (21), de 30/11/2026, no teste interno (a mesma em rascunho no teste fechado); o app não é público no Play. O AAB 25 não foi enviado. Do AAB 25 ao iOS 1.0.1 (23), no app só mudou o número da versão.
 - **Pendente:** a página `/convite` mostra o botão do Google Play, que ainda leva a uma ficha inexistente (404 em 07/12/2026).
 
 ## Teste da web nos três idiomas e o Início que caía, em 01/12/2026 (D104, F25-E04)
