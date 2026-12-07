@@ -217,8 +217,10 @@ const EN = {
   'Política de Privacidade': 'Privacy Policy',
   'Termos de Uso': 'Terms of Use',
   'Como excluir sua conta': 'How to delete your account',
-  '{{app}}: organização da liderança jovem da sua comunidade.':
-    '{{app}}: organizing the youth leaders of your community.',
+  'Ver como o {{app}} funciona': 'See how {{app}} works',
+  '{{app}}: ministérios e encontros da igreja': '{{app}}: church ministries and gatherings',
+  'Organize ministérios, encontros, escalas, avisos e pedidos de oração da sua igreja no celular.':
+    'Organize your church ministries, gatherings, rosters, announcements and prayer requests on your phone.',
   'Termo do Administrador': 'Administrator Terms',
   '{{documento}} do {{app}} (rascunho em revisão).': '{{app}} {{documento}} (draft under review).',
   'Excluir sua conta': 'Delete your account',
@@ -452,8 +454,10 @@ const ES: Readonly<Record<Chave, string>> = {
   'Política de Privacidade': 'Política de Privacidad',
   'Termos de Uso': 'Términos de Uso',
   'Como excluir sua conta': 'Cómo eliminar tu cuenta',
-  '{{app}}: organização da liderança jovem da sua comunidade.':
-    '{{app}}: organización de los líderes jóvenes de tu comunidad.',
+  'Ver como o {{app}} funciona': 'Vea cómo funciona {{app}}',
+  '{{app}}: ministérios e encontros da igreja': '{{app}}: ministerios y encuentros de la iglesia',
+  'Organize ministérios, encontros, escalas, avisos e pedidos de oração da sua igreja no celular.':
+    'Organice los ministerios, encuentros, turnos, avisos y pedidos de oración de su iglesia en el celular.',
   'Termo do Administrador': 'Términos del Administrador',
   '{{documento}} do {{app}} (rascunho em revisão).':
     '{{documento}} de {{app}} (borrador en revisión).',

@@ -85,6 +85,26 @@ export interface OpcoesDaPagina {
   idioma?: Idioma
 }
 
+// A prévia do link exige endereço completo; quem registra as páginas informa qual é o do site.
+let enderecoDoSite: string | undefined
+
+export function definirEnderecoDoSite(url: string): void {
+  enderecoDoSite = url
+}
+
+/** Ícone e imagem de compartilhamento, iguais em todas as páginas (sem dado de igreja). */
+function marcasDeCompartilhamento(): Seguro | string {
+  if (!enderecoDoSite) return ''
+  const imagem = new URL('/publico/compartilhar.jpg', enderecoDoSite).toString()
+  return html`<meta property="og:site_name" content="${NOME_DO_APP}" />
+    <meta property="og:image" content="${imagem}" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/png" href="/publico/icone.png" />
+    <link rel="apple-touch-icon" href="/publico/icone.png" />`
+}
+
 export function pagina(corpo: Seguro, o: OpcoesDaPagina): string {
   const idioma = o.idioma ?? IDIOMA_PADRAO
   const { tx } = tradutoresDaPagina(idioma)
@@ -97,6 +117,7 @@ export function pagina(corpo: Seguro, o: OpcoesDaPagina): string {
         <meta name="referrer" content="no-referrer" />
         <title>${o.titulo}</title>
         <meta name="description" content="${o.descricao ?? ''}" />
+        ${marcasDeCompartilhamento()}
         <meta property="og:type" content="website" />
         <meta property="og:title" content="${o.titulo}" />
         <meta property="og:description" content="${o.descricao ?? ''}" />

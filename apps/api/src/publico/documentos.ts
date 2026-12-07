@@ -3,11 +3,13 @@ import { join } from 'node:path'
 import { NOME_DO_APP, type Idioma } from '@uj/dominio'
 import type { FastifyInstance, FastifyReply } from 'fastify'
 import type { Ambiente, Config } from '../config.ts'
+import { registrarCompartilhamentoEBusca } from './compartilhar.ts'
 import { idiomaDoPedido } from '../idiomas/traducao.ts'
 import {
   cabecalhosDoIdioma,
   comTrechos,
   CSP_PUBLICA,
+  definirEnderecoDoSite,
   html,
   pagina,
   Seguro,
@@ -170,6 +172,9 @@ export function registrarDocumentosPublicos(
 ): void {
   const pasta = o.pasta ?? PASTA_DOS_DOCUMENTOS
 
+  definirEnderecoDoSite(o.config.URL_PUBLICA)
+  registrarCompartilhamentoEBusca(app, o.config)
+
   // Link do código da comunidade (D58): `/entrar/:codigo`, sem consultar o banco.
   registrarPaginaDoCodigo(app, { config: o.config })
   registrarPaginasDeInstalacao(app, { config: o.config })
@@ -225,6 +230,12 @@ export function registrarDocumentosPublicos(
             </p>
             <p><a class="botao" href="/app">${tx('Abrir o {{app}} na web')}</a></p>
           </div>
+          ${
+            // A página é estática e só existe na produção (`publicar-como-funciona.sh`).
+            o.config.UJ_AMBIENTE === 'producao'
+              ? html`<p><a href="/como-funciona">${tx('Ver como o {{app}} funciona')}</a></p>`
+              : ''
+          }
           <h2>${tx('Informações')}</h2>
           <ul>
             <li><a href="/privacidade">${tx('Política de Privacidade')}</a></li>
@@ -233,8 +244,10 @@ export function registrarDocumentosPublicos(
             <li><a href="/excluir-conta">${tx('Como excluir sua conta')}</a></li>
           </ul>`,
         {
-          titulo: NOME_DO_APP,
-          descricao: t('{{app}}: organização da liderança jovem da sua comunidade.'),
+          titulo: t('{{app}}: ministérios e encontros da igreja'),
+          descricao: t(
+            'Organize ministérios, encontros, escalas, avisos e pedidos de oração da sua igreja no celular.',
+          ),
           urlCanonica: new URL('/', o.config.URL_PUBLICA).toString(),
           indexavel: true,
           idioma,

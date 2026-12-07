@@ -724,3 +724,63 @@ describe('páginas públicas no idioma do navegador (D102, F25-E02)', () => {
     expect(frasesDaFuncao('Violão')).toBe('como Violão')
   })
 })
+
+describe('compartilhar o link e ser achado na busca', () => {
+  const app = () => servidorDasPaginas(producao, pastaCompleta)
+
+  it('toda página pública leva a imagem de compartilhamento, com endereço completo', async () => {
+    const servidor = app()
+    for (const url of ['/', '/suporte', '/privacidade', '/convite', '/baixar']) {
+      const r = await servidor.inject({ method: 'GET', url })
+      expect(r.body, url).toContain(
+        '<meta property="og:image" content="https://unijovem.exemplo.test/publico/compartilhar.jpg" />',
+      )
+      expect(r.body, url).toContain('<meta name="twitter:card" content="summary_large_image" />')
+      expect(r.body, url).toContain('<link rel="apple-touch-icon" href="/publico/icone.png" />')
+    }
+  })
+
+  it('serve a imagem (leve o bastante para o WhatsApp) e o ícone', async () => {
+    const servidor = app()
+    const imagem = await servidor.inject({ method: 'GET', url: '/publico/compartilhar.jpg' })
+    expect(imagem.statusCode).toBe(200)
+    expect(imagem.headers['content-type']).toBe('image/jpeg')
+    expect(imagem.rawPayload.length).toBeGreaterThan(10_000)
+    expect(imagem.rawPayload.length).toBeLessThan(300_000)
+    for (const url of ['/publico/icone.png', '/favicon.ico']) {
+      const icone = await servidor.inject({ method: 'GET', url })
+      expect(icone.statusCode, url).toBe(200)
+      expect(icone.headers['content-type'], url).toBe('image/png')
+    }
+  })
+
+  it('robots aponta o mapa do site, que só lista páginas que podem aparecer na busca', async () => {
+    const servidor = app()
+    const robots = await servidor.inject({ method: 'GET', url: '/robots.txt' })
+    expect(robots.body).toContain('Sitemap: https://unijovem.exemplo.test/sitemap.xml')
+    expect(robots.body).not.toMatch(/^Disallow: \/$/m)
+    const mapa = await servidor.inject({ method: 'GET', url: '/sitemap.xml' })
+    expect(mapa.headers['content-type']).toContain('application/xml')
+    const enderecos = [...mapa.body.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1])
+    expect(enderecos).toEqual(
+      ['/', '/como-funciona', '/privacidade', '/termos', '/suporte', '/excluir-conta'].map(
+        (c) => `https://unijovem.exemplo.test${c}`,
+      ),
+    )
+  })
+
+  it('fora da produção nada entra na busca', async () => {
+    const hml = servidorDasPaginas(carregarConfig(envDeTeste()), pastaCompleta)
+    const robots = await hml.inject({ method: 'GET', url: '/robots.txt' })
+    expect(robots.body).toMatch(/^Disallow: \/$/m)
+    expect((await hml.inject({ method: 'GET', url: '/sitemap.xml' })).statusCode).toBe(404)
+    const inicio = await hml.inject({ method: 'GET', url: '/' })
+    expect(inicio.body).not.toContain('href="/como-funciona"')
+  })
+
+  it('a página inicial diz o que o app é e leva ao Como funciona', async () => {
+    const r = await app().inject({ method: 'GET', url: '/' })
+    expect(r.body).toContain('<title>Uni Jovem: ministérios e encontros da igreja</title>')
+    expect(r.body).toContain('href="/como-funciona"')
+  })
+})

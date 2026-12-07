@@ -85,6 +85,15 @@ const svg = icone.includes('xmlns=')
   ? icone
   : icone.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"')
 
+const cartaz = readFileSync(
+  join(RAIZ, 'apps', 'api', 'src', 'publico', 'imagens', 'compartilhar.jpg'),
+)
+const imagem = new URL(gravar(cartaz, 'jpg'), ENDERECO).toString()
+const aparelho = gravar(
+  readFileSync(join(RAIZ, 'apps', 'api', 'src', 'publico', 'imagens', 'icone.png')),
+  'png',
+)
+
 const descricao = /<meta name="description" content="([^"]*)">/.exec(html)?.[1] ?? ''
 html = trocar(
   html,
@@ -94,7 +103,28 @@ html = trocar(
     `<link rel="canonical" href="${ENDERECO}">`,
     `<link rel="icon" type="image/svg+xml" href="${gravar(svg, 'svg')}">`,
     '<meta name="theme-color" content="#12102A">',
+    `<link rel="apple-touch-icon" href="${aparelho}">`,
     '<meta property="og:type" content="website">',
+    '<meta property="og:site_name" content="Uni Jovem">',
+    '<meta property="og:locale" content="pt_BR">',
+    `<meta property="og:image" content="${imagem}">`,
+    '<meta property="og:image:width" content="1200">',
+    '<meta property="og:image:height" content="630">',
+    '<meta property="og:image:alt" content="Uni Jovem: a igreja organizada, sem correr atrás de ninguém.">',
+    '<meta name="twitter:card" content="summary_large_image">',
+    // Dados estruturados para a busca. Sem preço nem nota: nada que o app não possa provar.
+    `<script type="application/ld+json">${JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'SoftwareApplication',
+      name: 'Uni Jovem',
+      url: ENDERECO,
+      image: imagem,
+      description: descricao,
+      operatingSystem: 'iOS, Web',
+      applicationCategory: 'LifestyleApplication',
+      inLanguage: 'pt-BR',
+      installUrl: 'https://apps.apple.com/app/id6835004481',
+    })}</script>`,
     '<meta property="og:title" content="Como funciona o Uni Jovem">',
     `<meta property="og:description" content="${descricao}">`,
     `<meta property="og:url" content="${ENDERECO}">`,
