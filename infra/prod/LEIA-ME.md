@@ -58,6 +58,12 @@ Para publicar a web interna em `/app`:
 UJ_CONFIRMO_PRODUCAO=sim bash infra/prod/publicar-web.sh
 ```
 
+Para publicar a página `/como-funciona` (estática; não toca na API nem no banco):
+
+```bash
+UJ_CONFIRMO_PRODUCAO=sim bash infra/prod/publicar-como-funciona.sh
+```
+
 ## Primeiro acesso do Criador
 
 No Mac:

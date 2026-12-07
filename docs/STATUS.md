@@ -1,6 +1,15 @@
 # Status do projeto
 
-Atualizado em 01/12/2026.
+Atualizado em 07/12/2026.
+
+## Página pública "Como funciona", em 07/12/2026
+
+- **Pedido do dono:** "revisa e publica isso no site como um /como-funciona" (a apresentação "Uni Jovem na igreja").
+- **Revisão dos textos:** iOS já na App Store e Google Play ainda não (conferido nas duas lojas); convite de líder vale para uma pessoa; quem entra por convite de ministério de quem não é admin espera aprovação; pedido de oração e alcance da administração descritos como o app faz; links de privacidade, termos e suporte.
+- **Como é servida:** `scripts/apresentacao/como-funciona.ts` monta os arquivos a partir de `docs/apresentacao/uni-jovem-para-a-igreja.html` (fontes no próprio domínio, scripts em arquivos); Caddy serve estático com CSP; publicar com `infra/prod/publicar-como-funciona.sh`.
+- **Evidência antes de publicar:** Chromium em 1280 e 320 px com a mesma CSP: sem erro de console, sem requisição a outro domínio, sem rolagem lateral, protótipo e tema funcionando. WebKit não rodou (navegador do Playwright não instalado nesta máquina).
+- **Base antes da mudança:** `npm run verificar` falhava só na formatação de `docs/lojas/estado-das-lojas.md`, por fim de linha na cópia local (sem mudança no git depois do Prettier). Depois da mudança, `npm run verificar` passou em 07/12/2026.
+- **Pendente:** a página `/convite` mostra o botão do Google Play, que ainda leva a uma ficha inexistente (404 em 07/12/2026).
 
 ## Teste da web nos três idiomas e o Início que caía, em 01/12/2026 (D104, F25-E04)
 
