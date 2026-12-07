@@ -5,9 +5,10 @@ Atualizado em 07/12/2026.
 ## Prévia do link no WhatsApp e busca, em 07/12/2026
 
 - **Pedido do dono:** não havia imagem ao compartilhar o link, nem nada para a busca.
-- **Feito (commitado, ainda não publicado):** imagem de compartilhamento de 1200 x 630 e ícone (`scripts/apresentacao/imagem-de-compartilhar.ts`) em todas as páginas públicas e no `/como-funciona`; `robots.txt`, `sitemap.xml` e `favicon.ico`; título e descrição novos na página inicial, com link para o `/como-funciona`; dados estruturados no `/como-funciona`. Fora da produção o `robots.txt` bloqueia tudo.
+- **Feito:** imagem de compartilhamento de 1200 x 630 e ícone (`scripts/apresentacao/imagem-de-compartilhar.ts`) em todas as páginas públicas e no `/como-funciona`; `robots.txt`, `sitemap.xml` e `favicon.ico`; título e descrição novos na página inicial, com link para o `/como-funciona`; dados estruturados no `/como-funciona`. Fora da produção o `robots.txt` bloqueia tudo.
 - **Evidência:** `paginas-publicas.test.ts` e `textos-do-servidor.test.ts` (63); `npm run verificar` em 07/12/2026.
-- **Falta:** o "sim" do dono para publicar (`implantar.sh` e `publicar-como-funciona.sh`); Search Console (PH-21).
+- **Produção (com o "sim" do dono, 07/12/2026):** backup, API sem migração nova e `/como-funciona` republicado. `/api/saude` ok; a imagem, o ícone, o `robots.txt` e o `sitemap.xml` respondem 200, e as páginas conferidas apontam para a imagem. A primeira tentativa falhou ao baixar a imagem base (o Docker consultou o chaveiro travado), sem trocar nada; `implantar.sh` foi corrigido. `infra/hml/implantar.sh` não foi revisto.
+- **Falta:** ver a prévia num WhatsApp de verdade; Search Console (PH-21).
 
 ## Página pública "Como funciona", em 07/12/2026
 
