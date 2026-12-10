@@ -1,10 +1,9 @@
 import type pg from 'pg'
 import { IDIOMA_PADRAO, type Idioma } from '@uj/dominio'
-import type { Config } from '../config.ts'
 import type { Correio } from '../correio/correio.ts'
 import { dataDoEmail, textoDoEmail as t } from '../correio/textos.ts'
 import { idiomaDe } from '../idiomas/traducao.ts'
-import { escolherGateway } from './escolher.ts'
+import { escolherGateway, type ConfigDoGateway } from './escolher.ts'
 import type { GatewayDePagamento, NomeDoGateway } from './gateway.ts'
 import { emReais, valorDaCobranca, type Ciclo, type Plano } from './precos.ts'
 
@@ -28,11 +27,13 @@ export const ANTECEDENCIA_DA_COBRANCA_DIAS = 7
 
 export interface DependenciasDaCobranca {
   correio: Correio
-  config: Pick<Config, 'URL_PUBLICA' | 'GATEWAY_AVISO_SEGREDO' | 'UJ_AMBIENTE'>
+  config: ConfigDoGateway
   /** Só testes: o relógio do ciclo (padrão: agora). */
   agora?: Date
   /** Só testes: outro gateway no lugar do configurado. */
   gateway?: GatewayDePagamento
+  /** Só testes: o `fetch` das chamadas ao gateway real. */
+  buscarDoGateway?: typeof fetch
 }
 
 type TipoDeAviso = 'criada' | 'atraso_1' | 'atraso_7' | 'atraso_14' | 'so_leitura'
@@ -49,8 +50,8 @@ interface CobrancaParaAvisar {
   tolerancia_ate: Date | null
 }
 
-const NOME_DO_PLANO = { igreja: 'Igreja', congregacao: 'Congregação' } as const
-const NOME_DO_CICLO = { mensal: 'mensal', anual: 'anual' } as const
+export const NOME_DO_PLANO = { igreja: 'Igreja', congregacao: 'Congregação' } as const
+export const NOME_DO_CICLO = { mensal: 'mensal', anual: 'anual' } as const
 
 /**
  * Texto puro, sem travessão, com valor e link (fora do app pode falar de preço). No idioma do
@@ -147,12 +148,17 @@ const DIA_MS = 24 * 60 * 60_000
  * O que falta na configuração para o ciclo rodar com a cobrança ligada. Só nomes de chave, nunca
  * valores. Sem o segredo do aviso, o pagamento nunca seria confirmado (a igreja pagaria e ficaria
  * só para consulta); sem e-mail, nenhum aviso sairia e a igreja chegaria a só consulta sem ter
- * recebido a cobrança.
+ * recebido a cobrança; com o Asaas e sem a chave da API, a página de assinatura não abriria o
+ * pagamento (a igreja receberia um link que não paga).
  */
-export function faltasDaConfiguracao(d: DependenciasDaCobranca): string[] {
+export function faltasDaConfiguracao(
+  d: DependenciasDaCobranca,
+  gateway: NomeDoGateway = 'simulado',
+): string[] {
   const faltas: string[] = []
   if (!d.config.GATEWAY_AVISO_SEGREDO) faltas.push('GATEWAY_AVISO_SEGREDO')
   if (d.correio.modo === 'desligado') faltas.push('EMAIL_MODO')
+  if (gateway === 'asaas' && !d.gateway && !d.config.ASAAS_CHAVE) faltas.push('ASAAS_CHAVE')
   return faltas
 }
 
@@ -171,13 +177,15 @@ export async function executarCicloDeCobranca(
     // Em produção o link da página simulada não existe: não cobra ninguém com ele.
     return { ligada: true, gateway: conf.gateway, erro: 'gateway_simulado_em_producao' }
   }
-  const faltas = faltasDaConfiguracao(d)
+  const faltas = faltasDaConfiguracao(d, conf.gateway)
   if (faltas.length > 0) {
     // Nada muda (nem cobrança nova, nem atraso, nem só consulta) até a configuração ficar
     // completa: a tarefa diária registra a linha com o que falta.
     return { ligada: true, gateway: conf.gateway, erro: 'configuracao_incompleta', faltas }
   }
-  const gateway = d.gateway ?? escolherGateway(conf.gateway, d.config)
+  const gateway =
+    d.gateway ??
+    escolherGateway(conf.gateway, d.config, d.buscarDoGateway ? { buscar: d.buscarDoGateway } : {})
   const agora = d.agora ?? new Date()
   const relatorio = {
     ligada: true,
@@ -185,6 +193,8 @@ export async function executarCicloDeCobranca(
     cobrancas_criadas: 0,
     falhas_ao_criar: 0,
     cobrancas_vencidas: 0,
+    canceladas_no_gateway: 0,
+    falhas_ao_cancelar: 0,
     comunidades_so_leitura: 0,
     emails_enviados: 0,
     falhas_de_email: 0,
@@ -247,6 +257,32 @@ export async function executarCicloDeCobranca(
     } catch {
       // Sem detalhe no relatório (a mensagem do gateway pode citar a igreja); tenta amanhã.
       relatorio.falhas_ao_criar++
+    }
+  }
+
+  // 1.b Cobrança cancelada aqui (isenção, exclusão, mudança de plano, substituída) com pagamento
+  // já aberto no gateway: cancela lá também, para a igreja não pagar uma cobrança que não vale.
+  // Se pagar mesmo assim, o aviso ainda confirma o pagamento (o dinheiro entrou).
+  if (gateway.cancelarCobranca) {
+    const aCancelar = (
+      await dono.query<{ id: string; id_externo: string }>(
+        `select id, id_externo from uj.cobrancas
+          where situacao = 'cancelada' and pagamento_aberto_em is not null
+            and cancelada_no_gateway_em is null
+          order by criada_em limit 200`,
+      )
+    ).rows
+    for (const c of aCancelar) {
+      try {
+        await gateway.cancelarCobranca(c.id_externo)
+        await dono.query('update uj.cobrancas set cancelada_no_gateway_em = $2 where id = $1', [
+          c.id,
+          agora,
+        ])
+        relatorio.canceladas_no_gateway++
+      } catch {
+        relatorio.falhas_ao_cancelar++
+      }
     }
   }
 

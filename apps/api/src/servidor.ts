@@ -15,7 +15,7 @@ import {
 import { opcoesDoLog } from './log.ts'
 import type { Config } from './config.ts'
 import { EmailDesligado, FalhaNoEnvio, type Correio } from './correio/correio.ts'
-import { emailNovoPedidoDeAcesso } from './correio/textos.ts'
+import { emailAvisoDoGateway, emailNovoPedidoDeAcesso } from './correio/textos.ts'
 import {
   criarVerificadorDeProvedores,
   type ChavesDosProvedores,
@@ -37,6 +37,7 @@ import { registrarPaginasPublicas } from './publico/rotas.ts'
 import { registrarRotasDeInscricoes } from './rotas/inscricoes.ts'
 import { registrarContextoDeComunidade } from './rotas/contexto.ts'
 import { registrarRotasDePlataforma } from './rotas/plataforma.ts'
+import { registrarRotasDaAssinatura } from './rotas/assinatura.ts'
 import { registrarRotasDeCobranca } from './rotas/cobranca.ts'
 import { registrarRotasDeOracao } from './rotas/oracao.ts'
 import { registrarRotasDeSugestoes } from './rotas/sugestoes.ts'
@@ -65,6 +66,8 @@ export interface Recursos {
   chavesDosProvedores?: ChavesDosProvedores
   /** Só testes: a política `livre_com_limites` continua coberta (ADR 0013). */
   politicaDeComunidade?: PoliticaDeComunidade
+  /** Só testes: o `fetch` das chamadas ao gateway de pagamento real. */
+  buscarDoGateway?: typeof fetch
 }
 
 /**
@@ -252,7 +255,24 @@ export function criarServidor(
           : { fatorDeLimitePorIp: recursos.fatorDeLimitePorIp }),
       })
       registrarRotasDePlataforma(app, deps)
-      registrarRotasDeCobranca(app, { config, api: recursos.api })
+      registrarRotasDeCobranca(app, {
+        config,
+        api: recursos.api,
+        avisarDono: (motivo) => {
+          if (!config.SUPORTE_EMAIL || recursos.correio.modo === 'desligado') return
+          emSegundoPlano(
+            recursos.correio.enviar({ para: config.SUPORTE_EMAIL, ...emailAvisoDoGateway(motivo) }),
+          )
+        },
+      })
+      registrarRotasDaAssinatura(app, {
+        config,
+        api: recursos.api,
+        ...(recursos.buscarDoGateway ? { buscarDoGateway: recursos.buscarDoGateway } : {}),
+        ...(recursos.fatorDeLimitePorIp === undefined
+          ? {}
+          : { fatorDeLimitePorIp: recursos.fatorDeLimitePorIp }),
+      })
       registrarRotasDeEventos(app, recursos.api)
       registrarRotasDeSeries(app, recursos.api)
       registrarRotasDeEscalas(app, recursos.api)

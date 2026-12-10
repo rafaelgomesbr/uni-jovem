@@ -1,6 +1,6 @@
 # ADR 0011: Assinatura por igreja, fora do app, com interruptor desligado
 
-- **Estado:** aceita como protótipo (interruptor desligado; ligar exige o "sim" do dono)
+- **Estado:** aceita (interruptor desligado; ligar exige o "sim" do dono). Em 10/12/2026 o gateway real (Asaas) e a página de assinatura foram implementados (D107), ainda sem ensaio no sandbox
 - **Data:** 30/11/2026
 - **Decisões relacionadas:** D90 (piso de R$ 100), D95 (igreja-modelo sem cobrança) e D96 em [`../DECISOES.md`](../DECISOES.md); estudo em [`../negocio/cobranca.md`](../negocio/cobranca.md); ADR 0002 (isolamento) e ADR 0006 (papéis)
 

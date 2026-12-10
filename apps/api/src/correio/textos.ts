@@ -360,6 +360,26 @@ export function emailConviteParaComunidade(
  * Aviso ao dono de que chegou um pedido de acesso (ADR 0013). Vai só para o e-mail de suporte,
  * em português, e não leva dado de quem pediu: a fila fica no app, em Plataforma.
  */
+/**
+ * Aviso ao dono de que o gateway mandou algo que pede conferência (D107): pagamento com valor
+ * menor que o da cobrança, estorno ou contestação. Sem nome de igreja, valor ou dado de quem
+ * pagou: o detalhe fica no painel do gateway.
+ */
+export function emailAvisoDoGateway(motivo: 'valor_divergente' | 'estorno'): TextoDeEmail {
+  const oQue =
+    motivo === 'valor_divergente'
+      ? 'Um pagamento chegou com valor menor que o da cobrança e NÃO foi confirmado.'
+      : 'O gateway avisou um estorno ou uma contestação de pagamento. A assinatura NÃO mudou.'
+  return {
+    assunto: `${NOME_DO_APP}: confira um pagamento no gateway`,
+    corpo: [
+      oQue,
+      '',
+      'Abra o painel do gateway de pagamento para ver o que houve e decidir o que fazer.',
+    ].join('\n'),
+  }
+}
+
 export function emailNovoPedidoDeAcesso(origem: 'site' | 'app'): TextoDeEmail {
   return {
     assunto: `${NOME_DO_APP}: novo pedido de acesso`,

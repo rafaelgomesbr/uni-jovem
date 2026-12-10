@@ -17,7 +17,9 @@ import { auditar, exigirCriador, idDoCaminho } from './contexto.ts'
  * Assinatura por igreja (ADR 0011), protótipo com o interruptor desligado.
  *
  *  - `POST /api/v1/gateway/aviso`: aviso de pagamento do gateway. Público, mas só aceita com o
- *    segredo (comparado em tempo constante); idempotente pelo identificador do aviso.
+ *    segredo (comparado em tempo constante); idempotente pelo identificador do aviso. Valor
+ *    menor que o da cobrança não confirma (D107).
+ *  - A página de assinatura do gateway real fica em `rotas/assinatura.ts`.
  *  - `GET` e `POST /pagar/:token`: a página "Simular pagamento" do gateway simulado. Só existe
  *    fora da produção (em produção, 404) e só responde com o gateway `simulado` no banco.
  *  - Painel do Criador em `/api/v1/plataforma/assinaturas` (lista, alteração e, fora da produção,
@@ -38,7 +40,17 @@ const tokenDoLink = z.string().regex(/^[A-Za-z0-9_-]{22}$/)
 export interface DependenciasDaCobranca {
   config: Config
   api: pg.Pool
+  /** Avisa o dono (sem dado de ninguém) quando o gateway manda algo que pede conferência. */
+  avisarDono?: (motivo: 'valor_divergente' | 'estorno') => void
 }
+
+/** Eventos do gateway que não mudam a assinatura sozinhos, mas o dono precisa ver. */
+const TIPOS_DE_ESTORNO = new Set([
+  'payment_refunded',
+  'payment_partially_refunded',
+  'payment_chargeback_requested',
+  'payment_chargeback_dispute',
+])
 
 /** As rotas que simulam pagamento só existem fora da produção (ADR 0011). */
 export function simulacaoDisponivel(config: Config): boolean {
@@ -110,13 +122,21 @@ export function registrarRotasDeCobranca(app: FastifyInstance, d: DependenciasDa
     const resultado = await semContexto(
       async (c) =>
         (
-          await c.query<{ r: string }>('select uj.registrar_aviso_do_gateway($1, $2, $3) as r', [
-            aviso.idExterno,
-            aviso.tipo,
-            aviso.cobrancaIdExterno,
-          ])
+          await c.query<{ r: string }>(
+            'select uj.registrar_aviso_do_gateway($1, $2, $3, $4, $5) as r',
+            [
+              aviso.idExterno,
+              aviso.tipo,
+              aviso.cobrancaIdExterno,
+              aviso.valorEmCentavos ?? null,
+              aviso.referencia ?? null,
+            ],
+          )
         ).rows[0]!.r,
     )
+    // Só na primeira vez que o aviso chega (repetido não avisa de novo).
+    if (resultado === 'valor_divergente') d.avisarDono?.('valor_divergente')
+    else if (resultado === 'ignorado' && TIPOS_DE_ESTORNO.has(aviso.tipo)) d.avisarDono?.('estorno')
     // 200 sempre que o aviso é autêntico: o gateway para de reenviar. O resultado só ajuda a
     // conferir (pago, repetido, ignorado, desconhecida, ja_paga).
     return { ok: true, resultado }

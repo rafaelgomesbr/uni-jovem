@@ -116,6 +116,18 @@ const esquema = z
     // (comparado em tempo constante). Sem valor (ou vazio, como no .env.example), a rota de aviso
     // recusa tudo (401) e o ciclo da cobrança não roda; a API sobe do mesmo jeito.
     GATEWAY_AVISO_SEGREDO: vazioEhAusente(segredo('GATEWAY_AVISO_SEGREDO').optional()),
+    // Gateway Asaas (D107): a chave da API da conta (só no .env do servidor, nunca no git nem em
+    // log). Sem valor, a página de assinatura não abre pagamento e o ciclo acusa a falta.
+    ASAAS_CHAVE: vazioEhAusente(
+      z.string().min(20, 'ASAAS_CHAVE parece curta demais para ser a chave da API').optional(),
+    ),
+    // Endereço da API do Asaas. Sem valor: o sandbox fora da produção e a API real em produção.
+    ASAAS_URL: vazioEhAusente(
+      z
+        .url('ASAAS_URL precisa ser um endereço https')
+        .refine((v) => v.startsWith('https://'), 'ASAAS_URL precisa ser um endereço https')
+        .optional(),
+    ),
 
     // Página /suporte: sem valor, a página mostra o marcador [PREENCHER] (recusado em produção).
     SUPORTE_EMAIL: vazioEhAusente(z.email('SUPORTE_EMAIL precisa ser um e-mail').optional()),
@@ -181,6 +193,13 @@ const esquema = z
       if (!c.TURNSTILE_SEGREDO) {
         falha(`TURNSTILE_SEGREDO é obrigatório em ${c.UJ_AMBIENTE}`)
       }
+    }
+    // Homologação e desenvolvimento nunca falam com a API real do Asaas: cobrariam de verdade.
+    if (c.UJ_AMBIENTE !== 'producao' && c.ASAAS_URL && !/sandbox/.test(c.ASAAS_URL)) {
+      falha('ASAAS_URL fora da produção precisa ser a do sandbox')
+    }
+    if (c.UJ_AMBIENTE === 'producao' && c.ASAAS_URL && /sandbox/.test(c.ASAAS_URL)) {
+      falha('ASAAS_URL de produção aponta para o sandbox')
     }
     if (c.UJ_AMBIENTE === 'producao' && /-hml\.|localhost/.test(c.URL_PUBLICA)) {
       falha('URL_PUBLICA de produção aponta para homologação ou localhost')

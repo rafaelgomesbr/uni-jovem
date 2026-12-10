@@ -10,7 +10,14 @@ Atualizado em 10/12/2026.
 - **Evidência:** `npm run verificar` em 10/12/2026: API e domínio 1548 testes, app 2094 (inclui `RoteiroCompartilhado.test.tsx`, com o texto igual ao da doxologia real) e `fumaca:web`.
 - **Não verificado:** a folha de compartilhar no iPhone e no Android (aparelho).
 - **Plano da F26:** E02 acesso por pedido, demonstração no primeiro acesso e fila do Criador ([ADR 0013](adr/0013-acesso-por-pedido.md)); E03 cobrança real (Asaas, página de assinatura); E04 textos legais (contrato de assinatura, cookies, sobre); E05 segurança; E06 desempenho, acessibilidade e notificações; E07 escala do período; E08 verificação de entrega.
-- **Próximo passo:** E03.
+- **Próximo passo:** E04.
+
+### F26-E03: cobrança real pelo Asaas, em 10/12/2026 (D107)
+
+- **Feito:** adaptador do Asaas, página de assinatura `/assinatura/:token` (quem paga, com CPF ou CNPJ, e o botão para a fatura com Pix, boleto ou cartão), aviso de pagamento com conferência do valor, cancelamento no gateway e e-mail ao dono em valor divergente e estorno. O número do documento não é gravado.
+- **Evidência:** migração `0047`; `cobranca-asaas.test.ts` (20), `checkout-da-assinatura.test.ts` (21), `assinatura.test.ts` (a cobrança simulada continua igual); `npm run verificar` em 10/12/2026.
+- **Não verificado:** nenhuma chamada ao Asaas de verdade (os testes usam um Asaas falso). O ensaio no sandbox espera a conta e o "sim" do dono (PH-24, PH-25).
+- **Continua desligado:** o interruptor da cobrança. Ligar em produção é a PH-27.
 
 ### F26-E02: acesso por pedido, em 10/12/2026 (D106, ADR 0013)
 

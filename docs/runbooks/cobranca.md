@@ -1,6 +1,6 @@
 # Cobrança da assinatura por igreja (ADR 0011)
 
-Protótipo que **não sobe**: a migração `0040_assinatura_por_igreja.sql` cria tudo com o interruptor **desligado**. Desligado, nenhuma comunidade fica só para consulta, nenhuma cobrança é criada e nenhum e-mail sai; a situação de cada igreja é só informativa no painel do Criador.
+A cobrança existe inteira no código e fica **desligada**: a migração `0040_assinatura_por_igreja.sql` cria tudo com o interruptor desligado, e a `0047_checkout_da_assinatura.sql` acrescenta a página de assinatura e o gateway real (Asaas, D107). Desligado, nenhuma comunidade fica só para consulta, nenhuma cobrança é criada e nenhum e-mail sai; a situação de cada igreja é só informativa no painel do Criador.
 
 Decisão: [`../adr/0011-assinatura-por-igreja.md`](../adr/0011-assinatura-por-igreja.md). Preços e carência: [`../negocio/cobranca.md`](../negocio/cobranca.md), seções 4 e 5. A tabela de preços do código fica num lugar só: `apps/api/src/cobranca/precos.ts`.
 
@@ -12,8 +12,9 @@ Decisão: [`../adr/0011-assinatura-por-igreja.md`](../adr/0011-assinatura-por-ig
 | Situação de cada igreja (`teste`, `ativa`, `em_atraso`, `so_leitura`, `isenta`), plano, ciclo, piloto, fundador (preço travado até), datas | `uj.assinaturas`                                                                                                                                                                             |
 | Cobranças, e-mails já enviados, avisos do gateway                                                                                          | `uj.cobrancas`, `uj.avisos_de_cobranca`, `uj.avisos_do_gateway`                                                                                                                              |
 | Ciclo diário (cria cobrança 7 dias antes, atraso, tolerância de 15 dias, só consulta, e-mails no dia 1, 7 e 14)                            | `apps/api/src/cobranca/ciclo.ts`, chamado por `apps/api/src/cli/tarefas-diarias.ts`                                                                                                          |
-| Gateway atrás de interface                                                                                                                 | `apps/api/src/cobranca/gateway.ts`; simulado em `simulado.ts`; Asaas só o esqueleto em `asaas.ts`                                                                                            |
+| Gateway atrás de interface                                                                                                                 | `apps/api/src/cobranca/gateway.ts`; simulado em `simulado.ts`; Asaas em `asaas.ts` (D107)                                                                                                    |
 | Aviso de pagamento                                                                                                                         | `POST /api/v1/gateway/aviso` (segredo `GATEWAY_AVISO_SEGREDO`, idempotente pelo id do aviso)                                                                                                 |
+| Página de assinatura (gateway `asaas`): quem paga (nome e CPF ou CNPJ) e o botão para a página do Asaas, com Pix, boleto ou cartão         | `GET` e `POST /assinatura/:token` (`apps/api/src/rotas/assinatura.ts`); quem paga fica em `uj.pagadores`, sem o número do documento                                                          |
 | Página "Simular pagamento"                                                                                                                 | `GET` e `POST /pagar/:token` (só fora da produção e só com o gateway `simulado`)                                                                                                             |
 | Painel do Criador                                                                                                                          | `GET /api/v1/plataforma/assinaturas`, `PATCH /api/v1/plataforma/assinaturas/:comunidadeId`, `POST /api/v1/plataforma/assinaturas/:comunidadeId/simular-pagamento` (este só fora da produção) |
 
@@ -31,10 +32,11 @@ Só comunidade `ativa` está no ciclo: suspensa e em exclusão agendada não rec
 6. `GATEWAY_AVISO_SEGREDO` preenchido no `.env` do servidor (gerar com o comando do topo do `.env.example`) e a API reiniciada. Vazio (`GATEWAY_AVISO_SEGREDO=`) vale como ausente: a API sobe e a rota de aviso recusa tudo.
 7. Na produção, o gateway **não** pode ser `simulado`: o ciclo se recusa a cobrar (`gateway_simulado_em_producao`) e o aviso simulado é recusado.
 8. **Rede do contêiner de tarefas.** Hoje `tarefas` em `infra/prod/compose.yaml` está só na rede `interna` (`internal: true`): alcança o banco, mas não sai para a internet, então não chega ao serviço de e-mail nem ao gateway. Antes de ligar, o dono aprova a mudança: pôr `tarefas` também numa rede com saída (por exemplo `networks: [interna, edge]`, como a `api`, ou uma rede própria sem `internal`), sem publicar porta nenhuma. Não ligar a chave antes disso: com o envio falhando, as igrejas chegariam a só consulta sem ter recebido a cobrança.
-9. **Adaptador do Asaas completo** (seção "Trocar o gateway"), com os três pontos que o simulado não cobre:
-   - conferir, no aviso, o **valor e a moeda pagos** contra `uj.cobrancas.valor_centavos` (pagamento parcial ou em outra moeda não vira `pagamento_confirmado`);
-   - criar a cobrança no gateway de forma **idempotente pela chave sem o vencimento** (`<comunidade>:<sequência>`, que o ciclo já manda em `chaveDeIdempotencia`, no `externalReference`): o vencimento muda se a tarefa atrasar, e uma chave com ele duplicaria a cobrança. Cobrança cancelada aqui (isenção, exclusão, mudança de plano, outra paga) precisa ser cancelada também no gateway;
-   - **reprocessar o aviso `desconhecida`** (aviso sem `processado_em` em `uj.avisos_do_gateway`): o aviso pode chegar antes de a cobrança ser gravada. O banco já aceita o mesmo aviso de novo quando a cobrança passa a existir (`uj.registrar_aviso_do_gateway` não o trata como repetido); falta o adaptador pedir o reenvio ao gateway (ou buscar o pagamento) para os que ficaram sem processar, numa rotina da tarefa diária.
+9. **Gateway real pronto no ambiente** (seção "Trocar o gateway simulado pelo Asaas"): `ASAAS_CHAVE` no `.env` do servidor, o webhook cadastrado no painel do Asaas e `gateway = 'asaas'` no banco. Com o Asaas e sem a chave, o ciclo não roda e a tarefa diária diz que falta `ASAAS_CHAVE`. O que o adaptador já faz (testado com um Asaas falso, nunca com o de verdade):
+   - confere, no aviso, o **valor pago** contra `uj.cobrancas.valor_centavos`: valor menor não confirma (`valor_divergente`) e o dono recebe um e-mail sem dado de ninguém;
+   - o pagamento no Asaas leva o id da nossa cobrança em `externalReference`: abrir a página duas vezes não cria dois pagamentos, e o aviso acha a cobrança por ele mesmo que o id do pagamento não tenha sido gravado;
+   - cobrança cancelada aqui (isenção, exclusão, mudança de plano, outra paga) com pagamento aberto é cancelada no Asaas pelo ciclo diário;
+   - estorno e contestação ficam registrados, **não** mudam a assinatura e avisam o dono por e-mail (decidir caso a caso, com o contador).
 10. Desligar não apaga situação nenhuma: as igrejas continuam com a situação e as cobranças que tinham, só informativas, e o painel mostra a chave (`cobrancaAtiva`). Religar dá pelo menos 15 dias de tolerância a quem estava em atraso ou só consulta.
 
 ## Ligar
@@ -95,18 +97,29 @@ select momento, conta_id, detalhes->>'papel' as papel from uj.auditoria
 
 ## Trocar o gateway simulado pelo Asaas
 
-Só depois do piloto, com CNPJ, contador e a conta no Asaas criados pelo dono (gasto: tarifa por cobrança, não mensalidade; registrar em `docs/PENDENCIAS-HUMANAS.md` antes).
+O código está pronto (D107) e nunca falou com o Asaas de verdade: os testes usam um Asaas falso. Tudo abaixo é ação do dono ou pede o "sim" dele (PH-24 a PH-27). Gasto: o Asaas cobra tarifa por cobrança recebida, não mensalidade; conferir a tabela no painel antes de ligar.
 
-1. Implementar `apps/api/src/cobranca/asaas.ts` seguindo os passos comentados no arquivo (cliente por igreja, `POST /v3/payments` com `externalReference` = a chave de idempotência, sem o vencimento, para não duplicar, conferência do `asaas-access-token` em tempo constante, só `id`, `event`, `payment.id`, `payment.value` e a moeda do corpo, valor e moeda conferidos contra a cobrança, cancelamento no gateway da cobrança cancelada aqui e reprocessamento dos avisos `desconhecida`). Nunca guardar o corpo do aviso.
-2. Chaves novas no `.env.example` (sem valor) e no `.env` do servidor: `ASAAS_CHAVE`, `ASAAS_URL`. Cadastrar o mesmo `GATEWAY_AVISO_SEGREDO` como token do webhook no painel do Asaas, apontando para `https://<URL_PUBLICA>/api/v1/gateway/aviso`.
-3. Testar no sandbox do Asaas em homologação, com o "sim" do dono.
-4. Trocar no banco (fica na auditoria):
+Como funciona com o Asaas:
+
+1. Sete dias antes do fim do teste (ou do período pago), o ciclo cria a cobrança **só aqui** e manda a cada administrador um e-mail com o link `https://<URL_PUBLICA>/assinatura/<token>`.
+2. Na página, a igreja diz quem paga (nome ou razão social e CPF ou CNPJ, inclusive o CNPJ com letras). O número vai direto ao Asaas; aqui ficam só o tipo e os dois últimos caracteres.
+3. A API cria o cliente e o pagamento no Asaas (`billingType: UNDEFINED`) e mostra o botão "Abrir a página de pagamento". Lá a igreja escolhe Pix, boleto ou cartão. Os avisos por e-mail e SMS do Asaas ficam desligados para o cliente (`notificationDisabled`): os e-mails saem daqui.
+4. O Asaas avisa em `POST /api/v1/gateway/aviso`; `PAYMENT_CONFIRMED` e `PAYMENT_RECEIVED` com o valor certo deixam a assinatura em dia na hora.
+
+Passos para ligar num ambiente:
+
+1. **Dono:** criar a conta no Asaas (sandbox para homologação, conta real para produção) e gerar a chave da API. A chave vai **direto** para o `.env` do servidor (`ASAAS_CHAVE=`), nunca por chat, e-mail ou git. `ASAAS_URL` pode ficar vazio: sandbox fora da produção, API real em produção (a API recusa subir com o endereço trocado).
+2. **Dono:** no painel do Asaas, em Integrações > Webhooks, criar o webhook de cobranças apontando para `https://<URL_PUBLICA>/api/v1/gateway/aviso`, com o **token de autenticação** igual ao `GATEWAY_AVISO_SEGREDO` do servidor (o Asaas o devolve no cabeçalho `asaas-access-token`).
+3. Reiniciar a API e trocar o gateway no banco (fica na auditoria):
 
    ```sql
    update uj.configuracao_da_cobranca set gateway = 'asaas' where id = 1;
    ```
 
-5. Com o gateway `asaas`, a página `/pagar` responde 404 mesmo fora da produção, e o "simular pagamento" do Criador responde 409.
+4. **Ensaio no sandbox, em homologação, com o "sim" do dono:** ligar a chave só lá, deixar uma comunidade de semente com o teste acabando, rodar a tarefa diária, abrir o link do e-mail, confirmar quem paga com um CNPJ de teste, pagar no sandbox e conferir que a assinatura ficou `ativa`. Conferir também um pagamento cancelado e um estorno.
+5. Com o gateway `asaas`, a página `/pagar` responde 404 mesmo fora da produção, e o "simular pagamento" do Criador responde 409. Com o gateway `simulado`, é a página `/assinatura` que responde 404.
+
+O que ainda **não** existe: nota fiscal (NFS-e) automática, mudança de plano ou de ciclo pela própria igreja (hoje é o Criador, no painel) e cobrança recorrente no cartão (cada período é uma cobrança nova, paga pelo link).
 
 ## Se uma igreja ficou só para consulta por engano
 
