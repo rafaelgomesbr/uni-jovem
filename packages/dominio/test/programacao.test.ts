@@ -3,6 +3,7 @@ import {
   calcularHorarios,
   duracaoTotal,
   ehModeloEmbutido,
+  MODELO_CULTO,
   MODELO_SABADO_PADRAO,
   MODELOS_EMBUTIDOS,
   podeMudarStatus,
@@ -27,14 +28,35 @@ describe('programação', () => {
       'sabado_padrao',
       'reuniao_curta',
       'so_louvor',
+      'culto',
     ])
     expect(new Set(MODELOS_EMBUTIDOS.map((m) => m.nome)).size).toBe(MODELOS_EMBUTIDOS.length)
     for (const m of MODELOS_EMBUTIDOS) {
       expect(m.etapas.length).toBeGreaterThan(0)
-      expect(duracaoTotal(m.etapas)).toBeLessThanOrEqual(60)
+      // Só o culto passa de uma hora (D105).
+      expect(duracaoTotal(m.etapas)).toBeLessThanOrEqual(m.chave === 'culto' ? 90 : 60)
     }
     expect(ehModeloEmbutido('so_louvor')).toBe(true)
     expect(ehModeloEmbutido('inexistente')).toBe(false)
+  })
+
+  it('o Culto segue a doxologia real: das 10:40 à oração final das 12:00 (D105)', () => {
+    expect(MODELO_CULTO.etapas.map((e) => e.titulo)).toEqual([
+      'Anúncios',
+      'Adoração infantil',
+      'Dízimos e ofertas',
+      'Louvor',
+      'Oração intercessora',
+      'Sermão',
+      'Oração final',
+    ])
+    const inicio = new Date('2026-12-05T13:40:00.000Z') // 10:40 em Brasília
+    const horas = calcularHorarios(inicio, MODELO_CULTO.etapas).map((h) =>
+      h.inicio.toISOString().slice(11, 16),
+    )
+    // 10:40, 10:45, 10:55, 11:10, 11:28, 11:30 e 12:00, como na doxologia que a igreja mandou.
+    expect(horas).toEqual(['13:40', '13:45', '13:55', '14:10', '14:28', '14:30', '15:00'])
+    expect(duracaoTotal(MODELO_CULTO.etapas)).toBe(85)
   })
 
   it('horários em sequência a partir do início', () => {

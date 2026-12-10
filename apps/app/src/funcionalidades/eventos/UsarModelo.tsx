@@ -20,6 +20,7 @@ export const NOMES_DOS_MODELOS_DO_APP = [
   paraTraduzir('Encontro completo'),
   paraTraduzir('Reunião curta'),
   paraTraduzir('Só louvor'),
+  paraTraduzir('Culto'),
 ] as const
 
 /**

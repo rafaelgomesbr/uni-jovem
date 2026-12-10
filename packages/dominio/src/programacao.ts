@@ -82,10 +82,38 @@ export const MODELO_SO_LOUVOR: ModeloEmbutido = {
   checklist: [],
 }
 
+/**
+ * A ordem do culto (D105), tirada da doxologia de uma igreja de verdade (sábado, 10:40 às 12:05):
+ * anúncios, adoração infantil, dízimos e ofertas, louvor, oração, sermão e oração final. É o único
+ * modelo que passa de uma hora, porque o culto passa. A etapa "Louvor" mantém o nome que liga a
+ * banda e o repertório; a música do ofertório e a de despedida entram no repertório da etapa.
+ */
+export const MODELO_CULTO: ModeloEmbutido = {
+  chave: 'culto',
+  nome: 'Culto',
+  categoria: 'Programação semanal',
+  descricao: 'A ordem do culto, dos anúncios à oração final, em cerca de uma hora e meia.',
+  etapas: [
+    { titulo: 'Anúncios', duracaoMin: 5 },
+    { titulo: 'Adoração infantil', duracaoMin: 10 },
+    { titulo: 'Dízimos e ofertas', duracaoMin: 15 },
+    { titulo: 'Louvor', duracaoMin: 18 },
+    { titulo: 'Oração intercessora', duracaoMin: 2 },
+    { titulo: 'Sermão', duracaoMin: 30 },
+    { titulo: 'Oração final', duracaoMin: 5 },
+  ],
+  checklist: [
+    { tipo: 'preparacao', texto: 'Confirmar quem prega e quem conduz cada parte' },
+    { tipo: 'preparacao', texto: 'Testar som, microfones e projeção' },
+    { tipo: 'encerramento', texto: 'Registrar a presença' },
+  ],
+}
+
 export const MODELOS_EMBUTIDOS: readonly ModeloEmbutido[] = [
   MODELO_SABADO_PADRAO,
   MODELO_REUNIAO_CURTA,
   MODELO_SO_LOUVOR,
+  MODELO_CULTO,
 ]
 
 /** A chave é de um modelo do app (e não de um modelo salvo pela comunidade)? */

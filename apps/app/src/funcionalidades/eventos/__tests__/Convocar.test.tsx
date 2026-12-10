@@ -469,7 +469,8 @@ describe('a folha "Convocar" em lote', () => {
     ).toBeOnTheScreen()
     await escolherNaBanda('Violão')
     expect(await screen.findByRole('button', { name: 'Marque quem convocar' })).toBeDisabled()
-    expect(screen.getByRole('checkbox', { name: /^Carla Dias/ })).not.toBeChecked()
+    // A lista recarrega ao trocar de função: sob carga, a linha demora a voltar.
+    expect(await screen.findByRole('checkbox', { name: /^Carla Dias/ })).not.toBeChecked()
   })
 
   test('função que já tem gente explica em vez de esconder o caminho: "Violão: já tem Bruno."', async () => {

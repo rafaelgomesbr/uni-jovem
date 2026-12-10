@@ -22,6 +22,8 @@ import { ColunaDeHora, Lista, RECUO_DA_LISTA } from '@/ui/LinhaDeLista'
 import { Texto } from '@/ui/Texto'
 import { useTema } from '@/ui/tema'
 import { mostrarToast } from '@/ui/Toast'
+import type { ItemDoRepertorio } from '@/servicos/contratoDoRepertorio'
+import { compartilharTexto } from '@/utilidades/compartilhar'
 import { confirmar } from '@/utilidades/confirmar'
 import { formatarDuracao, formatarHora } from '@/utilidades/datas'
 
@@ -33,6 +35,7 @@ import { useConvocadosEmEspera, useRemovidasEmEspera } from './convocadosOtimist
 import { montarQuemVai, type PessoaNaLista } from './listaDeQuemVai'
 import { LinhaDaPessoaNaEquipe } from './QuemVai'
 import { reordenarEtapas } from './regras'
+import { textoDoRoteiro } from './textoDoRoteiro'
 import { useUsarModelo } from './UsarModelo'
 
 interface Props {
@@ -119,8 +122,64 @@ export function SecaoEtapas({ evento, comunidadeId, aoVerVisaoGeral }: Props) {
           aoAdicionar={() => setAdicionando(true)}
         />
       </CartaoDeVidro>
+      {gerenciar ? <CompartilharORoteiro evento={evento} comunidadeId={comunidadeId} /> : null}
       {folha}
     </>
+  )
+}
+
+/**
+ * "Compartilhar o roteiro" (D105): manda a ordem do dia inteira (a hora de cada etapa, quem conduz
+ * e as músicas) pela folha de compartilhar do aparelho, do jeito que a liderança já digita no
+ * WhatsApp. É outro conteúdo, não o "Compartilhar" do topo (dia, hora e local). As músicas são
+ * lidas na hora do toque; sem internet, sai o que o aparelho já tinha (ou o roteiro sem elas).
+ */
+function CompartilharORoteiro({
+  evento,
+  comunidadeId,
+}: {
+  evento: DetalheDoEvento
+  comunidadeId: string
+}) {
+  const { t, idioma } = useIdioma()
+  const consultas = useQueryClient()
+  const [montando, setMontando] = useState(false)
+
+  async function compartilhar() {
+    setMontando(true)
+    const chave = CHAVES.repertorio(comunidadeId, evento.id)
+    let musicas: ItemDoRepertorio[]
+    try {
+      musicas = await consultas.fetchQuery({
+        queryKey: chave,
+        queryFn: () =>
+          api
+            .get<{ itens: ItemDoRepertorio[] }>(
+              `${naComunidade(comunidadeId)}/eventos/${evento.id}/repertorio`,
+            )
+            .then((r) => r.itens),
+      })
+    } catch {
+      musicas = consultas.getQueryData<ItemDoRepertorio[]>(chave) ?? []
+    }
+    const r = await compartilharTexto(textoDoRoteiro(evento, musicas, t, idioma))
+    setMontando(false)
+    if (r === 'copiado') mostrarToast({ texto: t('Texto copiado.'), tipo: 'info' })
+    else if (r === 'falhou')
+      mostrarToast({ texto: t('Não foi possível compartilhar agora.'), tipo: 'erro' })
+  }
+
+  return (
+    <View style={{ marginTop: ESPACO.e12, alignItems: 'flex-start' }}>
+      <Botao
+        titulo={t('Compartilhar o roteiro')}
+        icone="compartilhar"
+        variante="secundario"
+        carregando={montando}
+        dica={t('Manda a hora de cada etapa, quem conduz e as músicas.')}
+        aoPressionar={() => void compartilhar()}
+      />
+    </View>
   )
 }
 

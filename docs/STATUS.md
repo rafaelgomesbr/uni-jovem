@@ -1,6 +1,16 @@
 # Status do projeto
 
-Atualizado em 07/12/2026.
+Atualizado em 10/12/2026.
+
+## Entrega comercial (F26): a igreja real no app, em 10/12/2026 (D105, F26-E01)
+
+- **Pedido do dono:** conferir se a doxologia do culto e a escala de anciãos da igreja cabem no app; depois, fechar o app para entregar e vender (acesso por pedido, cobrança por igreja, textos legais, segurança, página inicial) e avaliar se está pronto.
+- **Análise (D105):** a doxologia é o roteiro por etapas do encontro, e o ancião do dia é a pessoa convocada na função. Faltavam o modelo de culto, mandar o roteiro inteiro pelo WhatsApp e a escala de um período inteiro (rodízio).
+- **Feito (E01):** modelo embutido "Culto" (7 etapas, 85 min) e "Compartilhar o roteiro" para quem organiza: hora, etapa, quem conduz e músicas em texto.
+- **Evidência:** `npm run verificar` em 10/12/2026: API e domínio 1548 testes, app 2094 (inclui `RoteiroCompartilhado.test.tsx`, com o texto igual ao da doxologia real) e `fumaca:web`.
+- **Não verificado:** a folha de compartilhar no iPhone e no Android (aparelho).
+- **Plano da F26:** E02 acesso por pedido, demonstração no primeiro acesso e fila do Criador ([ADR 0013](adr/0013-acesso-por-pedido.md)); E03 cobrança real (Asaas, página de assinatura); E04 textos legais (contrato de assinatura, cookies, sobre); E05 segurança; E06 desempenho, acessibilidade e notificações; E07 escala do período; E08 verificação de entrega.
+- **Próximo passo:** E02.
 
 ## Prévia do link no WhatsApp e busca, em 07/12/2026
 
