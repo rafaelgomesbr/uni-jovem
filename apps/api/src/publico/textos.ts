@@ -215,6 +215,8 @@ const EN = {
     'Order of service, serving schedules, song lists, announcements and prayer requests in one place. Each person gets their call to serve and answers with one tap.',
   'Pedir acesso para a minha igreja': 'Ask for access for my church',
   'Sua igreja já usa?': 'Does your church already use it?',
+  'Baixar para iPhone': 'Download for iPhone',
+  'No Android, por enquanto, use pela web.': 'On Android, use the web version for now.',
   'O que a sua igreja ganha': 'What your church gets',
   'Roteiro do culto pronto': 'The order of service, ready',
   'Cada etapa com a hora, quem conduz e as músicas. Vai para o WhatsApp com um toque.':
@@ -526,6 +528,8 @@ const ES: Readonly<Record<Chave, string>> = {
     'Programa del culto, turnos, repertorio, avisos y pedidos de oración en un solo lugar. Cada persona recibe su convocatoria y responde con un toque.',
   'Pedir acesso para a minha igreja': 'Pedir acceso para mi iglesia',
   'Sua igreja já usa?': '¿Tu iglesia ya la usa?',
+  'Baixar para iPhone': 'Descargar para iPhone',
+  'No Android, por enquanto, use pela web.': 'En Android, por ahora, úsala desde la web.',
   'O que a sua igreja ganha': 'Lo que gana tu iglesia',
   'Roteiro do culto pronto': 'El programa del culto, listo',
   'Cada etapa com a hora, quem conduz e as músicas. Vai para o WhatsApp com um toque.':

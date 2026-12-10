@@ -10,7 +10,18 @@ Atualizado em 10/12/2026.
 - **Evidência:** `npm run verificar` em 10/12/2026: API e domínio 1548 testes, app 2094 (inclui `RoteiroCompartilhado.test.tsx`, com o texto igual ao da doxologia real) e `fumaca:web`.
 - **Não verificado:** a folha de compartilhar no iPhone e no Android (aparelho).
 - **Plano da F26:** E02 acesso por pedido, demonstração no primeiro acesso e fila do Criador ([ADR 0013](adr/0013-acesso-por-pedido.md)); E03 cobrança real (Asaas, página de assinatura); E04 textos legais (contrato de assinatura, cookies, sobre); E05 segurança; E06 desempenho, acessibilidade e notificações; E07 escala do período; E08 verificação de entrega.
-- **Próximo passo:** E07 (escala do período) e E08 (verificação de entrega).
+- **Próximo passo:** as ações do dono da [verificação de entrega](auditorias/2026-12-10-verificacao-de-entrega.md) (a primeira é a PH-22) e, no código, a E07 (escala do período), que ficou para depois da avaliação (D110).
+
+### F26-E08: verificação de entrega, em 10/12/2026 (D110)
+
+- **Relatório:** [`auditorias/2026-12-10-verificacao-de-entrega.md`](auditorias/2026-12-10-verificacao-de-entrega.md), com a tabela das 11 áreas, a lista do dono em três grupos (piloto, anunciar, cobrar) e o que ficou de fora.
+- **Resultado:** o código está pronto para entregar; nada da F26 está no ar. Para o piloto faltam a PH-22, a PH-23 e a PH-31; para anunciar, a PH-30, a PH-12, a PH-03 e a PH-21; para cobrar, a PH-26, a PH-24, a PH-25, a PH-11 com a PH-28, a PH-27 e a PH-13.
+- **Lido no destino em 10/12/2026:** Apple 1.0.1 `READY_FOR_SALE` (API do App Store Connect); produção ainda com a página inicial antiga, `/contrato`, `/cookies` e `/sobre` em 404, e nenhuma página pública carregando script de terceiros.
+- **Feito nesta etapa:** link da App Store e recado do Android na página inicial; ficha das lojas versão 3 pronta para colar (`lojas/metadados.md`, seção 0); as 10 capturas das lojas abertas uma a uma (continuam valendo); PH-30 (build 1.0.2 e ficha) e PH-31 (conta demo).
+- **Falhou:** métricas. Não há funil nem contagem de uso; a proposta mínima está no relatório.
+- **Não construído:** a escala do período (E07). A escala entra data por data.
+- **Como retomar a E07:** o que existe é `POST /api/v1/c/:id/eventos/:eventoId/atribuicoes/lote` (um encontro por vez; cada convocação em encontro publicado gera o próprio aviso). Para cumprir a D105 ("cada pessoa recebe um aviso só") falta uma rota nova, que grave as convocações de várias datas numa transação e enfileire um aviso agrupado por pessoa, com teste de isolamento. No app: escolher a função, as pessoas na ordem e o encontro que se repete; conferir a proposta data por data (com "ninguém nesta data"); confirmar; compartilhar a escala em texto. Consultas prontas para reusar: `useEventosNoPeriodo`, `usePessoasAtivas`, `chamadasV3.convocarEmLote`.
+- **Evidência:** `paginas-publicas.test.ts` (40); `npm run verificar` em 10/12/2026: API e domínio 1608 testes, app 2116 e `fumaca:web`.
 
 ### F26-E06: telas vistas no navegador, desempenho e acessibilidade, em 10/12/2026
 

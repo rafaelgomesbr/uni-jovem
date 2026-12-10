@@ -1,5 +1,14 @@
 # Estado das fichas nas lojas
 
+## Leitura em 10/12/2026 (verificação de entrega da F26, sem envio)
+
+- **Apple, lido pela API em 10/12/2026:** a **1.0.1** está `READY_FOR_SALE` (no ar). É o build 23, de 03/12/2026, anterior à F26: ainda mostra "Criar uma comunidade".
+- **Google Play:** não lido nesta rodada. O último estado conhecido é o de 03/12/2026: teste interno, AAB 25 à espera de o dono arrastar, teste fechado sem a lista de 12 testadores (PH-12). O app **não está aberto ao público** no Play; por isso a página inicial nova manda o Android para a web.
+- **Nenhum build foi gerado depois da F26** e nada foi enviado. Com a API da F26 em produção (PH-22), o app que está nas lojas continua funcionando, mas "Criar uma comunidade" responde com o recado para atualizar.
+- **Ficha:** a versão 3 dos textos (acesso por pedido) está pronta em [`metadados.md`](metadados.md), seção 0, com o parágrafo novo para o revisor. As 10 capturas de 30/11/2026 foram abertas uma a uma: nenhuma promete criar comunidade, plano ou preço; continuam valendo.
+- **Declaração de dados:** versão 4 pronta ([`declaracao-de-dados.md`](declaracao-de-dados.md)), sem tipo de dado novo.
+- **Ordem para o dono (PH-30):** implantar a F26, gerar o build 1.0.2 com a F26, conferir em aparelho, colar a ficha da seção 0 e só então enviar à revisão.
+
 ## Envio à revisão em 30/11/2026 (tarde, com o "sim" do dono)
 
 - **Apple (PH-18, caminho a1):** a 1.0.0 aprovada com o build 1 (app antigo) foi **rejeitada pelo desenvolvedor** pela API (`DELETE /v1/appStoreVersionSubmissions/{id}`, 204; estado `DEVELOPER_REJECTED`), sem nunca ir ao ar. Build **18** (`6f0a3b1c-…`, VALID, sem criptografia) ligado à 1.0.0; **20 capturas novas** (10 em 6,9" e 10 em 6,3", commit `c14d284`, todas COMPLETE); notas ao revisor reescritas para o app de hoje (cadastro aberto da ADR 0007 com "Comece por aqui", as quatro abas Início, Agenda, Comunidade e Perfil, Ministérios, "Baixar para usar sem internet", denúncia de comunidade). Conta demo, contato e telefone mantidos. Enviada à revisão às 14h55 (Brasília): `WAITING_FOR_REVIEW`, conferido pela API.

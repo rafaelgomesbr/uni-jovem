@@ -2,6 +2,7 @@ import type { Idioma } from '@uj/dominio'
 import { PRECOS } from '../cobranca/precos.ts'
 import type { Config } from '../config.ts'
 import { html, pagina, tradutoresDaPagina, type Seguro } from './html.ts'
+import { LINK_DA_APP_STORE } from './paginaDoConvite.ts'
 import type { ChaveDaPagina } from './textos.ts'
 
 /**
@@ -160,7 +161,15 @@ export function paginaInicial(
           }
         </div>
         <p class="suave">
-          ${tx('Sua igreja já usa?')} <a href="/app">${tx('Abrir o {{app}} na web')}</a>
+          ${tx('Sua igreja já usa?')}
+          ${
+            // O link é o do app de produção; o Google Play ainda não tem o app aberto ao público.
+            config.UJ_AMBIENTE === 'producao'
+              ? html`<a href="${LINK_DA_APP_STORE}">${tx('Baixar para iPhone')}</a> ·`
+              : ''
+          }
+          <a href="/app">${tx('Abrir o {{app}} na web')}</a>.
+          ${tx('No Android, por enquanto, use pela web.')}
         </p>
       </section>
 

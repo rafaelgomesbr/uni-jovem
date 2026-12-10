@@ -196,6 +196,10 @@ describe('página inicial e "não encontrado" (M3)', () => {
     expect(r.body).not.toContain('<script')
     expect(r.body).not.toContain('noindex')
     expect(r.body).toContain('<meta property="og:url" content="https://unijovem.exemplo.test/" />')
+    // Quem já usa acha o app: App Store (no ar) e web; o Google Play ainda não está aberto.
+    expect(r.body).toContain('href="https://apps.apple.com/app/id6835004481"')
+    expect(r.body).toContain('No Android, por enquanto, use pela web.')
+    expect(r.body).not.toContain('play.google.com')
     for (const caminho of PAGINAS_PUBLICAS.filter((c) => c !== '/')) {
       expect(r.body).toContain(`href="${caminho}"`)
     }

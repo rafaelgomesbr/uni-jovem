@@ -1,10 +1,64 @@
 # Metadados da ficha nas lojas
 
+- **Versão 3, de 10/12/2026:** acesso por pedido (ADR 0013); os trechos que mudam estão na seção 0 e só valem para um binário com a F26.
 - **Versão:** 2, de 15/11/2026: app aberto (ADR 0007). A ficha deixa de dizer "só por convite": cadastro com e-mail, Google ou Apple, entrada por convite, código ou pedido, criação de comunidade com limites até a verificação. A versão 1, de 14/11/2026 (entrada só por convite), está no histórico do git.
 - **Quando usar:** só no envio de um binário que já tenha o app aberto (cadastro, criar comunidade, código, busca e denúncia de comunidade) e com a API da ADR 0007 em produção. Se algum envio sair antes disso, use a versão 1.
-- **Idioma da ficha:** português do Brasil (único idioma do app).
+- **Idioma da ficha:** português do Brasil. O app tem também inglês e espanhol desde a F25 (D102); a ficha continua só em pt-BR.
 - **Regra:** a ficha descreve só o que o binário enviado faz. Antes de cada envio, a tabela da seção 3 é conferida item por item; função que não estiver no binário sai do texto **antes** de colar (diretriz 2.3 da Apple e política de metadados do Google: metadado que promete o que o app não faz é motivo de reprovação).
 - **Limites de caracteres** conferidos por script em 14/11/2026 (contagem por caractere e por byte, porque o App Store Connect conta palavras-chave em bytes na prática).
+
+---
+
+## 0. Versão 3, de 10/12/2026: acesso por pedido (ADR 0013)
+
+**Quando usar:** só no envio de um binário que já tenha a F26 (sem "Criar uma comunidade", com "Levar para a minha igreja") e com a API da F26 em produção (PH-22). Até lá, a ficha que está nas lojas continua valendo para o binário que está nas lojas.
+
+**O que muda em relação à versão 2:** a comunidade de cada igreja passa a ser criada pela equipe do Uni Jovem, a pedido da liderança. A ficha deixa de dizer "crie a comunidade de vocês" e deixa de citar o limite de 30 pessoas da comunidade nova. O app continua sem preço, sem compra e sem link de pagamento (ADR 0011): a ficha também não fala de planos nem de valores. O app está em português, inglês e espanhol (D102), mas a ficha segue só em pt-BR e a distribuição segue só no Brasil.
+
+Os textos abaixo substituem os trechos de mesmo nome da seção 2. O resto da descrição completa fica igual.
+
+### 0.1 Apple: texto promocional (até 170)
+
+```
+Roteiro do culto, escalas, presença por QR Code e pedidos de oração com privacidade. Entre com o convite ou o código da sua igreja.
+```
+
+(131 caracteres)
+
+### 0.2 Descrição completa: os dois primeiros blocos
+
+```
+SUA COMUNIDADE, DO SEU JEITO
+Crie sua conta com e-mail, Google ou Apple. Entre na comunidade da sua igreja com o código ou o convite da liderança, ou peça para entrar. A sua igreja ainda não usa? Veja exemplos dentro do app e peça o acesso: a equipe do Uni Jovem conversa com a liderança e prepara a comunidade. Cada pessoa tem um papel (admin, organizador ou membro), e cada comunidade enxerga apenas os próprios dados.
+
+COMUNIDADES CUIDADAS
+Toda comunidade é criada a pedido da liderança da igreja e conferida pela equipe do Uni Jovem. A comunidade escolhe se aparece na busca, e a busca nunca mostra quem participa. Conteúdos e comunidades podem ser denunciados.
+```
+
+### 0.3 Novidades da versão (Apple e Google, até 500)
+
+```
+A comunidade de cada igreja agora é criada a pedido da liderança: em "Levar para a minha igreja" você vê três exemplos e pede o acesso. Novo modelo de roteiro "Culto" e botão para compartilhar o roteiro inteiro do encontro. Textos legais atualizados.
+```
+
+(250 caracteres)
+
+### 0.4 Notas ao revisor da Apple: parágrafo a acrescentar (em inglês)
+
+```
+Communities are now created by our team at the request of a church's leadership (the request form is inside the app: Perfil > Comunidades > "Levar para a minha igreja"). The demo account already belongs to a demo community, so no request is needed to review the app. The app has no purchases, prices or payment links. Churches contract the service directly with us, outside the app, as an organization (guideline 3.1.3(c)); individual members never pay.
+```
+
+### 0.5 Conferir antes de colar
+
+| Item                                                                               | Estado em 10/12/2026                                                                                                               |
+| ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Binário com a F26 nas lojas                                                        | Não existe: nenhum build foi gerado depois da F26                                                                                  |
+| API da F26 em produção                                                             | Não: espera o "sim" do dono (PH-22)                                                                                                |
+| Capturas das lojas (30/11/2026)                                                    | Abertas uma a uma em 10/12/2026 (as 10 do Play; as da Apple são as mesmas telas): nenhuma promete criar comunidade, plano ou preço |
+| Caminho "Perfil > Comunidades > Levar para a minha igreja" das notas ao revisor    | Conferir no build novo, em aparelho, antes de colar                                                                                |
+| Declaração de dados (versão 4, [`declaracao-de-dados.md`](declaracao-de-dados.md)) | Pronta; nenhum tipo de dado novo nas duas lojas                                                                                    |
+| Preço na loja                                                                      | Continua gratuito para baixar, sem compras no app                                                                                  |
 
 ---
 
