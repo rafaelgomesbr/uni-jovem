@@ -23,6 +23,32 @@ export const PAGINAS_DO_MAPA = [
   '/excluir-conta',
 ] as const
 
+/**
+ * Robôs que coletam páginas para treinar modelos de IA (D109): nenhum caminho. O `robots.txt` é
+ * um pedido, não uma trava: o que protege os dados das pessoas é a sessão, o isolamento entre
+ * comunidades e o `noindex` das páginas com dado de comunidade. Os robôs de busca com IA que
+ * citam a fonte (OAI-SearchBot, PerplexityBot, Claude-SearchBot) ficam de fora desta lista de
+ * propósito: é por eles que uma igreja acha a página inicial.
+ */
+export const ROBOS_DE_TREINO_DE_IA = [
+  'GPTBot',
+  'ClaudeBot',
+  'anthropic-ai',
+  'Claude-Web',
+  'CCBot',
+  'Google-Extended',
+  'Applebot-Extended',
+  'Bytespider',
+  'Amazonbot',
+  'meta-externalagent',
+  'FacebookBot',
+  'cohere-ai',
+  'Diffbot',
+  'ImagesiftBot',
+  'Omgilibot',
+  'Timpibot',
+] as const
+
 export function registrarCompartilhamentoEBusca(app: FastifyInstance, config: Config): void {
   const cartaz = imagem('compartilhar.jpg')
   const icone = imagem('icone.png')
@@ -49,7 +75,16 @@ export function registrarCompartilhamentoEBusca(app: FastifyInstance, config: Co
       .header('Content-Type', 'text/plain; charset=utf-8')
       .send(
         naBusca
-          ? `User-agent: *\nDisallow: /api/\n\nSitemap: ${endereco('/sitemap.xml')}\n`
+          ? [
+              'User-agent: *',
+              'Disallow: /api/',
+              '',
+              ...ROBOS_DE_TREINO_DE_IA.map((r) => `User-agent: ${r}`),
+              'Disallow: /',
+              '',
+              `Sitemap: ${endereco('/sitemap.xml')}`,
+              '',
+            ].join('\n')
           : 'User-agent: *\nDisallow: /\n',
       ),
   )

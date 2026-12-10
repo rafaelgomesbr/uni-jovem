@@ -13,6 +13,7 @@ import {
   tradutoresDaPagina,
 } from './publico/html.ts'
 import { opcoesDoLog } from './log.ts'
+import { ipInteiro, Limitador, truncarIp } from './autenticacao/limitador.ts'
 import type { Config } from './config.ts'
 import { EmailDesligado, FalhaNoEnvio, type Correio } from './correio/correio.ts'
 import { emailAvisoDoGateway, emailNovoPedidoDeAcesso } from './correio/textos.ts'
@@ -97,6 +98,26 @@ export function criarServidor(
     for (const m of [r.method].flat()) {
       if (m !== 'HEAD') rotas.push({ metodo: m, url: r.url })
     }
+  })
+
+  // Teto geral por IP, em todas as rotas (D109): barra enxurrada de robô antes de qualquer
+  // trabalho (sessão, banco). A conta é por IPv4 inteiro ou pela rede /48 do IPv6, porque num
+  // IPv6 o mesmo aparelho troca de endereço à vontade. `/api/saude` fica de fora: é o que o
+  // monitor e a implantação consultam. Os limites finos continuam em cada rota.
+  const tetoGeral = new Limitador(
+    config.TETO_POR_IP_POR_MINUTO * (recursos?.fatorDeLimitePorIp ?? 1),
+    60_000,
+  )
+  app.addHook('onRequest', async (pedido, resposta) => {
+    if (pedido.url === '/api/saude') return
+    const chave = pedido.ip.includes('.') ? ipInteiro(pedido.ip) : truncarIp(pedido.ip)
+    if (tetoGeral.tentar(chave)) return
+    resposta.header('Retry-After', String(tetoGeral.segundosParaLiberar(chave)))
+    throw new ErroHttp(
+      'muitas_tentativas',
+      429,
+      'Muitas tentativas seguidas. Espere alguns minutos e tente de novo.',
+    )
   })
 
   // Cabeçalhos de segurança em toda resposta da API. Respostas com tokens e

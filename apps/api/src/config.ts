@@ -47,6 +47,10 @@ const esquema = z
     // Onde a API escuta. Padrão: só a própria máquina. No Docker, 0.0.0.0 com a
     // porta NÃO publicada no host (só o Caddy alcança).
     HOST: z.string().default('127.0.0.1'),
+    // Teto geral de pedidos por IP por minuto, em todas as rotas (D109). Alto de propósito: uma
+    // igreja inteira no mesmo Wi-Fi sai pela mesma rede. Barra enxurrada, não uso normal; os
+    // limites finos (login, convite, formulários) continuam em cada rota.
+    TETO_POR_IP_POR_MINUTO: z.coerce.number().int().min(60).max(100_000).default(3000),
     // Proxies cujo X-Forwarded-For é aceito (o Caddy). Nunca `true`: com ele,
     // qualquer cliente forjaria o próprio IP e anularia os limites por IP.
     // O Caddy, por sua vez, troca o XFF pelo CF-Connecting-IP do Cloudflare.

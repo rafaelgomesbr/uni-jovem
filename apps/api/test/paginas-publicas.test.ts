@@ -805,6 +805,15 @@ describe('compartilhar o link e ser achado na busca', () => {
     const servidor = app()
     const robots = await servidor.inject({ method: 'GET', url: '/robots.txt' })
     expect(robots.body).toContain('Sitemap: https://unijovem.exemplo.test/sitemap.xml')
+    // Os robôs em geral só ficam fora da API; os de treino de IA, fora de tudo (D109).
+    const [geral, treinoDeIa] = robots.body.split('\n\n')
+    expect(geral).toBe('User-agent: *\nDisallow: /api/')
+    for (const robo of ['GPTBot', 'ClaudeBot', 'CCBot', 'Google-Extended', 'Bytespider']) {
+      expect(treinoDeIa, robo).toContain(`User-agent: ${robo}\n`)
+    }
+    expect(treinoDeIa).toMatch(/\nDisallow: \/$/)
+    // Os de busca que citam a fonte não entram na lista: é por eles que a igreja acha o site.
+    expect(robots.body).not.toMatch(/OAI-SearchBot|PerplexityBot|Googlebot/)
     const mapa = await servidor.inject({ method: 'GET', url: '/sitemap.xml' })
     expect(mapa.headers['content-type']).toContain('application/xml')
     const enderecos = [...mapa.body.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1])

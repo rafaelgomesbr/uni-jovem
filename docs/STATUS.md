@@ -10,7 +10,15 @@ Atualizado em 10/12/2026.
 - **Evidência:** `npm run verificar` em 10/12/2026: API e domínio 1548 testes, app 2094 (inclui `RoteiroCompartilhado.test.tsx`, com o texto igual ao da doxologia real) e `fumaca:web`.
 - **Não verificado:** a folha de compartilhar no iPhone e no Android (aparelho).
 - **Plano da F26:** E02 acesso por pedido, demonstração no primeiro acesso e fila do Criador ([ADR 0013](adr/0013-acesso-por-pedido.md)); E03 cobrança real (Asaas, página de assinatura); E04 textos legais (contrato de assinatura, cookies, sobre); E05 segurança; E06 desempenho, acessibilidade e notificações; E07 escala do período; E08 verificação de entrega.
-- **Próximo passo:** E05 (segurança).
+- **Próximo passo:** E06 (desempenho, acessibilidade e notificações).
+
+### F26-E05: segurança da entrega comercial, em 10/12/2026 (D109)
+
+- **Feito:** teto geral de 3000 pedidos por minuto por IP em toda a API (429 com `Retry-After`); robôs de treino de IA fora do site pelo `robots.txt` de produção; HSTS, `X-Frame-Options`, `nosniff`, `noindex` e CSP mínima na web interna (`/app`) e HSTS no "Como funciona", pelo Caddy; `npm audit fix` (a vulnerabilidade crítica e a baixa saíram).
+- **Revisado sem mudança:** sessão (cookie `HttpOnly`, `Secure`, `SameSite=Strict`, cabeçalho próprio na renovação), CSRF (a API usa token no cabeçalho), aviso do gateway (segredo conferido em tempo constante), `git ls-files` sem segredo.
+- **Evidência:** `teto-geral.test.ts` (4), `paginas-publicas.test.ts` (robots); `npm audit --omit=dev` em 10/12/2026: 0 críticas, 0 altas, 21 moderadas, todas em ferramenta de teste ou em código que o app não usa (D109); `npm run verificar` em 10/12/2026.
+- **Não verificado:** a sintaxe do `caddy-extras.conf` novo (não há Caddy neste computador; conferir com `caddy validate` no Mac antes de recarregar, PH-29) e os cabeçalhos em produção (só depois da implantação, PH-22).
+- **Riscos que ficam:** CSP completa da web interna (L11), limites em memória (L12), `robots.txt` é pedido (L13).
 
 ### F26-E04: textos legais da entrega comercial, em 10/12/2026 (D108)
 
