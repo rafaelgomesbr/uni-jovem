@@ -2,6 +2,7 @@ import cookie from '@fastify/cookie'
 import formbody from '@fastify/formbody'
 import Fastify, { type FastifyError, type FastifyInstance } from 'fastify'
 import type pg from 'pg'
+import type { PoliticaDeComunidade } from '@uj/dominio'
 import { ErroHttp } from './http.ts'
 import { idiomaDoPedido } from './idiomas/traducao.ts'
 import {
@@ -14,6 +15,7 @@ import {
 import { opcoesDoLog } from './log.ts'
 import type { Config } from './config.ts'
 import { EmailDesligado, FalhaNoEnvio, type Correio } from './correio/correio.ts'
+import { emailNovoPedidoDeAcesso } from './correio/textos.ts'
 import {
   criarVerificadorDeProvedores,
   type ChavesDosProvedores,
@@ -61,6 +63,8 @@ export interface Recursos {
   fatorDeLimitePorIp?: number
   /** Só testes: chaves locais no lugar do JWKS de Google e Apple. */
   chavesDosProvedores?: ChavesDosProvedores
+  /** Só testes: a política `livre_com_limites` continua coberta (ADR 0013). */
+  politicaDeComunidade?: PoliticaDeComunidade
 }
 
 /**
@@ -226,9 +230,23 @@ export function criarServidor(
       )
       registrarContextoDeComunidade(app, recursos.api)
       const deps = { config, api: recursos.api, correio: recursos.correio, emSegundoPlano }
+      // ADR 0013: pedido de acesso novo avisa o dono por e-mail, sem dado de quem pediu.
+      const avisarPedidoDeAcesso = (origem: 'site' | 'app') => {
+        if (!config.SUPORTE_EMAIL || recursos.correio.modo === 'desligado') return
+        emSegundoPlano(
+          recursos.correio.enviar({
+            para: config.SUPORTE_EMAIL,
+            ...emailNovoPedidoDeAcesso(origem),
+          }),
+        )
+      }
       registrarRotasDeComunidade(app, deps)
       registrarRotasDeAbertura(app, {
         ...deps,
+        avisarPedidoDeAcesso,
+        ...(recursos.politicaDeComunidade === undefined
+          ? {}
+          : { politicaDeComunidade: recursos.politicaDeComunidade }),
         ...(recursos.fatorDeLimitePorIp === undefined
           ? {}
           : { fatorDeLimitePorIp: recursos.fatorDeLimitePorIp }),
@@ -278,6 +296,7 @@ export function criarServidor(
       registrarPaginasPublicas(app, {
         config,
         api: recursos.api,
+        avisarPedidoDeAcesso,
         ...(config.TURNSTILE_CHAVE_DO_SITE
           ? { chaveDoSiteTurnstile: config.TURNSTILE_CHAVE_DO_SITE }
           : {}),

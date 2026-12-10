@@ -10,7 +10,14 @@ Atualizado em 10/12/2026.
 - **Evidência:** `npm run verificar` em 10/12/2026: API e domínio 1548 testes, app 2094 (inclui `RoteiroCompartilhado.test.tsx`, com o texto igual ao da doxologia real) e `fumaca:web`.
 - **Não verificado:** a folha de compartilhar no iPhone e no Android (aparelho).
 - **Plano da F26:** E02 acesso por pedido, demonstração no primeiro acesso e fila do Criador ([ADR 0013](adr/0013-acesso-por-pedido.md)); E03 cobrança real (Asaas, página de assinatura); E04 textos legais (contrato de assinatura, cookies, sobre); E05 segurança; E06 desempenho, acessibilidade e notificações; E07 escala do período; E08 verificação de entrega.
-- **Próximo passo:** E02.
+- **Próximo passo:** E03.
+
+### F26-E02: acesso por pedido, em 10/12/2026 (D106, ADR 0013)
+
+- **Feito:** só o Criador cria comunidade; a igreja pede acesso pela página inicial nova (o que ganha, para quem é, como começar, planos e formulário) ou pelo app ("Levar para a minha igreja": três exemplos no aparelho e "Pedir acesso"); a Plataforma ganhou a fila "Pedidos de acesso", em que "Criar a comunidade e convidar" cria a comunidade com o convite de administrador para quem pediu.
+- **Evidência:** migração `0046`; `pedidos-de-acesso.test.ts` (12), `PedidoDeAcesso.test.tsx` (9), `PedidosDeAcesso.test.tsx` (9), `paginas-publicas.test.ts`; catálogos en e es sem chave faltando; `npm run verificar` em 10/12/2026: API e domínio 1560 testes, app 2112 e `fumaca:web`.
+- **Não verificado:** a página inicial e as telas novas num navegador e num aparelho; envio real do e-mail de convite e do aviso ao dono.
+- **Não implantado:** nada foi para homologação ou produção (PH-22). A política de privacidade ainda descreve a criação livre; muda na E04, antes de qualquer implantação.
 
 ## Prévia do link no WhatsApp e busca, em 07/12/2026
 

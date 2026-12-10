@@ -147,7 +147,7 @@ describe('página inicial e "não encontrado" (M3)', () => {
     expect(r.headers['content-type']).toContain('text/html')
     expect(r.headers['content-security-policy']).toContain("default-src 'self'")
     expect(r.headers['content-security-policy']).toContain("frame-ancestors 'none'")
-    expect(r.body).toContain('<h1>Uni Jovem</h1>')
+    expect(r.body).toContain('<h1>A liderança da sua igreja, organizada no celular</h1>')
     expect(r.body).not.toContain('<script')
     expect(r.body).not.toContain('noindex')
     expect(r.body).toContain('<meta property="og:url" content="https://unijovem.exemplo.test/" />')
@@ -182,13 +182,16 @@ describe('página inicial e "não encontrado" (M3)', () => {
 const NL = String.fromCharCode(10)
 
 describe('app aberto nas páginas públicas (ADR 0007)', () => {
-  it('/ não diz mais "só por convite"; /suporte explica criar e denunciar comunidade', async () => {
+  it('/ pede acesso para a igreja (ADR 0013); /suporte explica o pedido e a denúncia', async () => {
     const app = servidorDasPaginas(producao, pastaCompleta)
     const inicio = await app.inject({ method: 'GET', url: '/' })
     expect(inicio.body).not.toMatch(/só por convite/i)
-    expect(inicio.body).toContain('Crie sua conta')
+    expect(inicio.body).toContain('Pedir acesso para a minha igreja')
+    expect(inicio.body).not.toContain('crie uma comunidade')
     const suporte = await app.inject({ method: 'GET', url: '/suporte' })
-    expect(suporte.body).toContain('Como criar uma comunidade')
+    expect(suporte.body).toContain('Como levar o Uni Jovem para a sua igreja')
+    expect(suporte.body).toContain('<a href="/#pedir-acesso">página inicial</a>')
+    expect(suporte.body).not.toContain('Criar comunidade')
     expect(suporte.body).toContain('Como denunciar uma comunidade')
     expect(suporte.body).toContain('href="/termos#administrador"')
   })
@@ -675,7 +678,7 @@ describe('páginas públicas no idioma do navegador (D102, F25-E02)', () => {
     expect((await comIdioma('/baixar', 'en')).body).toContain('<h1>Download Uni Jovem</h1>')
     const inicio = await comIdioma('/', 'en')
     expect(inicio.body).toContain('<html lang="en">')
-    expect(inicio.body).toContain('Create your account with email')
+    expect(inicio.body).toContain('Ask for access for my church')
     expect(inicio.body).toContain('<a href="/privacidade">Privacy Policy</a>')
     const suporte = await comIdioma('/suporte', 'es')
     expect(suporte.body).toContain('Cómo denunciar una comunidad')

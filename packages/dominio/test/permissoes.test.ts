@@ -40,6 +40,8 @@ const ESPERADO: Record<string, string> = {
   'plataforma.ler_assinaturas': 'K',
   'plataforma.alterar_assinatura': 'K',
   'plataforma.simular_pagamento': 'K',
+  'plataforma.ler_pedidos_de_acesso': 'K',
+  'plataforma.decidir_pedido_de_acesso': 'K',
   'comunidade.ler': 'M',
   'comunidade.configurar': 'A',
   'comunidade.trocar_logo': 'A',

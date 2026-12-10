@@ -66,6 +66,10 @@ export const MATRIZ = {
     ler_assinaturas: [criador],
     alterar_assinatura: [criador],
     simular_pagamento: [criador],
+    // ADR 0013: a fila de pedidos de acesso das igrejas (site e app). Decidir inclui atender,
+    // que cria a comunidade com o convite de administrador para quem pediu.
+    ler_pedidos_de_acesso: [criador],
+    decidir_pedido_de_acesso: [criador],
   },
   comunidade: {
     ler: [papel('membro')],

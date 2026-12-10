@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { NOME_DO_PAPEL } from '@uj/dominio'
+import { NOME_DO_PAPEL, podeCriarComunidade, POLITICAS } from '@uj/dominio'
 import { ALTURA, BORDA, ESPACO, RAIO, TAMANHO_DO_AVATAR } from '@uj/tokens'
 import { router } from 'expo-router'
 import { Fragment } from 'react'
@@ -57,6 +57,11 @@ export function TelaTrocarComunidade() {
 
   // Sem `flex: 1` na raiz: a folha nativa tem a altura do conteúdo (`opcoesDaFolha`). O fundo vem
   // do `contentStyle` da rota.
+  const criaSozinha = podeCriarComunidade(POLITICAS.comunidade, {
+    criador: false,
+    emailConfirmado: true,
+  })
+
   return (
     <Folha titulo={t('Trocar de comunidade')} aoFechar={fechar}>
       <Texto variante="corpo" cor="textoSuave">
@@ -98,18 +103,29 @@ export function TelaTrocarComunidade() {
             descricao={t('Código, convite ou busca pelo nome.')}
             aoPressionar={() => router.push('/comece-por-aqui')}
           />
-          <LinhaDeLista
-            icone="adicionar"
-            titulo={t('Criar comunidade')}
-            descricao={
-              conta?.criador
-                ? t('Pela Plataforma, com o convite para quem vai administrar.')
-                : t('Você vira o administrador.')
-            }
-            aoPressionar={() =>
-              router.push(conta?.criador ? '/plataforma/nova' : '/criar-comunidade')
-            }
-          />
+          {conta?.criador ? (
+            <LinhaDeLista
+              icone="adicionar"
+              titulo={t('Criar comunidade')}
+              descricao={t('Pela Plataforma, com o convite para quem vai administrar.')}
+              aoPressionar={() => router.push('/plataforma/nova')}
+            />
+          ) : criaSozinha ? (
+            <LinhaDeLista
+              icone="adicionar"
+              titulo={t('Criar comunidade')}
+              descricao={t('Você vira o administrador.')}
+              aoPressionar={() => router.push('/criar-comunidade')}
+            />
+          ) : (
+            // ADR 0013: a comunidade de cada igreja nasce pela Plataforma, a pedido.
+            <LinhaDeLista
+              icone="adicionar"
+              titulo={t('Levar para a minha igreja')}
+              descricao={t('Veja como funciona e peça o acesso para a sua igreja.')}
+              aoPressionar={() => router.push('/levar-para-a-igreja')}
+            />
+          )}
         </Lista>
       </CartaoDeVidro>
       {sair.erro ? (

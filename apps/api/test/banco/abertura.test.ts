@@ -56,6 +56,9 @@ beforeAll(async () => {
     auth: b.auth,
     correio,
     fatorDeLimitePorIp: 100,
+    // ADR 0013: a política vigente é `somente_criador`. Estes testes continuam cobrindo a
+    // criação livre com rodinhas, que fica no código para o caso de a política voltar.
+    politicaDeComunidade: 'livre_com_limites',
     chavesDosProvedores: {
       google: createLocalJWKSet({
         keys: [{ ...(await exportJWK(google.publicKey)), kid: 'g1', alg: 'RS256', use: 'sig' }],

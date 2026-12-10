@@ -355,3 +355,18 @@ export function emailConviteParaComunidade(
     ].join('\n'),
   }
 }
+
+/**
+ * Aviso ao dono de que chegou um pedido de acesso (ADR 0013). Vai só para o e-mail de suporte,
+ * em português, e não leva dado de quem pediu: a fila fica no app, em Plataforma.
+ */
+export function emailNovoPedidoDeAcesso(origem: 'site' | 'app'): TextoDeEmail {
+  return {
+    assunto: `${NOME_DO_APP}: novo pedido de acesso`,
+    corpo: [
+      `Chegou um pedido de acesso pelo ${origem}.`,
+      '',
+      'Para ver e responder, abra o app, entre em Plataforma e toque em "Pedidos de acesso".',
+    ].join('\n'),
+  }
+}

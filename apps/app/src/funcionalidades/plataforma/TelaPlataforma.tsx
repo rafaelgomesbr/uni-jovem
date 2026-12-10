@@ -34,6 +34,7 @@ import {
   ROTA_DO_PAINEL_DE_ASSINATURAS,
   TITULO_DO_PAINEL_DE_ASSINATURAS,
 } from './assinaturas'
+import { ROTA_DOS_PEDIDOS_DE_ACESSO, TITULO_DOS_PEDIDOS_DE_ACESSO } from './pedidosDeAcesso'
 import { exigeProvaDeSegundoFator, ProvaDeSegundoFator } from './ProvaDeSegundoFator'
 
 /** Espera de digitação antes de buscar na API. */
@@ -148,6 +149,18 @@ export function TelaPlataforma() {
           ) : null}
         </Secao>
       )}
+
+      {/* ADR 0013: as igrejas que pediram o app, pelo site e pelo app. */}
+      <Secao titulo={t(TITULO_DOS_PEDIDOS_DE_ACESSO)}>
+        <CartaoDeVidro lista>
+          <LinhaDeLista
+            icone="pessoas"
+            titulo={t('Ver os pedidos de acesso')}
+            descricao={t('Igrejas que pediram o app, com o contato de quem pediu')}
+            aoPressionar={() => router.push(ROTA_DOS_PEDIDOS_DE_ACESSO)}
+          />
+        </CartaoDeVidro>
+      </Secao>
 
       {/* ADR 0011: a situação da assinatura de cada igreja (painel interno, sem valores). */}
       <Secao titulo={t(TITULO_DO_PAINEL_DE_ASSINATURAS)}>

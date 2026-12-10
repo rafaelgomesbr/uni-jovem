@@ -5,7 +5,9 @@ import { DIAS_DE_CARENCIA_DA_EXCLUSAO_DA_COMUNIDADE, permite, type Acao } from '
 import { gerarToken, hmacDeToken } from '../autenticacao/cripto.ts'
 import { doisFatoresRecente } from '../autenticacao/jwt.ts'
 import { emTransacao } from '../banco/contexto.ts'
+import { emailConviteParaComunidade } from '../correio/textos.ts'
 import { ErroHttp, NAO_ENCONTRADO, traduzirErroDoBanco, validar } from '../http.ts'
+import { idiomaDe } from '../idiomas/traducao.ts'
 import { email as campoEmail } from './autenticacao.ts'
 import {
   criarConvite,
@@ -138,6 +140,42 @@ function traduzirTransferencia(e: unknown): never {
   const codigo = (e as { code?: string }).code
   const t = codigo ? ERROS_DA_TRANSFERENCIA[codigo] : undefined
   if (t) throw new ErroHttp(t[0], t[1], t[2])
+  traduzirErroDoBanco(e)
+}
+
+/** Um pedido de acesso, como `uj.pedidos_de_acesso_da_plataforma` devolve. */
+interface PedidoDeAcessoDoBanco {
+  id: string
+  origem: 'site' | 'app'
+  nome: string
+  email: string
+  igreja: string
+  cidade: string
+  whatsapp: string | null
+  recado: string | null
+  idioma: string
+  estado: 'novo' | 'em_conversa' | 'atendido' | 'recusado'
+  anotacao: string | null
+  comunidade_id: string | null
+  comunidade_nome: string | null
+  tem_conta: boolean
+  criado_em: Date
+  decidido_em: Date | null
+}
+
+function traduzirPedidoDeAcesso(e: unknown): never {
+  if (e instanceof ErroHttp) throw e
+  const codigo = (e as { code?: string }).code
+  if (codigo === 'UJ116') {
+    throw new ErroHttp(
+      'pedido_em_aberto',
+      409,
+      'Esta pessoa já tem outro pedido em aberto. Use o pedido mais novo.',
+    )
+  }
+  if (codigo === 'UJ117') {
+    throw new ErroHttp('pedido_ja_atendido', 409, 'Este pedido já foi atendido.')
+  }
   traduzirErroDoBanco(e)
 }
 
@@ -344,6 +382,182 @@ export function registrarRotasDePlataforma(app: FastifyInstance, d: Dependencias
         )
         return { ok: true }
       })
+    },
+  )
+
+  // ---------------------------------------------------------------- pedidos de acesso (ADR 0013)
+
+  const lerPedidosDeAcesso = async (c: pg.PoolClient, estado: string | null, id: string | null) =>
+    (
+      await c.query<PedidoDeAcessoDoBanco>(
+        'select * from uj.pedidos_de_acesso_da_plataforma($1, $2)',
+        [estado, id],
+      )
+    ).rows
+
+  // A fila: os novos primeiro, depois os em conversa e os encerrados. Até 200.
+  app.get(
+    '/api/v1/plataforma/pedidos-de-acesso',
+    criadorSemProva('ler_pedidos_de_acesso'),
+    async (pedido) => {
+      const q = validar(
+        z.object({
+          estado: z.enum(['novo', 'em_conversa', 'atendido', 'recusado', 'todos']).default('todos'),
+        }),
+        pedido.query ?? {},
+      )
+      return comoCriador(api, pedido, null, async (c) => ({
+        pedidos: (await lerPedidosDeAcesso(c, q.estado === 'todos' ? null : q.estado, null)).map(
+          (r) => ({
+            id: r.id,
+            origem: r.origem,
+            nome: r.nome,
+            email: r.email,
+            igreja: r.igreja,
+            cidade: r.cidade,
+            whatsapp: r.whatsapp,
+            recado: r.recado,
+            idioma: r.idioma,
+            estado: r.estado,
+            anotacao: r.anotacao,
+            comunidade: r.comunidade_id ? { id: r.comunidade_id, nome: r.comunidade_nome } : null,
+            temConta: r.tem_conta,
+            criadoEm: r.criado_em,
+            decididoEm: r.decidido_em,
+          }),
+        ),
+      }))
+    },
+  )
+
+  // Situação e anotação. Atender tem rota própria (cria a comunidade). Auditado sem conteúdo.
+  app.patch(
+    '/api/v1/plataforma/pedidos-de-acesso/:pedidoId',
+    criadorSemProva('decidir_pedido_de_acesso'),
+    async (pedido) => {
+      const pedidoId = idDoCaminho(pedido, 'pedidoId')
+      const corpo = validar(
+        z.object({
+          estado: z.enum(['novo', 'em_conversa', 'recusado'], {
+            error: 'Escolha a situação do pedido.',
+          }),
+          anotacao: z.string().trim().max(500).nullish(),
+        }),
+        pedido.body,
+      )
+      return comoCriador(api, pedido, null, async (c) => {
+        try {
+          const { rows } = await c.query<{ id: string | null }>(
+            'select uj.decidir_pedido_de_acesso($1, $2, $3, null) as id',
+            [pedidoId, corpo.estado, corpo.anotacao ?? null],
+          )
+          if (!rows[0]?.id) throw NAO_ENCONTRADO()
+        } catch (e) {
+          traduzirPedidoDeAcesso(e)
+        }
+        await auditar(
+          c,
+          pedido,
+          'plataforma.pedido_de_acesso_decidido',
+          { tipo: 'pedido_de_acesso', id: pedidoId },
+          { estado: corpo.estado },
+          null,
+        )
+        return { ok: true }
+      })
+    },
+  )
+
+  // Atender: cria a comunidade da igreja (verificada, no período de teste da assinatura) com o
+  // convite de administrador para o e-mail de quem pediu, e marca o pedido como atendido, tudo
+  // numa transação. O link volta para o Criador mandar também pelo WhatsApp.
+  app.post(
+    '/api/v1/plataforma/pedidos-de-acesso/:pedidoId/atender',
+    criadorSemProva('decidir_pedido_de_acesso'),
+    async (pedido) => {
+      const pedidoId = idDoCaminho(pedido, 'pedidoId')
+      const corpo = validar(
+        z.object({
+          nome: z.string().trim().min(2).max(80),
+          cor: z
+            .string()
+            .regex(/^#[0-9A-Fa-f]{6}$/)
+            .optional(),
+          fuso: fusoValido.optional(),
+          anotacao: z.string().trim().max(500).nullish(),
+        }),
+        pedido.body,
+      )
+      const token = gerarToken()
+      const feito = await comoCriador(api, pedido, null, async (c) => {
+        try {
+          const alvo = (await lerPedidosDeAcesso(c, null, pedidoId))[0]
+          if (!alvo) throw NAO_ENCONTRADO()
+          const { rows } = await c.query<{
+            comunidade_id: string
+            convite_id: string
+            expira_em: Date
+          }>(
+            'select comunidade_id, convite_id, expira_em from uj.criar_comunidade_pela_plataforma($1, $2, $3, $4, $5, $6)',
+            [
+              corpo.nome,
+              corpo.cor ?? '#5B4BDB',
+              corpo.fuso ?? FUSO_PADRAO,
+              alvo.email,
+              hmacDeToken(token, d.config.CONVITE_SEGREDO),
+              VALIDADE_MAXIMA_CONVITE_DIAS,
+            ],
+          )
+          const criada = rows[0]!
+          await c.query('select uj.decidir_pedido_de_acesso($1, $2, $3, $4)', [
+            pedidoId,
+            'atendido',
+            corpo.anotacao ?? alvo.anotacao,
+            criada.comunidade_id,
+          ])
+          await auditar(
+            c,
+            pedido,
+            'plataforma.pedido_de_acesso_decidido',
+            { tipo: 'pedido_de_acesso', id: pedidoId },
+            { estado: 'atendido' },
+            null,
+          )
+          // A auditoria da criação nasce no contexto da nova comunidade.
+          await c.query("select set_config('app.comunidade_id', $1, true)", [criada.comunidade_id])
+          await auditar(
+            c,
+            pedido,
+            'plataforma.comunidade_criada',
+            { tipo: 'comunidade', id: criada.comunidade_id },
+            {},
+            criada.comunidade_id,
+          )
+          return { ...criada, email: alvo.email, idioma: alvo.idioma }
+        } catch (e) {
+          traduzirPedidoDeAcesso(e)
+        }
+      })
+      const link = linkDoConvite(d.config, token)
+      const emailEnviado = d.correio.modo !== 'desligado'
+      if (emailEnviado) {
+        // No idioma em que a pessoa pediu.
+        d.emSegundoPlano(
+          d.correio.enviar({
+            para: feito.email,
+            ...emailConviteParaComunidade(idiomaDe(feito.idioma), {
+              link,
+              expiraEm: feito.expira_em,
+            }),
+            chaveDeIdempotencia: feito.convite_id,
+          }),
+        )
+      }
+      return {
+        comunidade: { id: feito.comunidade_id },
+        convite: { link, expiraEm: feito.expira_em },
+        emailEnviado,
+      }
     },
   )
 

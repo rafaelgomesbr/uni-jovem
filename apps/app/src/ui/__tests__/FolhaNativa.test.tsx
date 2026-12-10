@@ -141,7 +141,7 @@ describe('o conteúdo da folha renderiza visível', () => {
     expect(await screen.findByRole('radio', { name: /^Jovens Centro/ })).toBeVisible()
     expect(screen.getByText('Trocar de comunidade')).toBeVisible()
     expect(screen.getByRole('button', { name: /^Entrar em outra comunidade/ })).toBeVisible()
-    expect(screen.getByRole('button', { name: /^Criar comunidade/ })).toBeVisible()
+    expect(screen.getByRole('button', { name: /^Levar para a minha igreja/ })).toBeVisible()
     semOpacidadeZero(toJSON() as unknown as No[])
     semAlturaDoPai(toJSON() as unknown as No[])
   })

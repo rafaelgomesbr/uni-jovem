@@ -28,6 +28,8 @@ encontro (ou o próprio ministério, ou o ligado às áreas da pessoa). Encontro
 | plataforma | ler_assinaturas | Criador (sem 2FA) |
 | plataforma | alterar_assinatura | Criador (sem 2FA) |
 | plataforma | simular_pagamento | Criador (sem 2FA) |
+| plataforma | ler_pedidos_de_acesso | Criador (sem 2FA) |
+| plataforma | decidir_pedido_de_acesso | Criador (sem 2FA) |
 | comunidade | ler | Membro ou acima |
 | comunidade | configurar | Administrador ou acima |
 | comunidade | trocar_logo | Administrador ou acima |

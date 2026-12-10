@@ -33,6 +33,8 @@ beforeAll(async () => {
     auth: b.auth,
     correio: correioDesligado(),
     fatorDeLimitePorIp: 100,
+    // ADR 0013: a criação livre (que este teste usa para montar a comunidade) segue coberta.
+    politicaDeComunidade: 'livre_com_limites',
   })
   await app.ready()
   admin = await pessoaComSessao(b, app, config, 'Administradora Secreta')

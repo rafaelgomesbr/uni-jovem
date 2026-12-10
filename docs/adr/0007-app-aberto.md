@@ -1,6 +1,6 @@
 # ADR 0007: App aberto, comunidades criadas por qualquer pessoa ("livre com rodinhas")
 
-- **Estado:** aceita
+- **Estado:** aceita; o item 2 (quem cria comunidade) foi substituído pela [ADR 0013](0013-acesso-por-pedido.md) em 10/12/2026
 - **Data:** 15/11/2026
 - **Decisão do dono:** "quero deixar o app aberto e público pra não precisar de convite"; aprovou a proposta "livre com rodinhas" e a busca só para quem escolher aparecer. Substitui partes da ADR 0004 (as três políticas continuam separadas; mudam os valores).
 

@@ -18,6 +18,12 @@ import {
   tradutoresDaPagina,
 } from './html.ts'
 import { dataPorExtenso, normalizarTelefone, verificarTurnstile } from './apoio.ts'
+import {
+  CAMPOS_DO_PEDIDO_DE_ACESSO,
+  paginaDoPedidoDeAcesso,
+  paginaDoPedidoRecebido,
+  type ValoresDoPedidoDeAcesso,
+} from './paginaInicial.ts'
 import { VERSAO_DO_TEXTO } from '../privacidade/consentimentos.ts'
 
 /**
@@ -63,6 +69,8 @@ export interface OpcoesPublicas {
   chaveDoSiteTurnstile?: string
   fatorDeLimitePorIp?: number
   buscar?: typeof fetch
+  /** Avisa o dono de um pedido de acesso novo (e-mail sem dado de quem pediu). */
+  avisarPedidoDeAcesso?: (origem: 'site' | 'app') => void
 }
 
 function responder(r: FastifyReply, status: number, conteudo: string) {
@@ -160,6 +168,7 @@ export function registrarPaginasPublicas(app: FastifyInstance, o: OpcoesPublicas
   const limInscricaoIp = new Limitador(10 * fator, 60 * 60_000)
   const limInscricaoEvento = new Limitador(300, 60 * 60_000)
   const limCancelarIp = new Limitador(20 * fator, 60 * 60_000)
+  const limAcessoIp = new Limitador(5 * fator, 60 * 60_000)
 
   async function lerEvento(id: string): Promise<EventoPublico | undefined> {
     return (await o.api.query<EventoPublico>('select * from uj.evento_publico($1)', [id])).rows[0]
@@ -288,6 +297,81 @@ export function registrarPaginasPublicas(app: FastifyInstance, o: OpcoesPublicas
   app.get('/publico/cancelar.js', async (_p, r) =>
     r.header('Content-Type', 'text/javascript; charset=utf-8').send(SCRIPT_CANCELAR),
   )
+
+  // "Pedir acesso" (ADR 0013): o formulário da página inicial. Sem conta: verificação humana,
+  // campo-isca, limite por IP e teto por dia no banco. O recado nunca vai para log nem e-mail.
+  app.post('/pedir-acesso', async (pedido, resposta) => {
+    const idioma = idiomaDoPedido(pedido)
+    const { t } = tradutoresDaPagina(idioma)
+    resposta.headers(cabecalhosDoIdioma(idioma))
+    const corpo = (pedido.body ?? {}) as Record<string, unknown>
+    const valores: ValoresDoPedidoDeAcesso = {}
+    for (const campo of CAMPOS_DO_PEDIDO_DE_ACESSO) {
+      const valor = corpo[campo]
+      valores[campo] = typeof valor === 'string' ? valor.slice(0, 600) : ''
+    }
+    const comErro = (status: number, mensagem: string) =>
+      responder(
+        resposta,
+        status,
+        paginaDoPedidoDeAcesso(idioma, {
+          erro: mensagem,
+          valores,
+          ...(o.chaveDoSiteTurnstile ? { chaveDoSiteTurnstile: o.chaveDoSiteTurnstile } : {}),
+        }),
+      )
+    const recebido = () => responder(resposta, 200, paginaDoPedidoRecebido(idioma))
+
+    if (!limAcessoIp.tentar(truncarIp(pedido.ip))) {
+      return comErro(429, t('Muitos pedidos seguidos. Espere alguns minutos e tente de novo.'))
+    }
+    // Campo-isca preenchido: robô. Responde como sucesso e não grava nada.
+    if (corpo['site']) return recebido()
+    const desafio = corpo['cf-turnstile-response']
+    if (
+      !(await verificarTurnstile(
+        o.config.TURNSTILE_SEGREDO,
+        typeof desafio === 'string' ? desafio : undefined,
+        pedido.ip,
+        o.buscar,
+      ))
+    ) {
+      return comErro(400, t('Não conseguimos confirmar que você não é um robô. Tente de novo.'))
+    }
+    const nome = (valores.nome ?? '').trim()
+    if (nome.length < 2 || nome.length > 120) return comErro(400, t('Escreva o seu nome.'))
+    const email = (valores.email ?? '').trim().toLowerCase()
+    if (email.length > 254 || !z.email().safeParse(email).success) {
+      return comErro(400, t('O e-mail não parece válido.'))
+    }
+    const igreja = (valores.igreja ?? '').trim()
+    if (igreja.length < 2 || igreja.length > 120) {
+      return comErro(400, t('Escreva o nome da igreja.'))
+    }
+    const cidade = (valores.cidade ?? '').trim()
+    if (cidade.length < 2 || cidade.length > 80) return comErro(400, t('Escreva a cidade.'))
+    const whatsappDigitado = (valores.whatsapp ?? '').trim()
+    const whatsapp = whatsappDigitado ? normalizarTelefone(whatsappDigitado) : null
+    if (whatsappDigitado && !whatsapp) {
+      return comErro(400, t('Informe o WhatsApp com DDD, por exemplo (11) 91234-5678.'))
+    }
+    const recado = (valores.recado ?? '').trim()
+    if (recado.length > 500) {
+      return comErro(400, t('O recado passou de 500 letras. Encurte um pouco.'))
+    }
+    try {
+      const { rows } = await o.api.query<{ novo: boolean }>(
+        'select uj.pedir_acesso_pelo_site($1, $2, $3, $4, $5, $6, $7) as novo',
+        [nome, email, igreja, cidade, whatsapp, recado || null, idioma],
+      )
+      // Pedido repetido (mesmo e-mail, ainda em aberto) responde igual e não avisa de novo.
+      if (rows[0]?.novo) o.avisarPedidoDeAcesso?.('site')
+    } catch (e) {
+      if ((e as { code?: string }).code !== 'UJ115') throw e
+      return comErro(429, t('Recebemos muitos pedidos hoje. Tente de novo amanhã.'))
+    }
+    return recebido()
+  })
 
   app.get('/e/:idPublico', async (pedido, resposta) => {
     const idioma = idiomaDoPedido(pedido)

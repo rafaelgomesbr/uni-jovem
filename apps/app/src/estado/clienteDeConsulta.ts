@@ -80,6 +80,8 @@ export const CHAVES = {
   notificacoesNaoLidas: ['eu', 'caixa', 'nao-lidas'] as const,
   /** ADR 0007: os próprios pedidos de entrada (da conta, fora de qualquer comunidade). */
   meusPedidos: ['eu', 'pedidos'] as const,
+  /** ADR 0013: o pedido de acesso da conta para a igreja dela (prefixo ['eu']). */
+  meuPedidoDeAcesso: ['eu', 'pedido-de-acesso'] as const,
   /** D77: as comunidades em carência que a administradora ainda pode desfazer (prefixo ['eu']). */
   comunidadesEmExclusao: ['eu', 'comunidades-em-exclusao'] as const,
   /** Busca de comunidades que escolheram aparecer; o item tocado vira a "encontrada". */
@@ -93,6 +95,8 @@ export const CHAVES = {
   listaDaPlataforma: (verificacao: string, busca: string) =>
     ['plataforma', 'comunidades', verificacao, busca] as const,
   denunciasDeComunidade: ['plataforma', 'denuncias-de-comunidade'] as const,
+  /** ADR 0013: a fila de pedidos de acesso (só o Criador). */
+  pedidosDeAcessoDaPlataforma: ['plataforma', 'pedidos-de-acesso'] as const,
   /** ADR 0011: a situação da assinatura de cada igreja, no painel do Criador. */
   assinaturas: ['plataforma', 'assinaturas'] as const,
 }

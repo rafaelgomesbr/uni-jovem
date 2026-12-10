@@ -11,6 +11,7 @@ import { VigiaDaFrequencia } from '@/funcionalidades/frequencia/consultas'
 import { AgendadorDoAparelho } from '@/funcionalidades/notificacoes/AgendadorDoAparelho'
 import { PedidoDeNotificacoes } from '@/funcionalidades/notificacoes/PedidoDeNotificacoes'
 import { TITULO_DO_PAINEL_DE_ASSINATURAS } from '@/funcionalidades/plataforma/assinaturas'
+import { TITULO_DOS_PEDIDOS_DE_ACESSO } from '@/funcionalidades/plataforma/pedidosDeAcesso'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { opcoesDaFolhaNativa } from '@/ui/opcoesDaFolha'
 import { Tela } from '@/ui/Tela'
@@ -77,6 +78,12 @@ export default function LayoutAutenticado() {
           name="criar-comunidade"
           options={{ title: t('Criar comunidade'), ...telaCheia }}
         />
+        {/* ADR 0013: a igreja pede acesso; a comunidade nasce pela Plataforma. */}
+        <Stack.Screen
+          name="levar-para-a-igreja"
+          options={{ title: t('Levar para a minha igreja') }}
+        />
+        <Stack.Screen name="pedir-acesso" options={{ title: t('Pedir acesso') }} />
         <Stack.Screen name="codigo-da-comunidade" options={{ title: t('Código da comunidade') }} />
         <Stack.Screen name="membro/[vinculoId]" options={{ title: t('Pessoa') }} />
         <Stack.Screen name="pessoas" options={{ title: t('Pessoas') }} />
@@ -89,6 +96,14 @@ export default function LayoutAutenticado() {
         <Stack.Screen
           name="plataforma/assinaturas"
           options={{ title: t(TITULO_DO_PAINEL_DE_ASSINATURAS) }}
+        />
+        <Stack.Screen
+          name="plataforma/pedidos-de-acesso"
+          options={{ title: t(TITULO_DOS_PEDIDOS_DE_ACESSO) }}
+        />
+        <Stack.Screen
+          name="plataforma/pedido-de-acesso/[pedidoId]"
+          options={{ title: t('Pedido de acesso') }}
         />
         {/* D78: páginas comuns da pilha (não modais): o encontro que elas criam abre por cima com a
             barra de abas, que um modal nativo cobriria. */}

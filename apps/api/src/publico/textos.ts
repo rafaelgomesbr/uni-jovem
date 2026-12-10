@@ -207,12 +207,80 @@ const EN = {
     'This document is only available in Portuguese.',
   'Esta página está temporariamente indisponível. Tente de novo em alguns minutos.':
     'This page is not available right now. Try again in a few minutes.',
-  'Organização da liderança jovem da sua comunidade: eventos, escalas, inscrições, avisos e pedidos de oração num só lugar.':
-    'Organizing the youth leaders of your community: events, serving schedules, sign-ups, announcements and prayer requests in one place.',
-  'Como entrar': 'How to join',
-  'Crie sua conta com e-mail, Google ou Apple (16 anos ou mais). Depois, entre na sua comunidade com o código que a liderança passar, peça para entrar pela busca ou crie uma comunidade nova.':
-    'Create your account with email, Google or Apple (age 16 or older). Then join your community with the code the leaders give you, ask to join through the search, or create a new community.',
   'Abrir o {{app}} na web': 'Open {{app}} on the web',
+  'Para igrejas e seus ministérios': 'For churches and their ministries',
+  'A liderança da sua igreja, organizada no celular':
+    'Your church leadership, organized on the phone',
+  'Roteiro do culto, escalas, repertório, avisos e pedidos de oração num só lugar. Cada pessoa recebe a sua convocação e responde com um toque.':
+    'Order of service, serving schedules, song lists, announcements and prayer requests in one place. Each person gets their call to serve and answers with one tap.',
+  'Pedir acesso para a minha igreja': 'Ask for access for my church',
+  'Sua igreja já usa?': 'Does your church already use it?',
+  'O que a sua igreja ganha': 'What your church gets',
+  'Roteiro do culto pronto': 'The order of service, ready',
+  'Cada etapa com a hora, quem conduz e as músicas. Vai para o WhatsApp com um toque.':
+    'Each part with its time, who leads it and the songs. It goes to WhatsApp with one tap.',
+  'Escala sem planilha': 'Schedules without spreadsheets',
+  'Convoque por função. Cada pessoa aceita ou avisa que não pode, e você vê quem falta.':
+    'Call people by role. Each person accepts or says they cannot come, and you see who is missing.',
+  'Repertório e cifra': 'Song list and chords',
+  'As músicas do encontro, com tom e cifra, no celular de quem canta e de quem toca.':
+    'The songs of the gathering, with key and chords, on the phone of those who sing and play.',
+  'Avisos que chegam': 'Announcements that arrive',
+  'O aviso aparece no app e no celular de quem precisa ver.':
+    'The announcement shows in the app and on the phone of those who need to see it.',
+  'Pedidos de oração com cuidado': 'Prayer requests handled with care',
+  'Quem pede escolhe quem vê. Ser da administração não abre o pedido de ninguém.':
+    "The person asking chooses who sees it. Being an administrator does not open anyone's request.",
+  'Vários ministérios, uma igreja': 'Many ministries, one church',
+  'Jovens, louvor, infantil, anciãos: cada ministério com a sua liderança e as suas escalas.':
+    'Youth, worship, children, elders: each ministry with its own leaders and schedules.',
+  'Para quem é': 'Who it is for',
+  'Para a liderança da igreja e para quem deseja servir. O pastor, o ancião do dia, os líderes de ministério e cada pessoa escalada usam o mesmo app, e cada um vê o que é seu.':
+    'For the church leadership and for those who want to serve. The pastor, the elder of the day, the ministry leaders and each person on the schedule use the same app, and each one sees what is theirs.',
+  'Como começar': 'How to start',
+  'Você pede acesso no formulário desta página.': 'You ask for access in the form on this page.',
+  'A gente conversa com você e cria a comunidade da sua igreja.':
+    'We talk with you and create your church community.',
+  'Você convida a liderança pelo WhatsApp e monta o primeiro encontro.':
+    'You invite the leaders through WhatsApp and set up the first gathering.',
+  'São {{dias}} dias para testar com a igreja inteira, sem cartão.':
+    'You get {{dias}} days to try it with the whole church, with no card.',
+  Planos: 'Plans',
+  'A assinatura é por igreja, nunca por pessoa. Todos os membros e todas as funções do app estão incluídos.':
+    'The subscription is per church, never per person. All members and all app features are included.',
+  Congregação: 'Congregation',
+  'Até 5 ministérios': 'Up to 5 ministries',
+  Igreja: 'Church',
+  'Ministérios sem limite': 'Unlimited ministries',
+  '{{valor}} por mês': '{{valor}} per month',
+  'ou {{valor}} por ano': 'or {{valor}} per year',
+  'Pagamento por Pix, boleto ou cartão, sempre fora do app. No plano mensal, a igreja cancela quando quiser. Se deixar de pagar, nada é apagado de repente: o app fica só para consulta até regularizar.':
+    'Payment by Pix, bank slip or card, always outside the app. On the monthly plan, the church cancels whenever it wants. If payment stops, nothing is erased suddenly: the app stays read-only until it is settled.',
+  'Distrito ou associação com várias igrejas? Conte no pedido e combinamos.':
+    'A district or association with several churches? Tell us in the request and we will work it out.',
+  'Pedir acesso': 'Ask for access',
+  'Preencha e nós respondemos em poucos dias, pelo e-mail ou pelo WhatsApp que você informar.':
+    'Fill it in and we will answer in a few days, by the email or the WhatsApp number you give us.',
+  'Seu nome': 'Your name',
+  'Seu e-mail': 'Your email',
+  'Nome da igreja': 'Name of the church',
+  'Cidade e estado': 'City and state',
+  'Quer contar algo sobre a sua igreja?': 'Anything you want to tell us about your church?',
+  'Usamos estes dados só para responder ao seu pedido.':
+    'We use this information only to answer your request.',
+  'Pedir acesso para a sua igreja': 'Ask for access for your church',
+  'Recebemos o seu pedido': 'We got your request',
+  'Obrigado. Vamos responder em poucos dias, pelo e-mail ou pelo WhatsApp que você informou.':
+    'Thank you. We will answer in a few days, by the email or the WhatsApp number you gave us.',
+  'Muitos pedidos seguidos. Espere alguns minutos e tente de novo.':
+    'Too many requests in a row. Wait a few minutes and try again.',
+  'Escreva o seu nome.': 'Write your name.',
+  'Escreva o nome da igreja.': 'Write the name of the church.',
+  'Escreva a cidade.': 'Write the city.',
+  'O recado passou de 500 letras. Encurte um pouco.':
+    'The message is over 500 characters. Make it a little shorter.',
+  'Recebemos muitos pedidos hoje. Tente de novo amanhã.':
+    'We got too many requests today. Try again tomorrow.',
   Informações: 'Information',
   'Política de Privacidade': 'Privacy Policy',
   'Termos de Uso': 'Terms of Use',
@@ -234,9 +302,10 @@ const EN = {
     'For questions about events, serving schedules or invitations, talk first with the leaders of your community: they manage invitations, roles and the schedule.',
   'Para problemas no aplicativo, na sua conta ou nos seus dados, escreva para {{contato}}. Conte o que aconteceu, em qual aparelho e, se puder, o horário. Nunca envie a sua senha nem o código do autenticador: a equipe do {{app}} não pede essas informações.':
     'For problems with the app, your account or your data, write to {{contato}}. Tell us what happened, on which device and, if you can, the time. Never send your password or the authenticator code: the {{app}} team never asks for them.',
-  'Como criar uma comunidade': 'How to create a community',
-  'Qualquer pessoa com 18 anos ou mais e com o e-mail confirmado cria uma comunidade no app, em "Criar comunidade", e passa a administrá-la depois de aceitar o {{termo}}. A comunidade nova tem até 30 pessoas e não publica página aberta de evento até ser verificada pela equipe do {{app}}.':
-    'Anyone 18 or older with a confirmed email can create a community in the app, in "Create community", and becomes its administrator after accepting the {{termo}}. A new community has up to 30 people and does not publish open event pages until the {{app}} team checks it.',
+  'Como levar o {{app}} para a sua igreja': 'How to bring {{app}} to your church',
+  'A comunidade de cada igreja é criada pela equipe do {{app}}. Peça o acesso na {{pagina}} ou, no app, em "Levar para a minha igreja". Quem vai administrar aceita o {{termo}} ao receber a comunidade.':
+    'Each church community is created by the {{app}} team. Ask for access on the {{pagina}} or, in the app, in "Bring it to my church". The person who will administer it accepts the {{termo}} when they receive the community.',
+  'página inicial': 'home page',
   'Como denunciar uma comunidade': 'How to report a community',
   'Viu uma comunidade falsa, um golpe, conteúdo ofensivo, alguém com menos de 16 anos ou risco a um menor? No app, abra a comunidade pela busca ou, se você participa dela, vá em Perfil, Mais opções, e toque em "Denunciar comunidade". A denúncia vai para a equipe do {{app}}, não para a liderança da comunidade. Em caso de risco imediato, procure também as autoridades.':
     'Did you see a fake community, a scam, offensive content, someone under 16 or a risk to a child? In the app, open the community through the search or, if you are part of it, go to Profile, More options, and tap "Report community". The report goes to the {{app}} team, not to the community leaders. If there is immediate danger, also contact the authorities.',
@@ -444,12 +513,80 @@ const ES: Readonly<Record<Chave, string>> = {
     'Este documento solo está disponible en portugués.',
   'Esta página está temporariamente indisponível. Tente de novo em alguns minutos.':
     'Esta página no está disponible por ahora. Intenta de nuevo en unos minutos.',
-  'Organização da liderança jovem da sua comunidade: eventos, escalas, inscrições, avisos e pedidos de oração num só lugar.':
-    'Organización de los líderes jóvenes de tu comunidad: eventos, turnos, inscripciones, avisos y pedidos de oración en un solo lugar.',
-  'Como entrar': 'Cómo entrar',
-  'Crie sua conta com e-mail, Google ou Apple (16 anos ou mais). Depois, entre na sua comunidade com o código que a liderança passar, peça para entrar pela busca ou crie uma comunidade nova.':
-    'Crea tu cuenta con correo, Google o Apple (16 años o más). Después, entra en tu comunidad con el código que te den los líderes, pide entrar por la búsqueda o crea una comunidad nueva.',
   'Abrir o {{app}} na web': 'Abrir {{app}} en la web',
+  'Para igrejas e seus ministérios': 'Para iglesias y sus ministerios',
+  'A liderança da sua igreja, organizada no celular':
+    'El liderazgo de tu iglesia, organizado en el celular',
+  'Roteiro do culto, escalas, repertório, avisos e pedidos de oração num só lugar. Cada pessoa recebe a sua convocação e responde com um toque.':
+    'Programa del culto, turnos, repertorio, avisos y pedidos de oración en un solo lugar. Cada persona recibe su convocatoria y responde con un toque.',
+  'Pedir acesso para a minha igreja': 'Pedir acceso para mi iglesia',
+  'Sua igreja já usa?': '¿Tu iglesia ya la usa?',
+  'O que a sua igreja ganha': 'Lo que gana tu iglesia',
+  'Roteiro do culto pronto': 'El programa del culto, listo',
+  'Cada etapa com a hora, quem conduz e as músicas. Vai para o WhatsApp com um toque.':
+    'Cada etapa con la hora, quién la conduce y las canciones. Va a WhatsApp con un toque.',
+  'Escala sem planilha': 'Turnos sin planilla',
+  'Convoque por função. Cada pessoa aceita ou avisa que não pode, e você vê quem falta.':
+    'Convoca por función. Cada persona acepta o avisa que no puede, y ves quién falta.',
+  'Repertório e cifra': 'Repertorio y acordes',
+  'As músicas do encontro, com tom e cifra, no celular de quem canta e de quem toca.':
+    'Las canciones del encuentro, con tono y acordes, en el celular de quien canta y de quien toca.',
+  'Avisos que chegam': 'Avisos que llegan',
+  'O aviso aparece no app e no celular de quem precisa ver.':
+    'El aviso aparece en la app y en el celular de quien necesita verlo.',
+  'Pedidos de oração com cuidado': 'Pedidos de oración con cuidado',
+  'Quem pede escolhe quem vê. Ser da administração não abre o pedido de ninguém.':
+    'Quien pide elige quién lo ve. Ser de la administración no abre el pedido de nadie.',
+  'Vários ministérios, uma igreja': 'Varios ministerios, una iglesia',
+  'Jovens, louvor, infantil, anciãos: cada ministério com a sua liderança e as suas escalas.':
+    'Jóvenes, alabanza, niños, ancianos: cada ministerio con sus líderes y sus turnos.',
+  'Para quem é': 'Para quién es',
+  'Para a liderança da igreja e para quem deseja servir. O pastor, o ancião do dia, os líderes de ministério e cada pessoa escalada usam o mesmo app, e cada um vê o que é seu.':
+    'Para el liderazgo de la iglesia y para quien desea servir. El pastor, el anciano del día, los líderes de ministerio y cada persona en el turno usan la misma app, y cada uno ve lo suyo.',
+  'Como começar': 'Cómo empezar',
+  'Você pede acesso no formulário desta página.': 'Pides acceso en el formulario de esta página.',
+  'A gente conversa com você e cria a comunidade da sua igreja.':
+    'Hablamos contigo y creamos la comunidad de tu iglesia.',
+  'Você convida a liderança pelo WhatsApp e monta o primeiro encontro.':
+    'Invitas a los líderes por WhatsApp y armas el primer encuentro.',
+  'São {{dias}} dias para testar com a igreja inteira, sem cartão.':
+    'Son {{dias}} días para probar con toda la iglesia, sin tarjeta.',
+  Planos: 'Planes',
+  'A assinatura é por igreja, nunca por pessoa. Todos os membros e todas as funções do app estão incluídos.':
+    'La suscripción es por iglesia, nunca por persona. Todos los miembros y todas las funciones de la app están incluidos.',
+  Congregação: 'Congregación',
+  'Até 5 ministérios': 'Hasta 5 ministerios',
+  Igreja: 'Iglesia',
+  'Ministérios sem limite': 'Ministerios sin límite',
+  '{{valor}} por mês': '{{valor}} por mes',
+  'ou {{valor}} por ano': 'o {{valor}} por año',
+  'Pagamento por Pix, boleto ou cartão, sempre fora do app. No plano mensal, a igreja cancela quando quiser. Se deixar de pagar, nada é apagado de repente: o app fica só para consulta até regularizar.':
+    'Pago por Pix, boleto o tarjeta, siempre fuera de la app. En el plan mensual, la iglesia cancela cuando quiera. Si deja de pagar, nada se borra de repente: la app queda solo para consulta hasta regularizar.',
+  'Distrito ou associação com várias igrejas? Conte no pedido e combinamos.':
+    '¿Distrito o asociación con varias iglesias? Cuéntalo en el pedido y lo acordamos.',
+  'Pedir acesso': 'Pedir acceso',
+  'Preencha e nós respondemos em poucos dias, pelo e-mail ou pelo WhatsApp que você informar.':
+    'Complétalo y respondemos en pocos días, por el correo o el WhatsApp que nos indiques.',
+  'Seu nome': 'Tu nombre',
+  'Seu e-mail': 'Tu correo',
+  'Nome da igreja': 'Nombre de la iglesia',
+  'Cidade e estado': 'Ciudad y estado',
+  'Quer contar algo sobre a sua igreja?': '¿Quieres contarnos algo sobre tu iglesia?',
+  'Usamos estes dados só para responder ao seu pedido.':
+    'Usamos estos datos solo para responder a tu pedido.',
+  'Pedir acesso para a sua igreja': 'Pedir acceso para tu iglesia',
+  'Recebemos o seu pedido': 'Recibimos tu pedido',
+  'Obrigado. Vamos responder em poucos dias, pelo e-mail ou pelo WhatsApp que você informou.':
+    'Gracias. Vamos a responder en pocos días, por el correo o el WhatsApp que nos indicaste.',
+  'Muitos pedidos seguidos. Espere alguns minutos e tente de novo.':
+    'Muchos pedidos seguidos. Espera unos minutos e intenta de nuevo.',
+  'Escreva o seu nome.': 'Escribe tu nombre.',
+  'Escreva o nome da igreja.': 'Escribe el nombre de la iglesia.',
+  'Escreva a cidade.': 'Escribe la ciudad.',
+  'O recado passou de 500 letras. Encurte um pouco.':
+    'El mensaje pasó de 500 letras. Acórtalo un poco.',
+  'Recebemos muitos pedidos hoje. Tente de novo amanhã.':
+    'Recibimos muchos pedidos hoy. Intenta de nuevo mañana.',
   Informações: 'Información',
   'Política de Privacidade': 'Política de Privacidad',
   'Termos de Uso': 'Términos de Uso',
@@ -472,9 +609,10 @@ const ES: Readonly<Record<Chave, string>> = {
     'Para dudas sobre eventos, turnos o invitaciones, habla primero con los líderes de tu comunidad: ellos manejan las invitaciones, los roles y la programación.',
   'Para problemas no aplicativo, na sua conta ou nos seus dados, escreva para {{contato}}. Conte o que aconteceu, em qual aparelho e, se puder, o horário. Nunca envie a sua senha nem o código do autenticador: a equipe do {{app}} não pede essas informações.':
     'Para problemas con la app, tu cuenta o tus datos, escribe a {{contato}}. Cuenta qué pasó, en qué dispositivo y, si puedes, la hora. Nunca envíes tu contraseña ni el código del autenticador: el equipo de {{app}} no pide esa información.',
-  'Como criar uma comunidade': 'Cómo crear una comunidad',
-  'Qualquer pessoa com 18 anos ou mais e com o e-mail confirmado cria uma comunidade no app, em "Criar comunidade", e passa a administrá-la depois de aceitar o {{termo}}. A comunidade nova tem até 30 pessoas e não publica página aberta de evento até ser verificada pela equipe do {{app}}.':
-    'Cualquier persona de 18 años o más con el correo confirmado puede crear una comunidad en la app, en "Crear comunidad", y pasa a administrarla después de aceptar los {{termo}}. La comunidad nueva tiene hasta 30 personas y no publica páginas abiertas de eventos hasta que el equipo de {{app}} la verifique.',
+  'Como levar o {{app}} para a sua igreja': 'Cómo llevar {{app}} a tu iglesia',
+  'A comunidade de cada igreja é criada pela equipe do {{app}}. Peça o acesso na {{pagina}} ou, no app, em "Levar para a minha igreja". Quem vai administrar aceita o {{termo}} ao receber a comunidade.':
+    'La comunidad de cada iglesia la crea el equipo de {{app}}. Pide el acceso en la {{pagina}} o, en la app, en "Llevar a mi iglesia". Quien va a administrar acepta los {{termo}} al recibir la comunidad.',
+  'página inicial': 'página de inicio',
   'Como denunciar uma comunidade': 'Cómo denunciar una comunidad',
   'Viu uma comunidade falsa, um golpe, conteúdo ofensivo, alguém com menos de 16 anos ou risco a um menor? No app, abra a comunidade pela busca ou, se você participa dela, vá em Perfil, Mais opções, e toque em "Denunciar comunidade". A denúncia vai para a equipe do {{app}}, não para a liderança da comunidade. Em caso de risco imediato, procure também as autoridades.':
     '¿Viste una comunidad falsa, una estafa, contenido ofensivo, a alguien con menos de 16 años o un riesgo para un menor? En la app, abre la comunidad por la búsqueda o, si participas en ella, ve a Perfil, Más opciones, y toca "Denunciar comunidad". La denuncia va al equipo de {{app}}, no a los líderes de la comunidad. Si hay un riesgo inmediato, busca también a las autoridades.',

@@ -13,13 +13,13 @@ import {
 } from '../src/index.ts'
 
 /**
- * As três políticas da ADR 0004 com os valores da ADR 0007. Os testes de
- * "não habilitado" da ADR 0004 passam a provar os valores novos: cadastro
- * público e comunidade livre com limites; `livre` continua não habilitado.
+ * As três políticas da ADR 0004. A conta segue a ADR 0007 (cadastro público); a comunidade
+ * segue a ADR 0013 (só o Criador cria, a partir do pedido de acesso da igreja). `livre`
+ * continua não habilitado.
  */
-describe('políticas de entrada (ADR 0007)', () => {
-  it('valores vigentes: cadastro público e comunidade livre com limites', () => {
-    expect(POLITICAS).toEqual({ conta: 'cadastro_publico', comunidade: 'livre_com_limites' })
+describe('políticas de entrada (ADR 0007 e ADR 0013)', () => {
+  it('valores vigentes: cadastro público e comunidade criada só pelo Criador', () => {
+    expect(POLITICAS).toEqual({ conta: 'cadastro_publico', comunidade: 'somente_criador' })
   })
 
   it('quem cria conta: com cadastro público, sem convite; só por convite, não', () => {
@@ -27,10 +27,13 @@ describe('políticas de entrada (ADR 0007)', () => {
     expect(cadastroSemConviteHabilitado('somente_por_convite')).toBe(false)
   })
 
-  it('quem cria comunidade: conta com e-mail confirmado; o Criador sempre', () => {
+  it('quem cria comunidade: hoje só o Criador; com a política livre, qualquer conta', () => {
     const p = POLITICAS.comunidade
-    expect(podeCriarComunidade(p, { criador: false, emailConfirmado: true })).toBe(true)
-    expect(podeCriarComunidade(p, { criador: false, emailConfirmado: false })).toBe(true)
+    expect(podeCriarComunidade(p, { criador: false, emailConfirmado: true })).toBe(false)
+    expect(podeCriarComunidade(p, { criador: true, emailConfirmado: true })).toBe(true)
+    const livre = 'livre_com_limites'
+    expect(podeCriarComunidade(livre, { criador: false, emailConfirmado: true })).toBe(true)
+    expect(podeCriarComunidade(livre, { criador: false, emailConfirmado: false })).toBe(true)
     expect(podeCriarComunidade('somente_criador', { criador: false, emailConfirmado: true })).toBe(
       false,
     )

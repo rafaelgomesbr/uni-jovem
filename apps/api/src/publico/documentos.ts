@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { NOME_DO_APP, type Idioma } from '@uj/dominio'
+import type { Idioma } from '@uj/dominio'
 import type { FastifyInstance, FastifyReply } from 'fastify'
 import type { Ambiente, Config } from '../config.ts'
 import { registrarCompartilhamentoEBusca } from './compartilhar.ts'
@@ -16,6 +16,7 @@ import {
   tradutoresDaPagina,
 } from './html.ts'
 import { registrarPaginaDoCodigo } from './paginaDoCodigo.ts'
+import { paginaDoPedidoDeAcesso, paginaInicial } from './paginaInicial.ts'
 import { registrarPaginasDeInstalacao } from './paginaDoConvite.ts'
 import { markdownParaHtml, semAnexos, semNotasInternas } from './markdown.ts'
 
@@ -205,55 +206,21 @@ export function registrarDocumentosPublicos(
     )
   }
 
-  // Página inicial do domínio: quem chega pelo navegador (ou pela revisão das
-  // lojas) vê o que é o app, como entrar (ADR 0007: conta aberta) e os links legais.
+  // O formulário "Pedir acesso" leva o desafio do Turnstile quando a chave do site existe.
+  const formulario = o.config.TURNSTILE_CHAVE_DO_SITE
+    ? { chaveDoSiteTurnstile: o.config.TURNSTILE_CHAVE_DO_SITE }
+    : {}
+
+  // Página inicial do domínio (ADR 0013): o que a igreja ganha, os planos e "Pedir acesso".
   app.get('/', async (pedido, resposta) => {
     const idioma = idiomaDoPedido(pedido)
-    const { t, tx } = tradutoresDaPagina(idioma)
-    return responder(
-      resposta,
-      idioma,
-      200,
-      pagina(
-        html`<h1>${NOME_DO_APP}</h1>
-          <p>
-            ${tx(
-              'Organização da liderança jovem da sua comunidade: eventos, escalas, inscrições, avisos e pedidos de oração num só lugar.',
-            )}
-          </p>
-          <div class="cartao">
-            <h2>${tx('Como entrar')}</h2>
-            <p>
-              ${tx(
-                'Crie sua conta com e-mail, Google ou Apple (16 anos ou mais). Depois, entre na sua comunidade com o código que a liderança passar, peça para entrar pela busca ou crie uma comunidade nova.',
-              )}
-            </p>
-            <p><a class="botao" href="/app">${tx('Abrir o {{app}} na web')}</a></p>
-          </div>
-          ${
-            // A página é estática e só existe na produção (`publicar-como-funciona.sh`).
-            o.config.UJ_AMBIENTE === 'producao'
-              ? html`<p><a href="/como-funciona">${tx('Ver como o {{app}} funciona')}</a></p>`
-              : ''
-          }
-          <h2>${tx('Informações')}</h2>
-          <ul>
-            <li><a href="/privacidade">${tx('Política de Privacidade')}</a></li>
-            <li><a href="/termos">${tx('Termos de Uso')}</a></li>
-            <li><a href="/suporte">${tx('Suporte')}</a></li>
-            <li><a href="/excluir-conta">${tx('Como excluir sua conta')}</a></li>
-          </ul>`,
-        {
-          titulo: t('{{app}}: ministérios e encontros da igreja'),
-          descricao: t(
-            'Organize ministérios, encontros, escalas, avisos e pedidos de oração da sua igreja no celular.',
-          ),
-          urlCanonica: new URL('/', o.config.URL_PUBLICA).toString(),
-          indexavel: true,
-          idioma,
-        },
-      ),
-    )
+    return responder(resposta, idioma, 200, paginaInicial(idioma, o.config, formulario))
+  })
+
+  // Só o formulário: o endereço direto de "Pedir acesso" (o envio fica em `publico/rotas.ts`).
+  app.get('/pedir-acesso', async (pedido, resposta) => {
+    const idioma = idiomaDoPedido(pedido)
+    return responder(resposta, idioma, 200, paginaDoPedidoDeAcesso(idioma, formulario))
   })
 
   const documentos = [
@@ -358,13 +325,13 @@ export function registrarDocumentosPublicos(
               { contato },
             )}
           </p>
-          <h2>${tx('Como criar uma comunidade')}</h2>
+          <h2>${tx('Como levar o {{app}} para a sua igreja')}</h2>
           <p>
             ${comTrechos(
               t(
-                'Qualquer pessoa com 18 anos ou mais e com o e-mail confirmado cria uma comunidade no app, em "Criar comunidade", e passa a administrá-la depois de aceitar o {{termo}}. A comunidade nova tem até 30 pessoas e não publica página aberta de evento até ser verificada pela equipe do {{app}}.',
+                'A comunidade de cada igreja é criada pela equipe do {{app}}. Peça o acesso na {{pagina}} ou, no app, em "Levar para a minha igreja". Quem vai administrar aceita o {{termo}} ao receber a comunidade.',
               ),
-              { termo },
+              { termo, pagina: html`<a href="/#pedir-acesso">${tx('página inicial')}</a>` },
             )}
           </p>
           <h2>${tx('Como denunciar uma comunidade')}</h2>

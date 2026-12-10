@@ -1,9 +1,11 @@
 /**
- * As três políticas de entrada (ADR 0004), separadas, com os valores da
- * ADR 0007 ("app aberto, comunidades livres com rodinhas"). Trocar o valor de
- * `POLITICAS` muda o comportamento da API sem mexer em convites nem em
- * comunidades; os limites das rodinhas também vivem aqui e o banco tem os
- * mesmos números (0022_app_aberto.sql), conferidos por teste.
+ * As três políticas de entrada (ADR 0004), separadas. A conta continua aberta
+ * (ADR 0007); a comunidade voltou a nascer só pelo Criador, a partir de um
+ * pedido de acesso da igreja (ADR 0013). Trocar o valor de `POLITICAS` muda o
+ * comportamento da API e do app sem mexer em convites nem em comunidades; os
+ * limites das rodinhas (ADR 0007) continuam aqui para o caso de a política
+ * voltar a `livre_com_limites`, e o banco tem os mesmos números
+ * (0022_app_aberto.sql), conferidos por teste.
  */
 
 /** Quem cria conta. */
@@ -49,7 +51,8 @@ export const POLITICAS: Readonly<{
   comunidade: PoliticaDeComunidade
 }> = {
   conta: 'cadastro_publico',
-  comunidade: 'livre_com_limites',
+  // ADR 0013 (10/12/2026): a igreja pede acesso e o Criador cria a comunidade.
+  comunidade: 'somente_criador',
 }
 
 /** Com esta política, alguém cria conta sem convite (e-mail, Google ou Apple)? */

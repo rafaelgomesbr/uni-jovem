@@ -107,8 +107,10 @@ describe('Comece por aqui (conta sem comunidade)', () => {
     expect(router.push).toHaveBeenCalledWith('/tenho-um-codigo')
     await fireEvent.press(screen.getByRole('button', { name: 'Procurar minha comunidade' }))
     expect(router.push).toHaveBeenCalledWith('/procurar-comunidade')
-    await fireEvent.press(screen.getByRole('button', { name: 'Criar uma comunidade' }))
-    expect(router.push).toHaveBeenCalledWith('/criar-comunidade')
+    // ADR 0013: a comunidade de cada igreja nasce a pedido; o Início leva à apresentação.
+    await fireEvent.press(screen.getByRole('button', { name: 'Levar para a minha igreja' }))
+    expect(router.push).toHaveBeenCalledWith('/levar-para-a-igreja')
+    expect(screen.queryByRole('button', { name: 'Criar uma comunidade' })).toBeNull()
     // Não há mais os três cartões iguais; o versículo do dia continua por último.
     expect(screen.queryByText('Tenho um código ou convite')).toBeNull()
     expect(screen.getByRole('button', { name: /^Versículo do dia, / })).toBeOnTheScreen()

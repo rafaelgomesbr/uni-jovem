@@ -31,6 +31,9 @@ export const ROTAS_SEM_BARRA_FLUTUANTE: ReadonlySet<string> = new Set([
   'avisos/novo',
   'conteudos/[tipo]/novo',
   'plataforma/nova',
+  // ADR 0013: a apresentação termina em "Pedir acesso" e o pedido é um formulário curto.
+  'levar-para-a-igreja',
+  'pedir-acesso',
   // Confirmações que apagam (D77): terminam ou se cancelam, sem trocar de aba no meio.
   'limpar-proximos-encontros',
   'excluir-comunidade',

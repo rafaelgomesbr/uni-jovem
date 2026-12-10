@@ -83,6 +83,8 @@ export interface OpcoesDaPagina {
   indexavel?: boolean
   /** O idioma da página (`<html lang>` e rodapé). Padrão: português. */
   idioma?: Idioma
+  /** Página de apresentação: a coluna abre até 920 px para as grades de cartões. */
+  larga?: boolean
 }
 
 // A prévia do link exige endereço completo; quem registra as páginas informa qual é o do site.
@@ -127,7 +129,7 @@ export function pagina(corpo: Seguro, o: OpcoesDaPagina): string {
         ${(o.scripts ?? []).map((s) => html`<script src="${s}" defer></script>`)}
       </head>
       <body>
-        <main class="folha">${corpo}</main>
+        <main class="${o.larga ? 'folha larga' : 'folha'}">${corpo}</main>
         <footer class="rodape">
           <a href="/privacidade">${tx('Privacidade')}</a> · <a href="/termos">${tx('Termos')}</a> ·
           <a href="/suporte">${tx('Suporte')}</a> · ${NOME_DO_APP}
@@ -157,8 +159,9 @@ h1{font-size:1.9rem;line-height:1.15;margin:.2em 0 .4em}h2{font-size:1.2rem;marg
 .selo{display:inline-block;padding:2px 10px;border-radius:999px;border:1px solid var(--borda);color:var(--suave);font-size:.85rem}
 .cartao{background:var(--sup);border:1px solid var(--borda);border-radius:18px;padding:18px;margin:16px 0}
 .suave{color:var(--suave)}.erro{color:var(--erro);font-weight:600}.ok{color:var(--ok);font-weight:600}
-label{display:block;font-weight:600;margin:14px 0 6px}input{width:100%;min-height:48px;padding:10px 12px;border-radius:12px;border:1px solid var(--borda);background:var(--sup);color:var(--texto);font-size:1rem}
-input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--foco);outline-offset:2px}
+label{display:block;font-weight:600;margin:14px 0 6px}input,textarea{width:100%;min-height:48px;padding:10px 12px;border-radius:12px;border:1px solid var(--borda);background:var(--sup);color:var(--texto);font-size:1rem}
+textarea{min-height:96px;font-family:inherit;line-height:1.4;resize:vertical}
+input:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--foco);outline-offset:2px}
 .caixa{display:flex;gap:10px;align-items:flex-start;margin:16px 0}.caixa label{margin:0;font-weight:400}.caixa input{width:24px;min-height:24px;margin-top:2px}
 button,.botao{display:inline-block;min-height:48px;padding:12px 20px;border:0;border-radius:14px;background:var(--prim);color:var(--sobreprim);font-weight:700;font-size:1rem;text-decoration:none;cursor:pointer}
 .secundario{background:transparent;color:var(--texto);border:2px solid var(--prim)}
@@ -171,7 +174,12 @@ button,.botao{display:inline-block;min-height:48px;padding:12px 20px;border:0;bo
 .aviso{border-width:2px}.documento{overflow-wrap:anywhere}blockquote{margin:16px 0;padding:4px 16px;border-left:4px solid var(--borda)}
 .tabela{overflow-x:auto;margin:16px 0}table{border-collapse:collapse;width:100%;font-size:.95rem}th,td{border:1px solid var(--borda);padding:8px;text-align:left;vertical-align:top}
 code{font-family:ui-monospace,Consolas,monospace;font-size:.9em}a{color:var(--texto)}
-@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}`
+html{scrollbar-color:var(--borda) var(--fundo);scroll-behavior:smooth}
+.folha.larga{max-width:920px}.estreita{max-width:608px}
+.heroi{padding:16px 0 8px}.heroi h1{font-size:2.3rem}.chamada{font-size:1.15rem}
+.grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin:16px 0}.grade .cartao{margin:0}.grade p{margin:.3em 0 0}
+h3{font-size:1.05rem;margin:0}.preco{font-size:1.5rem;font-weight:800}.passos{padding-left:1.3em}.passos li{margin:.5em 0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}html{scroll-behavior:auto}}`
 
 /** Lê o token do fragmento (#t=...) e preenche o formulário de cancelamento. */
 export const SCRIPT_CANCELAR = `(function(){var m=location.hash.match(/t=([\\w-]+)/);var c=document.getElementById('token');if(m&&c){c.value=m[1];history.replaceState(null,'',location.pathname);}else{var a=document.getElementById('sem-token');if(a)a.hidden=false;}})();`

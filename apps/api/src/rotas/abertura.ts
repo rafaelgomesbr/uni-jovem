@@ -9,6 +9,7 @@ import {
   normalizarCodigoDaComunidade,
   podeCriarComunidade,
   POLITICAS,
+  type PoliticaDeComunidade,
 } from '@uj/dominio'
 import {
   codigoDaSemente,
@@ -20,6 +21,8 @@ import { Limitador, truncarIp } from '../autenticacao/limitador.ts'
 import { MENOR_DE_16 } from '../autenticacao/servico.ts'
 import { emTransacao } from '../banco/contexto.ts'
 import { ErroHttp, NAO_ENCONTRADO, traduzirErroDoBanco, validar } from '../http.ts'
+import { idiomaDoPedido } from '../idiomas/traducao.ts'
+import { normalizarTelefone } from '../publico/apoio.ts'
 import {
   MENSAGEM_SEM_CONSENTIMENTO_DE_FE_NA_ENTRADA,
   MENSAGEM_SEM_RESPONSAVEL,
@@ -33,7 +36,8 @@ import { auditar, exigir, idDoCaminho, naComunidade } from './contexto.ts'
 /**
  * App aberto (ADR 0007): criar comunidade, buscar as encontráveis, entrar por
  * código, pedir para entrar, acompanhar e decidir os pedidos, o código da
- * comunidade e a denúncia de comunidade.
+ * comunidade e a denúncia de comunidade. E o pedido de acesso da igreja (ADR
+ * 0013), que substitui a criação livre enquanto a política for `somente_criador`.
  *
  * Quem ainda não é da comunidade nunca lê as tabelas dela: tudo o que cruza a
  * fronteira passa por funções do banco (0022_app_aberto.sql) que devolvem só
@@ -157,11 +161,27 @@ function respostaDaEntrada(r: ResultadoDaEntrada) {
   }
 }
 
+/** O pedido de acesso da conta, como a tela mostra (sem a anotação do Criador). */
+interface MeuPedidoDeAcesso {
+  id: string
+  igreja: string
+  cidade: string
+  estado: string
+  criado_em: Date
+}
+
 export function registrarRotasDeAbertura(
   app: FastifyInstance,
-  d: DependenciasComunidades & { fatorDeLimitePorIp?: number },
+  d: DependenciasComunidades & {
+    fatorDeLimitePorIp?: number
+    /** Só testes: a política de `livre_com_limites` continua coberta (ADR 0013, item 1). */
+    politicaDeComunidade?: PoliticaDeComunidade
+    /** Avisa o dono de um pedido de acesso novo (e-mail sem dado de quem pediu). */
+    avisarPedidoDeAcesso?: (origem: 'site' | 'app') => void
+  },
 ): void {
   const { api, config } = d
+  const politicaDeComunidade = d.politicaDeComunidade ?? POLITICAS.comunidade
   const fatorIp = d.fatorDeLimitePorIp ?? 1
   const min = 60_000
   const lim = {
@@ -173,6 +193,7 @@ export function registrarRotasDeAbertura(
     entradaConta: new Limitador(20, 60 * min),
     pedidoConta: new Limitador(20, 60 * min),
     denunciaConta: new Limitador(10, 60 * min),
+    acessoConta: new Limitador(5, 60 * min),
   }
   const limitar = (l: Limitador, chave: string, resposta: FastifyReply) => {
     if (l.tentar(chave)) return
@@ -202,12 +223,13 @@ export function registrarRotasDeAbertura(
       }),
       pedido.body,
     )
-    // Constante única (ADR 0004): com `somente_criador`, a conta comum não cria.
-    if (!podeCriarComunidade(POLITICAS.comunidade, { criador: false, emailConfirmado: true })) {
+    // Constante única (ADR 0004): com `somente_criador` (ADR 0013), a conta comum não cria.
+    // A mensagem serve também ao app antigo, que ainda mostra "Criar uma comunidade".
+    if (!podeCriarComunidade(politicaDeComunidade, { criador: false, emailConfirmado: true })) {
       throw new ErroHttp(
         'criacao_nao_habilitada',
         403,
-        'A criação de comunidades está fechada no momento.',
+        'Agora a comunidade de cada igreja é criada pela nossa equipe. Atualize o app e toque em "Levar para a minha igreja" para pedir o acesso.',
       )
     }
     limitar(lim.criar, pedido.sessao!.contaId, resposta)
@@ -404,6 +426,67 @@ export function registrarRotasDeAbertura(
       }
     })
     return respostaDaEntrada(r)
+  })
+
+  // ================================================================ pedido de acesso (ADR 0013)
+
+  const lerMeuPedidoDeAcesso = async (c: pg.PoolClient) => {
+    const { rows } = await c.query<MeuPedidoDeAcesso>('select * from uj.meu_pedido_de_acesso()')
+    const p = rows[0]
+    return p
+      ? { id: p.id, igreja: p.igreja, cidade: p.cidade, estado: p.estado, criadoEm: p.criado_em }
+      : null
+  }
+
+  // O pedido mais recente da conta, ou nulo. Nunca a anotação do Criador.
+  app.get('/api/v1/eu/pedido-de-acesso', sessao, async (pedido) =>
+    daConta(pedido, async (c) => ({ pedido: await lerMeuPedidoDeAcesso(c) })),
+  )
+
+  // A conta pede o app para a igreja dela. Nome e e-mail são os da conta. Repetir com um pedido
+  // em aberto devolve o mesmo pedido (não cria outro nem avisa de novo).
+  app.post('/api/v1/eu/pedido-de-acesso', sessao, async (pedido, resposta) => {
+    const corpo = validar(
+      z.object({
+        igreja: z.string().trim().min(2, 'Escreva o nome da igreja.').max(120),
+        cidade,
+        whatsapp: z.string().trim().max(30).nullish(),
+        recado: z.string().trim().max(500, 'Encurte o recado: até 500 caracteres.').nullish(),
+      }),
+      pedido.body,
+    )
+    const whatsapp = corpo.whatsapp ? normalizarTelefone(corpo.whatsapp) : null
+    if (corpo.whatsapp && !whatsapp) {
+      throw new ErroHttp(
+        'whatsapp_invalido',
+        422,
+        'Confira o WhatsApp: escreva com DDD, por exemplo (11) 91234-5678.',
+      )
+    }
+    limitar(lim.acessoConta, pedido.sessao!.contaId, resposta)
+    const r = await daConta(pedido, async (c) => {
+      const { rows } = await c.query<{ novo: boolean }>(
+        'select novo from uj.pedir_acesso($1, $2, $3, $4, $5)',
+        [corpo.igreja, corpo.cidade, whatsapp, corpo.recado ?? null, idiomaDoPedido(pedido)],
+      )
+      return { novo: rows[0]?.novo === true, pedido: await lerMeuPedidoDeAcesso(c) }
+    })
+    if (r.novo) d.avisarPedidoDeAcesso?.('app')
+    return resposta.code(r.novo ? 201 : 200).send({ pedido: r.pedido })
+  })
+
+  // Desistir apaga o pedido enquanto ele espera resposta.
+  app.delete('/api/v1/eu/pedido-de-acesso/:pedidoId', sessao, async (pedido) => {
+    const pedidoId = idDoCaminho(pedido, 'pedidoId')
+    const cancelado = await daConta(pedido, async (c) => {
+      const { rows } = await c.query<{ ok: boolean }>(
+        'select uj.cancelar_meu_pedido_de_acesso($1) as ok',
+        [pedidoId],
+      )
+      return rows[0]?.ok === true
+    })
+    if (!cancelado) throw NAO_ENCONTRADO()
+    return { ok: true }
   })
 
   // Quem pediu vê "Pendente", "Aceito" ou "Não aprovado", nunca quem decidiu.
