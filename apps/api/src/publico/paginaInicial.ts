@@ -232,8 +232,11 @@ export function paginaInicial(
 
       <h2>${tx('Informações')}</h2>
       <ul>
+        <li><a href="/sobre">${tx('Sobre o {{app}}')}</a></li>
         <li><a href="/privacidade">${tx('Política de Privacidade')}</a></li>
         <li><a href="/termos">${tx('Termos de Uso')}</a></li>
+        <li><a href="/contrato">${tx('Contrato de Assinatura')}</a></li>
+        <li><a href="/cookies">${tx('Política de Cookies')}</a></li>
         <li><a href="/suporte">${tx('Suporte')}</a></li>
         <li><a href="/excluir-conta">${tx('Como excluir sua conta')}</a></li>
       </ul>`,

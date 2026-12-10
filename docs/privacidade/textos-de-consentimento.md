@@ -1,7 +1,7 @@
 # Textos de consentimento e avisos de tela
 
 > **Em uso em produção, com revisão jurídica pendente (PH-11).** Versão 0.3 deste arquivo, de 15/11/2026, para o app aberto (ADR 0007).
-> **Versões em uso no código em 16/11/2026** (`VERSAO_DO_TEXTO` em `apps/api/src/privacidade/consentimentos.ts`): TC-01 e TC-02 na versão 2; TC-03 na versão 4 (D57: aba Comunidade e "encontros"); TC-04 e TC-16 na versão 1.
+> **Versões em uso no código em 10/12/2026** (`VERSAO_DO_TEXTO` em `apps/api/src/privacidade/consentimentos.ts`): TC-01 na versão 2; TC-02 na versão 3 (Termos 0.4 e Política 0.4, de 10/12/2026: acesso por pedido e assinatura por igreja); TC-03 na versão 4 (D57: aba Comunidade e "encontros"); TC-04 e TC-16 na versão 1.
 > **Versões novas desta revisão, que entram junto com a API da ADR 0007** (o código ainda não as tem): TC-01.v2 (cadastro sem convite, por e-mail, Google ou Apple), TC-02.v2 (aceite dos Termos 0.3 e da Política 0.3), TC-03.v3 (consentimento sobre a fé também ao pedir entrada, ao entrar por código e ao criar comunidade), TC-12.v2 (sair sem precisar de convite para voltar) e os textos novos TC-16 (Termo do Administrador, registrado), TC-17 (pedido de entrada), TC-18 (aparecer na busca), TC-19 (denúncia de comunidade) e TC-20 (código da comunidade). Até a API mudar, valem as versões anteriores, guardadas no histórico de cada texto.
 > Textos curtos que aparecem nas telas do app e nas páginas públicas. Cada um tem um identificador com versão (`TC-nn.vN`). Mudou o texto de um consentimento, muda a versão (aqui e em `VERSAO_DO_TEXTO`), e quem aceitou a versão anterior continua registrado com ela.
 
@@ -45,7 +45,7 @@ Nenhum dado digitado é gravado no servidor. O convite, se houver, **não** é c
 
 ---
 
-## TC-02.v2: Termos e Política (criação de conta)
+## TC-02.v3: Termos e Política (criação de conta)
 
 **Onde aparece:** mesma tela, abaixo da TC-01, em todos os caminhos de cadastro (e-mail, Google, Apple, convite).
 
@@ -57,7 +57,7 @@ Nenhum dado digitado é gravado no servidor. O convite, se houver, **não** é c
 
 **Base legal:** execução de contrato (art. 7º, V). Não é o consentimento sobre a fé, que vem quando a pessoa pede para entrar ou entra numa comunidade (TC-03).
 
-**Histórico:** a frase não mudou. A versão sobe para 2 porque os documentos aceitos mudaram (Termos 0.3 e Política 0.3, do app aberto), e o registro precisa provar qual versão a pessoa aceitou. Quem tem conta da v1 recebe no app o aviso de mudança relevante (Termos, seção 16) antes de os documentos novos valerem.
+**Histórico:** a frase nunca mudou. A versão sobe quando os documentos aceitos mudam, porque o registro precisa provar qual versão a pessoa aceitou: v2 em 15/11/2026 (Termos 0.3 e Política 0.3, do app aberto) e v3 em 10/12/2026 (Termos 0.4 e Política 0.4: acesso por pedido, ADR 0013, e assinatura por igreja, ADR 0011). Quem tem conta de versão anterior recebe no app o aviso de mudança relevante (Termos, seção 17; `AvisoDosTermos.tsx`), uma vez por aparelho, e a API informa `termosEmDia` para quem já aceitou a vigente.
 
 ---
 

@@ -177,7 +177,7 @@ describe('consentimentos versionados e idade (TC-01 a TC-03)', () => {
       },
       {
         texto_id: 'TC-02',
-        versao: 2,
+        versao: 3,
         forma: 'android',
         faixa_etaria: null,
         confirmacao_adicional: null,

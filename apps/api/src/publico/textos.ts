@@ -284,6 +284,11 @@ const EN = {
   Informações: 'Information',
   'Política de Privacidade': 'Privacy Policy',
   'Termos de Uso': 'Terms of Use',
+  'Contrato de Assinatura': 'Subscription Agreement',
+  'Política de Cookies': 'Cookie Policy',
+  'Sobre o {{app}}': 'About {{app}}',
+  'O que é o {{app}}, para quem ele serve e quem cuida dele.':
+    'What {{app}} is, who it is for and who looks after it.',
   'Como excluir sua conta': 'How to delete your account',
   'Ver como o {{app}} funciona': 'See how {{app}} works',
   '{{app}}: ministérios e encontros da igreja': '{{app}}: church ministries and gatherings',
@@ -590,6 +595,11 @@ const ES: Readonly<Record<Chave, string>> = {
   Informações: 'Información',
   'Política de Privacidade': 'Política de Privacidad',
   'Termos de Uso': 'Términos de Uso',
+  'Contrato de Assinatura': 'Contrato de Suscripción',
+  'Política de Cookies': 'Política de Cookies',
+  'Sobre o {{app}}': 'Acerca de {{app}}',
+  'O que é o {{app}}, para quem ele serve e quem cuida dele.':
+    'Qué es {{app}}, para quién sirve y quién lo cuida.',
   'Como excluir sua conta': 'Cómo eliminar tu cuenta',
   'Ver como o {{app}} funciona': 'Vea cómo funciona {{app}}',
   '{{app}}: ministérios e encontros da igreja': '{{app}}: ministerios y encuentros de la iglesia',

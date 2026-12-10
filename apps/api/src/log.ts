@@ -55,11 +55,12 @@ export function caminhoSemConsulta(url: string | undefined): string {
   // O código da comunidade (ADR 0007) tem 8 caracteres: curto demais para a
   // redação de tokens, e dá entrada na comunidade. Sai do registro.
   // O token do link de pagamento (ADR 0011) tem 22: também curto para a redação
-  // geral, e quem o tem abre a página da cobrança. Sai do registro.
+  // geral, e quem o tem abre a página da cobrança (a simulada, `/pagar`, e a do
+  // gateway real, `/assinatura`). Sai do registro.
   return redigir(
     caminho
       .replace(/^(\/(?:app\/)?entrar\/)[^/]+/i, '$1[codigo]')
-      .replace(/^(\/pagar\/)[^/]+/i, '$1[token]'),
+      .replace(/^(\/(?:pagar|assinatura)\/)[^/]+/i, '$1[token]'),
   )
 }
 

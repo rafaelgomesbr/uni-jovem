@@ -137,6 +137,9 @@ describe('registro técnico e configuração', () => {
     const token = 'AbCdEfGhIjKlMnOpQrStUv'
     expect(caminhoSemConsulta(`/pagar/${token}`)).toBe('/pagar/[token]')
     expect(caminhoSemConsulta(`/pagar/${token}?x=1`)).toBe('/pagar/[token]')
+    // A página do gateway real (`/assinatura/:token`) usa o mesmo tipo de token.
+    expect(caminhoSemConsulta(`/assinatura/${token}`)).toBe('/assinatura/[token]')
+    expect(caminhoSemConsulta(`/assinatura/${token}?trocar=1`)).toBe('/assinatura/[token]')
     expect(caminhoSemConsulta('/api/v1/gateway/aviso')).toBe('/api/v1/gateway/aviso')
   })
 

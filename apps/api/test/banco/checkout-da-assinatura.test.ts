@@ -256,6 +256,8 @@ describe('do ciclo à página de assinatura', () => {
     expect(r.body).toContain('Igreja, mensal')
     expect(r.body).toContain('R$ 149,00')
     expect(r.body).toContain('Nome completo ou razão social')
+    // Quem paga lê o que está contratando antes de informar o documento.
+    expect(r.body).toContain('<a href="/contrato">Contrato de Assinatura</a>')
     expect(r.body).toContain('CPF ou CNPJ')
     expect(r.body).toContain('Ambiente de teste')
     expect(r.body).not.toContain('—')

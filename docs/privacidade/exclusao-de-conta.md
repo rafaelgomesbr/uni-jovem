@@ -49,6 +49,7 @@ Sem período de carência: a exclusão vale na hora em que é confirmada. Decis�
 9. **Auditoria**: `conta.excluida`, com `conta_id` e sem detalhes.
 10. **Lista de exclusões**: grava `(conta_id, momento)` em `uj.exclusoes_de_conta` (só o UUID; ver seção 6).
 11. **[ADR 0007] Pedidos de entrada** da pessoa (pendentes e decididos): apagados, e o TC-03 deles revogado. **Denúncias de comunidade** que ela fez: ficam ligadas à conta anonimizada até o prazo de 2 anos. **TC-16** (Termo do Administrador): revogado com os demais consentimentos. Comunidades que ela criou: `criado_por` passa a apontar para a conta anonimizada e deixam de contar no limite de criação **[A IMPLEMENTAR]**.
+12. **[ADR 0013] Pedido de acesso** feito pela conta (`uj.pedidos_de_acesso`, origem `app`): apagado na hora, por gatilho da migração `0046`. O pedido feito pelo site, sem conta, não é ligado a ela: sai pelo prazo de 12 meses ou a pedido ao encarregado. Se o pedido já tinha sido atendido, a comunidade criada continua (ela é da igreja).
 
 O que **fica**, ligado à conta anonimizada (sem nome, e-mail, telefone nem senha): escalas e presenças passadas, autoria de eventos, avisos, notas, sugestões, denúncias (com o detalhe escrito), conteúdos, tarefas e comandos do ao vivo, linhas de auditoria e consentimentos revogados. As telas mostram "Pessoa removida". As contagens e relatórios agregados não mudam.
 
@@ -186,7 +187,7 @@ Página renderizada no servidor, como as outras públicas: funciona sem JavaScri
 >
 > ## O que é apagado na hora
 >
-> Nome, e-mail, WhatsApp, senha, segundo fator, foto de perfil e avatar, contas do Google ou da Apple conectadas, aparelhos conectados e notificações, pedidos de entrada em comunidades, pedidos de oração e as suas marcações de "estou orando", disponibilidade, escalas e inscrições em eventos futuros, as pessoas que você bloqueou e as planilhas que você exportou.
+> Nome, e-mail, WhatsApp, senha, segundo fator, foto de perfil e avatar, contas do Google ou da Apple conectadas, aparelhos conectados e notificações, pedidos de entrada em comunidades, o pedido de acesso que você fez para a sua igreja pelo app, pedidos de oração e as suas marcações de "estou orando", disponibilidade, escalas e inscrições em eventos futuros, as pessoas que você bloqueou e as planilhas que você exportou.
 >
 > ## O que fica, sem o seu nome
 >

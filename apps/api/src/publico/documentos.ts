@@ -87,7 +87,16 @@ function soEmPortugues(idioma: Idioma): Seguro | '' {
 export const MARCADOR_PENDENTE = '[PREENCHER'
 
 /** Todas as páginas públicas institucionais e legais, na ordem em que aparecem no rodapé. */
-export const PAGINAS_PUBLICAS = ['/', '/privacidade', '/termos', '/suporte', '/excluir-conta']
+export const PAGINAS_PUBLICAS = [
+  '/',
+  '/sobre',
+  '/privacidade',
+  '/termos',
+  '/contrato',
+  '/cookies',
+  '/suporte',
+  '/excluir-conta',
+]
 
 export interface PaginaPendente {
   caminho: string
@@ -223,11 +232,16 @@ export function registrarDocumentosPublicos(
     return responder(resposta, idioma, 200, paginaDoPedidoDeAcesso(idioma, formulario))
   })
 
+  // O último campo diz se é texto jurídico (leva o aviso de rascunho em revisão, PH-11).
+  // O "Sobre" é apresentação: não é contrato e não leva o aviso.
   const documentos = [
-    ['/privacidade', 'politica-de-privacidade.md', 'Política de Privacidade'],
-    ['/termos', 'termos-de-uso.md', 'Termos de Uso'],
+    ['/privacidade', 'politica-de-privacidade.md', 'Política de Privacidade', true],
+    ['/termos', 'termos-de-uso.md', 'Termos de Uso', true],
+    ['/contrato', 'contrato-de-assinatura.md', 'Contrato de Assinatura', true],
+    ['/cookies', 'politica-de-cookies.md', 'Política de Cookies', true],
+    ['/sobre', 'sobre.md', 'Sobre o {{app}}', false],
   ] as const
-  for (const [caminho, arquivo, chaveDoTitulo] of documentos) {
+  for (const [caminho, arquivo, chaveDoTitulo, juridico] of documentos) {
     app.get(caminho, async (pedido, resposta) => {
       const idioma = idiomaDoPedido(pedido)
       const { t } = tradutoresDaPagina(idioma)
@@ -247,7 +261,7 @@ export function registrarDocumentosPublicos(
         200,
         pagina(
           html`<h1 lang="pt-BR">${titulo || padrao}</h1>
-            ${avisoDeRascunho(idioma)} ${soEmPortugues(idioma)}
+            ${juridico ? avisoDeRascunho(idioma) : ''} ${soEmPortugues(idioma)}
             <div class="documento" lang="pt-BR">${new Seguro(markdownParaHtml(corpo))}</div>
             ${
               anexo
@@ -261,7 +275,9 @@ export function registrarDocumentosPublicos(
             }`,
           {
             titulo: `${titulo || padrao}`,
-            descricao: t('{{documento}} do {{app}} (rascunho em revisão).', { documento: padrao }),
+            descricao: juridico
+              ? t('{{documento}} do {{app}} (rascunho em revisão).', { documento: padrao })
+              : t('O que é o {{app}}, para quem ele serve e quem cuida dele.'),
             urlCanonica: new URL(caminho, o.config.URL_PUBLICA).toString(),
             indexavel: true,
             idioma,

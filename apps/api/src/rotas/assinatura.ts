@@ -145,7 +145,8 @@ export function registrarRotasDaAssinatura(app: FastifyInstance, d: Dependencias
   const rodape = html`<p class="suave">
     O pagamento é feito na página do Asaas, a empresa que recebe por Pix, boleto ou cartão. O
     ${NOME_DO_APP} não guarda o número do documento nem dados de cartão.
-    <a href="/termos">Termos de Uso</a> e <a href="/privacidade">Política de Privacidade</a>.
+    <a href="/contrato">Contrato de Assinatura</a>, <a href="/termos">Termos de Uso</a> e
+    <a href="/privacidade">Política de Privacidade</a>.
   </p>`
 
   function formulario(

@@ -182,6 +182,7 @@ export function registrarRotasDeComunidade(app: FastifyInstance, d: Dependencias
             idioma: string | null
             tem_senha: boolean
             termos_atuais: boolean
+            termos_do_app_aberto: boolean
           }>(
             `select a.id, a.nome, a.email, a.whatsapp, a.plataforma_proprietario as criador,
                   a.totp_ativado_em is not null as dois_fatores, a.avatar_icone, a.avatar_cor,
@@ -189,11 +190,14 @@ export function registrarRotasDeComunidade(app: FastifyInstance, d: Dependencias
                   a.aniversario_dia, a.aniversario_mes, a.mostrar_aniversario, a.idioma,
                   a.senha_hash is not null as tem_senha,
                   exists (select 1 from uj.consentimentos t
+                           where t.conta_id = a.id and t.texto_id = 'TC-02' and t.versao >= $2
+                             and t.revogado_em is null) as termos_atuais,
+                  exists (select 1 from uj.consentimentos t
                            where t.conta_id = a.id and t.texto_id = 'TC-02' and t.versao >= 2
-                             and t.revogado_em is null) as termos_atuais
+                             and t.revogado_em is null) as termos_do_app_aberto
              from uj.contas a left join uj.fotos_contas f on f.conta_id = a.id
             where a.id = $1`,
-            [s.contaId],
+            [s.contaId, VERSAO_DO_TEXTO['TC-02']],
           )
         ).rows[0]
         // ADR 0010: os ministérios ativos de que a pessoa participa em cada comunidade, com a
@@ -243,8 +247,12 @@ export function registrarRotasDeComunidade(app: FastifyInstance, d: Dependencias
             // D102: 'pt-BR', 'en' ou 'es'; `null` = o app segue o idioma do celular.
             idioma: conta.idioma,
             temSenha: conta.tem_senha,
-            // Termos 0.3 = TC-02 v2: quem já aceitou não vê o aviso de mudança no Início.
-            versaoDosTermosAceita: conta.termos_atuais ? '0.3' : null,
+            // Quem já aceitou os Termos e a Política vigentes (TC-02 na versão atual) não vê
+            // o aviso de mudança no Início.
+            termosEmDia: conta.termos_atuais,
+            // Só para os apps já instalados (até a F25), que comparam com '0.3': continuam
+            // sem mostrar o aviso antigo a quem aceitou a 0.3 ou uma versão mais nova.
+            versaoDosTermosAceita: conta.termos_do_app_aberto ? '0.3' : null,
           },
           comunidades,
         }

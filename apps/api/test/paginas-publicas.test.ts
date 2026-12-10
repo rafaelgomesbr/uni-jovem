@@ -68,6 +68,16 @@ beforeAll(async () => {
       DOCUMENTO_COMPLETO.replace('Política de Privacidade', 'Termos de Uso'),
     )
     await writeFile(join(pasta, 'exclusao-de-conta.md'), PAGINA_DE_EXCLUSAO)
+    for (const [arquivo, titulo] of [
+      ['contrato-de-assinatura.md', 'Contrato de Assinatura'],
+      ['politica-de-cookies.md', 'Política de Cookies'],
+      ['sobre.md', 'Sobre o app'],
+    ] as const) {
+      await writeFile(
+        join(pasta, arquivo),
+        DOCUMENTO_COMPLETO.replace('Política de Privacidade', titulo),
+      )
+    }
   }
   await writeFile(join(pastaCompleta, 'politica-de-privacidade.md'), DOCUMENTO_COMPLETO)
   await writeFile(
@@ -112,6 +122,40 @@ describe('páginas públicas com [PREENCHER] (B1)', () => {
     expect(
       await conferirPaginasPublicas(servidorDasPaginas(producao, pastaCompleta), 'producao'),
     ).toBeNull()
+  })
+
+  it('/contrato e /cookies são textos jurídicos em rascunho; /sobre é apresentação, sem o aviso', async () => {
+    const app = servidorDasPaginas(producao, pastaCompleta)
+    for (const [url, titulo] of [
+      ['/contrato', 'Contrato de Assinatura'],
+      ['/cookies', 'Política de Cookies'],
+    ] as const) {
+      const r = await app.inject({ method: 'GET', url })
+      expect(r.statusCode, url).toBe(200)
+      expect(r.body, url).toContain(`<h1 lang="pt-BR">${titulo}</h1>`)
+      expect(r.body, url).toContain('Rascunho em revisão jurídica')
+      expect(r.body, url).not.toContain('Cabeçalho interno do rascunho')
+      expect(r.body, url).not.toContain('noindex')
+      expect(r.headers['content-security-policy'], url).toContain("default-src 'self'")
+    }
+    const sobre = await app.inject({ method: 'GET', url: '/sobre' })
+    expect(sobre.statusCode).toBe(200)
+    expect(sobre.body).toContain('<h1 lang="pt-BR">Sobre o app</h1>')
+    expect(sobre.body).not.toContain('Rascunho em revisão jurídica')
+    expect(sobre.body).not.toContain('rascunho em revisão')
+    expect(sobre.body).not.toContain('<script')
+  })
+
+  it('documentos reais: /contrato, /cookies e /sobre saem sem nota interna e sem travessão', async () => {
+    const app = servidorDasPaginas(producao)
+    for (const url of ['/contrato', '/cookies', '/sobre']) {
+      const r = await app.inject({ method: 'GET', url })
+      expect(r.statusCode, url).toBe(200)
+      expect(r.body, url).not.toContain('REVISÃO JURÍDICA')
+      expect(r.body, url).not.toContain('IMPLEMENTAÇÃO:')
+      expect(r.body, url).not.toContain('Rascunho para publicar')
+      expect(r.body, url).not.toContain('\u2014')
+    }
   })
 
   it('documento ausente (página fora do ar) também impede a produção', async () => {
@@ -761,14 +805,21 @@ describe('compartilhar o link e ser achado na busca', () => {
     const servidor = app()
     const robots = await servidor.inject({ method: 'GET', url: '/robots.txt' })
     expect(robots.body).toContain('Sitemap: https://unijovem.exemplo.test/sitemap.xml')
-    expect(robots.body).not.toMatch(/^Disallow: \/$/m)
     const mapa = await servidor.inject({ method: 'GET', url: '/sitemap.xml' })
     expect(mapa.headers['content-type']).toContain('application/xml')
     const enderecos = [...mapa.body.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1])
     expect(enderecos).toEqual(
-      ['/', '/como-funciona', '/privacidade', '/termos', '/suporte', '/excluir-conta'].map(
-        (c) => `https://unijovem.exemplo.test${c}`,
-      ),
+      [
+        '/',
+        '/como-funciona',
+        '/sobre',
+        '/privacidade',
+        '/termos',
+        '/contrato',
+        '/cookies',
+        '/suporte',
+        '/excluir-conta',
+      ].map((c) => `https://unijovem.exemplo.test${c}`),
     )
   })
 

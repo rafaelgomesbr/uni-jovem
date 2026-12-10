@@ -10,7 +10,16 @@ Atualizado em 10/12/2026.
 - **Evidência:** `npm run verificar` em 10/12/2026: API e domínio 1548 testes, app 2094 (inclui `RoteiroCompartilhado.test.tsx`, com o texto igual ao da doxologia real) e `fumaca:web`.
 - **Não verificado:** a folha de compartilhar no iPhone e no Android (aparelho).
 - **Plano da F26:** E02 acesso por pedido, demonstração no primeiro acesso e fila do Criador ([ADR 0013](adr/0013-acesso-por-pedido.md)); E03 cobrança real (Asaas, página de assinatura); E04 textos legais (contrato de assinatura, cookies, sobre); E05 segurança; E06 desempenho, acessibilidade e notificações; E07 escala do período; E08 verificação de entrega.
-- **Próximo passo:** E04.
+- **Próximo passo:** E05 (segurança).
+
+### F26-E04: textos legais da entrega comercial, em 10/12/2026 (D108)
+
+- **Feito:** páginas `/contrato` (Contrato de Assinatura 0.1), `/cookies` (Política de Cookies 0.1) e `/sobre`, no mapa do site, na página inicial e (o contrato) na página de pagamento. Termos de Uso 0.4 e Política de Privacidade 0.4: o app deixa de se dizer gratuito (quem paga é a igreja), a comunidade nasce a pedido, entram o pedido de acesso, quem paga a assinatura e o Asaas. Mapa de dados, subprocessadores, exclusão de conta e declaração das lojas (versão 4) acompanham.
+- **Aceite versionado:** TC-02 sobe para a versão 3. Quem já tinha conta vê no Início, uma vez por aparelho, o aviso de que os documentos mudaram; a API informa `termosEmDia`. Os apps já instalados continuam recebendo o campo antigo e não mostram aviso errado.
+- **Correção de segurança:** o token de `/assinatura/:token` deixa de entrar no registro de acesso (antes só o de `/pagar/` saía).
+- **Evidência:** `paginas-publicas.test.ts` (páginas novas, sem nota interna e sem travessão), `cobranca.test.ts` (registro), `comunidades.test.ts` (`termosEmDia`), `AvisoDosTermos.test.tsx` (4); `npm run verificar` em 10/12/2026.
+- **Não verificado:** revisão jurídica (PH-11, agora com o contrato e os cookies). Nada foi publicado: os textos novos vão ao ar junto com a API da F26 (PH-22).
+- **Antes de publicar `/cookies`:** desligar o Cloudflare Web Analytics (PH-20), que contradiz a página.
 
 ### F26-E03: cobrança real pelo Asaas, em 10/12/2026 (D107)
 

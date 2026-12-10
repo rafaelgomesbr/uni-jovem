@@ -50,6 +50,8 @@ export interface Conta {
   temSenha?: boolean
   /** Versão dos Termos e da Política aceita pela conta (ex.: "0.3"). */
   versaoDosTermosAceita?: string | null
+  /** A conta já aceitou os Termos e a Política vigentes (API a partir da F26-E04). */
+  termosEmDia?: boolean
   /** Dia e mês, sem ano (F23). Ausente em API anterior; `null` quando a pessoa não preencheu. */
   aniversario?: AniversarioDaConta | null
   /** D102: o idioma escolhido; `null` segue o celular. Ausente em API anterior à migração 0043. */

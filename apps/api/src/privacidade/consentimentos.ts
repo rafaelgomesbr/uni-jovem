@@ -8,8 +8,10 @@ import { NOME_DO_APP } from '@uj/dominio'
 export const VERSAO_DO_TEXTO = {
   // v2 (15/11/2026, ADR 0007): cadastro com ou sem convite (e-mail, Google, Apple).
   'TC-01': 2,
-  // v2 (15/11/2026): aceite dos Termos 0.3 e da Política 0.3.
-  'TC-02': 2,
+  // v3 (10/12/2026): aceite dos Termos 0.4 e da Política 0.4 (acesso por pedido, ADR 0013, e
+  // assinatura por igreja, ADR 0011). A frase não mudou; mudaram os documentos aceitos.
+  // A v2 (15/11/2026) era o aceite dos Termos 0.3 e da Política 0.3.
+  'TC-02': 3,
   // v4 (16/11/2026, D57): a aba Equipe virou Comunidade (o caminho para desfazer)
   // e "eventos" virou "encontros"; o que a pessoa autoriza é o mesmo. A v3
   // (15/11/2026, ADR 0007) valeu também ao pedir entrada, entrar por código e criar.

@@ -165,7 +165,7 @@ describe('cadastro por e-mail', () => {
       verificado: true,
       faixa_etaria: '18_mais',
       vinculos: 0,
-      aceites: ['TC-01.v2', 'TC-02.v2'],
+      aceites: ['TC-01.v2', 'TC-02.v3'],
     })
     const eu = await app.inject({
       method: 'GET',

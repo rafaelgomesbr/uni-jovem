@@ -14,8 +14,11 @@ const imagem = (nome: string) => readFileSync(new URL(`./imagens/${nome}`, impor
 export const PAGINAS_DO_MAPA = [
   '/',
   '/como-funciona',
+  '/sobre',
   '/privacidade',
   '/termos',
+  '/contrato',
+  '/cookies',
   '/suporte',
   '/excluir-conta',
 ] as const

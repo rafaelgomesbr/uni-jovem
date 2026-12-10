@@ -59,14 +59,30 @@ describe('/api/v1/eu', () => {
 
   it('diz a idade declarada, se há senha e se os Termos atuais foram aceitos (revisão de 29/11/2026)', async () => {
     let conta = (await req('GET', '/api/v1/eu', membro)).json().conta
-    expect(conta).toMatchObject({ faixaEtaria: null, temSenha: true, versaoDosTermosAceita: null })
+    expect(conta).toMatchObject({
+      faixaEtaria: null,
+      temSenha: true,
+      versaoDosTermosAceita: null,
+      termosEmDia: false,
+    })
     await b.su.query("update uj.contas set faixa_etaria = '18_mais' where id = $1", [membro.id])
     await b.su.query(
       `insert into uj.consentimentos (conta_id, texto_id, versao, forma) values ($1, 'TC-02', 2, 'web')`,
       [membro.id],
     )
     conta = (await req('GET', '/api/v1/eu', membro)).json().conta
-    expect(conta).toMatchObject({ faixaEtaria: '18_mais', versaoDosTermosAceita: '0.3' })
+    // Aceitou a versão anterior (Termos 0.3): o app antigo não avisa, o novo avisa da 0.4.
+    expect(conta).toMatchObject({
+      faixaEtaria: '18_mais',
+      versaoDosTermosAceita: '0.3',
+      termosEmDia: false,
+    })
+    await b.su.query(
+      `insert into uj.consentimentos (conta_id, texto_id, versao, forma) values ($1, 'TC-02', 3, 'web')`,
+      [membro.id],
+    )
+    conta = (await req('GET', '/api/v1/eu', membro)).json().conta
+    expect(conta).toMatchObject({ versaoDosTermosAceita: '0.3', termosEmDia: true })
   })
 
   it('altera nome e WhatsApp, valida o formato', async () => {
