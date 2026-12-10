@@ -73,7 +73,7 @@ export function TelaPedirAcesso() {
         >
           <Texto variante="corpo" cor="textoSuave">
             {t(
-              'Recebemos o seu pedido. A equipe do {{app}} vai falar com você pelo e-mail da sua conta ou pelo WhatsApp que você informou.',
+              'Recebemos o seu pedido. A equipe do {{app}} vai falar com você pelo e-mail da sua conta ou pelo WhatsApp, se você informou.',
               { app: NOME_DO_APP },
             )}
           </Texto>

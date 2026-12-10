@@ -28,7 +28,7 @@ const SITUACAO: Readonly<
     tom: 'alerta',
     icone: 'relogio',
     frase: paraTraduzir(
-      'Recebemos o seu pedido. Vamos falar com você pelo e-mail da sua conta ou pelo WhatsApp que você informou.',
+      'Recebemos o seu pedido. Vamos falar com você pelo e-mail da sua conta ou pelo WhatsApp, se você informou.',
     ),
   },
   em_conversa: {

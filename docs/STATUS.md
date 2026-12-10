@@ -10,7 +10,18 @@ Atualizado em 10/12/2026.
 - **Evidência:** `npm run verificar` em 10/12/2026: API e domínio 1548 testes, app 2094 (inclui `RoteiroCompartilhado.test.tsx`, com o texto igual ao da doxologia real) e `fumaca:web`.
 - **Não verificado:** a folha de compartilhar no iPhone e no Android (aparelho).
 - **Plano da F26:** E02 acesso por pedido, demonstração no primeiro acesso e fila do Criador ([ADR 0013](adr/0013-acesso-por-pedido.md)); E03 cobrança real (Asaas, página de assinatura); E04 textos legais (contrato de assinatura, cookies, sobre); E05 segurança; E06 desempenho, acessibilidade e notificações; E07 escala do período; E08 verificação de entrega.
-- **Próximo passo:** E06 (desempenho, acessibilidade e notificações).
+- **Próximo passo:** E07 (escala do período) e E08 (verificação de entrega).
+
+### F26-E06: telas vistas no navegador, desempenho e acessibilidade, em 10/12/2026
+
+- **Visto na prévia local (dados fictícios), tema claro e escuro:** as 8 páginas públicas em português, inglês e espanhol, em 390 e 320 px; no app, o Início com o aviso dos termos, "Levar para a minha igreja", "Pedir acesso" (vazio, com erro e enviado), a fila "Pedidos de acesso" do Criador e o pedido aberto; a página de pagamento em cada estado (formulário, CPF errado, Asaas fora do ar, "Tudo certo", quem paga já guardado, link inválido). Sem erro de página, sem rolagem lateral, sem campo sem rótulo e sem alvo menor que 44.
+- **Corrigido:** a descrição de "Levar para a minha igreja" saía cortada com reticências; a promessa de resposta citava o WhatsApp mesmo sem a pessoa ter informado um; as páginas públicas tinham o texto preso em 16 px e agora seguem o tamanho de fonte escolhido no navegador (conferido a 200%, sem rolagem lateral).
+- **Contraste:** 28 pares de cor das páginas públicas medidos nos dois temas, todos AA (o menor é a borda sobre o fundo, 3,02, em elemento que pede 3).
+- **Desempenho medido na prévia (computador local, não é o servidor):** páginas públicas entre 4 e 30 ms; 20 rotas da API usadas pelo Início, Agenda, Pessoas, Avisos e Mais, a pior com 165 ms (`/inicio`, mediana de 94 ms). Pacote da web interna: 1,05 MB mais 0,30 MB comprimidos (3,76 MB e 1,14 MB sem compressão), mais a fonte de ícones de 0,98 MB. As consultas novas (fila de pedidos, cobrança pelo token e pelo identificador do gateway) usam índice (`0046`, `0040`).
+- **Animação e consulta periódica (lido no código):** o fundo animado tem repetição finita e para com "Reduzir movimento"; a consulta periódica é a documentada (mudanças a cada 15 s, sino a cada 60 s, cartão ao vivo a cada 30 s só durante o encontro).
+- **Notificações:** `push-transportes.test.ts`, `notificacoes.test.ts` e `caixa-de-notificacoes.test.ts` verdes na suíte.
+- **Não verificado:** push chegando em aparelho real, leitor de tela (VoiceOver e TalkBack) e fonte grande do sistema nas telas novas do app (só em aparelho); tempo das rotas em produção; o pacote da web interna é grande para rede lenta e não foi reduzido (a web interna é o caminho secundário, o principal é o app das lojas).
+- **Evidência:** `paginas-publicas.test.ts` (40, com o caso do tamanho de fonte); `npm run verificar` em 10/12/2026.
 
 ### F26-E05: segurança da entrega comercial, em 10/12/2026 (D109)
 

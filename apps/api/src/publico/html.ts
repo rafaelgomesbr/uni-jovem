@@ -153,7 +153,7 @@ export const CSP_PUBLICA = [
 
 export const ESTILO = `:root{color-scheme:light dark;--fundo:#F7F5FF;--sup:#FFFFFF;--texto:#1B1838;--suave:#4B4670;--prim:#B83E1A;--sobreprim:#FFFFFF;--borda:#8F89B8;--erro:#B42318;--ok:#16794B;--foco:#4B3FC4}
 @media (prefers-color-scheme:dark){:root{--fundo:#12102A;--sup:#1C1940;--texto:#F5F3FF;--suave:#C9C4EC;--prim:#FF8A65;--sobreprim:#1A0F0A;--borda:#7A73B8;--erro:#FF8A8A;--ok:#7FE0B0;--foco:#FFD166}}
-*{box-sizing:border-box}body{margin:0;background:var(--fundo);color:var(--texto);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--fundo);color:var(--texto);overflow-wrap:break-word;font:1rem/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 .folha{max-width:640px;margin:0 auto;padding:24px 16px 48px}
 h1{font-size:1.9rem;line-height:1.15;margin:.2em 0 .4em}h2{font-size:1.2rem;margin:1.5em 0 .5em}
 .selo{display:inline-block;padding:2px 10px;border-radius:999px;border:1px solid var(--borda);color:var(--suave);font-size:.85rem}

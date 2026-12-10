@@ -6,6 +6,7 @@ import Fastify from 'fastify'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { carregarConfig, type Config } from '../src/config.ts'
 import { caminhoSemConsulta } from '../src/log.ts'
+import { ESTILO } from '../src/publico/html.ts'
 import {
   conferirPaginasPublicas,
   marcadoresPendentes,
@@ -198,6 +199,13 @@ describe('página inicial e "não encontrado" (M3)', () => {
     for (const caminho of PAGINAS_PUBLICAS.filter((c) => c !== '/')) {
       expect(r.body).toContain(`href="${caminho}"`)
     }
+  })
+
+  it('o texto acompanha o tamanho de fonte que a pessoa escolheu no navegador', () => {
+    // Tamanho em px ignora a fonte grande de quem enxerga pouco; só `rem` e `em`.
+    expect(ESTILO).toContain('font:1rem/1.5')
+    expect(ESTILO).not.toMatch(/font(-size)?:\d+px/)
+    expect(ESTILO).toContain('overflow-wrap:break-word')
   })
 
   it('endereço inexistente: JSON em pt-BR na API, página HTML no resto', async () => {

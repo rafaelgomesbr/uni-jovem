@@ -1,6 +1,5 @@
 import { router } from 'expo-router'
 
-import { NOME_DO_APP } from '@/constantes'
 import { paraTraduzir, useIdioma } from '@/i18n'
 import { BarraDeAcao } from '@/ui/BarraDeAcao'
 import { Botao } from '@/ui/Botao'
@@ -50,10 +49,8 @@ export function TelaLevarParaAIgreja() {
     <Tela
       pilha
       titulo={t('Levar para a minha igreja')}
-      descricao={t(
-        'O {{app}} organiza o culto, as escalas e os ministérios da igreja. Veja três exemplos e peça o acesso para a sua.',
-        { app: NOME_DO_APP },
-      )}
+      // Curta de propósito: o cabeçalho das telas empilhadas mostra só duas linhas.
+      descricao={t('Veja três exemplos e peça o acesso para a sua igreja.')}
       barraDeAcao={
         podePedir ? (
           <BarraDeAcao>
