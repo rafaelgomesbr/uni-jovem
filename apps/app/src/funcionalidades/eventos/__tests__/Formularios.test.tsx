@@ -3,6 +3,7 @@ import { rotuloCurtoDoDia } from '@uj/dominio'
 import { router, useLocalSearchParams, usePreventRemove } from 'expo-router'
 import { Alert, Dimensions } from 'react-native'
 
+import { escolherNaLista, escolhidaEm } from '@/testes/escolha'
 import { DIA_DO_INICIO, EVENTO_ID, eventoDeTeste, INICIO } from '@/testes/fixturas'
 import { BASE, pedidosPara, renderizarTela } from '@/testes/telas'
 import { HospedeiroDeToast } from '@/ui/Toast'
@@ -202,15 +203,14 @@ describe('criar encontro', () => {
     expect(screen.getByText('Onde')).toBeOnTheScreen()
     // Categoria, duração, quem vê e repetição só depois de abrir.
     expect(screen.queryByLabelText('Categoria')).toBeNull()
-    expect(screen.queryByLabelText('Duração')).toBeNull()
+    expect(screen.queryByText('Duração')).toBeNull()
     expect(screen.queryByRole('radio', { name: 'Toda semana' })).toBeNull()
     await usuario.press(screen.getByRole('button', { name: 'Mais opções' }))
     expect(await screen.findByLabelText('Categoria')).toBeOnTheScreen()
-    expect(screen.getByLabelText('Duração')).toBeOnTheScreen()
+    expect(escolhidaEm('Duração')).toBe('1 h')
     expect(screen.getByText('Repetição')).toBeOnTheScreen()
     // Em branco, o caminho curto já tem categoria e duração: o líder só preenche o essencial.
     expect(screen.getByLabelText('Categoria')).toHaveDisplayValue('Encontro')
-    expect(screen.getByDisplayValue('60')).toBeOnTheScreen()
   })
 
   test('só com o essencial (em branco), cria o rascunho com os padrões', async () => {
@@ -242,11 +242,11 @@ describe('criar encontro', () => {
     await marcarDia(DIA_DO_INICIO)
     await escolher(/^Hora:/, HORA_ESCOLHIDA)
     await usuario.press(screen.getByRole('button', { name: 'Mais opções' }))
-    await fireEvent.changeText(screen.getByLabelText('Duração'), '2')
+    await fireEvent.changeText(screen.getByLabelText('Categoria'), '')
     await usuario.press(screen.getByRole('button', { name: 'Mais opções' }))
-    // Dobrou, mas a duração está inválida: ao salvar, a seção volta aberta com o erro.
+    // Dobrou, mas falta a categoria: ao salvar, a seção volta aberta com o erro.
     await usuario.press(screen.getByRole('button', { name: 'Salvar rascunho' }))
-    expect(await screen.findByText('Use minutos inteiros, de 5 a 1440.')).toBeOnTheScreen()
+    expect(await screen.findByText('Escolha ou escreva uma categoria.')).toBeOnTheScreen()
     expect(pedidosPara(servidor, 'POST', `${BASE}/eventos`)).toHaveLength(0)
   })
 
@@ -383,7 +383,7 @@ describe('criar encontro', () => {
     expect(screen.queryByRole('radio', { name: 'Toda semana' })).toBeNull()
     await usuario.press(screen.getByRole('button', { name: 'Mais opções' }))
     await fireEvent.changeText(screen.getByLabelText('Categoria'), 'Programação semanal')
-    await fireEvent.changeText(screen.getByLabelText('Duração'), '60')
+    await escolherNaLista('Duração', '1 h')
     await usuario.press(await screen.findByRole('radio', { name: 'Toda semana' }))
     expect(await screen.findByText('Toda semana, aos sábados, às 16:00')).toBeOnTheScreen()
     await usuario.press(screen.getByRole('button', { name: 'Publicar' }))

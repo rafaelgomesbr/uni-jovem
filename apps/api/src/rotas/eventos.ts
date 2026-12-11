@@ -1233,6 +1233,47 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
     })
   })
 
+  /**
+   * "Apagar o roteiro inteiro" (D115): todas as etapas de uma vez. Quem foi convocado para uma
+   * etapa continua convocado, agora na equipe do encontro (apagar a etapa levaria a convocação
+   * junto e a pessoa nem saberia); a mesma função em duas etapas vira uma só, a mais adiantada.
+   * Quem conduzia uma ETAPA vira "integrante": "responsável" sem etapa é quem conduz o encontro.
+   * As músicas perdem a etapa pela chave estrangeira. Roteiro já vazio: nada a fazer, 200.
+   */
+  app.delete(`${ev}/etapas`, naCom, async (pedido) => {
+    exigirEmAlgumMinisterio(pedido, 'etapa', 'gerenciar')
+    const eventoId = idDoCaminho(pedido, 'eventoId')
+    return tx(api, pedido, async (c) => {
+      const comunidadeId = pedido.comunidade!.id
+      await exigirNoEncontro(c, pedido, 'etapa', 'gerenciar', eventoId)
+      await marcarEditado(c, comunidadeId, eventoId)
+      await exigirEvento(c, comunidadeId, eventoId)
+      const funcaoNova = `case when etapa_id is not null and funcao = 'responsável'
+                               then 'integrante' else funcao end`
+      await c.query(
+        `delete from uj.atribuicoes where id in (
+           select id from (
+             select id, row_number() over (
+                      partition by vinculo_id, ${funcaoNova}
+                      order by case estado when 'confirmada' then 0 when 'substituicao_pedida' then 1
+                                           when 'pendente' then 2 else 3 end, criado_em, id) as n
+               from uj.atribuicoes where evento_id = $1 and comunidade_id = $2) repetidas
+            where n > 1)`,
+        [eventoId, comunidadeId],
+      )
+      await c.query(
+        `update uj.atribuicoes set funcao = ${funcaoNova}, etapa_id = null
+          where evento_id = $1 and comunidade_id = $2 and etapa_id is not null`,
+        [eventoId, comunidadeId],
+      )
+      const r = await c.query('delete from uj.etapas where evento_id = $1 and comunidade_id = $2', [
+        eventoId,
+        comunidadeId,
+      ])
+      return { apagadas: r.rowCount ?? 0 }
+    })
+  })
+
   /** Reordenar: a lista nova precisa ter exatamente as etapas atuais. */
   app.put(`${ev}/etapas/ordem`, naCom, async (pedido) => {
     exigirEmAlgumMinisterio(pedido, 'etapa', 'gerenciar')

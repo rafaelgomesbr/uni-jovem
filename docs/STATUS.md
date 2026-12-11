@@ -12,6 +12,18 @@ Atualizado em 11/12/2026.
 - **Plano da F26:** E02 acesso por pedido, demonstração no primeiro acesso e fila do Criador ([ADR 0013](adr/0013-acesso-por-pedido.md)); E03 cobrança real (Asaas, página de assinatura); E04 textos legais (contrato de assinatura, cookies, sobre); E05 segurança; E06 desempenho, acessibilidade e notificações; E07 escala do período; E08 verificação de entrega.
 - **Próximo passo:** o dono testa o build 1.0.2 (25) no iPhone pelo TestFlight enquanto a Apple revisa, autoriza o lançamento do AAB 26 no teste interno do Play e libera a 1.0.2 quando ela for aprovada (seção F26-E12 abaixo). No código, a E07 (escala do período), que ficou para depois da avaliação (D110).
 
+### F26-E15: o que o dono achou usando o app, parte 2 (roteiro e modelos), em 11/12/2026 (D115, D116)
+
+- **Durações (D115):** etapa, encontro e modelo escolhem a duração numa lista ("15 min", "1 h 30 min"); ninguém digita minutos.
+- **Ordem (D115):** "Mudar a ordem" no roteiro, com arrastar pela alça e as setas Subir e Descer à vista.
+- **Apagar (D115):** "Apagar o roteiro inteiro", com pergunta; rota `DELETE /eventos/:id/etapas` e migração `0048` (a API passa a poder mudar só a etapa de uma convocação, sob a mesma política).
+- **Modelos (D116):** prévia das etapas antes de usar, em Modelos, no roteiro vazio e no Novo encontro; "Criar um modelo" em `/modelos/novo`.
+- **Ordem para publicar:** a API com a `0048` antes da web e do próximo build ("Apagar o roteiro inteiro" depende dela). Depende do "sim" do dono.
+- **Visto na prévia web (390 px, claro e escuro):** arrastar com o mouse troca a ordem e o servidor guarda; apagar o roteiro deixa os convocados em "Quem serve". A conferência achou dois defeitos, corrigidos com teste: o "Pronto" cobria a primeira linha da lista de ordenar, e a duração da etapa aparecia cortada.
+- **Respiro (pedido do dono):** as linhas do roteiro colavam no divisor; cada etapa ganhou 16 pt em cima e embaixo, e as de "Mudar a ordem", 12 pt.
+- **Não verificado (aparelho):** arrastar com o dedo no iPhone e no Android.
+- **Evidência:** `eventos.test.ts` (roteiro apagado, convocados mantidos), suíte de isolamento com a rota nova, `ListaParaOrdenar.test.tsx`, `Modelos.test.tsx`, `DetalheDoEvento.test.tsx`, `Formularios.test.tsx`; `npm run verificar` verde.
+
 ### F26-E14: o que o dono achou usando o app, parte 1 (Início, vocabulário e Agenda), em 11/12/2026 (D112, D113, D114)
 
 - **Convocado e inscrito (D112):** "Quem vai" virou "Quem serve" e as inscrições viraram "Quem vem participar", com a diferença escrita no Resumo, na tela de Inscrições e no vazio de "Quem serve".

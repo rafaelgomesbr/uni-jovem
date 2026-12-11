@@ -142,7 +142,7 @@ export function validarRascunho(
       erros.duracao = t('Use minutos inteiros, de 5 a 1440.')
     } else duracaoMin = n
   } else if (!duracaoOpcional) {
-    erros.duracao = t('Informe a duração em minutos.')
+    erros.duracao = t('Escolha a duração.')
   }
 
   let capacidade: number | null = null

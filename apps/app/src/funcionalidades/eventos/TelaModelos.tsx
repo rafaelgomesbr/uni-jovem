@@ -4,41 +4,33 @@ import { useState } from 'react'
 
 import { CHAVES } from '@/estado/clienteDeConsulta'
 import { useSessao } from '@/estado/sessao'
-import { useIdioma, type Traduzir } from '@/i18n'
+import { useIdioma } from '@/i18n'
 import { api } from '@/servicos/api'
 import type { ModeloDaComunidade } from '@/servicos/contratoDosEventos'
 import { Aviso } from '@/ui/Aviso'
+import { Botao } from '@/ui/Botao'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { EstadoVazio } from '@/ui/EstadoVazio'
 import { AvisoDeFalha, ErroDaTela } from '@/ui/Falha'
-import { MenuDeAcoes } from '@/ui/FolhaNaTela'
+import { depoisDeFechar } from '@/ui/FolhaNaTela'
 import { LinhaDeLista, Lista } from '@/ui/LinhaDeLista'
 import { Secao } from '@/ui/Secao'
 import { Tela } from '@/ui/Tela'
 import { mostrarToast } from '@/ui/Toast'
 import { confirmar } from '@/utilidades/confirmar'
-import { formatarDuracao } from '@/utilidades/datas'
 
 import { usePode } from '../comunidade/permissoes'
 import { SemComunidade } from '../navegacao/SemComunidade'
 import { naComunidade, useModelos } from './consultas'
-
-function resumo(etapas: readonly { duracaoMin: number }[], t: Traduzir): string {
-  const total = etapas.reduce((s, e) => s + e.duracaoMin, 0)
-  return t('{{n}} etapa, {{duracao}}', {
-    n: etapas.length,
-    duracao: formatarDuracao(total),
-    plural: '{{n}} etapas, {{duracao}}',
-  })
-}
+import { FolhaDoModelo, resumoDoModelo, type ModeloNaPrevia } from './PreviaDoModelo'
 
 const usar = (modelo: string) => router.push({ pathname: '/evento/novo', params: { modelo } })
 
 /**
- * Rota `/modelos` (3.4.6): cartões lista com os modelos da comunidade
- * (criados a partir de um evento, em "Salvar como modelo") e os do app.
- * Tocar abre a folha com "Usar este modelo" e, para quem gerencia, "Apagar".
+ * Rota `/modelos` (3.4.6): cartões lista com os modelos da comunidade (criados aqui, em "Criar um
+ * modelo", ou a partir de um encontro, em "Salvar como modelo") e os do app. Tocar abre a prévia
+ * com as etapas, "Usar este modelo" e, para quem gerencia um da comunidade, "Apagar modelo" (D116).
  */
 export function TelaModelos() {
   const { comunidadeAtiva } = useSessao()
@@ -49,7 +41,7 @@ export function TelaModelos() {
       pilha
       titulo={t('Modelos')}
       descricao={t(
-        'Pontos de partida para novos encontros. Para criar um, abra um encontro e use Salvar como modelo.',
+        'Roteiros prontos para começar um encontro. Toque num modelo para ver as etapas.',
       )}
     >
       {!comunidadeAtiva ? (
@@ -78,7 +70,12 @@ function ModelosDaComunidade({
   const { t } = useIdioma()
   const consultas = useQueryClient()
   const modelos = useModelos(comunidadeId, true)
-  const [escolhido, setEscolhido] = useState<ModeloDaComunidade | null>(null)
+  const [vendo, setVendo] = useState<ModeloNaPrevia | null>(null)
+  const [previaAberta, setPreviaAberta] = useState(false)
+  const ver = (m: ModeloNaPrevia) => {
+    setVendo(m)
+    setPreviaAberta(true)
+  }
   const apagar = useMutation({
     mutationFn: (m: ModeloDaComunidade) =>
       api.delete(`${naComunidade(comunidadeId)}/modelos/${m.id}`),
@@ -110,24 +107,33 @@ function ModelosDaComunidade({
     return <ErroDaTela erro={modelos.error} aoTentarDeNovo={() => void modelos.refetch()} />
   }
   const { embutidos, daComunidade } = modelos.data
+  const proprio = daComunidade.find((m) => m.id === vendo?.chave) ?? null
   return (
     <>
       {apagar.error ? (
         <AvisoDeFalha erro={apagar.error} titulo={t('O modelo não foi apagado')} />
+      ) : null}
+      {gerencia ? (
+        <Botao
+          titulo={t('Criar um modelo')}
+          icone="adicionar"
+          tamanho="grande"
+          larguraTotal
+          aoPressionar={() => router.push('/modelos/novo')}
+        />
       ) : null}
       <Secao titulo={t('Da comunidade')}>
         {daComunidade.length === 0 ? (
           <EstadoVazio
             icone="modelo"
             titulo={t('Nenhum modelo próprio')}
-            descricao={t(
-              'Abra um encontro que deu certo e use Salvar como modelo para repetir depois.',
-            )}
-            acao={{
-              titulo: t('Ver a agenda'),
-              variante: 'secundario',
-              aoPressionar: () => router.push({ pathname: '/agenda', params: { vista: 'lista' } }),
-            }}
+            descricao={
+              gerencia
+                ? t(
+                    'Crie um aqui em cima, ou abra um encontro que deu certo e use Salvar como modelo.',
+                  )
+                : t('Quando a organização criar um modelo, ele aparece aqui.')
+            }
           />
         ) : (
           <CartaoDeVidro lista>
@@ -137,10 +143,17 @@ function ModelosDaComunidade({
                   key={m.id}
                   icone="modelo"
                   titulo={m.nome}
-                  descricao={[m.categoria, resumo(m.etapas, t)].join(' · ')}
-                  semSeta
-                  dica={t('Abre as opções do modelo.')}
-                  aoPressionar={() => setEscolhido(m)}
+                  descricao={[m.categoria, resumoDoModelo(m.etapas, t)].join(' · ')}
+                  dica={t('Mostra as etapas do modelo.')}
+                  aoPressionar={() =>
+                    ver({
+                      chave: m.id,
+                      nome: m.nome,
+                      descricao: m.descricao,
+                      etapas: m.etapas,
+                      daComunidade: true,
+                    })
+                  }
                 />
               ))}
             </Lista>
@@ -155,41 +168,43 @@ function ModelosDaComunidade({
                 key={m.chave}
                 icone="modelo"
                 titulo={t(m.nome)}
-                descricao={t('{{resumo}}. Vem com o app.', { resumo: resumo(m.etapas, t) })}
-                rotuloAcessivel={t('{{nome}}. {{resumo}}. Usar este modelo', {
-                  nome: t(m.nome),
-                  resumo: resumo(m.etapas, t),
-                })}
-                aoPressionar={() => usar(m.chave)}
+                descricao={resumoDoModelo(m.etapas, t)}
+                dica={t('Mostra as etapas do modelo.')}
+                aoPressionar={() =>
+                  ver({
+                    chave: m.chave,
+                    nome: t(m.nome),
+                    etapas: m.etapas,
+                    daComunidade: false,
+                  })
+                }
               />
             ))}
           </Lista>
         </CartaoDeVidro>
       </Secao>
-      <MenuDeAcoes
-        aberto={escolhido !== null}
-        titulo={escolhido?.nome ?? t('Modelo')}
-        aoFechar={() => setEscolhido(null)}
-        acoes={
-          escolhido
-            ? [
-                {
-                  titulo: t('Usar este modelo'),
-                  icone: 'adicionar',
-                  descricao: t('Novo encontro com as etapas dele'),
-                  navega: true,
-                  aoPressionar: () => usar(escolhido.id),
-                },
-                gerencia && {
-                  titulo: t('Apagar modelo'),
-                  icone: 'excluir',
-                  destrutiva: true,
-                  aoPressionar: () => void pedirApagar(escolhido),
-                },
-              ]
-            : []
-        }
-      />
+      <FolhaDoModelo
+        modelo={vendo}
+        aberta={previaAberta}
+        aoFechar={() => setPreviaAberta(false)}
+        aoUsar={(m) => {
+          setPreviaAberta(false)
+          depoisDeFechar(() => usar(m.chave))
+        }}
+      >
+        {gerencia && proprio ? (
+          <Botao
+            titulo={t('Apagar modelo')}
+            variante="destrutivo"
+            tamanho="grande"
+            larguraTotal
+            aoPressionar={() => {
+              setPreviaAberta(false)
+              depoisDeFechar(() => void pedirApagar(proprio))
+            }}
+          />
+        ) : null}
+      </FolhaDoModelo>
     </>
   )
 }

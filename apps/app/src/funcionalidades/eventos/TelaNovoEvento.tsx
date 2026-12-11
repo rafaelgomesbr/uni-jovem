@@ -61,6 +61,7 @@ import {
 } from './consultas'
 import { EditorDeRegra } from './EditorDeRegra'
 import { noMinisterio } from './noMinisterio'
+import { EtapasDoModelo } from './PreviaDoModelo'
 import { dataJaPassou } from './regras'
 import {
   LOCAL_NOVO,
@@ -560,7 +561,7 @@ function NovoEvento({
           ) : (
             // Os modelos da comunidade se somam aos embutidos: o seletor do aparelho. As etapas e a
             // duração do escolhido aparecem embaixo do campo.
-            <CartaoDeVidro opaco>
+            <CartaoDeVidro opaco intervalo={ESPACO.e16}>
               <CampoDeEscolha
                 rotulo={t('Modelo')}
                 valor={modelo}
@@ -591,6 +592,7 @@ function NovoEvento({
                   })),
                 ]}
               />
+              {etapasDoModelo ? <EtapasDoModelo etapas={etapasDoModelo} /> : null}
             </CartaoDeVidro>
           )}
         </Secao>
@@ -666,7 +668,7 @@ function NovoEvento({
         }
         {...(etapasDoModelo
           ? {
-              ajudaDaDuracao: t('Em branco, usa a soma das etapas do modelo ({{duracao}}).', {
+              duracaoEmBranco: t('A soma das etapas ({{duracao}})', {
                 duracao: formatarDuracao(duracaoTotal(etapasDoModelo)),
               }),
             }

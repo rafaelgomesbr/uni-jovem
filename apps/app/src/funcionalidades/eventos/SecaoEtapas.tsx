@@ -12,13 +12,16 @@ import { Acordeao } from '@/ui/Acordeao'
 import { anunciar } from '@/ui/anunciar'
 import { Aviso } from '@/ui/Aviso'
 import { Botao } from '@/ui/Botao'
-import { BotoesDeOrdem, mover } from '@/ui/BotoesDeOrdem'
+import { mover } from '@/ui/BotoesDeOrdem'
 import { Campo } from '@/ui/Campo'
+import { CampoDeDuracao } from '@/ui/CampoDeDuracao'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { DURACOES_DA_ETAPA } from '@/ui/duracoes'
 import { EstadoVazio } from '@/ui/EstadoVazio'
 import { AvisoDeFalha } from '@/ui/Falha'
 import { FolhaNaTela } from '@/ui/FolhaNaTela'
 import { ColunaDeHora, Lista, RECUO_DA_LISTA } from '@/ui/LinhaDeLista'
+import { ListaParaOrdenar } from '@/ui/ListaParaOrdenar'
 import { Texto } from '@/ui/Texto'
 import { useTema } from '@/ui/tema'
 import { mostrarToast } from '@/ui/Toast'
@@ -48,8 +51,9 @@ interface Props {
 /**
  * Roteiro (D78): cada etapa é um ACORDEÃO na própria aba, sem abrir outra tela. Fechada, mostra a
  * hora, o nome e "15 min · Com Ana, Bruno". Aberta, mostra a descrição e quem cuida; quem organiza
- * edita ali mesmo (nome, duração e descrição, "Salvar etapa"), sobe e desce a etapa, chama e tira
- * gente e tem o botão de texto "Remover etapa". No fim, o total e "Adicionar etapa". O encontro
+ * edita ali mesmo (nome, duração e descrição, "Salvar etapa"), chama e tira gente e tem o botão de
+ * texto "Remover etapa". No fim, o total, "Adicionar etapa", "Mudar a ordem" (arrastar ou Subir e
+ * Descer, com todas as etapas à vista) e "Apagar o roteiro inteiro" (D115). O encontro
  * novo nasce sem etapas (D81): o estado vazio oferece "Começar do zero" e "Usar um modelo".
  */
 export function SecaoEtapas({ evento, comunidadeId, aoVerVisaoGeral }: Props) {
@@ -203,6 +207,7 @@ export function RoteiroDoEncontro({
   const invalidar = useInvalidarEventos(comunidadeId)
   const gerenciar = pode('etapa', 'gerenciar')
   const [adicionandoAqui, setAdicionandoAqui] = useState(false)
+  const [ordenando, setOrdenando] = useState(false)
   const modelo = useUsarModelo(evento, comunidadeId)
   const chave = CHAVES.evento(comunidadeId, evento.id)
   const base = `${naComunidade(comunidadeId)}/eventos/${evento.id}`
@@ -237,6 +242,27 @@ export function RoteiroDoEncontro({
         total: ids.length,
       }),
     )
+  }
+
+  const apagar = useMutation({
+    mutationFn: () => api.delete(`${base}/etapas`),
+    onSuccess: async () => {
+      mostrarToast({ texto: t('Roteiro apagado.') })
+      await invalidar(evento.id)
+    },
+  })
+
+  async function pedirParaApagar() {
+    const ok = await confirmar({
+      titulo: t('Apagar o roteiro inteiro?'),
+      mensagem: t(
+        'As {{n}} etapas somem. Quem foi convocado continua em Quem serve, e as músicas continuam no repertório.',
+        { n: evento.etapas.length },
+      ),
+      confirmar: t('Apagar o roteiro'),
+      destrutivo: true,
+    })
+    if (ok) apagar.mutate()
   }
 
   const total = duracaoTotal(evento.etapas)
@@ -283,10 +309,38 @@ export function RoteiroDoEncontro({
     )
   }
 
+  const varias = evento.etapas.length > 1
+  if (ordenando && gerenciar && varias) {
+    return (
+      <View style={{ paddingBottom: ESPACO.e16 }}>
+        {reordenar.error ? (
+          <AvisoDeFalha erro={reordenar.error} titulo={t('A ordem não mudou')} />
+        ) : null}
+        <View style={{ paddingHorizontal: RECUO_DA_LISTA.texto, paddingVertical: ESPACO.e12 }}>
+          <Texto variante="corpo">{t('Segure nos pontinhos e arraste, ou use as setas.')}</Texto>
+        </View>
+        <ListaParaOrdenar
+          itens={evento.etapas.map((e) => ({
+            id: e.id,
+            titulo: e.titulo,
+            apoio: `${formatarHora(e.inicioPrevisto, evento.fuso)} · ${formatarDuracao(e.duracaoMin)}`,
+          }))}
+          aoMover={moverEtapa}
+        />
+        <View style={{ paddingHorizontal: RECUO_DA_LISTA.texto, paddingTop: ESPACO.e12 }}>
+          <Botao titulo={t('Pronto')} larguraTotal aoPressionar={() => setOrdenando(false)} />
+        </View>
+      </View>
+    )
+  }
+
   return (
     <View>
       {reordenar.error ? (
         <AvisoDeFalha erro={reordenar.error} titulo={t('A ordem não mudou')} />
+      ) : null}
+      {apagar.error ? (
+        <AvisoDeFalha erro={apagar.error} titulo={t('O roteiro não foi apagado')} />
       ) : null}
       {evento.etapas.map((etapa, i) => (
         <View key={etapa.id}>
@@ -297,7 +351,6 @@ export function RoteiroDoEncontro({
             comunidadeId={comunidadeId}
             posicao={i}
             gerenciar={gerenciar}
-            aoMover={moverEtapa}
           />
         </View>
       ))}
@@ -317,6 +370,26 @@ export function RoteiroDoEncontro({
               alinhado
               aoPressionar={adicionar}
             />
+            {varias ? (
+              <>
+                <Botao
+                  titulo={t('Mudar a ordem')}
+                  icone="reordenar"
+                  variante="terciario"
+                  alinhado
+                  aoPressionar={() => setOrdenando(true)}
+                />
+                <View style={{ marginTop: ESPACO.e12 }}>
+                  <Botao
+                    titulo={t('Apagar o roteiro inteiro')}
+                    variante="destrutivo"
+                    tamanho="compacto"
+                    carregando={apagar.isPending}
+                    aoPressionar={() => void pedirParaApagar()}
+                  />
+                </View>
+              </>
+            ) : null}
           </View>
         ) : null}
       </View>
@@ -362,14 +435,12 @@ function EtapaEmAcordeao({
   comunidadeId,
   posicao,
   gerenciar,
-  aoMover,
 }: {
   etapa: Etapa
   evento: DetalheDoEvento
   comunidadeId: string
   posicao: number
   gerenciar: boolean
-  aoMover: (de: number, para: number) => void
 }) {
   const { t, idioma } = useIdioma()
   const quantas = evento.etapas.length
@@ -405,7 +476,15 @@ function EtapaEmAcordeao({
       rotuloRecolhido={t('{{fala}} Recolhida, toque para ver.', { fala: falado })}
       rotuloAberto={t('{{etapa}}. Aberta, toque para recolher.', { etapa: etapa.titulo })}
       cabecalho={() => (
-        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: ESPACO.e12 }}>
+        // O respiro é o de uma lista de duas linhas de texto: sem ele, cada etapa colava no divisor.
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'flex-start',
+            gap: ESPACO.e12,
+            paddingVertical: ESPACO.e16,
+          }}
+        >
           {/* Horário em coluna fixa e tabular; linha primária 17/600 e secundária 15/400 suave (D83). */}
           <ColunaDeHora inicio={hora} />
           <View style={{ flex: 1, gap: ESPACO.e4 }}>
@@ -420,9 +499,7 @@ function EtapaEmAcordeao({
         etapa={etapa}
         evento={evento}
         comunidadeId={comunidadeId}
-        posicao={posicao}
         gerenciar={gerenciar}
-        aoMover={aoMover}
       />
     </Acordeao>
   )
@@ -432,16 +509,12 @@ function CorpoDaEtapa({
   etapa,
   evento,
   comunidadeId,
-  posicao,
   gerenciar,
-  aoMover,
 }: {
   etapa: Etapa
   evento: DetalheDoEvento
   comunidadeId: string
-  posicao: number
   gerenciar: boolean
-  aoMover: (de: number, para: number) => void
 }) {
   const { t, idioma } = useIdioma()
   const pode = usePode()
@@ -450,7 +523,7 @@ function CorpoDaEtapa({
   const [titulo, setTitulo] = useState(etapa.titulo)
   const [duracao, setDuracao] = useState(String(etapa.duracaoMin))
   const [descricao, setDescricao] = useState(etapa.descricao ?? '')
-  const [erros, setErros] = useState<{ titulo?: string; duracao?: string }>({})
+  const [erro, setErro] = useState<string | null>(null)
   const [convocando, setConvocando] = useState(false)
   const tirar = useTirarDaConvocacao(evento, comunidadeId)
   const emEspera = useConvocadosEmEspera(evento.id)
@@ -483,18 +556,13 @@ function CorpoDaEtapa({
   }
 
   function enviar() {
-    const minutos = Number(duracao)
-    const novos = {
-      ...(titulo.trim() ? {} : { titulo: t('Dê um nome à etapa.') }),
-      ...(Number.isInteger(minutos) && minutos >= 1 && minutos <= 600
-        ? {}
-        : { duracao: t('Use de 1 a 600 minutos.') }),
-    }
-    setErros(novos)
-    if (Object.keys(novos).length) return
+    // A duração vem da lista: só o nome pode faltar.
+    const falta = titulo.trim() ? null : t('Dê um nome à etapa.')
+    setErro(falta)
+    if (falta) return
     salvar.mutate({
       titulo: titulo.trim(),
-      duracaoMin: minutos,
+      duracaoMin: Number(duracao),
       descricao: descricao.trim() || null,
     })
   }
@@ -515,7 +583,6 @@ function CorpoDaEtapa({
   ].filter((a) => a.etapaId === etapa.id)
   const { banda, equipe } = montarQuemVai(daEtapa, evento.etapas, idioma)
   const pessoas: PessoaNaLista[] = [...banda, ...equipe]
-  const algumErro = !!(erros.titulo || erros.duracao)
   const mudou =
     titulo.trim() !== etapa.titulo ||
     Number(duracao) !== etapa.duracaoMin ||
@@ -538,30 +605,14 @@ function CorpoDaEtapa({
 
       {gerenciar ? (
         <>
-          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: ESPACO.e12 }}>
-            <View style={{ flex: 2 }}>
-              <Campo
-                rotulo={t('Nome da etapa')}
-                value={titulo}
-                onChangeText={setTitulo}
-                erro={erros.titulo ?? null}
-                maxLength={120}
-                reservarApoio={algumErro}
-              />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Campo
-                rotulo={t('Duração')}
-                value={duracao}
-                onChangeText={(v) => setDuracao(v.replace(/\D/g, ''))}
-                erro={erros.duracao ?? null}
-                sufixo="min"
-                keyboardType="number-pad"
-                maxLength={3}
-                reservarApoio={algumErro}
-              />
-            </View>
-          </View>
+          <Campo
+            rotulo={t('Nome da etapa')}
+            value={titulo}
+            onChangeText={setTitulo}
+            erro={erro}
+            maxLength={120}
+          />
+          <CampoDeDuracao duracoes={DURACOES_DA_ETAPA} valor={duracao} aoMudar={setDuracao} />
           <Campo
             rotulo={t('Descrição')}
             opcional
@@ -618,24 +669,15 @@ function CorpoDaEtapa({
       ) : null}
 
       {gerenciar ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e12 }}>
-          <BotoesDeOrdem
-            nome={etapa.titulo}
-            posicao={posicao}
-            total={evento.etapas.length}
-            aoSubir={() => aoMover(posicao, posicao - 1)}
-            aoDescer={() => aoMover(posicao, posicao + 1)}
+        <View style={{ alignItems: 'flex-end' }}>
+          <Botao
+            titulo={t('Remover etapa')}
+            variante="destrutivo"
+            tamanho="compacto"
+            rotuloAcessivel={t('Remover a etapa {{etapa}}', { etapa: etapa.titulo })}
+            carregando={remover.isPending}
+            aoPressionar={() => void pedirRemocao()}
           />
-          <View style={{ flex: 1, alignItems: 'flex-end' }}>
-            <Botao
-              titulo={t('Remover etapa')}
-              variante="destrutivo"
-              tamanho="compacto"
-              rotuloAcessivel={t('Remover a etapa {{etapa}}', { etapa: etapa.titulo })}
-              carregando={remover.isPending}
-              aoPressionar={() => void pedirRemocao()}
-            />
-          </View>
         </View>
       ) : null}
 
@@ -667,7 +709,7 @@ function NovaEtapa({
   const { t } = useIdioma()
   const [titulo, setTitulo] = useState('')
   const [duracao, setDuracao] = useState('10')
-  const [erros, setErros] = useState<{ titulo?: string; duracao?: string }>({})
+  const [erro, setErro] = useState<string | null>(null)
   const criar = useMutation({
     mutationFn: (corpo: { titulo: string; duracaoMin: number }) =>
       api.post(`${base}/etapas`, corpo),
@@ -675,17 +717,12 @@ function NovaEtapa({
   })
 
   function salvar() {
-    const minutos = Number(duracao)
-    const novos = {
-      ...(titulo.trim() ? {} : { titulo: t('Dê um nome à etapa.') }),
-      ...(Number.isInteger(minutos) && minutos >= 1 && minutos <= 600
-        ? {}
-        : { duracao: t('Use de 1 a 600 minutos.') }),
-    }
-    setErros(novos)
-    if (Object.keys(novos).length) return
+    // A duração vem da lista: só o nome pode faltar.
+    const falta = titulo.trim() ? null : t('Dê um nome à etapa.')
+    setErro(falta)
+    if (falta) return
     criar.mutate(
-      { titulo: titulo.trim(), duracaoMin: minutos },
+      { titulo: titulo.trim(), duracaoMin: Number(duracao) },
       {
         onSuccess: () => {
           mostrarToast({ texto: t('Etapa {{etapa}} adicionada.', { etapa: titulo.trim() }) })
@@ -697,34 +734,17 @@ function NovaEtapa({
     )
   }
 
-  const algumErro = !!(erros.titulo || erros.duracao)
   return (
     <FolhaNaTela aberta={aberta} titulo={t('Adicionar etapa')} aoFechar={aoFechar}>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: ESPACO.e12 }}>
-        <View style={{ flex: 2 }}>
-          <Campo
-            rotulo={t('Nome da etapa')}
-            value={titulo}
-            onChangeText={setTitulo}
-            erro={erros.titulo ?? null}
-            exemplo={t('Louvor')}
-            maxLength={120}
-            reservarApoio={algumErro}
-          />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Campo
-            rotulo={t('Duração')}
-            value={duracao}
-            onChangeText={setDuracao}
-            erro={erros.duracao ?? null}
-            sufixo="min"
-            keyboardType="number-pad"
-            maxLength={3}
-            reservarApoio={algumErro}
-          />
-        </View>
-      </View>
+      <Campo
+        rotulo={t('Nome da etapa')}
+        value={titulo}
+        onChangeText={setTitulo}
+        erro={erro}
+        exemplo={t('Louvor')}
+        maxLength={120}
+      />
+      <CampoDeDuracao duracoes={DURACOES_DA_ETAPA} valor={duracao} aoMudar={setDuracao} />
       {criar.error ? <AvisoDeFalha erro={criar.error} titulo={t('A etapa não foi salva')} /> : null}
       <Botao
         titulo={t('Salvar etapa')}

@@ -133,6 +133,47 @@ describe('eventos', () => {
     expect(d.checklist.length).toBe(7)
   })
 
+  it('apagar o roteiro inteiro: as etapas somem e quem foi convocado continua, sem repetir (D115)', async () => {
+    const id = await eventoDoSabado()
+    const etapas = (await req('GET', `/eventos/${id}`, org)).json().etapas as { id: string }[]
+    const convocar = async (etapaId: string | null, vinculoId: string, funcao: string) => {
+      const r = await req('POST', `/eventos/${id}/atribuicoes`, org, {
+        vinculoId,
+        funcao,
+        ...(etapaId ? { etapaId } : {}),
+      })
+      expect(r.statusCode, r.body).toBe(200)
+      return r.json().id as string
+    }
+    await convocar(etapas[0]!.id, vinculoDoMembro, 'Vocal')
+    const aceita = await convocar(etapas[1]!.id, vinculoDoMembro, 'Vocal')
+    await convocar(etapas[2]!.id, vinculoDoOutro, 'responsável')
+    await b.su.query("update uj.atribuicoes set estado = 'confirmada' where id = $1", [aceita])
+
+    expect((await req('DELETE', `/eventos/${id}/etapas`, membro)).statusCode).toBe(403)
+    const r = await req('DELETE', `/eventos/${id}/etapas`, org)
+    expect(r.statusCode, r.body).toBe(200)
+    expect(r.json()).toEqual({ apagadas: 7 })
+
+    const d = (await req('GET', `/eventos/${id}`, org)).json()
+    expect(d.etapas).toEqual([])
+    const ficaram = (
+      d.atribuicoes as { id: string; funcao: string; estado: string; etapaId: string | null }[]
+    ).map((a) => [a.funcao, a.estado, a.etapaId])
+    // O "Vocal" repetido virou um, o que a pessoa já tinha aceitado; quem conduzia uma etapa ajuda.
+    expect(ficaram.sort()).toEqual([
+      ['Vocal', 'confirmada', null],
+      ['integrante', 'pendente', null],
+    ])
+    expect(d.atribuicoes.some((a: { id: string }) => a.id === aceita)).toBe(true)
+
+    // Com o roteiro vazio, apagar de novo não é erro, e dá para partir de um modelo outra vez.
+    expect((await req('DELETE', `/eventos/${id}/etapas`, org)).json()).toEqual({ apagadas: 0 })
+    expect(
+      (await req('POST', `/eventos/${id}/etapas/modelo`, org, { modelo: 'so_louvor' })).statusCode,
+    ).toBe(200)
+  })
+
   it('rascunho é invisível para membro; publicado aparece', async () => {
     const id = await eventoDoSabado()
     expect((await req('GET', `/eventos/${id}`, membro)).statusCode).toBe(404)

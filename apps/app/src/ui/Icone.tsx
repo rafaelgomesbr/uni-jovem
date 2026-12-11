@@ -53,6 +53,7 @@ export const ICONES = {
   editar: { ios: 'pencil', android: 'edit', web: 'edit' },
   subir: { ios: 'arrow.up', android: 'arrow_upward', web: 'arrow_upward' },
   descer: { ios: 'arrow.down', android: 'arrow_downward', web: 'arrow_downward' },
+  reordenar: { ios: 'arrow.up.arrow.down', android: 'swap_vert', web: 'swap_vert' },
   iniciar: { ios: 'play.fill', android: 'play_arrow', web: 'play_arrow' },
   pausar: { ios: 'pause.fill', android: 'pause', web: 'pause' },
   encerrar: { ios: 'stop.fill', android: 'stop', web: 'stop' },

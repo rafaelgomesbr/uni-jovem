@@ -185,7 +185,8 @@ export default function LayoutAutenticado() {
         />
         <Stack.Screen name="locais/index" options={{ title: t('Locais') }} />
         <Stack.Screen name="locais/[localId]" options={{ title: t('Local') }} />
-        <Stack.Screen name="modelos" options={{ title: t('Modelos') }} />
+        <Stack.Screen name="modelos/index" options={{ title: t('Modelos') }} />
+        <Stack.Screen name="modelos/novo" options={{ title: t('Novo modelo') }} />
         <Stack.Screen name="denuncias" options={{ title: t('Denúncias') }} />
         <Stack.Screen name="notificacoes" options={{ title: t('Quando o app me avisa') }} />
         <Stack.Screen name="caixa-de-notificacoes" options={{ title: t('Notificações') }} />

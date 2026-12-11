@@ -84,6 +84,7 @@ const CASOS: Record<string, Record<string, unknown> | undefined> = {
   'POST /api/v1/c/:comunidadeId/eventos/:eventoId/etapas': { titulo: 'Etapa', duracaoMin: 5 },
   'POST /api/v1/c/:comunidadeId/eventos/:eventoId/etapas/modelo': { modelo: 'sabado_padrao' },
   'PATCH /api/v1/c/:comunidadeId/eventos/:eventoId/etapas/:etapaId': { titulo: 'Tomada' },
+  'DELETE /api/v1/c/:comunidadeId/eventos/:eventoId/etapas': undefined,
   'DELETE /api/v1/c/:comunidadeId/eventos/:eventoId/etapas/:etapaId': undefined,
   'PUT /api/v1/c/:comunidadeId/eventos/:eventoId/etapas/ordem': {
     ids: ['00000000-0000-4000-8000-000000000000'],

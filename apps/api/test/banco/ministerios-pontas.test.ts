@@ -871,6 +871,7 @@ describe('S4 e S5: o líder fora do ministério dele', () => {
     'POST /api/v1/c/:comunidadeId/eventos/:eventoId/etapas': { titulo: 'Etapa', duracaoMin: 5 },
     'POST /api/v1/c/:comunidadeId/eventos/:eventoId/etapas/modelo': { modelo: 'sabado_padrao' },
     'PATCH /api/v1/c/:comunidadeId/eventos/:eventoId/etapas/:etapaId': { titulo: 'Tomada' },
+    'DELETE /api/v1/c/:comunidadeId/eventos/:eventoId/etapas': undefined,
     'DELETE /api/v1/c/:comunidadeId/eventos/:eventoId/etapas/:etapaId': undefined,
     'PUT /api/v1/c/:comunidadeId/eventos/:eventoId/etapas/ordem': { ids: [ZERO] },
     'POST /api/v1/c/:comunidadeId/eventos/:eventoId/atribuicoes': { vinculoId: ZERO },

@@ -8,9 +8,11 @@ import type { Local, TipoDeLocal } from '@/servicos/contratoDosEventos'
 import { Aparecer } from '@/ui/Aparecer'
 import { Botao } from '@/ui/Botao'
 import { Campo } from '@/ui/Campo'
+import { CampoDeDuracao } from '@/ui/CampoDeDuracao'
 import { CampoDeEscolha } from '@/ui/CampoDeEscolha'
 import { CampoDeData, CampoDeHora } from '@/ui/CampoDeMomento'
 import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { DURACOES_DO_ENCONTRO } from '@/ui/duracoes'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { AvisoDeFalha } from '@/ui/Falha'
 import { FolhaNaTela } from '@/ui/FolhaNaTela'
@@ -44,24 +46,22 @@ type NoDoCampo = ComponentRef<typeof TextInput>
 export interface RefsDosCampos {
   titulo: RefObject<NoDoCampo | null>
   categoria: RefObject<NoDoCampo | null>
-  duracao: RefObject<NoDoCampo | null>
   capacidade: RefObject<NoDoCampo | null>
 }
 
 export function useRefsDosCampos(): RefsDosCampos {
   // Cada hook numa linha própria, nunca dentro do objeto: o React Compiler
-  // memoizava o objeto inteiro e pulava os quatro `useRef` a partir do segundo
+  // memoizava o objeto inteiro e pulava os `useRef` a partir do segundo
   // render. A ordem dos hooks mudava e o app fechava em "Nova programação".
   const titulo = useRef<NoDoCampo>(null)
   const categoria = useRef<NoDoCampo>(null)
-  const duracao = useRef<NoDoCampo>(null)
   const capacidade = useRef<NoDoCampo>(null)
-  return { titulo, categoria, duracao, capacidade }
+  return { titulo, categoria, capacidade }
 }
 
 /** Leva o foco ao primeiro campo de texto com erro, na ordem da tela. */
 export function focarPrimeiroErro(erros: ErrosDoRascunho, refs: RefsDosCampos) {
-  const ordem = ['titulo', 'categoria', 'duracao', 'capacidade'] as const
+  const ordem = ['titulo', 'categoria', 'capacidade'] as const
   const primeiro = ordem.find((c) => erros[c])
   if (primeiro) refs[primeiro].current?.focus()
 }
@@ -72,15 +72,14 @@ export function resumoDosErros(quantos: number, t: Traduzir = traduzirAgora): st
   return t('Falta {{n}} campo', { n: quantos, plural: 'Faltam {{n}} campos' })
 }
 
-const DURACOES = ['30', '60', '90', '120'] as const
-
 interface Props {
   comunidadeId: string
   rascunho: RascunhoDoEvento
   mudar: <K extends keyof RascunhoDoEvento>(campo: K, valor: RascunhoDoEvento[K]) => void
   erros: ErrosDoRascunho
   visiveis?: CamposVisiveis
-  ajudaDaDuracao?: string
+  /** Com um modelo escolhido: a linha do menu que deixa a duração por conta das etapas dele. */
+  duracaoEmBranco?: string
   refs?: RefsDosCampos
   /** Ocorrência de série editada como série: leva à tela da série para mudar o dia. */
   aoAbrirSerie?: () => void
@@ -121,7 +120,7 @@ function descreverLocal(l: Pick<Local, 'tipo' | 'endereco'>, t: Traduzir): strin
 /**
  * Campos de criar e editar programação (3.4.3 e quadro 07): grupos com a
  * sobrancelha fora do cartão; data e hora pelos seletores nativos, lado a
- * lado (1,4 para 1); duração com sufixo e pílulas; o local numa lista de
+ * lado (1,4 para 1); duração no seletor do aparelho; o local numa lista de
  * opções com "Cadastrar outro local" numa folha; quem vê em segmentos.
  */
 export function CamposDoEvento({
@@ -130,7 +129,7 @@ export function CamposDoEvento({
   mudar,
   erros,
   visiveis = { data: true, inscricoes: true, prazoEEspera: true },
-  ajudaDaDuracao,
+  duracaoEmBranco,
   refs,
   aoAbrirSerie,
   simples = false,
@@ -250,28 +249,13 @@ export function CamposDoEvento({
     />
   )
   const blocoDaDuracao = (
-    <View style={{ gap: ESPACO.e8 }}>
-      <Campo
-        ref={refs?.duracao}
-        rotulo={t('Duração')}
-        value={r.duracao}
-        onChangeText={(v) => mudar('duracao', v.replace(/\D/g, ''))}
-        erro={erros.duracao ?? null}
-        {...(ajudaDaDuracao ? { ajuda: ajudaDaDuracao } : {})}
-        sufixo="min"
-        keyboardType="number-pad"
-        maxLength={4}
-      />
-      <PilulasDeFiltro
-        rotulo={t('Durações comuns')}
-        sangrar={false}
-        pilulas={DURACOES.map((d) => ({ valor: d, rotulo: t('{{n}} min', { n: Number(d) }) }))}
-        selecionadas={DURACOES.filter((d) => d === r.duracao.trim())}
-        aoMudar={(v) => {
-          if (v[0]) mudar('duracao', v[0])
-        }}
-      />
-    </View>
+    <CampoDeDuracao
+      duracoes={DURACOES_DO_ENCONTRO}
+      valor={r.duracao}
+      aoMudar={(v) => mudar('duracao', v)}
+      {...(duracaoEmBranco ? { textoEmBranco: duracaoEmBranco } : {})}
+      erro={erros.duracao ?? null}
+    />
   )
   const blocoDoLocal = (
     <ListaDeLocais

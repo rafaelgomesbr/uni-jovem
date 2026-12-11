@@ -1,4 +1,4 @@
-import { ESPACO, RAIO, RITMO } from '@uj/tokens'
+import { RAIO, RITMO } from '@uj/tokens'
 import type { ReactNode } from 'react'
 import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native'
 
