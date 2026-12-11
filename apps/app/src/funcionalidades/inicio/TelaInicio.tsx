@@ -262,6 +262,7 @@ function ConteudoDoInicio({
   const dia = momentoDoDia(momento)
   // O "hoje" da comunidade pelo relógio do servidor (o mesmo do cartão).
   const hoje = hojeNoFuso(fusoDaComunidade, new Date(momento.agora))
+  const podeEmAlgum = usePodeEmAlgumMinisterio()
   const notificacoes = usePermissaoDoSistema()
   const missaoPendente = useMissaoPendente()
   const otimistas = useRespostasOtimistas()
@@ -462,7 +463,18 @@ function ConteudoDoInicio({
 
       {dados.semana ? (
         <EntradaEmCascata ordem={4}>
-          <SuaSemana encontros={dados.semana} fuso={fuso} agora={new Date(momento.agora)} />
+          <SuaSemana
+            encontros={dados.semana}
+            fuso={fuso}
+            agora={new Date(momento.agora)}
+            jaMostrados={[
+              ...(evento ? [evento.id] : []),
+              ...(tituloDoBloco ? (momento.doDia ?? []).map((e) => e.id) : []),
+            ]}
+            depois={dados.proximosEventos}
+            podeCriar={podeEmAlgum('evento', 'criar')}
+            criarSoNoDia={organiza && !evento}
+          />
         </EntradaEmCascata>
       ) : null}
 

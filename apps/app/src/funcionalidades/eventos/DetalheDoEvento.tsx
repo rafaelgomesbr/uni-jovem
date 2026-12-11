@@ -318,7 +318,7 @@ function Conteudo({
     comunidadeId,
     aoSair,
     lembrete,
-    // Na aba "Quem vai", o cartão já tem "Lembrar os N" (para quem convoca): a barra não repete.
+    // Na aba "Quem serve", o cartão já tem "Lembrar os N" (para quem convoca): a barra não repete.
     lembreteNaTela: aba === 'convocados' && pode('escala', 'atribuir'),
     aoCompartilhar: () => void compartilhar(),
     edicaoSuja,
@@ -332,7 +332,7 @@ function Conteudo({
   const abas: Segmento<Visao>[] = [
     { valor: 'resumo', rotulo: t('Resumo') },
     { valor: 'roteiro', rotulo: t('Roteiro') },
-    { valor: 'convocados', rotulo: t('Quem vai') },
+    { valor: 'convocados', rotulo: t('Quem serve') },
   ]
   const publicado = e.status === 'publicado'
   const mensagemFinal =

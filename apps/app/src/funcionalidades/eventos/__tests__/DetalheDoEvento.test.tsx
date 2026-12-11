@@ -90,25 +90,28 @@ describe('Encontro: a organização', () => {
     reiniciarDesfazer()
   })
 
-  test('três abas no lugar de quatro: Resumo, Roteiro e Quem vai', async () => {
+  test('três abas no lugar de quatro: Resumo, Roteiro e Quem serve', async () => {
     await montar('organizador')
     expect(await screen.findByRole('radio', { name: 'Resumo' })).toBeChecked()
     expect(screen.getByRole('radio', { name: 'Roteiro' })).toBeOnTheScreen()
-    expect(screen.getByRole('radio', { name: 'Quem vai' })).toBeOnTheScreen()
+    expect(screen.getByRole('radio', { name: 'Quem serve' })).toBeOnTheScreen()
     expect(screen.queryByRole('radio', { name: 'Convocados' })).toBeNull()
     expect(screen.queryByRole('radio', { name: 'Visão geral' })).toBeNull()
     expect(screen.queryByRole('radio', { name: 'Preparação' })).toBeNull()
   })
 
-  test('Resumo: quando e onde, a linha do Quem vai, as inscrições e a Preparação dobrada', async () => {
+  test('Resumo: quando e onde, a linha do Quem serve, as inscrições e a Preparação dobrada', async () => {
     const usuario = userEvent.setup()
     await montar('organizador')
     expect(await screen.findByText('Quando e onde')).toBeOnTheScreen()
     expect(screen.getByText('Local a definir')).toBeOnTheScreen()
-    // Bruno aceitou: "Todos responderam." uma vez só (sem "1 de 1 responderam" antes), e a linha leva ao Quem vai.
+    // Bruno aceitou: "Todos responderam." uma vez só (sem "1 de 1 responderam" antes), e a linha leva ao Quem serve.
     expect(screen.getByText(/^Todos responderam\./)).toBeOnTheScreen()
     expect(screen.queryByText(/1 de 1 responderam/)).toBeNull()
-    expect(await screen.findByText('Inscrições: 12 de 20')).toBeOnTheScreen()
+    expect(await screen.findByText('12 de 20 vagas preenchidas')).toBeOnTheScreen()
+    // D112: as duas listas lado a lado, com a diferença escrita.
+    expect(screen.getByText('Quem vem participar')).toBeOnTheScreen()
+    expect(screen.getByText(/^Convocado é quem a liderança chamou/)).toBeOnTheScreen()
     // A Preparação é uma linha fechada com o resumo; abrir mostra as tarefas.
     expect(screen.getByText('2 tarefas')).toBeOnTheScreen()
     expect(screen.queryByText('Testar o som')).toBeNull()
@@ -116,13 +119,13 @@ describe('Encontro: a organização', () => {
     expect(await screen.findByRole('checkbox', { name: 'Testar o som' })).toBeOnTheScreen()
   })
 
-  test('Resumo: "Como chegar" não aparece sem endereço; tocar em Quem vai abre a aba', async () => {
+  test('Resumo: "Como chegar" não aparece sem endereço; tocar em Quem serve abre a aba', async () => {
     const usuario = userEvent.setup()
     await montar('organizador')
     await screen.findByText('Quando e onde')
     expect(screen.queryByRole('button', { name: /^Como chegar/ })).toBeNull()
-    await usuario.press(screen.getByRole('button', { name: /^Quem vai\./ }))
-    expect(await screen.findByRole('radio', { name: 'Quem vai' })).toBeChecked()
+    await usuario.press(screen.getByRole('button', { name: /^Quem serve\./ }))
+    expect(await screen.findByRole('radio', { name: 'Quem serve' })).toBeChecked()
   })
 
   test('Roteiro: etapas com hora e quem cuida, lidas por inteiro pelo leitor de tela', async () => {
@@ -246,7 +249,7 @@ describe('Encontro: a organização', () => {
     // Fechar e trocar de aba e voltar não reabre a folha.
     await usuario.press(screen.getByRole('button', { name: 'Fechar' }))
     await usuario.press(screen.getByRole('radio', { name: 'Resumo' }))
-    await usuario.press(await screen.findByRole('radio', { name: 'Quem vai' }))
+    await usuario.press(await screen.findByRole('radio', { name: 'Quem serve' }))
     await waitFor(() => expect(screen.queryByText('Convocar para Bateria')).toBeNull())
   })
 
@@ -324,7 +327,7 @@ describe('Encontro: a organização', () => {
     expect(screen.getAllByRole('button', { name: /^Compartilhar/ })).toHaveLength(1)
     expect(screen.getByText('Cuidado')).toBeOnTheScreen()
     // As inscrições têm um caminho só: a linha do Resumo.
-    expect(screen.getAllByText(/^Inscrições/)).toHaveLength(1)
+    expect(screen.getAllByText('Quem vem participar')).toHaveLength(1)
     // "Duplicar" e "Série" saíram do vocabulário.
     expect(screen.queryByRole('button', { name: /^Duplicar/ })).toBeNull()
     await usuario.press(screen.getByRole('button', { name: /^Cancelar ou adiar/ }))
@@ -768,17 +771,17 @@ describe('Encontro: a organização', () => {
       expect(await screen.findByRole('button', { name: 'Lembrete enviado' })).toBeOnTheScreen()
     })
 
-    test('a véspera: sem "Ver quem vai" na barra; a linha "Quem vai" do Resumo abre a aba', async () => {
+    test('a véspera: sem "Ver quem serve" na barra; a linha "Quem serve" do Resumo abre a aba', async () => {
       const amanha = new Date(Date.now() + 26 * 3_600_000).toISOString()
       await montar('organizador', {}, eventoDeTeste({ inicio: amanha }))
       await screen.findByText('Outras coisas')
       // A aba e a linha do Resumo já levam lá (pedido do dono, 30/11/2026, sem redundância).
-      expect(screen.queryByRole('button', { name: 'Ver quem vai' })).toBeNull()
-      await userEvent.setup().press(screen.getByRole('button', { name: /^Quem vai\./ }))
-      expect(await screen.findByRole('radio', { name: 'Quem vai' })).toBeChecked()
+      expect(screen.queryByRole('button', { name: 'Ver quem serve' })).toBeNull()
+      await userEvent.setup().press(screen.getByRole('button', { name: /^Quem serve\./ }))
+      expect(await screen.findByRole('radio', { name: 'Quem serve' })).toBeChecked()
     })
 
-    test('a véspera com quem não respondeu: o primário é "Lembrar o 1"; na aba Quem vai, só o do cartão', async () => {
+    test('a véspera com quem não respondeu: o primário é "Lembrar o 1"; na aba Quem serve, só o do cartão', async () => {
       const amanha = new Date(Date.now() + 26 * 3_600_000).toISOString()
       const usuario = userEvent.setup()
       await montar(
@@ -799,8 +802,8 @@ describe('Encontro: a organização', () => {
         }),
       )
       expect(await screen.findByRole('button', { name: 'Lembrar o 1' })).toBeOnTheScreen()
-      await usuario.press(screen.getByRole('radio', { name: 'Quem vai' }))
-      // O cartão tem o botão; a barra não repete enquanto a aba aberta é "Quem vai".
+      await usuario.press(screen.getByRole('radio', { name: 'Quem serve' }))
+      // O cartão tem o botão; a barra não repete enquanto a aba aberta é "Quem serve".
       expect(
         await screen.findByRole('button', { name: 'Lembrar o 1 que não respondeu: Carla Dias' }),
       ).toBeOnTheScreen()
@@ -880,7 +883,7 @@ describe('Encontro: o membro', () => {
     expect(screen.queryByRole('radio', { name: 'Resumo' })).toBeNull()
     expect(screen.queryByRole('radio', { name: 'Convocados' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Mais ações' })).toBeNull()
-    expect(screen.queryByRole('button', { name: /^Inscrições/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Quem vem participar/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /^Check-in/ })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Adicionar etapa' })).toBeNull()
     // Sem parte, "Sua parte" nem existe.

@@ -27,7 +27,7 @@ import { SecaoDadosDoEncontro, type EdicaoNoResumo } from './SecaoDadosDoEncontr
 /** "9 de 11 responderam. Faltam: Bruno e Camila. Falta: bateria.": a linha dos Convocados no Resumo. */
 function resumoDosConvocadosDoEncontro(evento: DetalheDoEvento, idioma: Idioma): string {
   const r = contarRespostas(evento.atribuicoes)
-  if (r.convocados === 0) return traduzirPara(idioma, 'Ninguém convocado ainda.')
+  if (r.convocados === 0) return traduzirPara(idioma, 'Ninguém foi convocado para servir ainda.')
   const louvor = evento.etapas.find((e) => ehEtapaDeLouvor(e.titulo))
   const faltam = louvor
     ? resumoDaBanda(evento.atribuicoes.filter((a) => a.etapaId === louvor.id)).faltam
@@ -79,7 +79,7 @@ export function resumoDaPreparacao(
   return partes.length > 0 ? partes.join(', ') : traduzirPara(idioma, 'Checklist, notas e anexos')
 }
 
-/** A linha "Inscrições: 12 de 60", só para quem pode ler a lista (o número vem da lista). */
+/** A linha "Quem vem participar: 12 inscritos", só para quem pode ler a lista (o número vem dela). */
 function LinhaDeInscricoes({
   evento,
   comunidadeId,
@@ -92,17 +92,22 @@ function LinhaDeInscricoes({
   const confirmadas = lista.data?.contagem.confirmadas
   const texto =
     confirmadas === undefined
-      ? t('Inscrições')
+      ? t('Ver quem se inscreveu')
       : evento.capacidade
-        ? t('Inscrições: {{confirmadas}} de {{capacidade}}', {
+        ? t('{{confirmadas}} de {{n}} vaga preenchida', {
             confirmadas,
-            capacidade: evento.capacidade,
+            n: evento.capacidade,
+            plural: '{{confirmadas}} de {{n}} vagas preenchidas',
           })
-        : t('Inscrições: {{confirmadas}}', { confirmadas })
+        : confirmadas === 0
+          ? t('Ninguém se inscreveu ainda.')
+          : t('{{n}} inscrito.', { n: confirmadas, plural: '{{n}} inscritos.' })
   return (
     <LinhaDeLista
       icone="inscricoes"
-      titulo={texto}
+      titulo={t('Quem vem participar')}
+      descricao={texto}
+      linhasDaDescricao={0}
       aoPressionar={() =>
         router.push({ pathname: '/evento/[eventoId]/inscricoes', params: { eventoId: evento.id } })
       }
@@ -156,7 +161,7 @@ export function ResumoDoEncontro({
         <Lista>
           <LinhaDeLista
             icone="escalas"
-            titulo={t('Quem vai')}
+            titulo={t('Quem serve')}
             descricao={resumoDosConvocadosDoEncontro(evento, idioma)}
             linhasDaDescricao={0}
             aoPressionar={aoVerConvocados}
@@ -176,6 +181,14 @@ export function ResumoDoEncontro({
           ) : null}
         </Lista>
       </CartaoDeVidro>
+      {/* D112: a diferença entre as duas listas, dita onde elas aparecem juntas. */}
+      {pode('inscricao', 'ler_lista') ? (
+        <Texto variante="legenda" cor="textoSuave">
+          {t(
+            'Convocado é quem a liderança chamou para uma função. Inscrito é quem avisou que vem participar. Quem foi convocado não precisa se inscrever.',
+          )}
+        </Texto>
+      ) : null}
       <CartaoDoRepertorioNoEncontro evento={evento} comunidadeId={comunidadeId} />
       {guardado ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e8 }}>

@@ -266,7 +266,7 @@ describe('a UMA próxima ação do cartão do LÍDER (D75, ordem do documento de
   }
   const acao = (s: Partial<SituacaoDoLider>) => acoesDoLider({ ...base, ...s })
 
-  test('ninguém convocado ainda: "Chamar quem vai" vem ANTES do repertório (D79)', () => {
+  test('ninguém convocado ainda: "Convocar quem vai servir" vem ANTES do repertório (D79)', () => {
     expect(acao({ semConvocados: true, semMusicas: true })).toEqual({
       primaria: 'chamar',
       secundaria: 'repertorio',
@@ -465,7 +465,7 @@ describe('"o que falta" do cartão: no máximo 2 frases (D75)', () => {
         quemFalta: '',
         faltaFuncao: [],
       }).map((f) => f.texto),
-    ).toEqual(['Ninguém foi convocado ainda.', 'O repertório está vazio.'])
+    ).toEqual(['Ninguém foi convocado para servir ainda.', 'O repertório está vazio.'])
   })
 
   test('nunca passa de 2 frases, qualquer que seja a combinação', () => {

@@ -1,5 +1,5 @@
 /**
- * D69, D73 e D74: o "Quem vai" (uma lista só, com a banda como seção), a folha "Convocar" (o título
+ * D69, D73 e D74: o "Quem serve" (uma lista só, com a banda como seção), a folha "Convocar" (o título
  * muda com o papel, cada pessoa aparece uma vez, a marcação não vaza entre papéis, a função cheia
  * explica), "Tirar" com texto na linha e Desfazer, e o resumo com "Lembrar os N". Tudo o que avisa
  * gente espera a contagem do Desfazer: a API só é chamada depois (ou antes, se a pessoa sair).
@@ -190,13 +190,13 @@ describe('resumo do Quem vai e "Lembrar os N"', () => {
     convocacao(3, CARLA, 'Teclado', 'pendente'),
   ]
 
-  test('"0 de 3 responderam", quem falta e a aba se chama "Quem vai"', async () => {
+  test('"0 de 3 responderam", quem falta e a aba se chama "Quem serve"', async () => {
     await montar([...DOIS_PENDENTES, convocacao(4, ANA, 'Bateria', 'pendente')])
     // Ana aceitou o violão mas ainda não respondeu a bateria: não respondeu a tudo, conta uma vez.
     expect(await screen.findByText('0 de 3 responderam')).toBeOnTheScreen()
     expect(screen.getByText('Faltam: Bruno Lima, Carla Dias e Ana Souza')).toBeOnTheScreen()
     expect(screen.getByRole('progressbar', { name: '0 de 3 responderam' })).toBeOnTheScreen()
-    expect(screen.getByRole('radio', { name: 'Quem vai' })).toBeChecked()
+    expect(screen.getByRole('radio', { name: 'Quem serve' })).toBeChecked()
     expect(screen.queryByRole('radio', { name: 'Convocados' })).toBeNull()
   })
 
@@ -308,7 +308,7 @@ describe('resumo do Quem vai e "Lembrar os N"', () => {
   })
 })
 
-describe('Quem vai: uma lista, a mesma pessoa com vários papéis, "Tirar" na linha', () => {
+describe('Quem serve: uma lista, a mesma pessoa com vários papéis, "Tirar" na linha', () => {
   beforeEach(limpar)
   afterEach(async () => {
     await act(async () => desfazerAgora())
@@ -387,10 +387,10 @@ describe('Quem vai: uma lista, a mesma pessoa com vários papéis, "Tirar" na li
     expect(pedidosPara(servidor, 'DELETE', `${CAMINHO}/atribuicoes/atr-1`)).toHaveLength(0)
   })
 
-  test('vazio: "Ninguém vai ainda." com a ação "Convocar pessoas"', async () => {
+  test('vazio: "Ninguém foi convocado para servir ainda." com a ação "Convocar pessoas"', async () => {
     await montar([])
-    expect(await screen.findByText('Ninguém vai ainda.')).toBeOnTheScreen()
-    expect(screen.getByText('Convoque quem vai servir neste encontro.')).toBeOnTheScreen()
+    expect(await screen.findByText('Ninguém foi convocado para servir ainda.')).toBeOnTheScreen()
+    expect(screen.getByText(/^Convoque quem vai ter uma função neste encontro\./)).toBeOnTheScreen()
     expect(screen.getByRole('button', { name: 'Convocar pessoas' })).toBeOnTheScreen()
   })
 })

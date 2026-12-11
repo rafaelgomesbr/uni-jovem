@@ -43,7 +43,7 @@ interface Opcoes {
   /** O lembrete a quem não respondeu: é o primário do encontro publicado que ainda vai acontecer. */
   lembrete: LembreteDoEncontro
   /**
-   * O cartão da aba "Quem vai" já mostra "Lembrar os N" na tela: a barra não repete o botão
+   * O cartão da aba "Quem serve" já mostra "Lembrar os N" na tela: a barra não repete o botão
    * (pedido do dono, 30/11/2026, sem redundância).
    */
   lembreteNaTela?: boolean
@@ -278,7 +278,7 @@ export function useAcoesDoEvento({
           else primaria = vivo
         }
       } else if (lembrete.disponivel && !lembreteNaTela) {
-        // Sem "Ver quem vai" na véspera e no dia: a aba e a linha "Quem vai" do Resumo já levam lá
+        // Sem "Ver quem serve" na véspera e no dia: a aba e a linha "Quem serve" do Resumo já levam lá
         // (pedido do dono, 30/11/2026, sem redundância). O primário cai no lembrete, se houver.
         primaria = {
           titulo:

@@ -10,7 +10,15 @@ Atualizado em 11/12/2026.
 - **Evidência:** `npm run verificar` em 10/12/2026: API e domínio 1548 testes, app 2094 (inclui `RoteiroCompartilhado.test.tsx`, com o texto igual ao da doxologia real) e `fumaca:web`.
 - **Não verificado:** a folha de compartilhar no iPhone e no Android (aparelho).
 - **Plano da F26:** E02 acesso por pedido, demonstração no primeiro acesso e fila do Criador ([ADR 0013](adr/0013-acesso-por-pedido.md)); E03 cobrança real (Asaas, página de assinatura); E04 textos legais (contrato de assinatura, cookies, sobre); E05 segurança; E06 desempenho, acessibilidade e notificações; E07 escala do período; E08 verificação de entrega.
-- **Próximo passo:** o dono testa o build 1.0.2 (25) no iPhone pelo TestFlight enquanto a Apple revisa, arrasta o AAB 26 no Play e libera a 1.0.2 quando ela for aprovada (seção F26-E12 abaixo). No código, a E07 (escala do período), que ficou para depois da avaliação (D110).
+- **Próximo passo:** o dono testa o build 1.0.2 (25) no iPhone pelo TestFlight enquanto a Apple revisa, autoriza o lançamento do AAB 26 no teste interno do Play e libera a 1.0.2 quando ela for aprovada (seção F26-E12 abaixo). No código, a E07 (escala do período), que ficou para depois da avaliação (D110).
+
+### F26-E14: o que o dono achou usando o app, parte 1 (Início, vocabulário e Agenda), em 11/12/2026 (D112, D113, D114)
+
+- **Convocado e inscrito (D112):** "Quem vai" virou "Quem serve" e as inscrições viraram "Quem vem participar", com a diferença escrita no Resumo, na tela de Inscrições e no vazio de "Quem serve".
+- **Início (D113):** o encontro em destaque não aparece de novo em "Sua semana"; os 7 dias são tocáveis; "Novo encontro" para quem cria.
+- **Agenda (D114):** o filtro pergunta "Quais encontros?" e cada opção se explica.
+- **Só no app:** nenhuma rota, tabela ou migração mudou. Vai ao ar com a web e o próximo build, depois do "sim" do dono.
+- **Evidência:** `SuaSemana.test.tsx` (6 casos novos), `DetalheDoEvento.test.tsx`, `Convocar.test.tsx`, `MinisteriosNosEncontros.test.tsx`; `npm run verificar` verde.
 
 ### F26-E12: versão 1.0.2 nas lojas, em 10 e 11/12/2026 (PH-30, com o "sim" do dono)
 
@@ -18,7 +26,7 @@ Atualizado em 11/12/2026.
 - **Correção achada na conferência (E11, commit `fdc728c`):** o Perfil ainda dizia "trocar, entrar, criar, sair" a quem não pode mais criar comunidade. Agora só o Criador vê "criar"; os outros leem "trocar, entrar, sair" (ou "Entrar numa comunidade ou levar para a sua igreja"). Teste em `TelaPerfil.test.tsx`. O teste da Preparação em `DetalheDoEvento.test.tsx` falhou uma vez com a máquina carregada (conferia o botão antes de a tela saber quem é a pessoa) e passou a esperar o estado final.
 - **iOS 1.0.2 (25):** archive do commit `fdc728c`, `UPLOAD SUCCEEDED`, `VALID` na API do App Store Connect. O build 24 (commit `39d066f`, sem a correção do Perfil) também está no TestFlight e não deve ser usado.
 - **Apple:** versão 1.0.2 criada com a ficha versão 3 (texto promocional, descrição e novidades lidos de volta, iguais aos de `lojas/metadados.md`, seção 0), notas ao revisor novas (3978 caracteres, `lojas/revisao-apple.md`, seção 2.1), build 25 anexado e **enviada à revisão em 11/12/2026, 00:00 (Brasília): `WAITING_FOR_REVIEW`**. A liberação é manual: nada vai ao ar sem o dono.
-- **Android 1.0.2 (26):** `tmp/uni-jovem-1.0.2-26.aab`, assinado com a chave de upload, API de produção, sem endereço de emulador ou de homologação. **Não enviado ao Play:** o dono arrasta o arquivo.
+- **Android 1.0.2 (26):** `tmp/uni-jovem-1.0.2-26.aab`, assinado com a chave de upload, API de produção, sem endereço de emulador ou de homologação. **Enviado ao Play em 11/12/2026**, em rascunho no teste interno (falta o dono autorizar o lançamento).
 - **Web:** `/app` republicada na homologação e na produção com a correção. Achado: o pacote web saía com o manifesto antigo do cache do empacotador e o Perfil da web de produção mostrava "1.0.0 (desenvolvimento)". Os dois `publicar-web.sh` agora limpam o cache e recusam publicar se a variante embutida não for a do ambiente (D111). Conferido no destino: variante `producao`, versão 1.0.2, entrada e cadastro sem erro no navegador.
 - **Search Console (PH-21), em 11/12/2026:** propriedade de domínio `unijovem.solerte.com.br` verificada por um registro TXT na Cloudflare (o único registro DNS criado; nada mais na zona foi tocado) e `sitemap.xml` enviado. O Google ainda não leu o mapa ("Não foi possível buscar o sitemap", sem data de leitura); conferir de novo em um ou dois dias.
 - **Não verificado (aparelho):** o pedido de acesso, o aviso dos termos, o modelo "Culto", "Compartilhar o roteiro" e o push no iPhone e no Android. É o teste do dono pelo TestFlight; se algo falhar, a submissão pode ser retirada antes da liberação.

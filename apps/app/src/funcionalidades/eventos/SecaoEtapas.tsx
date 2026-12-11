@@ -601,7 +601,7 @@ function CorpoDaEtapa({
         </Lista>
       ) : (
         <Texto variante="corpo" cor="textoSuave">
-          {t('Ninguém foi convocado ainda.')}
+          {t('Ninguém foi convocado para servir ainda.')}
         </Texto>
       )}
       {atribuir ? (

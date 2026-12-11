@@ -122,7 +122,11 @@ function Equipe({ evento, comunidadeId }: { evento: DetalheDoEvento; comunidadeI
         <Aviso tipo="info">{t(AVISO_DE_RASCUNHO)}</Aviso>
       ) : null}
       {pessoas.length ? (
-        <CartaoDeVidro sobrancelha={t('Quem vai')} lista {...(convocar ? { acoes: convocar } : {})}>
+        <CartaoDeVidro
+          sobrancelha={t('Quem serve')}
+          lista
+          {...(convocar ? { acoes: convocar } : {})}
+        >
           <Lista>
             {pessoas.map((p) => (
               <LinhaDaPessoaNaEquipe
@@ -134,9 +138,9 @@ function Equipe({ evento, comunidadeId }: { evento: DetalheDoEvento; comunidadeI
           </Lista>
         </CartaoDeVidro>
       ) : (
-        <CartaoDeVidro sobrancelha={t('Quem vai')} {...(convocar ? { acoes: convocar } : {})}>
+        <CartaoDeVidro sobrancelha={t('Quem serve')} {...(convocar ? { acoes: convocar } : {})}>
           <Texto variante="corpo" cor="textoSuave">
-            {t('Ninguém foi convocado ainda.')}
+            {t('Ninguém foi convocado para servir ainda.')}
           </Texto>
         </CartaoDeVidro>
       )}

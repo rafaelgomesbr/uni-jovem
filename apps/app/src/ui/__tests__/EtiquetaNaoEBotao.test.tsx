@@ -30,7 +30,7 @@ describe('etiqueta de estado não parece botão (D79)', () => {
       <>
         <Chip situacao="rascunho" />
         <Chip tom="alerta" icone="avisoAlerta" texto="Sem músicas" />
-        <Botao titulo="Ver quem vai" variante="secundario" aoPressionar={() => {}} />
+        <Botao titulo="Ver quem serve" variante="secundario" aoPressionar={() => {}} />
         <PilulasDeFiltro
           rotulo="Filtrar"
           pilulas={[{ valor: 'a', rotulo: 'Filtro A' }]}
@@ -45,7 +45,7 @@ describe('etiqueta de estado não parece botão (D79)', () => {
       expect(caixa.borderRadius).toBe(8)
       expect(caixa.boxShadow).toBeUndefined()
     }
-    expect(achatado(screen.getByRole('button', { name: 'Ver quem vai' })).borderRadius).toBe(999)
+    expect(achatado(screen.getByRole('button', { name: 'Ver quem serve' })).borderRadius).toBe(999)
     expect(JSON.stringify(screen.getByRole('radio', { name: /Filtro A/ }).props.style)).toContain(
       '999',
     )

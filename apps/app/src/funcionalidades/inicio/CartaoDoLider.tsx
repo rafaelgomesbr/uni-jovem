@@ -369,7 +369,7 @@ export function CartaoDoLider({
         return (
           <Botao
             key={acao}
-            titulo={t('Chamar quem vai')}
+            titulo={t('Convocar quem vai servir')}
             variante={variante}
             icone="pessoas"
             aoPressionar={destinos.verConvocados}

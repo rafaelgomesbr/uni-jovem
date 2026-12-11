@@ -299,7 +299,7 @@ export interface SituacaoDoLider {
   faltaFuncao: readonly string[]
   /** O repertório do encontro está vazio (sem nenhuma música). */
   semMusicas: boolean
-  /** Ninguém foi convocado ainda (D79: "Chamar quem vai" vem antes do repertório). */
+  /** Ninguém foi convocado ainda (D79: "Convocar quem vai servir" vem antes do repertório). */
   semConvocados?: boolean
   /** Faltam 2 h ou menos para começar: hora do check-in. */
   naHoraDoCheckin: boolean
@@ -320,11 +320,11 @@ export interface SituacaoDoLider {
  *    encontro já com "Dados do encontro" aberto: um caminho só, sem botão "Editar" ao lado);
  * 3. acontecendo: "Conduzir ao vivo" (e "Marcar quem chegou" ao lado);
  * 4. de 2 h antes até começar: "Marcar quem chegou" (e "Abrir ao vivo");
- * 5. ninguém foi convocado ainda: "Chamar quem vai" (D79, antes do repertório);
+ * 5. ninguém foi convocado ainda: "Convocar quem vai servir" (D79, antes do repertório);
  * 6. falta gente responder: "Lembrar N pessoas";
  * 7. falta uma função da banda: "Convocar bateria";
  * 8. repertório vazio: "Montar o repertório";
- * 9. tudo certo: véspera e dia, "Ver quem vai"; longe, "Ver o encontro".
+ * 9. tudo certo: véspera e dia, "Ver quem serve"; longe, "Ver o encontro".
  *
  * O secundário é sempre um caminho, nunca uma segunda decisão: o cartão o mostra como link, exceto
  * o check-in, que durante o encontro é botão.
@@ -406,7 +406,7 @@ export function frasesDoQueFalta(
   const t = tradutorPara(idioma)
   const frases: FraseDoQueFalta[] = []
   if (e.convocados === 0) {
-    frases.push({ texto: t('Ninguém foi convocado ainda.'), alerta: false })
+    frases.push({ texto: t('Ninguém foi convocado para servir ainda.'), alerta: false })
   } else if (e.lembrou) {
     frases.push({ texto: e.lembrou, alerta: false })
   } else if (e.pendentes === 0) {

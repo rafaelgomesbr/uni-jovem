@@ -1,4 +1,4 @@
-import { screen, userEvent } from '@testing-library/react-native'
+import { screen, userEvent, waitFor } from '@testing-library/react-native'
 import { versiculoDoDia } from '@uj/conteudo'
 import { router } from 'expo-router'
 
@@ -177,11 +177,127 @@ describe('Sua semana (D85)', () => {
     // Quatro pessoas à mostra; a quinta vira "e mais 1 pessoa".
     expect(screen.queryByText(/^Eva/)).toBeNull()
     expect(screen.getByText('e mais 1 pessoa')).toBeOnTheScreen()
-    expect(screen.getByText('Ninguém escalado ainda.')).toBeOnTheScreen()
-    // A faixa dos 7 dias é uma frase só para o leitor de tela.
+    expect(screen.getByText('Ninguém foi convocado para servir ainda.')).toBeOnTheScreen()
+    // Cada dia da faixa é um botão que diz o que há nele (D113).
+    expect(screen.getByRole('button', { name: 'Hoje, 1 encontro' })).toBeOnTheScreen()
+    expect(screen.getByRole('button', { name: 'Amanhã, 1 encontro' })).toBeOnTheScreen()
     expect(
-      screen.getByLabelText('Esta semana: hoje, 1 encontro; quarta-feira, 1 encontro.'),
+      screen.getByRole('button', { name: 'Sábado, 5 de dezembro, nenhum encontro' }),
     ).toBeOnTheScreen()
+  })
+
+  describe('sem repetir o cartão do alto e com os dias tocáveis (D113)', () => {
+    const proximo = (id: string, titulo: string, inicio: string) => ({
+      id,
+      titulo,
+      inicio,
+      categoria: 'culto',
+      duracaoMin: 60,
+      status: 'publicado',
+      localNome: null,
+      localTipo: null,
+    })
+    const comDestaque = (semana: unknown[], proximos: unknown[] = []) => ({
+      ...INICIO_VAZIO,
+      proximosEventos: proximos,
+      momento: momentoDeTeste({
+        agora: AGORA,
+        evento: {
+          ...momentoDeTeste().evento!,
+          id: 'e1',
+          titulo: 'Culto Jovem',
+          inicio: '2026-12-01T22:00:00.000Z',
+        },
+      }),
+      semana,
+    })
+
+    test('o encontro em destaque não aparece de novo na semana; os outros sim', async () => {
+      await renderizarTela(<TelaInicio />, {
+        papel: 'membro',
+        rotas: rotasDeBase(comDestaque(SEMANA)),
+      })
+      expect(
+        await screen.findByRole('button', { name: /^20:00, Ensaio do louvor\./ }),
+      ).toBeOnTheScreen()
+      expect(screen.queryByRole('button', { name: /^19:00, Culto Jovem\./ })).toBeNull()
+    })
+
+    test('tocar no dia mostra o que há nele, inclusive o do destaque; "Ver a semana toda" desfaz', async () => {
+      await renderizarTela(<TelaInicio />, {
+        papel: 'membro',
+        rotas: rotasDeBase(comDestaque(SEMANA)),
+      })
+      const usuario = userEvent.setup()
+      const hoje = await screen.findByRole('button', { name: 'Hoje, 1 encontro' })
+      expect(hoje).not.toBeSelected()
+      await usuario.press(hoje)
+      expect(screen.getByRole('button', { name: 'Hoje, 1 encontro' })).toBeSelected()
+      expect(screen.getByRole('button', { name: /^19:00, Culto Jovem\./ })).toBeOnTheScreen()
+      expect(screen.queryByRole('button', { name: /^20:00, Ensaio do louvor\./ })).toBeNull()
+
+      await usuario.press(screen.getByRole('button', { name: 'Ver a semana toda' }))
+      expect(screen.getByRole('button', { name: /^20:00, Ensaio do louvor\./ })).toBeOnTheScreen()
+      expect(screen.queryByRole('button', { name: /^19:00, Culto Jovem\./ })).toBeNull()
+    })
+
+    test('só o do destaque na semana: diz que não há outro e mostra os de depois', async () => {
+      await renderizarTela(<TelaInicio />, {
+        papel: 'membro',
+        rotas: rotasDeBase(
+          comDestaque(SEMANA.slice(0, 1), [
+            proximo('e1', 'Culto Jovem', '2026-12-01T22:00:00.000Z'),
+            proximo('e9', 'Vigília', '2026-12-12T22:00:00.000Z'),
+          ]),
+        ),
+      })
+      expect(
+        await screen.findByText('Nenhum outro encontro nos próximos 7 dias.'),
+      ).toBeOnTheScreen()
+      expect(screen.getByText('Sábado, 12 de dezembro · 19:00')).toBeOnTheScreen()
+      await userEvent.setup().press(screen.getByRole('button', { name: /^Vigília/ }))
+      expect(router.push).toHaveBeenCalledWith({
+        pathname: '/evento/[eventoId]',
+        params: { eventoId: 'e9' },
+      })
+    })
+
+    test('quem organiza marca um encontro no dia tocado; o membro não vê o botão', async () => {
+      await renderizarTela(<TelaInicio />, {
+        papel: 'organizador',
+        rotas: rotasDeBase(comDestaque(SEMANA)),
+      })
+      const usuario = userEvent.setup()
+      expect(await screen.findByRole('button', { name: 'Novo encontro' })).toBeOnTheScreen()
+      await usuario.press(
+        screen.getByRole('button', { name: 'Sábado, 5 de dezembro, nenhum encontro' }),
+      )
+      expect(screen.getByText('Nenhum encontro neste dia.')).toBeOnTheScreen()
+      await usuario.press(screen.getByRole('button', { name: 'Novo encontro neste dia' }))
+      await usuario.press(await screen.findByRole('button', { name: /^Em branco/ }))
+      // A folha fecha antes de navegar.
+      await waitFor(() =>
+        expect(router.push).toHaveBeenCalledWith({
+          pathname: '/evento/novo',
+          params: { data: '2026-12-05' },
+        }),
+      )
+    })
+
+    test('membro: sem "Novo encontro"', async () => {
+      await renderizarTela(<TelaInicio />, {
+        papel: 'membro',
+        rotas: rotasDeBase(comDestaque(SEMANA)),
+      })
+      await screen.findByText('Sua semana')
+      expect(screen.queryByRole('button', { name: /^Novo encontro/ })).toBeNull()
+    })
+
+    test('sem encontro marcado, o cartão do alto já diz "Marcar o próximo encontro": um botão só', async () => {
+      await renderizarTela(<TelaInicio />, { papel: 'organizador', rotas: rotasDeBase() })
+      await screen.findByText('Sua semana')
+      expect(screen.queryByRole('button', { name: 'Novo encontro' })).toBeNull()
+    })
   })
 
   test('tocar no encontro abre o encontro', async () => {

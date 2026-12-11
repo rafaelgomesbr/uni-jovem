@@ -313,22 +313,22 @@ function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
             // e deixavam buraco à direita (pedido do dono, 01/12/2026). A lista inteira abre no
             // menu do próprio aparelho: nenhum ministério fica escondido.
             <CampoDeEscolha<FiltroDeMinisterio>
-              rotulo={t('Ministério')}
+              rotulo={t('Quais encontros?')}
               valor={filtroDoMinisterio}
               aoMudar={setFiltroDoMinisterio}
               opcoes={[
-                { valor: 'todos', rotulo: t('Todos os ministérios') },
+                { valor: 'todos', rotulo: t('Todos os encontros') },
                 ...(euParticipo.length > 0
-                  ? [{ valor: 'meus' as const, rotulo: t('Meus ministérios') }]
+                  ? [{ valor: 'meus' as const, rotulo: t('Só dos meus ministérios') }]
                   : []),
                 {
                   valor: 'geral' as const,
-                  rotulo: t('Geral'),
-                  descricao: t('Só os encontros de toda a igreja'),
+                  // Sem "Geral": o dono não via a diferença para "todos" (D114).
+                  rotulo: t('Só os da igreja toda, sem ministério'),
                 },
                 ...listaDeMinisterios.map((m) => ({
                   valor: `ministerio:${m.id}` as const,
-                  rotulo: m.nome,
+                  rotulo: t('Só {{nome}}', { nome: m.nome }),
                 })),
               ]}
             />
@@ -527,7 +527,7 @@ function Vazio({
   filtro: FiltroDaAgenda
   /**
    * O filtro de ministério ligado: `meus`, `geral` ou o nome de um; `null` com "Todos os
-   * ministérios" (ou enquanto o nome ainda não chegou).
+   * encontros" (ou enquanto o nome ainda não chegou).
    */
   ministerio: string | null
   /** "Novo encontro do ministério", para quem pode criar no ministério filtrado. */
@@ -554,7 +554,7 @@ function Vazio({
             ministerio === 'meus'
               ? t('Nenhum encontro dos seus ministérios.')
               : ministerio === 'geral'
-                ? t('Nenhum encontro Geral marcado.')
+                ? t('Nenhum encontro da igreja toda marcado.')
                 : t('Nenhum encontro do ministério {{ministerio}}.', { ministerio })
           }
           descricao={t('Os outros encontros da igreja continuam na agenda.')}
@@ -563,7 +563,7 @@ function Vazio({
                 acao: {
                   titulo:
                     ministerio === 'geral'
-                      ? t('Novo encontro Geral')
+                      ? t('Novo encontro da igreja toda')
                       : t('Novo encontro do ministério'),
                   icone: 'adicionar' as const,
                   aoPressionar: aoCriarNoMinisterio,

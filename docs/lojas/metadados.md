@@ -60,7 +60,7 @@ O parágrafo preparado aqui foi fundido no texto das notas, que tem limite de 40
 | Declaração de dados (versão 4, [`declaracao-de-dados.md`](declaracao-de-dados.md)) | Pronta; nenhum tipo de dado novo nas duas lojas                                                                                                                                                   |
 | Preço na loja                                                                      | Continua gratuito para baixar, sem compras no app                                                                                                                                                 |
 | Ficha gravada na Apple                                                             | Versão 1.0.2: texto promocional, descrição e novidades lidos de volta pela API, iguais aos desta seção                                                                                            |
-| Ficha no Google Play                                                               | Não gravada: entra junto com o AAB 26, pelo dono                                                                                                                                                  |
+| Ficha no Google Play                                                               | Novidades gravadas com o AAB 26 (rascunho); o resto da ficha, não                                                                                                                                 |
 
 ---
 

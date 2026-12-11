@@ -284,7 +284,7 @@ describe('Agenda com ministérios', () => {
       await screen.findByRole('button', { name: /^Noite de Louvor\..*Ministério Música/ }),
     ).toBeOnTheScreen()
     expect(screen.getByText('Culto')).toBeOnTheScreen()
-    expect(escolhidaEm('Ministério')).toBe('Todos os ministérios')
+    expect(escolhidaEm('Quais encontros?')).toBe('Todos os encontros')
   })
 
   test('um ministério pede à API só os dele (`?ministerio=`); "Meus ministérios" mostra os meus', async () => {
@@ -294,8 +294,8 @@ describe('Agenda com ministérios', () => {
     })
     await screen.findByText('Noite de Louvor')
     // O filtro é um campo de escolha no seletor do aparelho.
-    await escolherNaLista('Ministério', 'Recepção')
-    expect(escolhidaEm('Ministério')).toBe('Recepção')
+    await escolherNaLista('Quais encontros?', 'Só Recepção')
+    expect(escolhidaEm('Quais encontros?')).toBe('Só Recepção')
     await waitFor(() =>
       expect(
         pedidosPara(servidor, 'GET', `${BASE}/eventos`).some((p) =>
@@ -306,7 +306,7 @@ describe('Agenda com ministérios', () => {
     expect(await screen.findByText('Treino da recepção')).toBeOnTheScreen()
     expect(screen.queryByText('Noite de Louvor')).toBeNull()
 
-    await escolherNaLista('Ministério', 'Meus ministérios')
+    await escolherNaLista('Quais encontros?', 'Só dos meus ministérios')
     expect(await screen.findByText('Noite de Louvor')).toBeOnTheScreen()
     expect(screen.queryByText('Treino da recepção')).toBeNull()
     expect(screen.queryByText('Culto')).toBeNull()
@@ -369,7 +369,7 @@ describe('o líder do ministério que é membro da igreja', () => {
       }),
     )
     expect(await screen.findByRole('radio', { name: 'Roteiro' })).toBeOnTheScreen()
-    expect(screen.getByRole('radio', { name: 'Quem vai' })).toBeOnTheScreen()
+    expect(screen.getByRole('radio', { name: 'Quem serve' })).toBeOnTheScreen()
     expect(screen.getByLabelText('Ministério Música')).toBeOnTheScreen()
   })
 

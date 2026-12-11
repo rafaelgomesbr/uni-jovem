@@ -161,6 +161,12 @@ function Inscricoes({ comunidadeId, eventoId }: { comunidadeId: string; eventoId
               listaDeEspera={e?.listaDeEspera ?? false}
             />
           </EntradaEmCascata>
+          {/* D112: quem foi convocado não está aqui, e não falta ninguém por isso. */}
+          <Texto variante="legenda" cor="textoSuave">
+            {t(
+              'Inscrito é quem avisou que vem participar. Quem foi convocado para uma função fica em "Quem serve" e não precisa se inscrever.',
+            )}
+          </Texto>
           <PilulasDeFiltro
             rotulo={t('Mostrar')}
             selecionadas={[filtro]}

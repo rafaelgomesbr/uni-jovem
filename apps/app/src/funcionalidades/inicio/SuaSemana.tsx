@@ -1,15 +1,24 @@
 import type { Idioma } from '@uj/dominio'
 import { ALTURA, BORDA, ESPACO, RAIO } from '@uj/tokens'
 import { router } from 'expo-router'
-import { View } from 'react-native'
+import { useState } from 'react'
+import { Pressable, View } from 'react-native'
 
 import { useIdioma } from '@/i18n'
 import { idiomaAtivo } from '@/i18n/idiomaAtivo'
 import { tradutorPara } from '@/i18n/traduzir'
-import type { EncontroDaSemana, PessoaDaEscalaDaSemana } from '@/servicos/contratoDosEventos'
+import type {
+  EncontroDaSemana,
+  EventoDoInicio,
+  PessoaDaEscalaDaSemana,
+} from '@/servicos/contratoDosEventos'
+import { Botao } from '@/ui/Botao'
 import { Cartao } from '@/ui/Cartao'
+import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { Chip } from '@/ui/Chip'
 import { Icone } from '@/ui/Icone'
+import { LinhaDeLista, Lista } from '@/ui/LinhaDeLista'
+import { ALVO } from '@/ui/medidas'
 import { Secao } from '@/ui/Secao'
 import { Sol } from '@/ui/Sol'
 import { Texto } from '@/ui/Texto'
@@ -21,16 +30,18 @@ import {
   formatarDataPorExtenso,
   formatarHora,
   hojeNoFuso,
-  nomesDosDias,
   somarDias,
   type DataLocal,
 } from '@/utilidades/datas'
 
 import { nomeDaParte, primeiraMaiuscula } from '../agenda/semanas'
+import { FolhaNovaProgramacao } from '../eventos/FolhaNovaProgramacao'
 import { CHIP_DO_ESTADO_DA_ATRIBUICAO, NOME_DO_STATUS } from '../eventos/nomes'
 
 /** Quantas pessoas da escala aparecem por encontro antes do "e mais N". */
 export const PESSOAS_VISIVEIS = 4
+/** Quantos encontros de depois da semana aparecem quando ela não tem mais nada. */
+const SEGUINTES_VISIVEIS = 3
 
 /** "Hoje", "Amanhã" ou "Quinta, 3 de dezembro". */
 export function rotuloDoDia(
@@ -52,67 +63,152 @@ export function linhaDaEscala(
   return `${p.nome} · ${nomeDaParte(p, idioma)}`
 }
 
-/** "3 encontros nos próximos 7 dias" (ou nenhum). */
-export function resumoDaSemana(n: number, idioma: Idioma = idiomaAtivo()): string {
-  const t = tradutorPara(idioma)
-  if (n === 0) return t('Nenhum encontro nos próximos 7 dias.')
-  return t('{{n}} encontro nos próximos 7 dias', {
-    n,
-    plural: '{{n}} encontros nos próximos 7 dias',
-  })
-}
-
 /**
  * "Sua semana" no Início (D85, pedido do dono: "aquela visão que mostrava a escala semanal"):
  * a faixa dos 7 dias a partir de hoje, com um ponto nos dias que têm encontro, e cada encontro
  * da semana com a escala (quem faz o quê). A parte da própria pessoa vem primeiro, destacada,
  * com a situação em palavra ("Aguardando resposta", "Aceitou"). Toque abre o encontro.
+ *
+ * D113: o que já está no alto da tela não se repete aqui (`jaMostrados`); sem outro encontro na
+ * semana, entram os seguintes. Tocar num dia da faixa mostra o que há nele, inclusive o do alto, e
+ * quem marca encontros tem o "Novo encontro" ali mesmo, já no dia escolhido.
  */
 export function SuaSemana({
   encontros,
   fuso,
   agora = new Date(),
+  jaMostrados = [],
+  depois = [],
+  podeCriar = false,
+  criarSoNoDia = false,
 }: {
   encontros: readonly EncontroDaSemana[]
   fuso: string
   agora?: Date
+  /** Os encontros que o alto do Início já mostra (o cartão do momento e o bloco do dia). */
+  jaMostrados?: readonly string[]
+  /** Os próximos encontros, também os de depois destes 7 dias. */
+  depois?: readonly EventoDoInicio[]
+  /** Mostra "Novo encontro" (quem organiza ou lidera um ministério). */
+  podeCriar?: boolean
+  /** O cartão do alto já diz "Marcar o próximo encontro": aqui o botão só entra com um dia tocado. */
+  criarSoNoDia?: boolean
 }) {
   const { t, idioma } = useIdioma()
+  const [escolhido, setEscolhido] = useState<DataLocal | null>(null)
+  const [folhaAberta, setFolhaAberta] = useState(false)
   const hoje = hojeNoFuso(fuso, agora)
   const dias = Array.from({ length: 7 }, (_, i) => somarDias(hoje, i))
+  // Virou o dia com o app aberto: o escolhido pode ter saído da faixa.
+  const dia = escolhido && dias.includes(escolhido) ? escolhido : null
   const visiveis = encontros.filter((e) => e.status !== 'cancelado')
   const porDia = new Map<DataLocal, EncontroDaSemana[]>()
   for (const e of visiveis) {
-    const dia = dataDoInstante(e.inicio, fuso)
-    porDia.set(dia, [...(porDia.get(dia) ?? []), e])
+    const d = dataDoInstante(e.inicio, fuso)
+    porDia.set(d, [...(porDia.get(d) ?? []), e])
   }
+  const outros = visiveis.filter((e) => !jaMostrados.includes(e.id))
+  const diasNaLista = dia
+    ? [dia]
+    : dias.filter((d) => porDia.get(d)?.some((e) => outros.includes(e)))
+  const daSemana = new Set(visiveis.map((e) => e.id))
+  const seguintes = depois
+    .filter((e) => e.status !== 'cancelado' && !daSemana.has(e.id) && !jaMostrados.includes(e.id))
+    .slice(0, SEGUINTES_VISIVEIS)
   return (
     <Secao titulo={t('Sua semana')} estilo="titulo">
       <View style={{ gap: ESPACO.e12 }}>
-        <FaixaDaSemana dias={dias} hoje={hoje} porDia={porDia} />
-        {visiveis.length === 0 ? (
+        <FaixaDaSemana
+          dias={dias}
+          hoje={hoje}
+          porDia={porDia}
+          escolhido={dia}
+          aoEscolher={(d) => setEscolhido(d === dia ? null : d)}
+        />
+        {diasNaLista.map((d) => {
+          const doDia = dia
+            ? (porDia.get(d) ?? [])
+            : porDia.get(d)!.filter((e) => outros.includes(e))
+          return (
+            <View key={d} style={{ gap: ESPACO.e8 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e8 }}>
+                <Texto
+                  variante="apoio"
+                  peso="forte"
+                  cor="textoSuave"
+                  accessibilityRole="header"
+                  style={{ flex: 1 }}
+                >
+                  {rotuloDoDia(d, hoje, idioma)}
+                </Texto>
+                {dia ? (
+                  <Botao
+                    titulo={t('Ver a semana toda')}
+                    variante="terciario"
+                    alinhado
+                    aoPressionar={() => setEscolhido(null)}
+                  />
+                ) : null}
+              </View>
+              {doDia.length > 0 ? (
+                doDia.map((e) => <CartaoDoEncontroDaSemana key={e.id} encontro={e} fuso={fuso} />)
+              ) : (
+                <Cartao>
+                  <Texto variante="corpo" cor="textoSuave">
+                    {t('Nenhum encontro neste dia.')}
+                  </Texto>
+                </Cartao>
+              )}
+            </View>
+          )
+        })}
+        {diasNaLista.length === 0 ? (
           <Cartao>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e12 }}>
               <Sol pose="escondido" lado={48} halo={false} />
               <Texto variante="corpo" cor="textoSuave" style={{ flex: 1 }}>
-                {t('Nenhum encontro nos próximos 7 dias. Quando marcarem, ele aparece aqui.')}
+                {visiveis.length === 0
+                  ? t('Nenhum encontro nos próximos 7 dias. Quando marcarem, ele aparece aqui.')
+                  : t('Nenhum outro encontro nos próximos 7 dias.')}
               </Texto>
             </View>
           </Cartao>
-        ) : (
-          dias
-            .filter((d) => porDia.has(d))
-            .map((d) => (
-              <View key={d} style={{ gap: ESPACO.e8 }}>
-                <Texto variante="apoio" peso="forte" cor="textoSuave" accessibilityRole="header">
-                  {rotuloDoDia(d, hoje, idioma)}
-                </Texto>
-                {porDia.get(d)!.map((e) => (
-                  <CartaoDoEncontroDaSemana key={e.id} encontro={e} fuso={fuso} />
-                ))}
-              </View>
-            ))
-        )}
+        ) : null}
+        {/* Semana sem mais nada: em vez de repetir o cartão do alto, o que vem depois dela. */}
+        {diasNaLista.length === 0 && seguintes.length > 0 ? (
+          <CartaoDeVidro lista sobrancelha={t('Depois desta semana')}>
+            <Lista>
+              {seguintes.map((e) => (
+                <LinhaDeLista
+                  key={e.id}
+                  icone="calendario"
+                  titulo={e.titulo}
+                  descricao={`${rotuloDoDia(dataDoInstante(e.inicio, fuso), hoje, idioma)} · ${formatarHora(e.inicio, fuso)}`}
+                  linhasDaDescricao={0}
+                  aoPressionar={() =>
+                    router.push({ pathname: '/evento/[eventoId]', params: { eventoId: e.id } })
+                  }
+                />
+              ))}
+            </Lista>
+          </CartaoDeVidro>
+        ) : null}
+        {podeCriar && (dia !== null || !criarSoNoDia) ? (
+          <>
+            <Botao
+              titulo={dia ? t('Novo encontro neste dia') : t('Novo encontro')}
+              icone="adicionar"
+              variante="secundario"
+              larguraTotal
+              aoPressionar={() => setFolhaAberta(true)}
+            />
+            <FolhaNovaProgramacao
+              aberta={folhaAberta}
+              aoFechar={() => setFolhaAberta(false)}
+              {...(dia ? { data: dia } : {})}
+            />
+          </>
+        ) : null}
       </View>
     </Secao>
   )
@@ -120,52 +216,67 @@ export function SuaSemana({
 
 /**
  * Os 7 dias lado a lado: a letra do dia, o número e um ponto quando há encontro. Hoje tem o
- * fundo cheio. Para o leitor de tela é uma frase só ("Esta semana: hoje, 1 encontro; ...").
+ * fundo cheio. Cada dia é um botão (D113): para o leitor de tela, "Amanhã, 1 encontro", com o
+ * escolhido anunciado como selecionado; na tela, o escolhido ganha a borda e o nome dele aparece
+ * escrito logo abaixo.
  */
 function FaixaDaSemana({
   dias,
   hoje,
   porDia,
+  escolhido,
+  aoEscolher,
 }: {
   dias: DataLocal[]
   hoje: DataLocal
   porDia: ReadonlyMap<DataLocal, readonly EncontroDaSemana[]>
+  escolhido: DataLocal | null
+  aoEscolher: (dia: DataLocal) => void
 }) {
   const { cores } = useTema()
   const { t, idioma } = useIdioma()
-  const falado = dias
-    .filter((d) => porDia.has(d))
-    .map((d) => {
-      const n = porDia.get(d)!.length
-      const nome = d === hoje ? t('hoje') : nomesDosDias(idioma)[diaDaSemana(d)]
-      return t('{{dia}}, {{n}} encontro', { dia: nome, n, plural: '{{dia}}, {{n}} encontros' })
-    })
   return (
-    <View
-      accessible
-      accessibilityLabel={
-        falado.length
-          ? t('Esta semana: {{dias}}.', { dias: falado.join('; ') })
-          : t('Nenhum encontro esta semana.')
-      }
-      style={{ flexDirection: 'row', justifyContent: 'space-between', gap: ESPACO.e4 }}
-    >
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: ESPACO.e4 }}>
       {dias.map((d) => {
         const ehHoje = d === hoje
-        const tem = porDia.has(d)
+        const n = porDia.get(d)?.length ?? 0
+        const tem = n > 0
+        const marcado = d === escolhido
+        const nome = rotuloDoDia(d, hoje, idioma)
         return (
-          <View
+          <Pressable
             key={d}
-            style={{
+            accessibilityRole="button"
+            accessibilityLabel={
+              tem
+                ? t('{{dia}}, {{n}} encontro', {
+                    dia: nome,
+                    n,
+                    plural: '{{dia}}, {{n}} encontros',
+                  })
+                : t('{{dia}}, nenhum encontro', { dia: nome })
+            }
+            accessibilityState={{ selected: marcado }}
+            aria-pressed={marcado}
+            hitSlop={{ left: ESPACO.e4 / 2, right: ESPACO.e4 / 2 }}
+            onPress={() => aoEscolher(d)}
+            style={({ pressed }) => ({
               flex: 1,
               alignItems: 'center',
               gap: ESPACO.e4,
+              minHeight: ALVO,
               paddingVertical: ESPACO.e8,
               borderRadius: RAIO.campo,
               backgroundColor: ehHoje ? cores.primaria : tem ? cores.botaoTonal : 'transparent',
-              borderWidth: ehHoje || tem ? 0 : BORDA.fina,
-              borderColor: cores.superficieBorda,
-            }}
+              // A borda existe sempre, com a mesma largura: escolher não faz a faixa pular.
+              borderWidth: BORDA.contraste,
+              borderColor: marcado
+                ? cores.texto
+                : ehHoje || tem
+                  ? 'transparent'
+                  : cores.superficieBorda,
+              opacity: pressed ? 0.7 : 1,
+            })}
           >
             <Texto
               variante="apoio"
@@ -192,7 +303,7 @@ function FaixaDaSemana({
                   : 'transparent',
               }}
             />
-          </View>
+          </Pressable>
         )
       })}
     </View>
@@ -231,7 +342,7 @@ function CartaoDoEncontroDaSemana({
         })
       : minhas.length
         ? null
-        : t('Ninguém escalado ainda'),
+        : t('Ninguém convocado para servir ainda'),
   ]
     .filter(Boolean)
     .join('. ')
@@ -317,7 +428,7 @@ function CartaoDoEncontroDaSemana({
           </View>
         ) : minhas.length === 0 ? (
           <Texto variante="apoio" cor="textoSuave">
-            {t('Ninguém escalado ainda.')}
+            {t('Ninguém foi convocado para servir ainda.')}
           </Texto>
         ) : null}
       </View>

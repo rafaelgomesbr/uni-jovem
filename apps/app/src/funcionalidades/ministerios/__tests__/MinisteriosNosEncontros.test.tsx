@@ -465,7 +465,7 @@ describe('M8: inscritos e presença para o líder do ministério do encontro', (
         possoOrganizar: true,
       }),
     )
-    expect(await screen.findByRole('button', { name: /Inscriç/ })).toBeOnTheScreen()
+    expect(await screen.findByRole('button', { name: /^Quem vem participar/ })).toBeOnTheScreen()
   })
 })
 
@@ -596,15 +596,15 @@ function rotasDaAgenda(lista: () => typeof LISTA = () => LISTA) {
 }
 
 describe('A6 e B6: o filtro da Agenda', () => {
-  test('"Geral" pede à API `?ministerio=geral` e mostra só os encontros de toda a igreja', async () => {
+  test('"Só os da igreja toda" pede à API `?ministerio=geral` e mostra só os encontros de toda a igreja', async () => {
     const { servidor } = await renderizarTela(<TelaAgenda />, {
       papel: 'membro',
       rotas: rotasDaAgenda(),
     })
     await screen.findByText('Noite de Louvor')
-    await escolherNaLista('Ministério', 'Geral')
-    // A explicação do Geral fica escrita embaixo do campo (o menu do sistema só tem o rótulo).
-    expect(screen.getByText('Só os encontros de toda a igreja')).toBeOnTheScreen()
+    await escolherNaLista('Quais encontros?', 'Só os da igreja toda, sem ministério')
+    // O rótulo se explica sozinho (D114): o dono não via a diferença entre "Geral" e "todos".
+    expect(escolhidaEm('Quais encontros?')).toBe('Só os da igreja toda, sem ministério')
     await waitFor(() =>
       expect(
         pedidosPara(servidor, 'GET', `${BASE}/eventos`).some((p) =>
@@ -620,7 +620,7 @@ describe('A6 e B6: o filtro da Agenda', () => {
     await renderizarTela(<TelaAgenda />, { papel: 'organizador', rotas: rotasDaAgenda() })
     const usuario = userEvent.setup()
     await screen.findByText('Noite de Louvor')
-    await escolherNaLista('Ministério', 'Recepção')
+    await escolherNaLista('Quais encontros?', 'Só Recepção')
     expect(await screen.findByText('Nenhum encontro do ministério Recepção.')).toBeOnTheScreen()
     await usuario.press(screen.getByRole('button', { name: 'Novo encontro do ministério' }))
     expect(router.push).toHaveBeenCalledWith({
@@ -637,7 +637,7 @@ describe('A6 e B6: o filtro da Agenda', () => {
       rotas: rotasDaAgenda(),
     })
     await screen.findByText('Noite de Louvor')
-    await escolherNaLista('Ministério', 'Recepção')
+    await escolherNaLista('Quais encontros?', 'Só Recepção')
     expect(await screen.findByText('Nenhum encontro do ministério Recepção.')).toBeOnTheScreen()
     expect(screen.queryByRole('button', { name: 'Novo encontro do ministério' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Ver todos os encontros' })).toBeOnTheScreen()
@@ -650,12 +650,12 @@ describe('A6 e B6: o filtro da Agenda', () => {
       rotas: rotasDaAgenda(() => lista),
     })
     await screen.findByText('Noite de Louvor')
-    await escolherNaLista('Ministério', 'Recepção')
+    await escolherNaLista('Quais encontros?', 'Só Recepção')
     expect(await screen.findByText('Nenhum encontro do ministério Recepção.')).toBeOnTheScreen()
     lista = { ...LISTA, ministerios: LISTA.ministerios.filter((m) => m.id !== RECEPCAO) }
     await act(async () => consultas.invalidateQueries())
     expect(await screen.findByText('Noite de Louvor')).toBeOnTheScreen()
-    expect(escolhidaEm('Ministério')).toBe('Todos os ministérios')
+    expect(escolhidaEm('Quais encontros?')).toBe('Todos os encontros')
     expect(screen.queryByText(/Nenhum encontro do ministério/)).toBeNull()
   })
 })
