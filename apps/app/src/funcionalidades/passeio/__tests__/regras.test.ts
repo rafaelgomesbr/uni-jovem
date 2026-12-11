@@ -19,6 +19,13 @@ describe('o passeio do primeiro acesso (D119)', () => {
     }
   })
 
+  test('só a parada de experimentar pede um toque: o Início de exemplo não recebe toque', () => {
+    for (const passos of [PASSOS.lider, PASSOS.membro]) {
+      const pedemToque = passos.filter((p) => /\btoque\b/i.test(p.texto.replace(/^Um toque/, '')))
+      expect(pedemToque.map((p) => p.alvo)).toEqual(['experimentar'])
+    }
+  })
+
   test('o sol começa baixo nas boas-vindas e sobe a cada parada', () => {
     const alturas = [0, 1, 2, 3, 4].map((n) => alturaDoSolNaParada(n, 4))
     expect(alturas[0]).toBeGreaterThan(SOL_DAS_BOAS_VINDAS)

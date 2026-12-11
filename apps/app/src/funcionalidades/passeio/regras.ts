@@ -24,7 +24,10 @@ export interface PassoDoPasseio {
 const SEMANA: PassoDoPasseio = {
   alvo: 'semana',
   titulo: paraTraduzir('Sua semana inteira'),
-  texto: paraTraduzir('Os dias com um ponto têm encontro. Toque no dia para ver.'),
+  // O exemplo não recebe toque: o texto não pede um que não responde (bug do painel, 11/12/2026).
+  texto: paraTraduzir(
+    'Os dias com um ponto têm encontro. No seu Início, é só escolher o dia para ver o que tem nele.',
+  ),
 }
 
 const BARRA: PassoDoPasseio = {
