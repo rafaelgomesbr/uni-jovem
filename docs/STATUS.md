@@ -12,9 +12,18 @@ Atualizado em 11/12/2026.
 - **Plano da F26:** E02 acesso por pedido, demonstração no primeiro acesso e fila do Criador ([ADR 0013](adr/0013-acesso-por-pedido.md)); E03 cobrança real (Asaas, página de assinatura); E04 textos legais (contrato de assinatura, cookies, sobre); E05 segurança; E06 desempenho, acessibilidade e notificações; E07 escala do período; E08 verificação de entrega.
 - **Próximo passo:** subir a E14 a E19 (com o "sim" do dono de 11/12/2026): commit, homologação e produção da API (migrações 0048 a 0052 antes da web) e o build 1.0.3 no TestFlight e no teste interno do Play, sem enviar à revisão. Depois, o nome novo do app.
 
-### F26-E19: cobrança ligada igreja por igreja, em 11/12/2026 (D120)
+### F26-E19: E18 em homologação e produção, e versão 1.0.3, em 11/12/2026 (com o "sim" do dono)
 
-- **Commit:** o mesmo da E18 (as duas etapas dividem catálogos de tradução e documentos; a verificação foi feita com as duas juntas).
+- **Autorização:** o dono respondeu "sim" em 11/12/2026 ao plano: commit, GitHub, homologação e produção da API e a 1.0.3 no TestFlight e no teste interno do Play, sem enviar à revisão.
+- **Compatibilidade:** a API nova só acrescenta campos com valor padrão e colunas com default; a 1.0.2, em revisão na Apple, continua funcionando contra ela.
+- **Homologação:** commit `9e26336`; migrações `0048` a `0052` aplicadas; saúde 200; web publicada (o pedaço do passeio está no pacote).
+- **Produção:** backup antes (`backups/antes-da-e18.dump`, no Mac, 1,1 MB, 75 tabelas com dados no `pg_restore -l`); commit `9e26336`; migrações `0048` a `0052` aplicadas; saúde 200; nenhum erro no registro da API nos 3 minutos seguintes; web interna publicada, com HSTS, `X-Frame-Options` e `noindex`; rota de comunidade sem sessão responde 401.
+- **Cobrança:** continua desligada (o interruptor não foi tocado).
+- **Versão 1.0.3:** `app.config.ts` e a cor da tela de abertura no fundo novo (`#0F0C26`, D119). Builds: ver `docs/lojas/estado-das-lojas.md`.
+
+### F26-E18, parte 2: cobrança ligada igreja por igreja, em 11/12/2026 (D120)
+
+- **Commit:** o mesmo da E18 (`9e26336`; as duas partes dividem catálogos de tradução e documentos, e a verificação foi feita com as duas juntas).
 
 - **Pedido do dono:** controlar em quais igrejas a cobrança vale, quem ligou, quando, e o prazo para fechar a assinatura.
 - **Feito:** migração `0052` (`cobranca_ligada_em` e `cobranca_ligada_por` por comunidade); POST `/api/v1/plataforma/assinaturas/:comunidadeId/cobranca` (só o Criador; desligar só no ambiente de teste); o teste grátis só começa com o interruptor geral e o da igreja ligados; a tela Assinaturas do Criador mostra e liga por igreja. Runbook em `docs/runbooks/cobranca.md`.

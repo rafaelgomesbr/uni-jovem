@@ -148,7 +148,7 @@ const ESQUEMAS = [
 ]
 
 /** Versão vista pelas pessoas; o número de build fica com o EAS (`appVersionSource: remote`). */
-const VERSAO = '1.0.2'
+const VERSAO = '1.0.3'
 
 /** Projeto no EAS (conta `rafaelgmsz`), criado pelo `eas init` em 14/11/2026. Não é segredo. */
 const ID_DO_PROJETO_EAS = '70fc7050-14d4-468a-b55a-6e01da3ddbac'
@@ -245,7 +245,8 @@ const config: ExpoConfig = {
     [
       'expo-splash-screen',
       {
-        backgroundColor: '#12102A',
+        // O fundo da noite do Amanhecer (D119): a abertura emenda na primeira tela sem piscar.
+        backgroundColor: '#0F0C26',
         image: './assets/images/splash-icon.png',
         imageWidth: 200,
       },
