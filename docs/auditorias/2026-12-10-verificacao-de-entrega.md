@@ -13,6 +13,19 @@
 - Para **anunciar**: faltam mais 4 (grupo B), entre elas o build novo nas lojas e o Android, que hoje não está aberto ao público no Google Play.
 - Para **cobrar**: faltam 5 (grupo C), entre elas CNPJ ou decisão fiscal, conta no Asaas e revisão jurídica do contrato. A cobrança continua desligada.
 
+## 1.1 Atualização de 11/12/2026, depois do "sim" do dono
+
+A tabela abaixo é a fotografia de 10/12/2026, antes da autorização. O que mudou desde então:
+
+| Área             | Estado em 11/12/2026                                               | Prova                                                                                                                                                                                                                                                                                                           |
+| ---------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 7. Site          | **verificado em produção**                                         | F26 implantada em 10/12/2026: as 10 páginas públicas com 200, página inicial nova, `robots.txt` com os robôs de treino de IA barrados, cabeçalhos de segurança em `/app`, entrada e cadastro sem erro no navegador (`STATUS.md`, F26-E09). Web republicada com a variante `producao` e a versão 1.0.2 (F26-E12) |
+| 8. Lojas         | **Apple: enviada à revisão; Google: AAB pronto, não enviado**      | iOS 1.0.2 (25) `VALID` e versão 1.0.2 `WAITING_FOR_REVIEW` com a ficha versão 3 e liberação manual, lidos pela API; Android `tmp/uni-jovem-1.0.2-26.aab` conferido (`lojas/estado-das-lojas.md`, seção 7.23)                                                                                                    |
+| 3. Telas e fluxo | uma falha achada e corrigida; **aparelho continua não verificado** | O Perfil prometia "criar" comunidade a quem não cria: corrigido com teste (commit `fdc728c`). A web de produção mostrava "1.0.0 (desenvolvimento)": corrigido nos scripts de publicação (D111)                                                                                                                  |
+| 2. Testes        | verificado                                                         | `npm run verificar` em 10/12/2026, 23:47: 1608 testes da API e do domínio, 2117 do app e `fumaca:web`                                                                                                                                                                                                           |
+
+Da lista do dono (seção 3): a PH-22 foi feita e a PH-31 teve a demonstração renovada. Continuam com o dono: testar o build 25 no iPhone, arrastar o AAB 26 no Play e liberar a 1.0.2 quando aprovada (PH-30); ligar o e-mail de produção (PH-03), sem o qual nenhum aviso sai por e-mail; conferir a caixa `contact@solerte.com.br` (PH-23); Search Console (PH-21). O grupo C (cobrar) não mudou: a cobrança segue desligada.
+
 ## 2. Tabela por área
 
 | #   | Área            | Estado                                          | Prova desta rodada                                                                                                                                                                                                                                                                                                                                                                                                                                          |

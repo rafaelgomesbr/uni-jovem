@@ -163,9 +163,14 @@ describe('estado e dados do encontro do cartão', () => {
     expect(['vespera', 'longe']).toContain(m.estado)
 
     await limpar()
-    await encontro('No dia', new Date(Date.now() + 10 * 60_000))
+    const daquiADezMinutos = new Date(Date.now() + 10 * 60_000)
+    await encontro('No dia', daquiADezMinutos)
     m = (await inicio(ana)).momento
-    expect(m.estado).toBe('no_dia')
+    // Entre 23:50 e 00:00 em São Paulo, "daqui a dez minutos" já é amanhã: aí o certo é véspera.
+    const diaEmSaoPaulo = (d: Date) =>
+      new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(d)
+    const mesmoDia = diaEmSaoPaulo(daquiADezMinutos) === diaEmSaoPaulo(new Date())
+    expect(m.estado).toBe(mesmoDia ? 'no_dia' : 'vespera')
     expect(m.minutosParaInicio).toBeGreaterThanOrEqual(9)
   })
 

@@ -14,7 +14,13 @@ fi
 rm -rf dist
 # Entrar com Google na web: o ID de cliente web (público) entra no pacote.
 EXPO_NO_TELEMETRY=1 UJ_VARIANTE=homologacao EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID=457514327131-i7mraor79i6h8tjbr360jfmv1o6mmmfc.apps.googleusercontent.com \
-  npx expo export --platform web --output-dir dist
+  npx expo export --platform web --output-dir dist --clear
+# O manifesto vai embutido no pacote. Com o cache antigo do empacotador, a web já saiu dizendo
+# "1.0.0 (desenvolvimento)" no Perfil: por isso o --clear acima e esta conferência antes de enviar.
+if ! grep -rqF 'variante\":\"homologacao' dist/_expo/static/js/web; then
+  echo "O pacote web não saiu com a variante homologacao; nada foi publicado." >&2
+  exit 1
+fi
 tar -cf - -C dist . | ssh -o BatchMode=yes "$SERVIDOR" '
   set -e
   rm -rf ~/srv/sites/unijovem-hml-web.novo && mkdir -p ~/srv/sites/unijovem-hml-web.novo

@@ -34,48 +34,44 @@ Campos do formulário:
 | Attachment       | imagem PNG do QR Code de check-in de uma inscrição da comunidade demo (seção 5, item 6) |
 | Contact          | Rafael Gomes, `contact@solerte.com.br` e o telefone do dono, digitado à mão             |
 
-### 2.1 Texto para colar (inglês)
+### 2.1 Texto em vigor (inglês)
 
-Os nomes de tela e de botão abaixo seguem o plano (seção 6) e as telas que já existem em `apps/app/src`. Telas de presença, ao vivo, oração e exclusão ainda não existem no app em 14/11/2026: **cada caminho citado é conferido no build final, tocando nele, antes de colar** ([`checklist.md`](checklist.md), passo A12).
+Este é o texto gravado na versão **1.0.2** em 10/12/2026 (3978 de 4000 caracteres), lido de volta pela API do App Store Connect. Mudou em relação à 1.0.1: o segundo parágrafo deixa de citar "Criar comunidade" e passa a explicar o acesso por pedido ("Levar para a minha igreja", ADR 0013); o último bloco diz que nenhuma igreja é cobrada hoje e que um plano pago futuro é contratado pela igreja, fora do app, como organização (diretriz 3.1.3(c)). Para caber no limite, saíram três frases de apoio (edição sem internet, o passo a passo da presença por nome e a frase longa sobre o servidor). Cada caminho citado é conferido no build final, tocando nele, antes de uma nova submissão ([`checklist.md`](checklist.md)).
 
 ```
 ABOUT THE APP
-Uni Jovem helps church youth groups organize their weekly program and special events: schedules with timed steps, volunteer rosters, tasks, sign-ups, attendance check-in, prayer requests and announcements. The interface is in Brazilian Portuguese.
+Uni Jovem helps church youth groups organize their weekly meetings and special events: agenda with timed steps, volunteer rosters and ministries, sign-ups, attendance check-in, prayer requests and announcements. Languages: Portuguese, English, Spanish (Perfil > Idioma).
 
-The app serves many independent youth groups ("communities"). Each community only sees its own data. There is no open sign-up: a community leader invites each person, and the invite defines their role (admin, organizer or member). Leaders who want a community for their group request it through the support page.
+The app serves many independent church communities. Each community only sees its own data. Anyone can create an account ("Criar conta"); after that, "Comece por aqui" (Start here) offers three paths: enter a code or invite from a leader ("Tenho um código"), search for a community and ask to join ("Procurar minha comunidade"), or ask us to bring the app to their church ("Levar para a minha igreja", also in Perfil > Comunidades). Communities are created by our team at the request of a church's leadership. The demo account is already in a community: no request is needed to review. Leaders approve join requests and define each role (admin, organizer or member). Accounts are for people aged 16 or older, as stated in our terms of use.
 
-DEMO ACCOUNTS
-We created an isolated demo community, "Comunidade Demonstração", filled with fictitious data.
-1. Admin account (sees every feature): the credentials in the Sign-In fields above.
-2. Member account (to see the member view, or to test account deletion): [a definir] / [a definir]
-Neither account uses two-factor authentication. Please use the member account to test account deletion, so the admin account stays available for future reviews. If you delete the admin account, it is also fine: the community has a second admin.
+DEMO ACCOUNT
+We created an isolated demo community, "Comunidade de Demonstração", filled with fictitious data. Admin account (sees every feature): the credentials in the Sign-In fields above. It does not use two-factor authentication. You may test account deletion with it: the community has a second admin and we recreate the demo account after the review.
 
 HOW TO SIGN IN
-Open the app, tap "Entrar" (Sign in), type the e-mail and password, and tap "Entrar".
+Open the app, tap "Entrar" (Sign in), type the e-mail and password, and tap "Entrar". Sign in with Apple and Google are also offered; use the e-mail and password above for the demo community.
 
-WHERE THINGS ARE (tab names in Portuguese)
-- Início (Home): upcoming events, my rosters, announcements, verse of the day.
-- Agenda (Calendar): month, week and day timeline.
-- Programações (Programs): event list. Open "Sábado padrão" to see steps, roster, tasks, checklists and attendance.
-- Comunidade (Community): members, roles and invitations.
-- Perfil (Profile): personal data, notifications, connected devices, two-factor authentication, privacy policy, and account deletion.
+WHERE THINGS ARE
+- Início (Home): what is happening now, "Sua semana" (your week), my rosters, announcements and verse of the day.
+- Agenda: the community's meetings by month, week or list, with "Só o que é meu" (only mine). Open "Sábado Jovem" to see the program, who serves, ministries, preparation and check-in.
+- Comunidade (Community): announcements, prayer requests, people and ministries ("Ministérios").
+- Perfil (Profile): personal data, notifications, devices, two-factor authentication, "Privacidade e dados" (privacy and data) and help and terms.
 
 ACCOUNT DELETION (Guideline 5.1.1(v))
-Perfil > "Excluir conta" (Delete account). [CONFIRMAR o caminho e o texto quando a F18 entregar a tela] The account and its personal data are deleted; the authorship of shared records becomes "Pessoa removida" (Removed person). The same can be requested on the web at https://unijovem.solerte.com.br/excluir-conta
+Perfil > "Privacidade e dados" (Privacy and data) > "Excluir conta" (Delete account). The account and its personal data are deleted; the authorship of shared records becomes "Pessoa removida" (Removed person). The same can be requested on the web at https://unijovem.solerte.com.br/excluir-conta
 
 CAMERA
-The camera is used only to scan the attendance QR code at the event entrance: Programações > "Sábado padrão" > Presença (Attendance) > "Ler QR Code". You can scan the QR code image attached to this submission. No photo is taken or stored. Without the camera, attendance can also be marked by searching the person's name and tapping "Marcar presença".
+The camera is used to scan the attendance QR code at the event entrance: Agenda > "Sábado Jovem" > "Check-in" > "Ler QR" (Scan QR). Attendance can also be marked by name search ("Marcar presença").
 
 OFFLINE BY DESIGN
-On the event page, "Preparar para usar sem internet" downloads the program, roster and attendance list. With the device offline, attendance and live steps still work and are sent when the connection returns. Editing, invitations and administration require a connection on purpose.
+On the event page, "Baixar para usar sem internet" (Download to use offline) saves the program, roster and attendance list. With the device offline, attendance and live steps still work and are sent when the connection returns.
 
 USER CONTENT AND SAFETY
-Prayer requests have three visibility levels chosen by the author: only me (default), prayer team, or the whole community. Content shared with others can be reported in the app with "Denunciar" (Report), community admins can remove reported content and remove or deactivate members, and the support page has a contact e-mail. [CONFIRMAR: só manter este parágrafo quando a denúncia e a moderação existirem no binário; ver a seção 3, diretriz 1.2]
+Prayer requests have three visibility levels chosen by the author: only me (default), prayer team, or the whole community. Content shared with others can be reported in the app with "Denunciar" (Report), communities found by search can also be reported, and any user can block another person with "Bloquear esta pessoa" (Block this person), which hides that person's content for them (Perfil > "Pessoas bloqueadas" to undo). Community admins review reports and can remove reported content and remove or deactivate members; we review reported communities. Support: contact@solerte.com.br.
 
 NO PURCHASES, NO ADS, NO TRACKING
-The app has no in-app purchases, no advertising and no tracking.
+The app has no purchases, prices or payment links, no advertising and no tracking. No church is charged today; a future paid plan would be contracted by the church directly with us, outside the app, as an organization (guideline 3.1.3(c)). Members never pay.
 
-The backend is our own server and is online during the review period. If anything does not work as described, please write to us through App Review and we will answer the same day.
+Our backend is online during the review. If anything fails, please write to us through App Review and we will answer the same day.
 ```
 
 ### 2.2 O mesmo texto em português (para conferência do dono)

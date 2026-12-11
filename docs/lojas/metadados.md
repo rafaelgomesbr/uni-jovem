@@ -13,7 +13,7 @@
 
 **Quando usar:** só no envio de um binário que já tenha a F26 (sem "Criar uma comunidade", com "Levar para a minha igreja") e com a API da F26 em produção (PH-22). Até lá, a ficha que está nas lojas continua valendo para o binário que está nas lojas.
 
-**O que está no ar (lido pela API da Apple em 10/12/2026):** a versão 1 da ficha, com "Entrada só por convite". A versão 2 abaixo nunca foi colada na Apple.
+**O que está no ar (lido pela API da Apple em 10/12/2026):** a versão 1 da ficha, com "Entrada só por convite". A versão 2 abaixo nunca foi colada na Apple. A versão 3 foi gravada na versão 1.0.2 do app em 10/12/2026 e só aparece na loja quando a 1.0.2 for liberada pelo dono.
 
 **O que muda em relação à versão 2:** a comunidade de cada igreja passa a ser criada pela equipe do Uni Jovem, a pedido da liderança. A ficha deixa de dizer "crie a comunidade de vocês" e deixa de citar o limite de 30 pessoas da comunidade nova. O app continua sem preço, sem compra e sem link de pagamento (ADR 0011): a ficha também não fala de planos nem de valores. O app está em português, inglês e espanhol (D102), mas a ficha segue só em pt-BR e a distribuição segue só no Brasil.
 
@@ -45,22 +45,22 @@ A comunidade de cada igreja agora é criada a pedido da liderança: em "Levar pa
 
 (250 caracteres)
 
-### 0.4 Notas ao revisor da Apple: parágrafo a acrescentar (em inglês)
+### 0.4 Notas ao revisor da Apple
 
-```
-Communities are now created by our team at the request of a church's leadership (the request form is inside the app: Perfil > Comunidades > "Levar para a minha igreja"). The demo account already belongs to a demo community, so no request is needed to review the app. The app has no purchases, prices or payment links. Churches contract the service directly with us, outside the app, as an organization (guideline 3.1.3(c)); individual members never pay.
-```
+O parágrafo preparado aqui foi fundido no texto das notas, que tem limite de 4000 caracteres. O texto em vigor, gravado na versão 1.0.2 em 10/12/2026, está em [`revisao-apple.md`](revisao-apple.md), seção 2.1. Diferença para o rascunho: como a cobrança está desligada, as notas dizem que nenhuma igreja é cobrada hoje e que um plano pago futuro é contratado pela igreja, fora do app (diretriz 3.1.3(c)).
 
-### 0.5 Conferir antes de colar
+### 0.5 Conferido antes de gravar
 
-| Item                                                                               | Estado em 10/12/2026                                                                                                               |
-| ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Binário com a F26 nas lojas                                                        | Não existe: nenhum build foi gerado depois da F26                                                                                  |
-| API da F26 em produção                                                             | Não: espera o "sim" do dono (PH-22)                                                                                                |
-| Capturas das lojas (30/11/2026)                                                    | Abertas uma a uma em 10/12/2026 (as 10 do Play; as da Apple são as mesmas telas): nenhuma promete criar comunidade, plano ou preço |
-| Caminho "Perfil > Comunidades > Levar para a minha igreja" das notas ao revisor    | Conferir no build novo, em aparelho, antes de colar                                                                                |
-| Declaração de dados (versão 4, [`declaracao-de-dados.md`](declaracao-de-dados.md)) | Pronta; nenhum tipo de dado novo nas duas lojas                                                                                    |
-| Preço na loja                                                                      | Continua gratuito para baixar, sem compras no app                                                                                  |
+| Item                                                                               | Estado em 10/12/2026                                                                                                                                                                              |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Binário com a F26                                                                  | iOS 1.0.2 (25) no TestFlight e Android 1.0.2 (26) em `tmp/uni-jovem-1.0.2-26.aab` ([`estado-das-lojas.md`](estado-das-lojas.md), seção 7.23)                                                      |
+| API da F26 em produção                                                             | Sim, desde 10/12/2026 (PH-22)                                                                                                                                                                     |
+| Capturas das lojas (30/11/2026)                                                    | Abertas uma a uma em 10/12/2026 (as 10 do Play; as da Apple são as mesmas telas): nenhuma promete criar comunidade, plano ou preço. A versão 1.0.2 da Apple herdou as 10 capturas de cada tamanho |
+| Caminho "Perfil > Comunidades > Levar para a minha igreja" das notas ao revisor    | Conferido no código e nos testes (`TelaPerfil` abre `/trocar-comunidade`, que mostra a linha "Levar para a minha igreja" a quem não é o Criador). Em aparelho: com o dono, pelo TestFlight        |
+| Declaração de dados (versão 4, [`declaracao-de-dados.md`](declaracao-de-dados.md)) | Pronta; nenhum tipo de dado novo nas duas lojas                                                                                                                                                   |
+| Preço na loja                                                                      | Continua gratuito para baixar, sem compras no app                                                                                                                                                 |
+| Ficha gravada na Apple                                                             | Versão 1.0.2: texto promocional, descrição e novidades lidos de volta pela API, iguais aos desta seção                                                                                            |
+| Ficha no Google Play                                                               | Não gravada: entra junto com o AAB 26, pelo dono                                                                                                                                                  |
 
 ---
 
