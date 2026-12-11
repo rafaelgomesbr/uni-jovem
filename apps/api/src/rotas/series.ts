@@ -19,7 +19,13 @@ import {
   naComunidade,
   podeEmTodos,
 } from './contexto.ts'
-import { chaveDeModelo, exigirMinisterioDaComunidade, ministerioDoEncontroNovo } from './eventos.ts'
+import {
+  chaveDeModelo,
+  conferirSoMinisterio,
+  exigirMinisterioDaComunidade,
+  ministerioDoEncontroNovo,
+  SO_MINISTERIO_IMPOSSIVEL,
+} from './eventos.ts'
 
 /**
  * Séries recorrentes (F8). Escopos de edição, sempre explícitos:
@@ -69,6 +75,8 @@ interface Serie {
   categoria: string
   local_id: string | null
   visibilidade: string
+  /** ADR 0014: só o ministério vê; cada ocorrência nova nasce assim. */
+  so_ministerio: boolean
   capacidade: number | null
   informacoes_uteis: string | null
   status_das_ocorrencias: string
@@ -85,7 +93,7 @@ const COLUNAS_DA_SERIE = `id, comunidade_id, regra, hora_local, fuso, duracao_mi
   to_char(inicio_em, 'YYYY-MM-DD') as inicio_em, to_char(fim_em, 'YYYY-MM-DD') as fim_em,
   to_char(materializado_ate, 'YYYY-MM-DD') as materializado_ate, titulo, descricao, categoria,
   local_id, visibilidade, capacidade, informacoes_uteis, status_das_ocorrencias, etapas, checklist, versao,
-  estado, encerrada_em, ministerio_id`
+  estado, encerrada_em, ministerio_id, so_ministerio`
 
 function somarDias(data: string, dias: number): string {
   const [a, m, d] = data.split('-').map(Number) as [number, number, number]
@@ -126,8 +134,8 @@ export async function materializar(c: pg.PoolClient, serie: Serie, ate: string):
     const { rows } = await c.query<{ id: string }>(
       `insert into uj.eventos (comunidade_id, serie_id, ocorrencia_original, titulo, descricao, categoria,
          inicio, duracao_min, fuso, status, visibilidade, local_id, capacidade, informacoes_uteis,
-         ministerio_id)
-       values ($1, $2, $3, $4, $5, $6, $3, $7, $8, $9, $10, $11, $12, $13, $14)
+         ministerio_id, so_ministerio)
+       values ($1, $2, $3, $4, $5, $6, $3, $7, $8, $9, $10, $11, $12, $13, $14, $15)
        on conflict (serie_id, ocorrencia_original) where serie_id is not null do nothing
        returning id`,
       [
@@ -145,6 +153,7 @@ export async function materializar(c: pg.PoolClient, serie: Serie, ate: string):
         serie.capacidade,
         serie.informacoes_uteis,
         serie.ministerio_id,
+        serie.so_ministerio,
       ],
     )
     const id = rows[0]?.id
@@ -233,6 +242,7 @@ export function registrarRotasDeSeries(app: FastifyInstance, api: pg.Pool): void
         descricao: z.string().trim().max(5000).nullish(),
         localId: z.uuid().nullish(),
         visibilidade: z.enum(['interna', 'publica']).optional(),
+        soMinisterio: z.boolean().optional(),
         capacidade: z.number().int().min(1).max(100000).nullish(),
         informacoesUteis: z.string().trim().max(5000).nullish(),
         modelo: chaveDeModelo.optional(),
@@ -242,6 +252,7 @@ export function registrarRotasDeSeries(app: FastifyInstance, api: pg.Pool): void
       pedido.body,
     )
     const ministerioId = ministerioDoEncontroNovo(pedido, s.ministerioId)
+    conferirSoMinisterio(s, ministerioId)
     return tx(pedido, async (c) => {
       const comunidadeId = pedido.comunidade!.id
       // S5: ministério de outra igreja dá 404 antes de qualquer 403, como um id no caminho.
@@ -275,8 +286,8 @@ export function registrarRotasDeSeries(app: FastifyInstance, api: pg.Pool): void
       const { rows } = await c.query<{ id: string }>(
         `insert into uj.series (comunidade_id, regra, hora_local, fuso, duracao_min, inicio_em, fim_em,
            titulo, descricao, categoria, local_id, visibilidade, capacidade, informacoes_uteis,
-           status_das_ocorrencias, etapas, checklist, ministerio_id)
-         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,coalesce($12,'interna'),$13,$14,$15,$16,$17,$18)
+           status_das_ocorrencias, etapas, checklist, ministerio_id, so_ministerio)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,coalesce($12,'interna'),$13,$14,$15,$16,$17,$18,$19)
          returning id`,
         [
           comunidadeId,
@@ -297,6 +308,7 @@ export function registrarRotasDeSeries(app: FastifyInstance, api: pg.Pool): void
           JSON.stringify(etapas),
           JSON.stringify(checklist),
           ministerioId,
+          s.soMinisterio ?? false,
         ],
       )
       const serie = await lerSerie(c, comunidadeId, rows[0]!.id)
@@ -344,6 +356,8 @@ export function registrarRotasDeSeries(app: FastifyInstance, api: pg.Pool): void
             regra: regraDeRecorrencia.optional(),
             fimEm: dataLocal.nullish(),
             ministerioId: z.uuid().nullable().optional(),
+            visibilidade: z.enum(['interna', 'publica']).optional(),
+            soMinisterio: z.boolean().optional(),
           })
           .refine((m) => Object.keys(m).length > 0, 'Nada para alterar.'),
       }),
@@ -406,10 +420,10 @@ export function registrarRotasDeSeries(app: FastifyInstance, api: pg.Pool): void
         const { rows } = await c.query<{ id: string }>(
           `insert into uj.series (comunidade_id, regra, hora_local, fuso, duracao_min, inicio_em, fim_em,
              titulo, descricao, categoria, local_id, visibilidade, capacidade, informacoes_uteis,
-             status_das_ocorrencias, etapas, checklist, materializado_ate, ministerio_id)
+             status_das_ocorrencias, etapas, checklist, materializado_ate, ministerio_id, so_ministerio)
            select comunidade_id, regra, hora_local, fuso, duracao_min, $2, $3::date, titulo, descricao,
                   categoria, local_id, visibilidade, capacidade, informacoes_uteis, status_das_ocorrencias,
-                  etapas, checklist, materializado_ate, ministerio_id
+                  etapas, checklist, materializado_ate, ministerio_id, so_ministerio
              from uj.series where id = $1 returning id`,
           [serieId, dataDoCorte, atual.fim_em],
         )
@@ -434,7 +448,9 @@ export function registrarRotasDeSeries(app: FastifyInstance, api: pg.Pool): void
             duracao_min = coalesce($8, duracao_min), hora_local = coalesce($9, hora_local),
             regra = coalesce($10::jsonb, regra),
             fim_em = case when $11::boolean then $12::date else fim_em end,
-            ministerio_id = case when $13::boolean then $14::uuid else ministerio_id end
+            ministerio_id = case when $13::boolean then $14::uuid else ministerio_id end,
+            visibilidade = coalesce($15, visibilidade),
+            so_ministerio = coalesce($16, so_ministerio)
           where id = $1`,
         [
           serieAlvo.id,
@@ -451,8 +467,12 @@ export function registrarRotasDeSeries(app: FastifyInstance, api: pg.Pool): void
           m.fimEm ?? null,
           m.ministerioId !== undefined,
           m.ministerioId ?? null,
+          m.visibilidade ?? null,
+          m.soMinisterio ?? null,
         ],
       )
+      const nova = await lerSerie(c, comunidadeId, serieAlvo.id)
+      if (m.soMinisterio && !nova.so_ministerio) throw SO_MINISTERIO_IMPOSSIVEL()
 
       // Troca de ministério: as datas mudam caladas (um aviso por data seria um por semana) e o
       // aviso único sai no fim, por `uj.avisar_troca_de_ministerio_da_serie` (0038).
@@ -473,7 +493,9 @@ export function registrarRotasDeSeries(app: FastifyInstance, api: pg.Pool): void
               descricao = case when $4::boolean then $5 else descricao end,
               local_id = case when $6::boolean then $7::uuid else local_id end,
               duracao_min = coalesce($8, duracao_min),
-              ministerio_id = case when $9::boolean then $10::uuid else ministerio_id end
+              ministerio_id = case when $9::boolean then $10::uuid else ministerio_id end,
+              visibilidade = coalesce($11, visibilidade),
+              so_ministerio = coalesce($12, so_ministerio)
             where id = any($1::uuid[])`,
           [
             ids,
@@ -486,6 +508,8 @@ export function registrarRotasDeSeries(app: FastifyInstance, api: pg.Pool): void
             m.duracaoMin ?? null,
             m.ministerioId !== undefined,
             m.ministerioId ?? null,
+            m.visibilidade ?? null,
+            m.soMinisterio ?? null,
           ],
         )
         // Fim antecipado: ocorrências depois do novo fim deixam de existir.
@@ -515,6 +539,27 @@ export function registrarRotasDeSeries(app: FastifyInstance, api: pg.Pool): void
           m.ministerioId,
           corte,
         ])
+      }
+      if (m.visibilidade !== undefined || m.soMinisterio !== undefined) {
+        // Quem pode ver (ADR 0014) também vale para as datas editadas à parte: uma data esquecida à
+        // vista de todos seria pior que uma edição refeita. A data que já tinha outra escolha (aberta
+        // ao público, por exemplo) fica com a dela.
+        await c.query(
+          `update uj.eventos set visibilidade = $3, so_ministerio = $4
+            where serie_id = any ($1::uuid[]) and comunidade_id = $2
+              and editado_individualmente and ocorrencia_original >= $5
+              and status in ('rascunho', 'publicado', 'adiado')
+              and visibilidade = $6 and so_ministerio = $7`,
+          [
+            [serieId, serieAlvo.id],
+            comunidadeId,
+            nova.visibilidade,
+            nova.so_ministerio,
+            corte,
+            atual.visibilidade,
+            atual.so_ministerio,
+          ],
+        )
       }
       await auditar(
         c,

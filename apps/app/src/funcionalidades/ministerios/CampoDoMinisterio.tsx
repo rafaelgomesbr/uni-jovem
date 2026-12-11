@@ -1,5 +1,5 @@
 import { ESPACO } from '@uj/tokens'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 
 import { useSessao } from '@/estado/sessao'
 import { useIdioma } from '@/i18n'
@@ -85,23 +85,32 @@ export function useEscolhaDoMinisterio({
 /**
  * "De qual ministério?" (ADR 0010): o seletor do aparelho com "Geral" e os ministérios (a lista
  * cresce com a igreja), a explicação de quem cuida do encontro embaixo e o erro em texto quando
- * falta escolher.
+ * falta escolher. `children` entra no mesmo cartão, embaixo (o "Quem pode ver?", que depende do
+ * ministério escolhido) e aparece mesmo na igreja que ainda não tem ministérios.
  */
 export function CampoDoMinisterio({
   escolha,
   erro = null,
   desabilitado = false,
+  children,
 }: {
   escolha: EscolhaDoMinisterio
   erro?: string | null
   desabilitado?: boolean
+  children?: ReactNode
 }) {
   const { t } = useIdioma()
-  if (!escolha.mostrar) return null
+  if (!escolha.mostrar) {
+    return children ? (
+      <CartaoDeVidro opaco intervalo={ESPACO.e16}>
+        {children}
+      </CartaoDeVidro>
+    ) : null
+  }
   // "Geral" e o ministério arquivado têm a própria frase; os outros, a de quem cuida do encontro.
   const descricao = escolha.opcoes.find((o) => o.valor === escolha.valor)?.descricao
   return (
-    <CartaoDeVidro opaco intervalo={ESPACO.e8}>
+    <CartaoDeVidro opaco intervalo={ESPACO.e16}>
       {escolha.carregando ? (
         <Esqueleto rotulo={t('Carregando os ministérios')}>
           <LinhaDeEsqueleto altura={56} />
@@ -114,14 +123,10 @@ export function CampoDoMinisterio({
           opcoes={escolha.opcoes}
           desabilitado={desabilitado}
           erro={erro}
-          ajuda={
-            descricao ??
-            t(
-              'Os líderes do ministério também cuidam deste encontro. Todos da igreja continuam vendo.',
-            )
-          }
+          ajuda={descricao ?? t('Os líderes do ministério também cuidam deste encontro.')}
         />
       )}
+      {children}
     </CartaoDeVidro>
   )
 }

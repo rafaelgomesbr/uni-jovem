@@ -73,7 +73,11 @@ export function MetaDoEvento({
         )}
         <Chip
           texto={
-            evento.visibilidade === 'publica' ? t('Aberto ao público') : t('Só para a comunidade')
+            evento.visibilidade === 'publica'
+              ? t('Aberto ao público')
+              : evento.soMinisterio
+                ? t('Só para o ministério')
+                : t('Só para a comunidade')
           }
           tom={evento.visibilidade === 'publica' ? 'info' : 'neutro'}
         />

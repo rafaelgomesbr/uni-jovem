@@ -132,6 +132,8 @@ export interface DetalheDoEvento extends PermissoesDaSerie {
   status: StatusDoEvento
   motivoStatus: string | null
   visibilidade: Visibilidade
+  /** ADR 0014: só o ministério do encontro vê. Ausente sem internet (o pacote não traz). */
+  soMinisterio?: boolean
   capacidade: number | null
   inscricaoAte: string | null
   listaDeEspera: boolean
@@ -186,6 +188,9 @@ export interface DetalheDaSerie {
   encerrada_em: string | null
   /** ADR 0010 (D92): o ministério da repetição; `null` é o Geral. Ausente em API anterior. */
   ministerio_id?: string | null
+  visibilidade?: Visibilidade
+  /** ADR 0014: cada data nova nasce vista só pelo ministério. */
+  so_ministerio?: boolean
   ocorrencias: {
     id: string
     inicio: string

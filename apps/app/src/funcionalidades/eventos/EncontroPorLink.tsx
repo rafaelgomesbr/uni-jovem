@@ -17,7 +17,7 @@ export const TITULO_DE_ENCONTRO_DE_FORA = paraTraduzir(
   'Não encontramos este encontro nas suas comunidades',
 )
 export const TEXTO_DE_ENCONTRO_DE_FORA = paraTraduzir(
-  'Este encontro é de uma comunidade da qual você não faz parte, ou foi removido. Peça um convite a quem mandou o link.',
+  'Ele pode ser só para um ministério, ser de uma comunidade da qual você não faz parte ou ter sido removido. Fale com quem mandou o link.',
 )
 
 /** A frase depois da troca: a pessoa precisa saber que o app mudou de comunidade sozinho. */

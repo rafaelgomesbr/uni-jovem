@@ -30,11 +30,10 @@ import {
   type NovoLocal,
   type RascunhoDoEvento,
 } from './formulario'
-import { DESCRICAO_DA_VISIBILIDADE, NOME_DA_VISIBILIDADE } from './nomes'
 
 export interface CamposVisiveis {
   data: boolean
-  /** Visibilidade, vagas e informações úteis. */
+  /** Vagas, prazo e informações úteis. */
   inscricoes: boolean
   /** Lista de espera e prazo de inscrição (só existem por ocorrência, não na série). */
   prazoEEspera: boolean
@@ -85,7 +84,7 @@ interface Props {
   aoAbrirSerie?: () => void
   /**
    * Formulário curto (D69): só título, data, hora e local à vista; o resto (categoria,
-   * descrição, duração, quem vê, vagas, informações úteis e o `extraNasOpcoes`) fica dobrado em
+   * descrição, duração, vagas, informações úteis e o `extraNasOpcoes`) fica dobrado em
    * "Mais opções", que abre sozinho quando um campo escondido tem erro.
    */
   simples?: boolean
@@ -121,7 +120,8 @@ function descreverLocal(l: Pick<Local, 'tipo' | 'endereco'>, t: Traduzir): strin
  * Campos de criar e editar programação (3.4.3 e quadro 07): grupos com a
  * sobrancelha fora do cartão; data e hora pelos seletores nativos, lado a
  * lado (1,4 para 1); duração no seletor do aparelho; o local numa lista de
- * opções com "Cadastrar outro local" numa folha; quem vê em segmentos.
+ * opções com "Cadastrar outro local" numa folha. Quem pode ver fica fora, junto do ministério
+ * (`CampoDeQuemVe`).
  */
 export function CamposDoEvento({
   comunidadeId,
@@ -143,14 +143,17 @@ export function CamposDoEvento({
   const [opcoesAbertas, setOpcoesAbertas] = useState(false)
   // "Data | Hora" lado a lado só enquanto cabem: com fonte a 150% ou mais do sistema, "28/11/2026"
   // quebrava no meio do número e "16:00" virava "16:…" (emulador, 23/11/2026). Aí, um embaixo do outro.
-  const { fontScale } = useWindowDimensions()
-  const empilhar = fontScale >= 1.5
+  // O mesmo numa tela estreita (320 pt) e, com 390, a data precisa de mais largura que a hora: com
+  // metade para cada, aparecia "12/12/202" (navegador, 11/12/2026).
+  const { fontScale, width } = useWindowDimensions()
+  const empilhar = fontScale >= 1.5 || width < 360
   const parDeCampos = {
     flexDirection: empilhar ? 'column' : 'row',
     alignItems: empilhar ? 'stretch' : 'flex-start',
     gap: ESPACO.e12,
   } as const
-  const lado = empilhar ? undefined : ({ flex: 1 } as const)
+  const ladoDaData = empilhar ? undefined : ({ flex: 1.4 } as const)
+  const ladoDaHora = empilhar ? undefined : ({ flex: 1 } as const)
   const sugestoes = CATEGORIAS_SUGERIDAS.slice(0, 8)
   const comVagas = !!r.capacidade.trim()
   const erroDeQuando = !!(erros.data || erros.hora)
@@ -171,7 +174,7 @@ export function CamposDoEvento({
   )
   const blocoDaData = visiveis.data ? (
     <View style={parDeCampos}>
-      <View style={lado}>
+      <View style={ladoDaData}>
         <CampoDeData
           rotulo={t('Data')}
           valor={r.data || null}
@@ -180,7 +183,7 @@ export function CamposDoEvento({
           reservarApoio={erroDeQuando}
         />
       </View>
-      <View style={lado}>
+      <View style={ladoDaHora}>
         <CampoDeHora
           rotulo={t('Hora')}
           valor={r.hora || null}
@@ -268,22 +271,8 @@ export function CamposDoEvento({
   )
   const blocoDasInscricoes = visiveis.inscricoes ? (
     <>
-      <Secao titulo={t('Quem vê e inscrições')}>
+      <Secao titulo={t('Inscrições')}>
         <CartaoDeVidro opaco intervalo={ESPACO.e16}>
-          <View style={{ gap: ESPACO.e8 }}>
-            <Segmentos
-              rotulo={t('Quem vê')}
-              valor={r.visibilidade}
-              aoMudar={(v) => mudar('visibilidade', v)}
-              segmentos={(['interna', 'publica'] as const).map((v) => ({
-                valor: v,
-                rotulo: t(NOME_DA_VISIBILIDADE[v]),
-              }))}
-            />
-            <Texto variante="legenda" cor="textoSuave">
-              {t(DESCRICAO_DA_VISIBILIDADE[r.visibilidade])}
-            </Texto>
-          </View>
           <View style={{ flexDirection: 'row', gap: ESPACO.e12 }}>
             <View style={{ flex: 1 }}>
               <Campo
@@ -316,7 +305,7 @@ export function CamposDoEvento({
                 aoMudar={(v) => mudar('listaDeEspera', v)}
               />
               <View style={parDeCampos}>
-                <View style={lado}>
+                <View style={ladoDaData}>
                   <CampoDeData
                     rotulo={t('Inscrições até')}
                     opcional
@@ -327,7 +316,7 @@ export function CamposDoEvento({
                     {...(r.data ? { maximo: r.data } : {})}
                   />
                 </View>
-                <View style={lado}>
+                <View style={ladoDaHora}>
                   <CampoDeHora
                     rotulo={t('Hora do prazo')}
                     opcional
@@ -423,7 +412,7 @@ export function CamposDoEvento({
               variante="terciario"
               alinhado
               marcado={aberto}
-              dica={t('Categoria, descrição, duração, quem vê, vagas e repetição.')}
+              dica={t('Categoria, descrição, duração, vagas e repetição.')}
               aoPressionar={() => setOpcoesAbertas((a) => !a)}
             />
           </View>

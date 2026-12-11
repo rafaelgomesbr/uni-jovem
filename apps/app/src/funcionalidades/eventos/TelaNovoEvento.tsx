@@ -43,6 +43,7 @@ import { usePodeEmAlgumMinisterio } from '../comunidade/permissoes'
 import { CampoDoMinisterio, useEscolhaDoMinisterio } from '../ministerios/CampoDoMinisterio'
 import { SemComunidade } from '../navegacao/SemComunidade'
 import { CalendarioDeVariosDias } from './CalendarioDeVariosDias'
+import { CampoDeQuemVe } from './CampoDeQuemVe'
 import {
   CamposDoEvento,
   focarPrimeiroErro,
@@ -65,6 +66,7 @@ import { EtapasDoModelo } from './PreviaDoModelo'
 import { dataJaPassou } from './regras'
 import {
   LOCAL_NOVO,
+  quemVePossivel,
   rascunhoVazio,
   regraDoRascunho,
   regraVazia,
@@ -145,6 +147,8 @@ interface Corpo {
   descricao: string | null
   localId: string | null
   visibilidade: Visibilidade
+  /** ADR 0014: só o ministério vê (vai só quando é o caso). */
+  soMinisterio?: true
   capacidade: number | null
   informacoesUteis: string | null
   duracaoMin?: number
@@ -301,6 +305,7 @@ function NovoEvento({
         descricao: dados.descricao,
         localId,
         visibilidade: dados.visibilidade,
+        ...(dados.soMinisterio ? { soMinisterio: true as const } : {}),
         capacidade: dados.capacidade,
         informacoesUteis: dados.informacoesUteis,
         ...(dados.duracaoMin !== undefined ? { duracaoMin: dados.duracaoMin } : {}),
@@ -365,7 +370,12 @@ function NovoEvento({
   async function enviar(publicar: boolean) {
     // O título nunca vai vazio: sem o da pessoa, o nome do dia (D78).
     const { erros: novos, dados } = validarRascunho(
-      { ...rascunho, titulo: tituloEfetivo ?? sugestao, data: primeira ?? '' },
+      {
+        ...rascunho,
+        titulo: tituloEfetivo ?? sugestao,
+        data: primeira ?? '',
+        quemVe: quemVePossivel(rascunho.quemVe, escolha.ministerioId !== null),
+      },
       { fuso, duracaoOpcional: !!modelo, idioma },
     )
     const fimInvalido = regra.repeticao !== 'nao' && regra.fim.trim() && !lerDataDigitada(regra.fim)
@@ -379,7 +389,7 @@ function NovoEvento({
       const ok = await confirmar({
         titulo: t('Esta data já passou'),
         mensagem: t(
-          'O início marcado é anterior a agora: confira o dia e o ano. Publicado, o encontro aparece para todos da comunidade.',
+          'O início marcado é anterior a agora: confira o dia e o ano. Publicado, ele já aparece para quem pode ver.',
         ),
         confirmar: t('Publicar mesmo assim'),
       })
@@ -479,10 +489,10 @@ function NovoEvento({
           titulo={t('Publicar')}
           dica={
             ehSerie
-              ? t('Cria a repetição e publica as datas. Todos da comunidade passam a ver.')
+              ? t('Cria a repetição e publica as datas para quem pode ver.')
               : varios
-                ? t('Cria os encontros e publica. Todos da comunidade passam a ver.')
-                : t('Todos da comunidade passam a ver.')
+                ? t('Cria os encontros e publica para quem pode ver.')
+                : t('Publica para quem pode ver o encontro.')
           }
           carregando={salvar.isPending && !!salvar.variables?.publicar}
           desabilitado={salvar.isPending}
@@ -607,7 +617,13 @@ function NovoEvento({
           },
         }}
         erro={erroDoMinisterio}
-      />
+      >
+        <CampoDeQuemVe
+          valor={rascunho.quemVe}
+          aoMudar={(v) => mudar('quemVe', v)}
+          ministerio={escolha.ministerioId ? escolha.nome : null}
+        />
+      </CampoDoMinisterio>
 
       <CamposDoEvento
         comunidadeId={comunidadeId}

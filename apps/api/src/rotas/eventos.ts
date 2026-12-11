@@ -49,6 +49,29 @@ const campoEvento = {
   listaDeEspera: z.boolean().optional(),
   informacoesUteis: texto(5000).nullish(),
   visibilidade: z.enum(['interna', 'publica']).optional(),
+  /** ADR 0014: só o ministério do encontro (e quem foi convocado) vê. Pede um ministério. */
+  soMinisterio: z.boolean().optional(),
+}
+
+/**
+ * ADR 0014: "só o ministério" precisa de um ministério e não combina com a página aberta. O banco
+ * desliga a marca nesses casos; aqui a pessoa fica sabendo, em vez de o encontro ir para todos calado.
+ */
+export const SO_MINISTERIO_IMPOSSIVEL = () =>
+  new ErroHttp(
+    'ministerio_necessario',
+    400,
+    'Para só o ministério ver, escolha de qual ministério é o encontro e não o deixe aberto ao público.',
+  )
+
+/** Confere o pedido de criar (encontro, vários dias ou repetição) antes de gravar. */
+export function conferirSoMinisterio(
+  e: { soMinisterio?: boolean | undefined; visibilidade?: string | undefined },
+  ministerioId: string | null,
+): void {
+  if (e.soMinisterio && (ministerioId === null || e.visibilidade === 'publica')) {
+    throw SO_MINISTERIO_IMPOSSIVEL()
+  }
 }
 
 const etapaNova = z.object({
@@ -586,6 +609,7 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
     listaDeEspera?: boolean | undefined
     informacoesUteis?: string | null | undefined
     visibilidade?: 'interna' | 'publica' | undefined
+    soMinisterio?: boolean | undefined
     ministerioId: string | null
   }
 
@@ -602,8 +626,8 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
     const { rows } = await c.query<{ id: string; versao: number }>(
       `insert into uj.eventos (comunidade_id, titulo, descricao, categoria, inicio, duracao_min, fuso,
          local_id, capacidade, inscricao_ate, lista_de_espera, informacoes_uteis, visibilidade, status,
-         ministerio_id)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,coalesce($11,false),$12,coalesce($13,'interna'),$14,$15)
+         ministerio_id, so_ministerio)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,coalesce($11,false),$12,coalesce($13,'interna'),$14,$15,$16)
        returning id, versao`,
       [
         comunidadeId,
@@ -621,6 +645,7 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
         e.visibilidade ?? null,
         status,
         e.ministerioId,
+        e.soMinisterio ?? false,
       ],
     )
     const id = rows[0]!.id
@@ -656,6 +681,7 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
       pedido.body,
     )
     const ministerioId = ministerioDoEncontroNovo(pedido, e.ministerioId)
+    conferirSoMinisterio(e, ministerioId)
     return tx(api, pedido, async (c) => {
       const comunidadeId = pedido.comunidade!.id
       // S5: ministério de outra igreja dá 404 antes de qualquer 403, como um id no caminho.
@@ -696,6 +722,7 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
         capacidade: campoEvento.capacidade,
         informacoesUteis: campoEvento.informacoesUteis,
         visibilidade: campoEvento.visibilidade,
+        soMinisterio: campoEvento.soMinisterio,
         modelo: chaveDeModelo.optional(),
         publicar: z.boolean().default(false),
         ministerioId: uuid.nullish(),
@@ -713,6 +740,7 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
       pedido.body,
     )
     const ministerioId = ministerioDoEncontroNovo(pedido, corpo.ministerioId)
+    conferirSoMinisterio(corpo, ministerioId)
     return tx(api, pedido, async (c) => {
       const comunidadeId = pedido.comunidade!.id
       await exigirMinisterioDaComunidade(c, comunidadeId, ministerioId)
@@ -760,7 +788,8 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
       const evento = (
         await c.query(
           `select e.id, e.titulo, e.descricao, e.categoria, e.inicio, e.duracao_min as "duracaoMin", e.fuso,
-                  e.status, e.motivo_status as "motivoStatus", e.visibilidade, e.capacidade,
+                  e.status, e.motivo_status as "motivoStatus", e.visibilidade,
+                  e.so_ministerio as "soMinisterio", e.capacidade,
                   e.inscricao_ate as "inscricaoAte", e.lista_de_espera as "listaDeEspera",
                   e.informacoes_uteis as "informacoesUteis", e.serie_id as "serieId", e.versao,
                   e.id_publico as "idPublico",
@@ -894,6 +923,7 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
           listaDeEspera: campoEvento.listaDeEspera,
           informacoesUteis: campoEvento.informacoesUteis,
           visibilidade: campoEvento.visibilidade,
+          soMinisterio: campoEvento.soMinisterio,
           // Trocar o ministério (ADR 0010): o líder só entre os que lidera; Geral (null), só a
           // organização. A RLS confere a linha antiga e a nova.
           ministerioId: uuid.nullable().optional(),
@@ -912,7 +942,7 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
       }
       if (atual.versao !== m.versao) throw conflito({ versao: atual.versao })
       const enviado = (k: keyof typeof m) => (m[k] !== undefined ? 'true' : 'false')
-      const { rows } = await c.query(
+      const { rows } = await c.query<{ id: string; versao: number; soMinisterio: boolean }>(
         `update uj.eventos set
             titulo = coalesce($3, titulo), categoria = coalesce($4, categoria),
             inicio = coalesce($5, inicio), duracao_min = coalesce($6, duracao_min),
@@ -923,10 +953,11 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
             lista_de_espera = coalesce($15, lista_de_espera),
             informacoes_uteis = case when $16::boolean then $17 else informacoes_uteis end,
             visibilidade = coalesce($18, visibilidade),
+            so_ministerio = coalesce($22, so_ministerio),
             ministerio_id = case when $20::boolean then $21::uuid else ministerio_id end,
             editado_individualmente = editado_individualmente or serie_id is not null
           where id = $1 and comunidade_id = $2 and versao = $19
-          returning id, versao`,
+          returning id, versao, so_ministerio as "soMinisterio"`,
         [
           eventoId,
           pedido.comunidade!.id,
@@ -949,9 +980,12 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
           m.versao,
           enviado('ministerioId'),
           m.ministerioId ?? null,
+          m.soMinisterio ?? null,
         ],
       )
       if (!rows[0]) throw conflito({ versao: atual.versao })
+      // Pediu "só o ministério" num encontro sem ministério ou público: a transação volta inteira.
+      if (m.soMinisterio && !rows[0].soMinisterio) throw SO_MINISTERIO_IMPOSSIVEL()
       await auditar(
         c,
         pedido,
@@ -1057,9 +1091,9 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
       const arquivado = await ministerioArquivadoDoEncontro(c, comunidadeId, eventoId)
       const { rows } = await c.query<{ id: string }>(
         `insert into uj.eventos (comunidade_id, titulo, descricao, categoria, inicio, duracao_min, fuso,
-           local_id, capacidade, lista_de_espera, informacoes_uteis, visibilidade, ministerio_id)
+           local_id, capacidade, lista_de_espera, informacoes_uteis, visibilidade, so_ministerio, ministerio_id)
          select comunidade_id, titulo, descricao, categoria, $3, duracao_min, fuso, local_id, capacidade,
-                lista_de_espera, informacoes_uteis, visibilidade,
+                lista_de_espera, informacoes_uteis, visibilidade, so_ministerio,
                 case when $4::boolean then null else ministerio_id end
            from uj.eventos where id = $1 and comunidade_id = $2
          returning id`,

@@ -3,11 +3,7 @@ import type { Paleta } from '@uj/tokens'
 
 import { idiomaAtivo } from '@/i18n/idiomaAtivo'
 import { paraTraduzir, traduzirPara } from '@/i18n/traduzir'
-import type {
-  EstadoDaAtribuicao,
-  TipoDeChecklist,
-  Visibilidade,
-} from '@/servicos/contratoDosEventos'
+import type { EstadoDaAtribuicao, TipoDeChecklist } from '@/servicos/contratoDosEventos'
 import type { TomDoChip } from '@/ui/Chip'
 import { nomesDosDias } from '@/utilidades/datas'
 
@@ -52,16 +48,6 @@ export const CHIP_DO_ESTADO_DA_ATRIBUICAO: Readonly<
   confirmada: { texto: paraTraduzir('Aceitou'), tom: 'sucesso' },
   recusada: { texto: paraTraduzir('Não pode ir'), tom: 'erro' },
   substituicao_pedida: { texto: paraTraduzir('Pediu troca'), tom: 'info' },
-}
-
-export const NOME_DA_VISIBILIDADE: Readonly<Record<Visibilidade, string>> = {
-  interna: paraTraduzir('Interna'),
-  publica: paraTraduzir('Pública'),
-}
-
-export const DESCRICAO_DA_VISIBILIDADE: Readonly<Record<Visibilidade, string>> = {
-  interna: paraTraduzir('Só quem participa da comunidade vê.'),
-  publica: paraTraduzir('Ganha uma página aberta com inscrição, para compartilhar no WhatsApp.'),
 }
 
 export const NOME_DO_ESTADO_DA_ATRIBUICAO: Readonly<Record<EstadoDaAtribuicao, string>> = {

@@ -10,7 +10,17 @@ Atualizado em 11/12/2026.
 - **Evidência:** `npm run verificar` em 10/12/2026: API e domínio 1548 testes, app 2094 (inclui `RoteiroCompartilhado.test.tsx`, com o texto igual ao da doxologia real) e `fumaca:web`.
 - **Não verificado:** a folha de compartilhar no iPhone e no Android (aparelho).
 - **Plano da F26:** E02 acesso por pedido, demonstração no primeiro acesso e fila do Criador ([ADR 0013](adr/0013-acesso-por-pedido.md)); E03 cobrança real (Asaas, página de assinatura); E04 textos legais (contrato de assinatura, cookies, sobre); E05 segurança; E06 desempenho, acessibilidade e notificações; E07 escala do período; E08 verificação de entrega.
-- **Próximo passo:** o dono testa o build 1.0.2 (25) no iPhone pelo TestFlight enquanto a Apple revisa, autoriza o lançamento do AAB 26 no teste interno do Play e libera a 1.0.2 quando ela for aprovada (seção F26-E12 abaixo). No código, a E07 (escala do período), que ficou para depois da avaliação (D110).
+- **Próximo passo:** o dono testa o build 1.0.2 (25) no iPhone pelo TestFlight enquanto a Apple revisa, autoriza o lançamento do AAB 26 no teste interno do Play e libera a 1.0.2 quando ela for aprovada (seção F26-E12 abaixo). As correções E14, E15 e E16 (os 9 pedidos de 11/12/2026) estão prontas e não publicadas: esperam o "sim" dele para homologação, produção e builds 1.0.3. No código, a E07 (escala do período), que ficou para depois da avaliação (D110).
+
+### F26-E16: quem pode ver o encontro, em 11/12/2026 (D117, ADR 0014)
+
+- **Pedido do dono:** mudar, depois de criado, para quem é o encontro, sem excluir e fazer outro; qualquer pessoa que cria encontros decide.
+- **Feito:** "Quem pode ver?" logo abaixo de "De qual ministério?", no Novo encontro e em "Dados do encontro": toda a igreja, só o ministério, aberto ao público. Na repetição, vale para as próximas datas, inclusive as editadas à parte que seguiam a mesma escolha.
+- **Onde a regra mora:** RLS (migração `0049`, coluna `so_ministerio` em encontros e repetições). Quem é de fora não vê em lista, Início, detalhe (404), roteiro, escala, trocas nem sem internet, e não se inscreve.
+- **Nada muda sozinho:** todo encontro que existe continua visto por toda a igreja.
+- **Ordem para publicar:** a API com a `0048` e a `0049` antes da web e do próximo build. Depende do "sim" do dono.
+- **Visto na prévia web (390 e 320 px, claro e escuro):** o encontro passou a "só o ministério Recepção" e quem é de fora deixou de ver; de volta a "Toda a igreja", voltou a ver. De passagem, dois acertos: o aviso de link de encontro que a pessoa não vê, e a data cortada ("12/12/202") ao editar.
+- **Evidência:** `quem-ve-o-encontro.test.ts` (12 casos), `QuemPodeVer.test.tsx` (7 casos); `npm run verificar` verde.
 
 ### F26-E15: o que o dono achou usando o app, parte 2 (roteiro e modelos), em 11/12/2026 (D115, D116)
 

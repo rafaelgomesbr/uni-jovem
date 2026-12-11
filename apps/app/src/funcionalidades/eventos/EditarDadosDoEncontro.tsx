@@ -30,6 +30,7 @@ import {
   fraseDaTrocaDeMinisterio,
   nomeDoMinisterioDoEncontro,
 } from '../ministerios/textos'
+import { CampoDeQuemVe } from './CampoDeQuemVe'
 import {
   CamposDoEvento,
   focarPrimeiroErro,
@@ -41,6 +42,8 @@ import {
   LOCAL_NOVO,
   mudancasDoEvento,
   NOME_DO_CAMPO,
+  quemVeDe,
+  quemVePossivel,
   rascunhoDoEvento,
   validarRascunho,
   type ErrosDoRascunho,
@@ -124,6 +127,8 @@ export function EditarDadosDoEncontro({
   const escopo: Escopo | null = escolheEscopo ? escopoEscolhido : 'esta'
   const [conflito, setConflito] = useState<Conflito | null>(null)
   const [semMudancas, setSemMudancas] = useState(false)
+  // Na repetição, "Quem pode ver" só vai se a pessoa mexeu nele: esta data pode ter uma escolha própria.
+  const [mexeuEmQuemVe, setMexeuEmQuemVe] = useState(false)
   const daSerie = escopo === 'serie' || escopo === 'a_partir_de'
   const chaveDoEvento = CHAVES.evento(comunidadeId, inicial.id)
   const caminho = `${naComunidade(comunidadeId)}/eventos/${inicial.id}`
@@ -205,7 +210,9 @@ export function EditarDadosDoEncontro({
         const r = mudancasDoEvento(atual, dados, dados.local === LOCAL_NOVO ? null : dados.local)
         return c in r
       })
-      setConflito({ atual, campos })
+      // "Quem pode ver" são dois campos na API e um só na tela: aparece uma vez.
+      const umaVez = campos.filter((c) => c !== 'soMinisterio' || !campos.includes('visibilidade'))
+      setConflito({ atual, campos: umaVez })
     },
   })
 
@@ -230,6 +237,12 @@ export function EditarDadosDoEncontro({
         serie.ministerio_id !== undefined ? serie.ministerio_id : (inicial.ministerio?.id ?? null)
       if ((escolha.mudou || escolha.tocado) && escolha.ministerioId !== daSerieAgora) {
         mudancas.ministerioId = escolha.ministerioId
+      }
+      if (mexeuEmQuemVe) {
+        if (dados.visibilidade !== serie.visibilidade) mudancas.visibilidade = dados.visibilidade
+        if (dados.soMinisterio !== (serie.so_ministerio ?? false)) {
+          mudancas.soMinisterio = dados.soMinisterio
+        }
       }
       if (dados.titulo !== serie.titulo) mudancas.titulo = dados.titulo
       if (dados.categoria !== serie.categoria) mudancas.categoria = dados.categoria
@@ -275,12 +288,13 @@ export function EditarDadosDoEncontro({
 
   async function enviar(versaoBase: DetalheDoEvento = base) {
     setSemMudancas(false)
-    const { erros: novos, dados } = validarRascunho(rascunho, {
-      fuso,
-      duracaoOpcional: false,
-      ignorarData: daSerie,
-      idioma,
-    })
+    const { erros: novos, dados } = validarRascunho(
+      {
+        ...rascunho,
+        quemVe: quemVePossivel(rascunho.quemVe, escolha.ministerioId !== null),
+      },
+      { fuso, duracaoOpcional: false, ignorarData: daSerie, idioma },
+    )
     setErros(novos)
     focarPrimeiroErro(novos, refs)
     if (!dados || !escopo) return
@@ -378,7 +392,7 @@ export function EditarDadosDoEncontro({
             {daSerie ? (
               <Texto variante="legenda" cor="textoSuave">
                 {t(
-                  'Na repetição valem ministério, título, categoria, descrição, local, hora e duração. O ministério muda também nas datas editadas à parte. Vagas, visibilidade, prazo e informações úteis são de cada data: para mudá-los, escolha Só esta ocorrência.',
+                  'Na repetição valem ministério, quem pode ver, título, categoria, descrição, local, hora e duração. O ministério e quem pode ver mudam também nas datas editadas à parte. Vagas, prazo e informações úteis são de cada data: para mudá-los, escolha Só esta ocorrência.',
                 )}
               </Texto>
             ) : null}
@@ -405,7 +419,16 @@ export function EditarDadosDoEncontro({
       ) : null}
 
       {/* Na repetição, o ministério vale para as próximas datas, como o título e a hora (D92). */}
-      <CampoDoMinisterio escolha={escolha} />
+      <CampoDoMinisterio escolha={escolha}>
+        <CampoDeQuemVe
+          valor={rascunho.quemVe}
+          aoMudar={(v) => {
+            mudar('quemVe', v)
+            setMexeuEmQuemVe(true)
+          }}
+          ministerio={escolha.ministerioId ? escolha.nome : null}
+        />
+      </CampoDoMinisterio>
 
       <CamposDoEvento
         comunidadeId={comunidadeId}
@@ -449,6 +472,12 @@ export function EditarDadosDoEncontro({
   )
 }
 
+const NOME_DE_QUEM_VE = {
+  igreja: paraTraduzir('Toda a igreja'),
+  ministerio: paraTraduzir('Só o ministério'),
+  publico: paraTraduzir('Aberto ao público'),
+} as const
+
 function valorLegivel(campo: string, e: DetalheDoEvento, fuso: string, t: Traduzir): string {
   switch (campo) {
     case 'inicio':
@@ -464,6 +493,9 @@ function valorLegivel(campo: string, e: DetalheDoEvento, fuso: string, t: Traduz
       return `${e.duracaoMin} min`
     case 'capacidade':
       return e.capacidade ? String(e.capacidade) : t('Sem limite')
+    case 'visibilidade':
+    case 'soMinisterio':
+      return t(NOME_DE_QUEM_VE[quemVeDe(e)])
     case 'listaDeEspera':
       return e.listaDeEspera ? t('Sim') : t('Não')
     case 'inscricaoAte':

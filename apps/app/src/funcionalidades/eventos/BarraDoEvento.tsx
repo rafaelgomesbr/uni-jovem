@@ -165,7 +165,7 @@ export function useAcoesDoEvento({
       const ok = await confirmar({
         titulo: t('Esta data já passou'),
         mensagem: t(
-          'O início marcado é anterior a agora: confira o dia e o ano. Publicado, o encontro aparece para todos da comunidade.',
+          'O início marcado é anterior a agora: confira o dia e o ano. Publicado, ele já aparece para quem pode ver.',
         ),
         confirmar: t('Publicar mesmo assim'),
       })

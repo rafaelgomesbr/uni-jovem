@@ -33,6 +33,22 @@ export interface NovoLocal {
  * Datas em `AAAA-MM-DD` e horas em `HH:MM`, como saem dos seletores nativos
  * (`CampoDeData` e `CampoDeHora`): nada é digitado. Vazio = ainda não escolhido.
  */
+/**
+ * "Quem pode ver?" (ADR 0014): as três respostas da tela. Na API são dois campos, `visibilidade`
+ * (interna ou pública) e `soMinisterio`.
+ */
+export type QuemVe = 'igreja' | 'ministerio' | 'publico'
+
+export function quemVeDe(e: { visibilidade: Visibilidade; soMinisterio?: boolean }): QuemVe {
+  if (e.visibilidade === 'publica') return 'publico'
+  return e.soMinisterio ? 'ministerio' : 'igreja'
+}
+
+/** Sem ministério (Geral) não há "só o ministério": volta para a igreja toda, à vista na tela. */
+export function quemVePossivel(quemVe: QuemVe, temMinisterio: boolean): QuemVe {
+  return quemVe === 'ministerio' && !temMinisterio ? 'igreja' : quemVe
+}
+
 export interface RascunhoDoEvento {
   titulo: string
   categoria: string
@@ -41,7 +57,7 @@ export interface RascunhoDoEvento {
   duracao: string
   local: EscolhaDeLocal
   novoLocal: NovoLocal
-  visibilidade: Visibilidade
+  quemVe: QuemVe
   capacidade: string
   listaDeEspera: boolean
   inscricaoData: string
@@ -61,7 +77,7 @@ export function rascunhoVazio(): RascunhoDoEvento {
     duracao: '',
     local: null,
     novoLocal: { nome: '', tipo: 'interno', endereco: '', referencia: '' },
-    visibilidade: 'interna',
+    quemVe: 'igreja',
     capacidade: '',
     listaDeEspera: false,
     inscricaoData: '',
@@ -80,7 +96,7 @@ export function rascunhoDoEvento(e: DetalheDoEvento): RascunhoDoEvento {
     hora: formatarHora(e.inicio, e.fuso),
     duracao: String(e.duracaoMin),
     local: e.local?.id ?? null,
-    visibilidade: e.visibilidade,
+    quemVe: quemVeDe(e),
     capacidade: e.capacidade ? String(e.capacidade) : '',
     listaDeEspera: e.listaDeEspera,
     inscricaoData: e.inscricaoAte ? dataDoInstante(e.inscricaoAte, e.fuso) : '',
@@ -102,6 +118,7 @@ export interface EventoValidado {
   duracaoMin: number | undefined
   local: EscolhaDeLocal
   visibilidade: Visibilidade
+  soMinisterio: boolean
   capacidade: number | null
   listaDeEspera: boolean
   inscricaoAte: string | null
@@ -186,7 +203,8 @@ export function validarRascunho(
       inicio,
       duracaoMin,
       local: r.local,
-      visibilidade: r.visibilidade,
+      visibilidade: r.quemVe === 'publico' ? 'publica' : 'interna',
+      soMinisterio: r.quemVe === 'ministerio',
       capacidade,
       listaDeEspera: capacidade !== null && r.listaDeEspera,
       inscricaoAte,
@@ -209,6 +227,7 @@ export function mudancasDoEvento(
   if (d.duracaoMin !== undefined && d.duracaoMin !== base.duracaoMin) m.duracaoMin = d.duracaoMin
   if (localId !== (base.local?.id ?? null)) m.localId = localId
   if (d.visibilidade !== base.visibilidade) m.visibilidade = d.visibilidade
+  if (d.soMinisterio !== (base.soMinisterio ?? false)) m.soMinisterio = d.soMinisterio
   if (d.capacidade !== base.capacidade) m.capacidade = d.capacidade
   if (d.listaDeEspera !== base.listaDeEspera) m.listaDeEspera = d.listaDeEspera
   const prazoBase = base.inscricaoAte ? new Date(base.inscricaoAte).getTime() : null
@@ -228,7 +247,8 @@ export const NOME_DO_CAMPO: Readonly<Record<string, string>> = {
   inicio: paraTraduzir('Data e hora'),
   duracaoMin: paraTraduzir('Duração'),
   localId: paraTraduzir('Local'),
-  visibilidade: paraTraduzir('Visibilidade'),
+  visibilidade: paraTraduzir('Quem pode ver'),
+  soMinisterio: paraTraduzir('Quem pode ver'),
   capacidade: paraTraduzir('Vagas'),
   listaDeEspera: paraTraduzir('Lista de espera'),
   inscricaoAte: paraTraduzir('Prazo de inscrição'),
