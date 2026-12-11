@@ -10,7 +10,19 @@ Atualizado em 11/12/2026.
 - **Evidência:** `npm run verificar` em 10/12/2026: API e domínio 1548 testes, app 2094 (inclui `RoteiroCompartilhado.test.tsx`, com o texto igual ao da doxologia real) e `fumaca:web`.
 - **Não verificado:** a folha de compartilhar no iPhone e no Android (aparelho).
 - **Plano da F26:** E02 acesso por pedido, demonstração no primeiro acesso e fila do Criador ([ADR 0013](adr/0013-acesso-por-pedido.md)); E03 cobrança real (Asaas, página de assinatura); E04 textos legais (contrato de assinatura, cookies, sobre); E05 segurança; E06 desempenho, acessibilidade e notificações; E07 escala do período; E08 verificação de entrega.
-- **Próximo passo:** o dono testa o build 1.0.2 (25) no iPhone pelo TestFlight enquanto a Apple revisa, autoriza o lançamento do AAB 26 no teste interno do Play e libera a 1.0.2 quando ela for aprovada (seção F26-E12 abaixo). As correções E14, E15 e E16 (os 9 pedidos de 11/12/2026) estão prontas e não publicadas: esperam o "sim" dele para homologação, produção e builds 1.0.3. No código, a E07 (escala do período), que ficou para depois da avaliação (D110).
+- **Próximo passo:** o dono testa o build 1.0.2 (25) no iPhone pelo TestFlight enquanto a Apple revisa, autoriza o lançamento do AAB 26 no teste interno do Play e libera a 1.0.2 quando ela for aprovada (seção F26-E12 abaixo). As correções E14 a E17 (os 9 pedidos de 11/12/2026 e os nomes das listas) estão prontas e não publicadas: esperam o "sim" dele para homologação, produção e builds 1.0.3. No código, a E07 (escala do período), que ficou para depois da avaliação (D110).
+
+### F26-E17: Escala e Inscrições, em 11/12/2026 (D118)
+
+- **Pedido do dono:** "Quem serve" soa estranho e pode parecer pejorativo; "Quem vem participar" confunde quem vai assistir com quem trabalha na programação.
+- **Feito:** a lista de quem tem função se chama "Escala" em todas as telas, nos três idiomas. "Inscrições" só aparece (para a organização, para o membro, sem internet, no Início e na página pública) no encontro que pede inscrição. Em "Mais opções", "As pessoas precisam se inscrever?" começa em "Não".
+- **Banco:** migração `0050`, coluna `com_inscricao` em encontros e repetições. O que já usava inscrição continua usando.
+- **App antigo (1.0.1 e 1.0.2):** continua mostrando a inscrição em todo encontro, e ela funciona; a lista aparece para a organização.
+- **Ordem para publicar:** a API com as migrações `0048`, `0049` e `0050` antes da web e do próximo build. Depende do "sim" do dono.
+- **Na repetição:** a resposta é dada ao criar; depois, muda data por data, como as vagas.
+- **Ideia do dono, ainda não feita:** chamada por QR nas classes da Escola Sabatina (um QR da classe, cada pessoa marca a própria presença).
+- **Visto na prévia web (402 px, escuro), com dados que já existiam:** culto comum sem nenhuma palavra de inscrição para líder e membro; ligar a pergunta mostra vagas e prazo, e a linha "Inscrições" e o botão do membro aparecem; o retiro com 40 vagas continuou igual.
+- **Evidência:** `encontro-com-inscricao.test.ts` (11 casos), `PedeInscricao.test.tsx` (4 casos), `DetalheDoEvento.test.tsx` (2 casos novos); `npm run verificar` em 11/12/2026: API e domínio 1632 testes, app 2153 e `fumaca:web`.
 
 ### F26-E16: quem pode ver o encontro, em 11/12/2026 (D117, ADR 0014)
 

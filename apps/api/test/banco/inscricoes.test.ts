@@ -97,6 +97,8 @@ describe('página pública', () => {
       [
         'capacidade',
         'categoria',
+        // D118: sem inscrição, a página é só o convite.
+        'com_inscricao',
         'comunidade_cor',
         'comunidade_nome',
         'descricao',

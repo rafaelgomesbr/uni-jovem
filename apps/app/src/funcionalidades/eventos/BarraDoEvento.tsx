@@ -22,7 +22,7 @@ import { useOffline, usePacoteDoEvento } from '../offline/ProvedorOffline'
 import { naComunidade, useInvalidarEventos } from './consultas'
 import { pessoasDistintas } from './Convocacao'
 import { noMinisterio } from './noMinisterio'
-import { acoesDeStatus, dataJaPassou, faseDoEncontro, podeIrAoVivo } from './regras'
+import { acoesDeStatus, dataJaPassou, faseDoEncontro, pedeInscricao, podeIrAoVivo } from './regras'
 import type { LembreteDoEncontro } from './useLembrete'
 
 export interface AcaoPrincipal {
@@ -43,7 +43,7 @@ interface Opcoes {
   /** O lembrete a quem não respondeu: é o primário do encontro publicado que ainda vai acontecer. */
   lembrete: LembreteDoEncontro
   /**
-   * O cartão da aba "Quem serve" já mostra "Lembrar os N" na tela: a barra não repete o botão
+   * O cartão da aba "Escala" já mostra "Lembrar os N" na tela: a barra não repete o botão
    * (pedido do dono, 30/11/2026, sem redundância).
    */
   lembreteNaTela?: boolean
@@ -278,7 +278,7 @@ export function useAcoesDoEvento({
           else primaria = vivo
         }
       } else if (lembrete.disponivel && !lembreteNaTela) {
-        // Sem "Ver quem serve" na véspera e no dia: a aba e a linha "Quem serve" do Resumo já levam lá
+        // Sem "Ver a escala" na véspera e no dia: a aba e a linha "Escala" do Resumo já levam lá
         // (pedido do dono, 30/11/2026, sem redundância). O primário cai no lembrete, se houver.
         primaria = {
           titulo:
@@ -345,6 +345,7 @@ export function useAcoesDoEvento({
           },
         // A organização já tem a linha "Inscrições" no Resumo: um caminho só (D74).
         pode('inscricao', 'ler_lista') &&
+          pedeInscricao(evento) &&
           !organiza && {
             titulo: t('Inscrições'),
             icone: 'inscricoes',
@@ -372,7 +373,7 @@ export function useAcoesDoEvento({
             descricao:
               guardado && validoAte
                 ? textoDoPreparo(guardado.baixadoEm, validoAte, t)
-                : t('Roteiro, quem serve e tarefas, cifrados neste aparelho'),
+                : t('Roteiro, escala e tarefas, cifrados neste aparelho'),
             motivo: offline.online ? null : t('Baixar exige conexão com a internet.'),
             aoPressionar: () => {
               if (!preparar.isPending) preparar.mutate()
@@ -391,7 +392,9 @@ export function useAcoesDoEvento({
           (acoes.adiar || acoes.cancelar) && {
             titulo: t('Cancelar ou adiar'),
             icone: 'cancelar',
-            descricao: t('Avisa quem foi convocado e quem se inscreveu'),
+            descricao: pedeInscricao(evento)
+              ? t('Avisa quem foi convocado e quem se inscreveu')
+              : t('Avisa quem foi convocado'),
             destrutiva: true,
             navega: true,
             aoPressionar: irParaStatus,

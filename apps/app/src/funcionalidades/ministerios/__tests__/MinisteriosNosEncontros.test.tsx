@@ -465,7 +465,7 @@ describe('M8: inscritos e presença para o líder do ministério do encontro', (
         possoOrganizar: true,
       }),
     )
-    expect(await screen.findByRole('button', { name: /^Quem vem participar/ })).toBeOnTheScreen()
+    expect(await screen.findByRole('button', { name: /^Inscrições/ })).toBeOnTheScreen()
   })
 })
 

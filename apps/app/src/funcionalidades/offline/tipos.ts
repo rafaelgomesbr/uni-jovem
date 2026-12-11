@@ -141,6 +141,8 @@ export interface PacoteOffline {
     status: StatusDoEvento
     motivoStatus: string | null
     capacidade: number | null
+    /** D118. Ausente em pacote de API anterior. */
+    comInscricao?: boolean
     informacoesUteis: string | null
     versao: number
     local: Local | null

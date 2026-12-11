@@ -342,7 +342,7 @@ function CartaoDoEncontroDaSemana({
         })
       : minhas.length
         ? null
-        : t('Ninguém convocado para servir ainda'),
+        : t('Ninguém na escala ainda'),
   ]
     .filter(Boolean)
     .join('. ')
@@ -428,7 +428,7 @@ function CartaoDoEncontroDaSemana({
           </View>
         ) : minhas.length === 0 ? (
           <Texto variante="apoio" cor="textoSuave">
-            {t('Ninguém foi convocado para servir ainda.')}
+            {t('Ninguém na escala ainda.')}
           </Texto>
         ) : null}
       </View>

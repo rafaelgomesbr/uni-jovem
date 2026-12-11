@@ -917,6 +917,20 @@ describe('cancelar ou adiar', () => {
     expect(screen.getByRole('radio', { name: 'Adiar' })).toBeOnTheScreen()
   })
 
+  test('D118: sem inscrição no encontro, a consequência só fala de quem foi convocado', async () => {
+    parametros.mockReturnValue({ eventoId: EVENTO_ID, acao: 'cancelar' })
+    await renderizarTela(<TelaMudarStatus />, {
+      rotas: {
+        [`GET ${CAMINHO}`]: () => ({
+          status: 200,
+          corpo: eventoDeTeste({ comInscricao: false, capacidade: null }),
+        }),
+      },
+    })
+    expect(await screen.findByText(/Vai avisar 1 pessoa convocada\. /)).toBeOnTheScreen()
+    expect(screen.queryByText(/inscreveu/)).toBeNull()
+  })
+
   test('adiar avisa gente: volta ao encontro e o aviso espera 5 s, com Desfazer', async () => {
     parametros.mockReturnValue({ eventoId: EVENTO_ID, acao: 'adiar' })
     const { servidor } = await renderizarTela(

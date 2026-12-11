@@ -177,7 +177,7 @@ describe('Sua semana (D85)', () => {
     // Quatro pessoas à mostra; a quinta vira "e mais 1 pessoa".
     expect(screen.queryByText(/^Eva/)).toBeNull()
     expect(screen.getByText('e mais 1 pessoa')).toBeOnTheScreen()
-    expect(screen.getByText('Ninguém foi convocado para servir ainda.')).toBeOnTheScreen()
+    expect(screen.getByText('Ninguém na escala ainda.')).toBeOnTheScreen()
     // Cada dia da faixa é um botão que diz o que há nele (D113).
     expect(screen.getByRole('button', { name: 'Hoje, 1 encontro' })).toBeOnTheScreen()
     expect(screen.getByRole('button', { name: 'Amanhã, 1 encontro' })).toBeOnTheScreen()

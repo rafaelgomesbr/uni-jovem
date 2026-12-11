@@ -29,6 +29,19 @@ export function acoesDeStatus(status: StatusDoEvento): AcoesDeStatus {
   }
 }
 
+/**
+ * O encontro pede inscrição (D118)? Sem pedir, nenhuma tela fala de inscrição: ninguém se inscreve no
+ * culto de domingo. Pacote baixado antes da pergunta existir não traz a resposta: vale a regra antiga.
+ */
+export function pedeInscricao(
+  e: Pick<DetalheDoEvento, 'comInscricao' | 'visibilidade' | 'capacidade' | 'inscricaoAte'>,
+): boolean {
+  return (
+    e.comInscricao ??
+    (e.visibilidade === 'publica' || e.capacidade !== null || e.inscricaoAte !== null)
+  )
+}
+
 export type MotivoSemInscricao = 'nao_publicado' | 'ja_comecou' | 'prazo_encerrado' | null
 
 /** Por que a inscrição não está aberta (ou `null` se está). Mesma regra de `uj.inscrever_membro`. */

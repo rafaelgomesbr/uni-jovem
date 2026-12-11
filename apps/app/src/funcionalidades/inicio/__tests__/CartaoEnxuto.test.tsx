@@ -99,7 +99,7 @@ const SEM_NINGUEM = liderDoMomento({
 describe('o cartão enxuto (D79): o que o dono viu no build 11', () => {
   test('"Ninguém foi convocado" e o repertório vazio: uma linha de estado, o botão principal e UM secundário; sem a frase do alerta', async () => {
     await como('organizador', momentoDeTeste({ lider: SEM_NINGUEM }))
-    expect(await screen.findByText('Ninguém foi convocado para servir ainda.')).toBeOnTheScreen()
+    expect(await screen.findByText('Ninguém na escala ainda.')).toBeOnTheScreen()
     // O alerta não é mais uma frase: o botão já diz "Montar o repertório".
     expect(screen.queryByText('O repertório está vazio.')).toBeNull()
     // Data e hora numa linha só, sem a duração e sem o local.
@@ -112,18 +112,18 @@ describe('o cartão enxuto (D79): o que o dono viu no build 11', () => {
     const botoes = within(cartao).getAllByRole('button')
     // O primeiro "botão" é o topo tocável do cartão; depois vêm os dois botões de ação.
     expect(botoes.map((b) => b.props.accessibilityLabel)).toEqual(
-      expect.arrayContaining(['Convocar quem vai servir']),
+      expect.arrayContaining(['Montar a escala']),
     )
     expect(botoes).toHaveLength(3)
   })
 
-  test('"Ver quem serve" é um botão de verdade: secundário, com o ícone de pessoas, na largura do cartão', () => {
+  test('"Ver a escala" é um botão de verdade: secundário, com o ícone de pessoas, na largura do cartão', () => {
     const elemento = botaoComum('verConvocados', false, { titulo: 'Sábado' }, {
       verConvocados: jest.fn(),
       rotuloDoRepertorio: 'Ver o repertório',
     } as never)
     expect((elemento as { props: object }).props).toMatchObject({
-      titulo: 'Ver quem serve',
+      titulo: 'Ver a escala',
       variante: 'secundario',
       icone: 'pessoas',
     })
@@ -140,7 +140,7 @@ describe('o cartão enxuto (D79): o que o dono viu no build 11', () => {
         evento: eventoDoMomento({ musicas: 2 }),
       }),
     )
-    const botao = await screen.findByRole('button', { name: 'Ver quem serve' })
+    const botao = await screen.findByRole('button', { name: 'Ver a escala' })
     expect(botao).toBeOnTheScreen()
     const estilo = JSON.stringify(botao.props.style)
     expect(estilo).not.toContain('"backgroundColor":"transparent"')

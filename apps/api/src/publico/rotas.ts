@@ -59,6 +59,7 @@ interface EventoPublico {
   lista_de_espera: boolean
   inscricoes_abertas: boolean
   retencao_dias: number
+  com_inscricao: boolean
 }
 
 const idPublico = z.string().regex(/^[0-9a-f]{32}$/)
@@ -212,6 +213,8 @@ export function registrarPaginasPublicas(app: FastifyInstance, o: OpcoesPublicas
     valores: Record<string, string> = {},
     aviso?: string,
   ): Seguro {
+    // Encontro sem inscrição: a página é só o convite, sem falar de inscrição encerrada.
+    if (!e.com_inscricao) return html``
     const { t, tx } = tradutoresDaPagina(idioma)
     if (!e.inscricoes_abertas) {
       return html`<div class="cartao">

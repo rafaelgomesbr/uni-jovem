@@ -50,6 +50,7 @@ import {
   type EventoValidado,
   type RascunhoDoEvento,
 } from './formulario'
+import { pedeInscricao } from './regras'
 
 export type Escopo = 'esta' | 'a_partir_de' | 'serie'
 
@@ -496,6 +497,8 @@ function valorLegivel(campo: string, e: DetalheDoEvento, fuso: string, t: Traduz
     case 'visibilidade':
     case 'soMinisterio':
       return t(NOME_DE_QUEM_VE[quemVeDe(e)])
+    case 'comInscricao':
+      return pedeInscricao(e) ? t('Sim') : t('Não')
     case 'listaDeEspera':
       return e.listaDeEspera ? t('Sim') : t('Não')
     case 'inscricaoAte':

@@ -377,7 +377,7 @@ describe('Ações à vista (D75, sem "Mais"): código de entrada e quem chegou s
       }),
     })
     const usuario = userEvent.setup()
-    await usuario.press(await screen.findByRole('button', { name: /^Chegou sem inscrição/ }))
+    await usuario.press(await screen.findByRole('button', { name: /^Não está na lista/ }))
 
     await usuario.press(
       await screen.findByRole('button', { name: 'Registrar presença sem inscrição' }),
@@ -409,7 +409,7 @@ describe('as ações do dia estão à vista, nenhuma atrás de "Mais" (D75)', ()
   test('chegou sem inscrição, pelo código, as inscrições, o QR e "marcar todos" aparecem juntos', async () => {
     await montar()
     for (const nome of [
-      'Chegou sem inscrição',
+      'Não está na lista',
       'Pelo código de entrada',
       'Ver as inscrições',
       'Ler QR',

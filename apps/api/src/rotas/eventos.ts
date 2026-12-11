@@ -51,6 +51,27 @@ const campoEvento = {
   visibilidade: z.enum(['interna', 'publica']).optional(),
   /** ADR 0014: só o ministério do encontro (e quem foi convocado) vê. Pede um ministério. */
   soMinisterio: z.boolean().optional(),
+  /** D118: as pessoas precisam se inscrever? Sem isso, o encontro não fala de inscrição. */
+  comInscricao: z.boolean().optional(),
+}
+
+/**
+ * O app que ainda não conhece a pergunta não manda a resposta. Para ele, encontro aberto ao público
+ * continua com o formulário de inscrição, como sempre foi (vagas e prazo o banco já resolve).
+ */
+export function comInscricaoAoCriar(e: {
+  comInscricao?: boolean | undefined
+  visibilidade?: string | undefined
+}): boolean {
+  return e.comInscricao ?? e.visibilidade === 'publica'
+}
+
+/** "Não precisa se inscrever" apaga vagas, prazo e espera: sem inscrição eles não querem dizer nada. */
+export function semVagasSeNaoHaInscricao<
+  T extends { comInscricao?: boolean | undefined; capacidade?: number | null | undefined },
+>(e: T): T {
+  if (e.comInscricao !== false) return e
+  return { ...e, capacidade: null, inscricaoAte: null, listaDeEspera: false }
 }
 
 /**
@@ -610,6 +631,7 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
     informacoesUteis?: string | null | undefined
     visibilidade?: 'interna' | 'publica' | undefined
     soMinisterio?: boolean | undefined
+    comInscricao?: boolean | undefined
     ministerioId: string | null
   }
 
@@ -618,16 +640,18 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
     c: pg.PoolClient,
     comunidadeId: string,
     fuso: string,
-    e: DadosDoEncontro,
+    dados: DadosDoEncontro,
     duracao: number,
     modelo: EtapasEChecklist,
     status: 'rascunho' | 'publicado',
   ) {
+    const e = semVagasSeNaoHaInscricao(dados)
     const { rows } = await c.query<{ id: string; versao: number }>(
       `insert into uj.eventos (comunidade_id, titulo, descricao, categoria, inicio, duracao_min, fuso,
          local_id, capacidade, inscricao_ate, lista_de_espera, informacoes_uteis, visibilidade, status,
-         ministerio_id, so_ministerio)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,coalesce($11,false),$12,coalesce($13,'interna'),$14,$15,$16)
+         ministerio_id, so_ministerio, com_inscricao)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,coalesce($11,false),$12,coalesce($13,'interna'),$14,$15,$16,
+         $17)
        returning id, versao`,
       [
         comunidadeId,
@@ -646,6 +670,7 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
         status,
         e.ministerioId,
         e.soMinisterio ?? false,
+        comInscricaoAoCriar(e),
       ],
     )
     const id = rows[0]!.id
@@ -723,6 +748,7 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
         informacoesUteis: campoEvento.informacoesUteis,
         visibilidade: campoEvento.visibilidade,
         soMinisterio: campoEvento.soMinisterio,
+        comInscricao: campoEvento.comInscricao,
         modelo: chaveDeModelo.optional(),
         publicar: z.boolean().default(false),
         ministerioId: uuid.nullish(),
@@ -789,7 +815,8 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
         await c.query(
           `select e.id, e.titulo, e.descricao, e.categoria, e.inicio, e.duracao_min as "duracaoMin", e.fuso,
                   e.status, e.motivo_status as "motivoStatus", e.visibilidade,
-                  e.so_ministerio as "soMinisterio", e.capacidade,
+                  e.so_ministerio as "soMinisterio",
+                  e.com_inscricao as "comInscricao", e.capacidade,
                   e.inscricao_ate as "inscricaoAte", e.lista_de_espera as "listaDeEspera",
                   e.informacoes_uteis as "informacoesUteis", e.serie_id as "serieId", e.versao,
                   e.id_publico as "idPublico",
@@ -908,7 +935,7 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
   app.patch(ev, naCom, async (pedido) => {
     exigirEmAlgumMinisterio(pedido, 'evento', 'editar')
     const eventoId = idDoCaminho(pedido, 'eventoId')
-    const m = validar(
+    const recebido = validar(
       z
         .object({
           versao: z.number().int().min(1),
@@ -924,6 +951,7 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
           informacoesUteis: campoEvento.informacoesUteis,
           visibilidade: campoEvento.visibilidade,
           soMinisterio: campoEvento.soMinisterio,
+          comInscricao: campoEvento.comInscricao,
           // Trocar o ministério (ADR 0010): o líder só entre os que lidera; Geral (null), só a
           // organização. A RLS confere a linha antiga e a nova.
           ministerioId: uuid.nullable().optional(),
@@ -931,6 +959,7 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
         .strict(),
       pedido.body,
     )
+    const m = semVagasSeNaoHaInscricao(recebido)
     return tx(api, pedido, async (c) => {
       // Primeiro o encontro do caminho (404 se não existe aqui ou a pessoa não o vê), depois a
       // permissão nele e no ministério de destino (403): o 403 nunca confirma um id de fora.
@@ -941,6 +970,20 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
         exigirNoMinisterio(pedido, 'evento', 'editar', m.ministerioId)
       }
       if (atual.versao !== m.versao) throw conflito({ versao: atual.versao })
+      if (m.comInscricao === false) {
+        // Desligar com gente inscrita esconderia a lista de quem já avisou que vem.
+        const { rows: inscritos } = await c.query(
+          "select 1 from uj.inscricoes where evento_id = $1 and estado <> 'cancelada' limit 1",
+          [eventoId],
+        )
+        if (inscritos[0]) {
+          throw new ErroHttp(
+            'ha_inscritos',
+            409,
+            'Já tem gente inscrita neste encontro. Para tirar a inscrição, cancele antes as que existem.',
+          )
+        }
+      }
       const enviado = (k: keyof typeof m) => (m[k] !== undefined ? 'true' : 'false')
       const { rows } = await c.query<{ id: string; versao: number; soMinisterio: boolean }>(
         `update uj.eventos set
@@ -954,6 +997,7 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
             informacoes_uteis = case when $16::boolean then $17 else informacoes_uteis end,
             visibilidade = coalesce($18, visibilidade),
             so_ministerio = coalesce($22, so_ministerio),
+            com_inscricao = coalesce($23, com_inscricao),
             ministerio_id = case when $20::boolean then $21::uuid else ministerio_id end,
             editado_individualmente = editado_individualmente or serie_id is not null
           where id = $1 and comunidade_id = $2 and versao = $19
@@ -981,6 +1025,7 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
           enviado('ministerioId'),
           m.ministerioId ?? null,
           m.soMinisterio ?? null,
+          m.comInscricao ?? (m.visibilidade === 'publica' ? true : null),
         ],
       )
       if (!rows[0]) throw conflito({ versao: atual.versao })
@@ -992,7 +1037,7 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
         'evento.editado',
         { tipo: 'evento', id: eventoId },
         {
-          campos: Object.keys(m).filter((k) => k !== 'versao'),
+          campos: Object.keys(recebido).filter((k) => k !== 'versao'),
         },
       )
       return rows[0]
@@ -1091,9 +1136,10 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
       const arquivado = await ministerioArquivadoDoEncontro(c, comunidadeId, eventoId)
       const { rows } = await c.query<{ id: string }>(
         `insert into uj.eventos (comunidade_id, titulo, descricao, categoria, inicio, duracao_min, fuso,
-           local_id, capacidade, lista_de_espera, informacoes_uteis, visibilidade, so_ministerio, ministerio_id)
+           local_id, capacidade, lista_de_espera, informacoes_uteis, visibilidade, so_ministerio,
+           com_inscricao, ministerio_id)
          select comunidade_id, titulo, descricao, categoria, $3, duracao_min, fuso, local_id, capacidade,
-                lista_de_espera, informacoes_uteis, visibilidade, so_ministerio,
+                lista_de_espera, informacoes_uteis, visibilidade, so_ministerio, com_inscricao,
                 case when $4::boolean then null else ministerio_id end
            from uj.eventos where id = $1 and comunidade_id = $2
          returning id`,

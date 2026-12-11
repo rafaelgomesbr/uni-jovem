@@ -1,5 +1,5 @@
 /**
- * D74: a lista "Quem serve" em contas puras: a banda é uma seção, a mesma pessoa com vários papéis
+ * D74: a lista "Escala" em contas puras: a banda é uma seção, a mesma pessoa com vários papéis
  * aparece UMA vez por seção, e a situação da linha é a de quem falta responder primeiro.
  */
 import type { Atribuicao } from '@/servicos/contratoDosEventos'

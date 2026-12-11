@@ -28,6 +28,7 @@ import { usePodePeloPapel } from '../comunidade/permissoes'
 import { MinhaInscricao } from '../inscricoes/MinhaInscricao'
 import { pessoasDistintas } from './Convocacao'
 import { funcaoNoIdioma } from './funcaoNoIdioma'
+import { pedeInscricao } from './regras'
 import { SecaoAnexos, SecaoChecklist, SecaoNotas } from './SecaoChecklist'
 import { SecaoMateriais, SecaoTarefas } from './SecaoTarefas'
 
@@ -170,7 +171,7 @@ export function RoteiroEnxuto({ evento }: { evento: DetalheDoEvento }) {
   )
 }
 
-/** "Quem serve (9)": os avatares e "Ver todos", que abre a lista com a função de cada um. */
+/** "Escala (9)": os avatares e "Ver todos", que abre a lista com a função de cada um. */
 export function QuemServe({ evento }: { evento: DetalheDoEvento }) {
   const { t, idioma } = useIdioma()
   const [todos, setTodos] = useState(false)
@@ -181,7 +182,7 @@ export function QuemServe({ evento }: { evento: DetalheDoEvento }) {
   for (const a of ativas) if (!unicas.some((u) => u.vinculoId === a.vinculoId)) unicas.push(a)
   const primeiras = unicas.slice(0, 5)
   return (
-    <Secao titulo={t('Quem serve ({{n}})', { n: total })}>
+    <Secao titulo={t('Escala ({{n}})', { n: total })}>
       <CartaoDeVidro>
         <View
           style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e8, flexWrap: 'wrap' }}
@@ -235,7 +236,7 @@ export function InscricaoDoMembro({
   // Só o papel: com a comunidade só para consulta, a inscrição (e o QR) continua à vista (ADR 0011).
   const pode = usePodePeloPapel()
   if (!pode('inscricao', 'inscrever_se', { proprio: true })) return null
-  if (evento.status !== 'publicado') return null
+  if (evento.status !== 'publicado' || !pedeInscricao(evento)) return null
   const vagas = [
     evento.capacidade
       ? t('{{n}} vaga', { n: evento.capacidade, plural: '{{n}} vagas' })

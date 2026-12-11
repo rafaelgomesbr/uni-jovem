@@ -663,7 +663,7 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
           <Cartao>
             <Texto variante="corpo" cor="textoSuave">
               {m.possoGerenciarMembros
-                ? t('Ninguém além dos líderes ainda. Acrescente quem serve neste ministério.')
+                ? t('Ninguém além dos líderes ainda. Acrescente quem faz parte deste ministério.')
                 : t('Ninguém além dos líderes ainda.')}
             </Texto>
           </Cartao>

@@ -31,6 +31,7 @@ import { parametro } from '@/utilidades/parametros'
 
 import { SoQuemPodeNoEncontro } from './SoQuemPodeNoEncontro'
 import { useEvento } from '../eventos/consultas'
+import { pedeInscricao } from '../eventos/regras'
 import { SemComunidade } from '../navegacao/SemComunidade'
 import { MENSAGEM_SEM_PREPARO } from '../offline/mensagens'
 import { useOffline, usePacoteDoEvento } from '../offline/ProvedorOffline'
@@ -655,7 +656,7 @@ function Checkin({ comunidadeId, eventoId }: { comunidadeId: string; eventoId: s
             {/* Ações do dia do encontro, todas à vista (D75): antes ficavam atrás de um "Mais". */}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: ESPACO.e8 }}>
               <Botao
-                titulo={t('Chegou sem inscrição')}
+                titulo={t('Não está na lista')}
                 icone="pessoa"
                 variante="secundario"
                 aoPressionar={() => setFolha('avulso')}
@@ -666,14 +667,16 @@ function Checkin({ comunidadeId, eventoId }: { comunidadeId: string; eventoId: s
                 variante="secundario"
                 aoPressionar={() => setFolha('codigo')}
               />
-              <Botao
-                titulo={t('Ver as inscrições')}
-                icone="inscricoes"
-                variante="terciario"
-                aoPressionar={() =>
-                  router.push({ pathname: '/evento/[eventoId]/inscricoes', params: { eventoId } })
-                }
-              />
+              {e && pedeInscricao(e) ? (
+                <Botao
+                  titulo={t('Ver as inscrições')}
+                  icone="inscricoes"
+                  variante="terciario"
+                  aoPressionar={() =>
+                    router.push({ pathname: '/evento/[eventoId]/inscricoes', params: { eventoId } })
+                  }
+                />
+              ) : null}
             </View>
           </View>
         </EntradaEmCascata>
@@ -705,7 +708,7 @@ function Checkin({ comunidadeId, eventoId }: { comunidadeId: string; eventoId: s
         <Cartao>
           <Texto variante="tituloItem">{t('Ninguém com esse nome.')}</Texto>
           <Texto variante="corpo" cor="textoSuave">
-            {t('Confira a grafia ou registre quem chegou sem inscrição.')}
+            {t('Confira a grafia ou registre quem não está na lista.')}
           </Texto>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: ESPACO.e8 }}>
             <Botao
@@ -715,7 +718,7 @@ function Checkin({ comunidadeId, eventoId }: { comunidadeId: string; eventoId: s
               aoPressionar={() => setBusca('')}
             />
             <Botao
-              titulo={t('Chegou sem inscrição')}
+              titulo={t('Não está na lista')}
               variante="terciario"
               tamanho="medio"
               aoPressionar={() => setFolha('avulso')}

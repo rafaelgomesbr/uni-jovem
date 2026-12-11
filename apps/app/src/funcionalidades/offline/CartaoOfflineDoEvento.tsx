@@ -93,7 +93,7 @@ export function CartaoOfflineDoEvento({ eventoId, titulo }: { eventoId: string; 
       ) : (
         <Texto variante="corpo" cor="textoSuave">
           {t(
-            'Baixe o roteiro, quem serve, as tarefas e os checklists para consultar e marcar o que foi feito mesmo sem conexão. Fica cifrado neste aparelho.',
+            'Baixe o roteiro, a escala, as tarefas e os checklists para consultar e marcar o que foi feito mesmo sem conexão. Fica cifrado neste aparelho.',
           )}
         </Texto>
       )}

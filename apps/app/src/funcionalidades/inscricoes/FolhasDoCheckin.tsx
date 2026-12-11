@@ -61,7 +61,7 @@ export function FolhaDoCodigo({
   )
 }
 
-/** "Chegou sem inscrição": visitante sem conta e sem inscrição, só o nome. */
+/** "Não está na lista": visitante sem conta e sem inscrição, só o nome. */
 export function FolhaDoAvulso({
   aberta,
   aoFechar,
@@ -88,7 +88,7 @@ export function FolhaDoAvulso({
   }
 
   return (
-    <FolhaNaTela aberta={aberta} titulo={t('Chegou sem inscrição')} aoFechar={aoFechar}>
+    <FolhaNaTela aberta={aberta} titulo={t('Não está na lista')} aoFechar={aoFechar}>
       <Campo
         rotulo={t('Nome')}
         rotuloAcessivel={t('Nome de quem chegou')}

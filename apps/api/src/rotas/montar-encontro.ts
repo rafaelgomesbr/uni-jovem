@@ -205,9 +205,10 @@ export function registrarRotasDeMontarEncontro(app: FastifyInstance, api: pg.Poo
       const arquivado = await ministerioArquivadoDoEncontro(c, comunidadeId, eventoId)
       const { rows } = await c.query<{ id: string; versao: number }>(
         `insert into uj.eventos (comunidade_id, titulo, descricao, categoria, inicio, duracao_min, fuso,
-           local_id, capacidade, lista_de_espera, informacoes_uteis, visibilidade, so_ministerio, ministerio_id)
+           local_id, capacidade, lista_de_espera, informacoes_uteis, visibilidade, so_ministerio,
+           com_inscricao, ministerio_id)
          select comunidade_id, $4::text, descricao, categoria, $3, duracao_min, fuso, local_id, capacidade,
-                lista_de_espera, informacoes_uteis, visibilidade, so_ministerio,
+                lista_de_espera, informacoes_uteis, visibilidade, so_ministerio, com_inscricao,
                 case when $5::boolean then null else ministerio_id end
            from uj.eventos where id = $1 and comunidade_id = $2
          returning id, versao`,

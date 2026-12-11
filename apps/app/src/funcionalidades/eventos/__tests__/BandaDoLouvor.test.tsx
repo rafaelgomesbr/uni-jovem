@@ -69,7 +69,7 @@ describe('banda do encontro no Quem vai (D61, D74)', () => {
       pessoa(2, 'violao', 'confirmada', 'Carla Dias'),
       pessoa(3, 'Bateria', 'recusada', 'Ana Souza'),
     ])
-    await userEvent.setup().press(await screen.findByRole('radio', { name: 'Quem serve' }))
+    await userEvent.setup().press(await screen.findByRole('radio', { name: 'Escala' }))
     // A banda é uma seção da lista: cada pessoa com o que faz na mesma linha. O texto original
     // ("violao") vira a função da lista padrão ("Violão").
     expect(await screen.findByText('Banda')).toBeOnTheScreen()
@@ -94,14 +94,14 @@ describe('banda do encontro no Quem vai (D61, D74)', () => {
       pessoa(1, 'Vocal', 'confirmada', 'Bruno Lima'),
       pessoa(2, 'Bateria', 'confirmada', 'Carla Dias'),
     ])
-    await userEvent.setup().press(await screen.findByRole('radio', { name: 'Quem serve' }))
+    await userEvent.setup().press(await screen.findByRole('radio', { name: 'Escala' }))
     expect(await screen.findByText('Todos responderam')).toBeOnTheScreen()
     expect(screen.queryByText(/Falta:/)).toBeNull()
   })
 
   test('o resumo diz "0 de 1 responderam" e quem falta; o chip da pessoa tem a palavra', async () => {
     await montar('organizador', [pessoa(1, 'Vocal', 'pendente', 'Bruno Lima')])
-    await userEvent.setup().press(await screen.findByRole('radio', { name: 'Quem serve' }))
+    await userEvent.setup().press(await screen.findByRole('radio', { name: 'Escala' }))
     expect(await screen.findByText('0 de 1 responderam')).toBeOnTheScreen()
     expect(screen.getByText('Faltam: Bruno Lima')).toBeOnTheScreen()
     expect(screen.getAllByText('Aguardando').length).toBeGreaterThan(0)
@@ -121,7 +121,7 @@ describe('banda do encontro no Quem vai (D61, D74)', () => {
       },
     )
     const usuario = userEvent.setup()
-    await usuario.press(await screen.findByRole('radio', { name: 'Quem serve' }))
+    await usuario.press(await screen.findByRole('radio', { name: 'Escala' }))
     await usuario.press(await screen.findByRole('button', { name: 'Avisar a banda' }))
     // D71: avisar gente não pede "tem certeza?": o Desfazer de 5 s segura o envio e só então sai.
     expect(pedidosPara(servidor, 'POST', `${CAMINHO}/repertorio/avisar`)).toHaveLength(0)
@@ -139,7 +139,7 @@ describe('banda do encontro no Quem vai (D61, D74)', () => {
   test('folha de convocar no Louvor: a função vem da lista da banda, num campo só, e é preciso escolher uma', async () => {
     await montar('organizador', [])
     const usuario = userEvent.setup()
-    await usuario.press(await screen.findByRole('radio', { name: 'Quem serve' }))
+    await usuario.press(await screen.findByRole('radio', { name: 'Escala' }))
     // Sem ninguém convocado, o vazio convida; a folha mostra a função da banda num campo de
     // escolha (as nove pílulas quebravam em três linhas), sem "Onde".
     await usuario.press(screen.getByRole('button', { name: 'Convocar pessoas' }))

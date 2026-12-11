@@ -256,7 +256,7 @@ export function RoteiroDoEncontro({
     const ok = await confirmar({
       titulo: t('Apagar o roteiro inteiro?'),
       mensagem: t(
-        'As {{n}} etapas somem. Quem foi convocado continua em Quem serve, e as músicas continuam no repertório.',
+        'As {{n}} etapas somem. Quem foi convocado continua na escala, e as músicas continuam no repertório.',
         { n: evento.etapas.length },
       ),
       confirmar: t('Apagar o roteiro'),
@@ -652,7 +652,7 @@ function CorpoDaEtapa({
         </Lista>
       ) : (
         <Texto variante="corpo" cor="textoSuave">
-          {t('Ninguém foi convocado para servir ainda.')}
+          {t('Ninguém na escala ainda.')}
         </Texto>
       )}
       {atribuir ? (

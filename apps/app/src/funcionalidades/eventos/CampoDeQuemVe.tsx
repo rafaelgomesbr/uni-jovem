@@ -44,7 +44,9 @@ export function CampoDeQuemVe({
         {
           valor: 'publico',
           rotulo: t('Aberto ao público'),
-          descricao: t('Ganha uma página aberta com inscrição, para compartilhar no WhatsApp.'),
+          descricao: t(
+            'Ganha uma página aberta, para compartilhar no WhatsApp. Se precisar de inscrição, ligue em "Mais opções".',
+          ),
         },
       ]}
     />

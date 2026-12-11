@@ -85,7 +85,7 @@ interface Props {
 
 /**
  * O encontro (D69, seção 3.4), na tela própria (celular) e no painel da direita (web larga). Para
- * o membro, UMA página: "Sua parte" no alto, quando e onde, o roteiro enxuto, quem serve, a
+ * o membro, UMA página: "Sua parte" no alto, quando e onde, o roteiro enxuto, a escala, a
  * inscrição e o resto. Para a organização, a mesma abertura e três abas (Resumo, Roteiro,
  * Convocados), com "Mais" em grupos e o botão principal do momento na barra. Busca o encontro e
  * escolhe a moldura; separado da rota para ser testável sem navegação.
@@ -318,7 +318,7 @@ function Conteudo({
     comunidadeId,
     aoSair,
     lembrete,
-    // Na aba "Quem serve", o cartão já tem "Lembrar os N" (para quem convoca): a barra não repete.
+    // Na aba "Escala", o cartão já tem "Lembrar os N" (para quem convoca): a barra não repete.
     lembreteNaTela: aba === 'convocados' && pode('escala', 'atribuir'),
     aoCompartilhar: () => void compartilhar(),
     edicaoSuja,
@@ -332,7 +332,7 @@ function Conteudo({
   const abas: Segmento<Visao>[] = [
     { valor: 'resumo', rotulo: t('Resumo') },
     { valor: 'roteiro', rotulo: t('Roteiro') },
-    { valor: 'convocados', rotulo: t('Quem serve') },
+    { valor: 'convocados', rotulo: t('Escala') },
   ]
   const publicado = e.status === 'publicado'
   const mensagemFinal =

@@ -149,6 +149,8 @@ interface Corpo {
   visibilidade: Visibilidade
   /** ADR 0014: só o ministério vê (vai só quando é o caso). */
   soMinisterio?: true
+  /** D118: as pessoas precisam se inscrever? */
+  comInscricao: boolean
   capacidade: number | null
   informacoesUteis: string | null
   duracaoMin?: number
@@ -306,6 +308,7 @@ function NovoEvento({
         localId,
         visibilidade: dados.visibilidade,
         ...(dados.soMinisterio ? { soMinisterio: true as const } : {}),
+        comInscricao: dados.comInscricao,
         capacidade: dados.capacidade,
         informacoesUteis: dados.informacoesUteis,
         ...(dados.duracaoMin !== undefined ? { duracaoMin: dados.duracaoMin } : {}),

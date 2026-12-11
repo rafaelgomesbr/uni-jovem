@@ -19,6 +19,8 @@ import {
   type DataLocal,
 } from '@/utilidades/datas'
 
+import { pedeInscricao } from './regras'
+
 /** `null` = sem local; `'novo'` = cadastrar um local junto com o evento. */
 export type EscolhaDeLocal = string | null
 
@@ -58,6 +60,7 @@ export interface RascunhoDoEvento {
   local: EscolhaDeLocal
   novoLocal: NovoLocal
   quemVe: QuemVe
+  comInscricao: boolean
   capacidade: string
   listaDeEspera: boolean
   inscricaoData: string
@@ -78,6 +81,7 @@ export function rascunhoVazio(): RascunhoDoEvento {
     local: null,
     novoLocal: { nome: '', tipo: 'interno', endereco: '', referencia: '' },
     quemVe: 'igreja',
+    comInscricao: false,
     capacidade: '',
     listaDeEspera: false,
     inscricaoData: '',
@@ -97,6 +101,7 @@ export function rascunhoDoEvento(e: DetalheDoEvento): RascunhoDoEvento {
     duracao: String(e.duracaoMin),
     local: e.local?.id ?? null,
     quemVe: quemVeDe(e),
+    comInscricao: pedeInscricao(e),
     capacidade: e.capacidade ? String(e.capacidade) : '',
     listaDeEspera: e.listaDeEspera,
     inscricaoData: e.inscricaoAte ? dataDoInstante(e.inscricaoAte, e.fuso) : '',
@@ -119,6 +124,7 @@ export interface EventoValidado {
   local: EscolhaDeLocal
   visibilidade: Visibilidade
   soMinisterio: boolean
+  comInscricao: boolean
   capacidade: number | null
   listaDeEspera: boolean
   inscricaoAte: string | null
@@ -163,7 +169,8 @@ export function validarRascunho(
   }
 
   let capacidade: number | null = null
-  if (r.capacidade.trim()) {
+  // Sem inscrição, o que ficou escrito em vagas e prazo não vale (nem dá erro: os campos somem).
+  if (r.comInscricao && r.capacidade.trim()) {
     const n = Number(r.capacidade.trim())
     if (!Number.isInteger(n) || n < 1 || n > 100000) {
       erros.capacidade = t('Use um número de vagas a partir de 1, ou deixe em branco.')
@@ -171,7 +178,7 @@ export function validarRascunho(
   }
 
   let inscricaoAte: string | null = null
-  if (r.inscricaoData.trim() || r.inscricaoHora.trim()) {
+  if (r.comInscricao && (r.inscricaoData.trim() || r.inscricaoHora.trim())) {
     const d = lerDataDigitada(r.inscricaoData)
     const h = r.inscricaoHora.trim() ? lerHoraDigitada(r.inscricaoHora) : '23:59'
     if (!d) erros.inscricaoData = t('Escolha o dia do prazo.')
@@ -205,6 +212,7 @@ export function validarRascunho(
       local: r.local,
       visibilidade: r.quemVe === 'publico' ? 'publica' : 'interna',
       soMinisterio: r.quemVe === 'ministerio',
+      comInscricao: r.comInscricao,
       capacidade,
       listaDeEspera: capacidade !== null && r.listaDeEspera,
       inscricaoAte,
@@ -228,6 +236,10 @@ export function mudancasDoEvento(
   if (localId !== (base.local?.id ?? null)) m.localId = localId
   if (d.visibilidade !== base.visibilidade) m.visibilidade = d.visibilidade
   if (d.soMinisterio !== (base.soMinisterio ?? false)) m.soMinisterio = d.soMinisterio
+  // Ao abrir ao público a resposta vai sempre junto: sem ela, a API supõe que há inscrição.
+  if (d.comInscricao !== pedeInscricao(base) || m.visibilidade === 'publica') {
+    m.comInscricao = d.comInscricao
+  }
   if (d.capacidade !== base.capacidade) m.capacidade = d.capacidade
   if (d.listaDeEspera !== base.listaDeEspera) m.listaDeEspera = d.listaDeEspera
   const prazoBase = base.inscricaoAte ? new Date(base.inscricaoAte).getTime() : null
@@ -249,6 +261,7 @@ export const NOME_DO_CAMPO: Readonly<Record<string, string>> = {
   localId: paraTraduzir('Local'),
   visibilidade: paraTraduzir('Quem pode ver'),
   soMinisterio: paraTraduzir('Quem pode ver'),
+  comInscricao: paraTraduzir('Inscrição'),
   capacidade: paraTraduzir('Vagas'),
   listaDeEspera: paraTraduzir('Lista de espera'),
   inscricaoAte: paraTraduzir('Prazo de inscrição'),

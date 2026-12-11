@@ -559,6 +559,7 @@ export function registrarRotasDeSincronizacao(app: FastifyInstance, api: pg.Pool
         await c.query<{ ministerioId: string | null } & Record<string, unknown>>(
           `select e.id, e.titulo, e.descricao, e.categoria, e.inicio, e.duracao_min as "duracaoMin",
                   e.fuso, e.status, e.motivo_status as "motivoStatus", e.capacidade,
+                  e.com_inscricao as "comInscricao",
                   e.informacoes_uteis as "informacoesUteis", e.versao,
                   e.ministerio_id as "ministerioId",
                   case when l.id is null then null else json_build_object('id', l.id, 'nome', l.nome,

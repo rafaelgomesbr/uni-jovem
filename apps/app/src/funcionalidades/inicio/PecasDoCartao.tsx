@@ -225,7 +225,7 @@ export type DestinosDoEncontro = ReturnType<typeof useDestinosDoEncontro>
  * Os botões que não guardam estado (só levam a uma tela). Devolve `null` para as ações que a
  * tela do cartão trata por conta própria (aceitar, publicar, lembrar...). O caminho secundário do
  * cartão (D79) é um botão de verdade (`secundario`, com ícone quando ajuda a reconhecer), nunca
- * texto solto: o dono não via que "Ver quem serve" era botão. `t` é o do idioma da tela.
+ * texto solto: o dono não via que "Ver a escala" era botão. `t` é o do idioma da tela.
  */
 export function botaoComum(
   acao: AcaoDoMomento,
@@ -320,7 +320,7 @@ export function botaoComum(
       return (
         <Botao
           key={acao}
-          titulo={t('Ver quem serve')}
+          titulo={t('Ver a escala')}
           variante={variante}
           icone="pessoas"
           aoPressionar={destinos.verConvocados}

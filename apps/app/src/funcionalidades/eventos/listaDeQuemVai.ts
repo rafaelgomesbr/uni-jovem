@@ -1,5 +1,5 @@
 /**
- * "Quem serve" (D74): UMA lista por encontro, com a pessoa, o que ela faz e a situação na mesma
+ * "Escala" (D74): UMA lista por encontro, com a pessoa, o que ela faz e a situação na mesma
  * linha. A banda é uma seção da mesma lista. A mesma pessoa pode ter vários papéis: aparece uma
  * vez por seção, com todos os papéis dela ali. Contas puras, sem tela.
  */

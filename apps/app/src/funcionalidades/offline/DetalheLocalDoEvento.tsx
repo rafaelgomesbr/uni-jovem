@@ -19,6 +19,7 @@ import { NOME_DO_STATUS, TOM_DO_STATUS } from '../eventos/nomes'
 import { podeIrAoVivo } from '../eventos/regras'
 import { SecaoChecklist } from '../eventos/SecaoChecklist'
 import { SecaoMateriais, SecaoTarefas } from '../eventos/SecaoTarefas'
+import { pedeInscricao } from '../eventos/regras'
 import { MinhaInscricao } from '../inscricoes/MinhaInscricao'
 import { CartaoOfflineDoEvento } from './CartaoOfflineDoEvento'
 import { horaNoAparelho } from './formatos'
@@ -106,7 +107,9 @@ function ConteudoLocal({
             />
           ) : null}
         </View>
-        <MinhaInscricao evento={evento} comunidadeId={comunidadeId} />
+        {pedeInscricao(evento) ? (
+          <MinhaInscricao evento={evento} comunidadeId={comunidadeId} />
+        ) : null}
       </CartaoDeVidro>
       <ProgramacaoLocal evento={evento} />
       <SecaoTarefas evento={evento} comunidadeId={comunidadeId} local={local} />
@@ -209,7 +212,7 @@ function ProgramacaoLocal({ evento }: { evento: DetalheDoEvento }) {
                     descricao={[
                       formatarDuracao(e.duracaoMin),
                       equipe.length
-                        ? t('Quem serve: {{pessoas}}', { pessoas: equipe.join(', ') })
+                        ? t('Escala: {{pessoas}}', { pessoas: equipe.join(', ') })
                         : null,
                     ]
                       .filter(Boolean)
@@ -222,7 +225,7 @@ function ProgramacaoLocal({ evento }: { evento: DetalheDoEvento }) {
         )}
       </Secao>
       {geral.length ? (
-        <Secao titulo={t('Quem serve no encontro todo')}>
+        <Secao titulo={t('Escala do encontro todo')}>
           <CartaoDeVidro lista>
             <Lista>
               {geral.map((a) => (

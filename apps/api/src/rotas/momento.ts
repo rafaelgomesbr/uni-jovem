@@ -39,6 +39,7 @@ interface LinhaDoEvento {
   status: string
   visibilidade: string
   capacidade: number | null
+  comInscricao: boolean
   inscricaoAte: Date | null
   situacaoAoVivo: SituacaoDoAoVivo
   /** ADR 0010: nulo é o Geral. */
@@ -114,6 +115,7 @@ export async function montarMomento(
     await c.query<LinhaDoEvento>(
       `select e.id, e.titulo, e.categoria, e.inicio, e.duracao_min as "duracaoMin", e.fuso, e.status,
               e.visibilidade, e.capacidade, e.inscricao_ate as "inscricaoAte",
+              e.com_inscricao as "comInscricao",
               e.ministerio_id as "ministerioId",
               coalesce(an.situacao, 'nao_iniciado') as "situacaoAoVivo",
               l.nome as "localNome", l.tipo as "localTipo", l.endereco, l.latitude, l.longitude,
@@ -257,7 +259,6 @@ export async function montarMomento(
       [evento.id],
     )
   ).rows[0]
-  const comInscricao = evento.visibilidade === 'publica' || evento.capacidade !== null
   const aberta =
     evento.status === 'publicado' &&
     evento.inicio.getTime() > agora.getTime() &&
@@ -266,7 +267,7 @@ export async function montarMomento(
     ? minha.estado === 'espera'
       ? 'espera'
       : 'inscrito'
-    : !comInscricao
+    : !evento.comInscricao
       ? 'nao_se_aplica'
       : aberta
         ? 'aberta'

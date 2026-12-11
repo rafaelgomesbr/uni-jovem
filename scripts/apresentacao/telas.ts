@@ -155,7 +155,7 @@ async function main() {
     await foto(admin, '07-roteiro')
   })
   await tentar('convocados', async () => {
-    await admin.getByRole('radio', { name: /^Quem serve/ }).click()
+    await admin.getByRole('radio', { name: /^Escala/ }).click()
     await assentar(admin)
     await foto(admin, '08-convocados')
   })

@@ -273,76 +273,90 @@ export function CamposDoEvento({
     <>
       <Secao titulo={t('Inscrições')}>
         <CartaoDeVidro opaco intervalo={ESPACO.e16}>
-          <View style={{ flexDirection: 'row', gap: ESPACO.e12 }}>
-            <View style={{ flex: 1 }}>
-              <Campo
-                ref={refs?.capacidade}
-                rotulo={t('Vagas')}
-                opcional
-                value={r.capacidade}
-                onChangeText={(v) => mudar('capacidade', v.replace(/\D/g, ''))}
-                erro={erros.capacidade ?? null}
-                exemplo="30"
-                keyboardType="number-pad"
-                maxLength={6}
-              />
-            </View>
-            <View style={{ flex: 1 }} />
-          </View>
-          {visiveis.prazoEEspera ? (
+          <Interruptor
+            rotulo={t('As pessoas precisam se inscrever?')}
+            descricao={
+              r.comInscricao
+                ? t('Sim. Quem vai avisa pelo app, e você vê a lista.')
+                : t('Não. É só chegar.')
+            }
+            ligado={r.comInscricao}
+            aoMudar={(v) => mudar('comInscricao', v)}
+          />
+          {r.comInscricao ? (
             <>
-              <Interruptor
-                rotulo={t('Lista de espera')}
-                descricao={
-                  !comVagas
-                    ? t('Defina as vagas primeiro')
-                    : r.listaDeEspera
-                      ? t('Ligada: quando as vagas acabam, a fila sobe sozinha')
-                      : t('Desligada')
-                }
-                ligado={r.listaDeEspera && comVagas}
-                desabilitado={!comVagas}
-                aoMudar={(v) => mudar('listaDeEspera', v)}
-              />
-              <View style={parDeCampos}>
-                <View style={ladoDaData}>
-                  <CampoDeData
-                    rotulo={t('Inscrições até')}
+              <View style={{ flexDirection: 'row', gap: ESPACO.e12 }}>
+                <View style={{ flex: 1 }}>
+                  <Campo
+                    ref={refs?.capacidade}
+                    rotulo={t('Vagas')}
                     opcional
-                    valor={r.inscricaoData || null}
-                    aoMudar={(v) => mudar('inscricaoData', v)}
-                    erro={erros.inscricaoData ?? null}
-                    reservarApoio={erroDoPrazo}
-                    {...(r.data ? { maximo: r.data } : {})}
+                    value={r.capacidade}
+                    onChangeText={(v) => mudar('capacidade', v.replace(/\D/g, ''))}
+                    erro={erros.capacidade ?? null}
+                    exemplo="30"
+                    keyboardType="number-pad"
+                    maxLength={6}
                   />
                 </View>
-                <View style={ladoDaHora}>
-                  <CampoDeHora
-                    rotulo={t('Hora do prazo')}
-                    opcional
-                    valor={r.inscricaoHora || null}
-                    aoMudar={(v) => mudar('inscricaoHora', v)}
-                    erro={erros.inscricaoHora ?? null}
-                    reservarApoio={erroDoPrazo}
-                  />
-                </View>
+                <View style={{ flex: 1 }} />
               </View>
-              {r.inscricaoData || r.inscricaoHora ? (
-                <Botao
-                  titulo={t('Tirar o prazo')}
-                  variante="terciario"
-                  alinhado
-                  dica={t('As inscrições ficam abertas até o início.')}
-                  aoPressionar={() => {
-                    mudar('inscricaoData', '')
-                    mudar('inscricaoHora', '')
-                  }}
-                />
-              ) : (
-                <Texto variante="legenda" cor="textoSuave">
-                  {t('Sem prazo, as inscrições ficam abertas até o início.')}
-                </Texto>
-              )}
+              {visiveis.prazoEEspera ? (
+                <>
+                  <Interruptor
+                    rotulo={t('Lista de espera')}
+                    descricao={
+                      !comVagas
+                        ? t('Defina as vagas primeiro')
+                        : r.listaDeEspera
+                          ? t('Ligada: quando as vagas acabam, a fila sobe sozinha')
+                          : t('Desligada')
+                    }
+                    ligado={r.listaDeEspera && comVagas}
+                    desabilitado={!comVagas}
+                    aoMudar={(v) => mudar('listaDeEspera', v)}
+                  />
+                  <View style={parDeCampos}>
+                    <View style={ladoDaData}>
+                      <CampoDeData
+                        rotulo={t('Inscrições até')}
+                        opcional
+                        valor={r.inscricaoData || null}
+                        aoMudar={(v) => mudar('inscricaoData', v)}
+                        erro={erros.inscricaoData ?? null}
+                        reservarApoio={erroDoPrazo}
+                        {...(r.data ? { maximo: r.data } : {})}
+                      />
+                    </View>
+                    <View style={ladoDaHora}>
+                      <CampoDeHora
+                        rotulo={t('Hora do prazo')}
+                        opcional
+                        valor={r.inscricaoHora || null}
+                        aoMudar={(v) => mudar('inscricaoHora', v)}
+                        erro={erros.inscricaoHora ?? null}
+                        reservarApoio={erroDoPrazo}
+                      />
+                    </View>
+                  </View>
+                  {r.inscricaoData || r.inscricaoHora ? (
+                    <Botao
+                      titulo={t('Tirar o prazo')}
+                      variante="terciario"
+                      alinhado
+                      dica={t('As inscrições ficam abertas até o início.')}
+                      aoPressionar={() => {
+                        mudar('inscricaoData', '')
+                        mudar('inscricaoHora', '')
+                      }}
+                    />
+                  ) : (
+                    <Texto variante="legenda" cor="textoSuave">
+                      {t('Sem prazo, as inscrições ficam abertas até o início.')}
+                    </Texto>
+                  )}
+                </>
+              ) : null}
             </>
           ) : null}
         </CartaoDeVidro>
@@ -412,7 +426,7 @@ export function CamposDoEvento({
               variante="terciario"
               alinhado
               marcado={aberto}
-              dica={t('Categoria, descrição, duração, vagas e repetição.')}
+              dica={t('Categoria, descrição, duração, inscrição e repetição.')}
               aoPressionar={() => setOpcoesAbertas((a) => !a)}
             />
           </View>

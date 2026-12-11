@@ -134,6 +134,8 @@ export interface DetalheDoEvento extends PermissoesDaSerie {
   visibilidade: Visibilidade
   /** ADR 0014: só o ministério do encontro vê. Ausente sem internet (o pacote não traz). */
   soMinisterio?: boolean
+  /** D118: as pessoas precisam se inscrever? Ausente em pacote antigo: ver `pedeInscricao`. */
+  comInscricao?: boolean
   capacidade: number | null
   inscricaoAte: string | null
   listaDeEspera: boolean

@@ -29,13 +29,24 @@ import { usePode } from '../comunidade/permissoes'
 import { SemComunidade } from '../navegacao/SemComunidade'
 import { naComunidade, useEvento, useInvalidarEventos } from './consultas'
 import { pessoasDistintas } from './Convocacao'
-import { acoesDeStatus } from './regras'
+import { acoesDeStatus, pedeInscricao } from './regras'
 
 type Acao = 'cancelar' | 'adiar'
 
-/** "Vai avisar 3 pessoas convocadas e quem se inscreveu": a consequência escrita, sem rodeio. */
+/**
+ * "Vai avisar 3 pessoas convocadas e quem se inscreveu": a consequência escrita, sem rodeio. Só fala
+ * de inscrito no encontro que pede inscrição (D118).
+ */
 function consequencia(evento: DetalheDoEvento, t: Traduzir): string {
   const convocados = pessoasDistintas(evento.atribuicoes)
+  if (!pedeInscricao(evento)) {
+    return convocados === 0
+      ? t('Ninguém foi convocado, então ninguém recebe aviso.')
+      : t('Vai avisar {{n}} pessoa convocada.', {
+          n: convocados,
+          plural: 'Vai avisar {{n}} pessoas convocadas.',
+        })
+  }
   return convocados === 0
     ? t('Vai avisar quem se inscreveu.')
     : t('Vai avisar {{n}} pessoa convocada e quem se inscreveu.', {

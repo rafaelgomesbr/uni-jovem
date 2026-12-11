@@ -369,7 +369,7 @@ describe('o líder do ministério que é membro da igreja', () => {
       }),
     )
     expect(await screen.findByRole('radio', { name: 'Roteiro' })).toBeOnTheScreen()
-    expect(screen.getByRole('radio', { name: 'Quem serve' })).toBeOnTheScreen()
+    expect(screen.getByRole('radio', { name: 'Escala' })).toBeOnTheScreen()
     expect(screen.getByLabelText('Ministério Música')).toBeOnTheScreen()
   })
 

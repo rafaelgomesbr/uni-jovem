@@ -517,7 +517,7 @@ describe('Início do líder: o cartão do momento (3.2 do UX)', () => {
     expect(screen.queryByText('Sem músicas')).toBeNull()
     // O botão principal e UM secundário, os dois botões de verdade.
     expect(screen.getByRole('button', { name: /^Lembrar Bruno e Camila/ })).toBeOnTheScreen()
-    expect(screen.getByRole('button', { name: 'Ver quem serve' })).toBeOnTheScreen()
+    expect(screen.getByRole('button', { name: 'Ver a escala' })).toBeOnTheScreen()
     expect(screen.queryByRole('button', { name: 'Ver o encontro' })).toBeNull()
     // Nada recolhido: o cartão não tem mais "Ver detalhes", nem barra de progresso, nem "9 de 11".
     expect(screen.queryByRole('button', { name: /^Ver detalhes/ })).toBeNull()
@@ -575,7 +575,7 @@ describe('Início do líder: o cartão do momento (3.2 do UX)', () => {
     })
   })
 
-  test('ninguém foi convocado ainda: o botão é "Convocar quem vai servir" (antes do repertório), o estado é uma linha só', async () => {
+  test('ninguém foi convocado ainda: o botão é "Montar a escala" (antes do repertório), o estado é uma linha só', async () => {
     await comoLider(
       momentoDeTeste({
         lider: lider({
@@ -590,12 +590,12 @@ describe('Início do líder: o cartão do momento (3.2 do UX)', () => {
         }),
       }),
     )
-    expect(await screen.findByText('Ninguém foi convocado para servir ainda.')).toBeOnTheScreen()
-    expect(screen.getByRole('button', { name: 'Convocar quem vai servir' })).toBeOnTheScreen()
+    expect(await screen.findByText('Ninguém na escala ainda.')).toBeOnTheScreen()
+    expect(screen.getByRole('button', { name: 'Montar a escala' })).toBeOnTheScreen()
     // O repertório vazio é o botão de apoio (não uma frase): o dono achou texto demais.
     expect(screen.getByRole('button', { name: /^Montar o repertório/ })).toBeOnTheScreen()
     expect(screen.queryByText('O repertório está vazio.')).toBeNull()
-    await userEvent.setup().press(screen.getByRole('button', { name: 'Convocar quem vai servir' }))
+    await userEvent.setup().press(screen.getByRole('button', { name: 'Montar a escala' }))
     expect(router.push).toHaveBeenCalledWith({
       pathname: '/evento/[eventoId]',
       params: { eventoId: 'e1', aba: 'convocados' },
@@ -701,16 +701,16 @@ describe('Início do líder: o cartão do momento (3.2 do UX)', () => {
     expect(await screen.findByText('Publicado')).toBeOnTheScreen()
   })
 
-  test('véspera: "AMANHÃ · 16:00", a pendência manda: "Lembrar 2 pessoas", com "Ver quem serve" como link', async () => {
+  test('véspera: "AMANHÃ · 16:00", a pendência manda: "Lembrar 2 pessoas", com "Ver a escala" como link', async () => {
     await comoLider(momentoDeTeste({ ...RELOGIO.vespera, lider: lider() }))
     expect(await screen.findByText('AMANHÃ · 16:00')).toBeOnTheScreen()
     expect(screen.getByText('Faltam: Bruno e Camila')).toBeOnTheScreen()
     expect(screen.getByText('Falta: bateria')).toBeOnTheScreen()
     expect(screen.getByRole('button', { name: /^Lembrar Bruno e Camila/ })).toBeOnTheScreen()
-    expect(screen.getByRole('button', { name: 'Ver quem serve' })).toBeOnTheScreen()
+    expect(screen.getByRole('button', { name: 'Ver a escala' })).toBeOnTheScreen()
   })
 
-  test('véspera, tudo certo, com músicas: "Ver quem serve" é a ação e "Ver o repertório" o botão de apoio', async () => {
+  test('véspera, tudo certo, com músicas: "Ver a escala" é a ação e "Ver o repertório" o botão de apoio', async () => {
     await comoLider(
       momentoDeTeste({
         ...RELOGIO.vespera,
@@ -727,7 +727,7 @@ describe('Início do líder: o cartão do momento (3.2 do UX)', () => {
       }),
     )
     expect(await screen.findByText('Todos responderam ✓')).toBeOnTheScreen()
-    expect(screen.getByRole('button', { name: 'Ver quem serve' })).toBeOnTheScreen()
+    expect(screen.getByRole('button', { name: 'Ver a escala' })).toBeOnTheScreen()
     expect(screen.getByRole('button', { name: 'Ver o repertório: Sábado Jovem' })).toBeOnTheScreen()
   })
 

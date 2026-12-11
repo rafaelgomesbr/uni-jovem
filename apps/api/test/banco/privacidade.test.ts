@@ -642,8 +642,8 @@ describe('inscrição pública: TC-04 e "cancelar e apagar agora"', () => {
   async function eventoPublico(): Promise<string> {
     return (
       await b.dono.query<{ id_publico: string }>(
-        `insert into uj.eventos (comunidade_id, titulo, categoria, inicio, duracao_min, fuso, criado_por, status, visibilidade)
-         values ($1, 'Show aberto', 'Outra', now() + interval '3 days', 60, 'America/Sao_Paulo', $2, 'publicado', 'publica')
+        `insert into uj.eventos (comunidade_id, titulo, categoria, inicio, duracao_min, fuso, criado_por, status, visibilidade, com_inscricao)
+         values ($1, 'Show aberto', 'Outra', now() + interval '3 days', 60, 'America/Sao_Paulo', $2, 'publicado', 'publica', true)
          returning id_publico`,
         [com, admin.id],
       )

@@ -45,7 +45,7 @@ export function ChipDaResposta({ estado }: { estado: Atribuicao['estado'] }) {
 }
 
 /**
- * A linha da pessoa em "Quem serve" (D74): o nome, o que ela faz (todos os papéis, juntos), a
+ * A linha da pessoa na "Escala" (D74): o nome, o que ela faz (todos os papéis, juntos), a
  * situação e, para quem convoca, o botão "Tirar" com texto na própria linha. Quem ainda está na
  * espera do Desfazer mostra "A enviar": o servidor ainda não sabe dela e ninguém foi avisado.
  */
@@ -117,7 +117,7 @@ export function etapaDoBloco(
 }
 
 /**
- * Quem serve (D74 e D112, antes "Convocados" e "Quem vai"): UMA lista do encontro, só de quem foi
+ * Escala (D74 e D118, antes "Convocados", "Quem vai" e "Quem serve"): UMA lista do encontro, só de quem foi
  * convocado para uma função. Quem se inscreveu para participar fica em Inscrições. No alto, "N de M responderam", quem
  * falta, "Falta: bateria" e "Lembrar os N" (um lembrete a quem não respondeu, com Desfazer). Depois,
  * a banda e a equipe: cada pessoa aparece uma vez por seção, com todos os papéis e a situação na
@@ -237,10 +237,8 @@ export function QuemVai({
         atribuir ? (
           <EstadoVazio
             icone="escalas"
-            titulo={t('Ninguém foi convocado para servir ainda.')}
-            descricao={t(
-              'Convoque quem vai ter uma função neste encontro. Quem só vem participar não entra aqui: fica em Inscrições.',
-            )}
+            titulo={t('Ninguém na escala ainda.')}
+            descricao={t('Convoque quem vai ter uma função neste encontro.')}
             acao={{
               titulo: t('Convocar pessoas'),
               icone: 'adicionar',
@@ -249,7 +247,7 @@ export function QuemVai({
           />
         ) : (
           <Texto variante="corpo" cor="textoSuave">
-            {t('Ninguém foi convocado para servir ainda.')}
+            {t('Ninguém na escala ainda.')}
           </Texto>
         )
       ) : (

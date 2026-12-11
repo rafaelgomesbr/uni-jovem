@@ -400,7 +400,7 @@ export interface PropsDoCampo extends Omit<
   apoio?: string | null
   /**
    * Nome para o leitor de tela quando o rótulo visível é curto fora do
-   * contexto ("Nome" no cartão "Chegou sem inscrição" vira "Nome de quem chegou").
+   * contexto ("Nome" no cartão "Não está na lista" vira "Nome de quem chegou").
    */
   rotuloAcessivel?: string
   /** Campo de senha, com "Mostrar" e "Ocultar" em texto ao lado do olho. */
