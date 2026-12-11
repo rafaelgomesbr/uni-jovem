@@ -5,6 +5,7 @@
 - **Apple, lido pela API em 10/12/2026:** a **1.0.1** está `READY_FOR_SALE` (no ar). É o build 23, de 03/12/2026, anterior à F26: ainda mostra "Criar uma comunidade".
 - **Google Play:** não lido nesta rodada. O último estado conhecido é o de 03/12/2026: teste interno, AAB 25 à espera de o dono arrastar, teste fechado sem a lista de 12 testadores (PH-12). O app **não está aberto ao público** no Play; por isso a página inicial nova manda o Android para a web.
 - **Nenhum build foi gerado depois da F26** e nada foi enviado. Com a API da F26 em produção (PH-22), o app que está nas lojas continua funcionando, mas "Criar uma comunidade" responde com o recado para atualizar.
+- **Ficha no ar na Apple, lida pela API em 10/12/2026:** é a versão 1 dos textos (promocional "Entrada só por convite da liderança da sua comunidade" e o bloco "ENTRADA SÓ POR CONVITE" na descrição). Não promete criar comunidade. O bloco está desatualizado desde o app aberto (o cadastro é livre), e sai na 1.0.2.
 - **Ficha:** a versão 3 dos textos (acesso por pedido) está pronta em [`metadados.md`](metadados.md), seção 0, com o parágrafo novo para o revisor. As 10 capturas de 30/11/2026 foram abertas uma a uma: nenhuma promete criar comunidade, plano ou preço; continuam valendo.
 - **Declaração de dados:** versão 4 pronta ([`declaracao-de-dados.md`](declaracao-de-dados.md)), sem tipo de dado novo.
 - **Em 10/12/2026 (noite) a F26 foi para a produção** (PH-22, com o "sim" do dono). O iOS 1.0.1 das lojas continua funcionando; "Criar uma comunidade" responde com o recado para atualizar.

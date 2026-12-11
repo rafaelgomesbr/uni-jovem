@@ -70,7 +70,7 @@ Observação sobre a **PH-20** (medidor da Cloudflare): em 10/12/2026 abri `/`, 
 
 ## 5. Riscos que o dono deve conhecer antes de anunciar
 
-1. **Ordem da implantação.** Com a F26 em produção, o app 1.0.1 que está na App Store continua funcionando, mas "Criar uma comunidade" passa a responder com o recado para atualizar, e a ficha da loja ainda diz "crie a comunidade de vocês". O texto promocional da Apple pode ser trocado sem revisão no mesmo dia; a descrição só muda com o build novo.
+1. **Ordem da implantação.** Com a F26 em produção, o app 1.0.1 que está na App Store continua funcionando, mas "Criar uma comunidade" passa a responder com o recado para atualizar. **Correção de 10/12/2026, à noite:** eu tinha escrito que a ficha da loja dizia "crie a comunidade de vocês"; lida pela API, a ficha no ar é a versão 1 ("Entrada só por convite da liderança") e não promete isso. O texto com "crie a comunidade" está só no `metadados.md` (versão 2), que nunca foi colado na Apple.
 2. **Android.** Sem o teste fechado de 14 dias, não há app Android público. A web cobre, mas sem notificação no celular.
 3. **Notificações em aparelho.** Os testes do servidor passam; a chegada do aviso no iPhone e no Android não foi conferida nesta fase.
 4. **Limites em memória.** O teto por IP e os limites por rota vivem na memória de um processo só (L12): reiniciar a API zera a contagem. Serve para o porte atual.

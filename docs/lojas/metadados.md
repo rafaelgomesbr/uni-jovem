@@ -13,6 +13,8 @@
 
 **Quando usar:** só no envio de um binário que já tenha a F26 (sem "Criar uma comunidade", com "Levar para a minha igreja") e com a API da F26 em produção (PH-22). Até lá, a ficha que está nas lojas continua valendo para o binário que está nas lojas.
 
+**O que está no ar (lido pela API da Apple em 10/12/2026):** a versão 1 da ficha, com "Entrada só por convite". A versão 2 abaixo nunca foi colada na Apple.
+
 **O que muda em relação à versão 2:** a comunidade de cada igreja passa a ser criada pela equipe do Uni Jovem, a pedido da liderança. A ficha deixa de dizer "crie a comunidade de vocês" e deixa de citar o limite de 30 pessoas da comunidade nova. O app continua sem preço, sem compra e sem link de pagamento (ADR 0011): a ficha também não fala de planos nem de valores. O app está em português, inglês e espanhol (D102), mas a ficha segue só em pt-BR e a distribuição segue só no Brasil.
 
 Os textos abaixo substituem os trechos de mesmo nome da seção 2. O resto da descrição completa fica igual.

@@ -702,6 +702,36 @@ describe('Encontro: a organização', () => {
   })
 
   describe('o botão principal muda com a hora', () => {
+    // "Daqui a 1 hora" e "amanhã" são contados do meio-dia de hoje: com o relógio de verdade, o
+    // grupo falhava entre 23:00 e 00:00, quando o encontro de daqui a 1 hora cai no dia seguinte.
+    // Só a data é falsa; os temporizadores continuam de verdade.
+    beforeEach(() => {
+      const meioDia = new Date()
+      meioDia.setHours(12, 0, 0, 0)
+      jest.useFakeTimers({
+        now: meioDia,
+        doNotFake: [
+          'hrtime',
+          'nextTick',
+          'performance',
+          'queueMicrotask',
+          'requestAnimationFrame',
+          'cancelAnimationFrame',
+          'requestIdleCallback',
+          'cancelIdleCallback',
+          'setImmediate',
+          'clearImmediate',
+          'setInterval',
+          'clearInterval',
+          'setTimeout',
+          'clearTimeout',
+        ],
+      })
+    })
+    afterEach(() => {
+      jest.useRealTimers()
+    })
+
     test('quem não respondeu: "Lembrar o 1", com Desfazer, e depois "Lembrete enviado"', async () => {
       const usuario = userEvent.setup()
       const { servidor } = await montar(
