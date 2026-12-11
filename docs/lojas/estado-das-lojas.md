@@ -7,6 +7,7 @@
 - **Nenhum build foi gerado depois da F26** e nada foi enviado. Com a API da F26 em produção (PH-22), o app que está nas lojas continua funcionando, mas "Criar uma comunidade" responde com o recado para atualizar.
 - **Ficha:** a versão 3 dos textos (acesso por pedido) está pronta em [`metadados.md`](metadados.md), seção 0, com o parágrafo novo para o revisor. As 10 capturas de 30/11/2026 foram abertas uma a uma: nenhuma promete criar comunidade, plano ou preço; continuam valendo.
 - **Declaração de dados:** versão 4 pronta ([`declaracao-de-dados.md`](declaracao-de-dados.md)), sem tipo de dado novo.
+- **Em 10/12/2026 (noite) a F26 foi para a produção** (PH-22, com o "sim" do dono). O iOS 1.0.1 das lojas continua funcionando; "Criar uma comunidade" responde com o recado para atualizar.
 - **Ordem para o dono (PH-30):** implantar a F26, gerar o build 1.0.2 com a F26, conferir em aparelho, colar a ficha da seção 0 e só então enviar à revisão.
 
 ## Envio à revisão em 30/11/2026 (tarde, com o "sim" do dono)

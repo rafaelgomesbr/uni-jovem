@@ -12,6 +12,19 @@ Atualizado em 10/12/2026.
 - **Plano da F26:** E02 acesso por pedido, demonstração no primeiro acesso e fila do Criador ([ADR 0013](adr/0013-acesso-por-pedido.md)); E03 cobrança real (Asaas, página de assinatura); E04 textos legais (contrato de assinatura, cookies, sobre); E05 segurança; E06 desempenho, acessibilidade e notificações; E07 escala do período; E08 verificação de entrega.
 - **Próximo passo:** as ações do dono da [verificação de entrega](auditorias/2026-12-10-verificacao-de-entrega.md) (a primeira é a PH-22) e, no código, a E07 (escala do período), que ficou para depois da avaliação (D110).
 
+### F26-E09: F26 em produção, em 10/12/2026 (com o "sim" do dono)
+
+- **Autorização:** o dono respondeu "sim" à lista da verificação de entrega (PH-22, PH-23, PH-31, PH-30, PH-12, PH-03 e PH-21) em 10/12/2026.
+- **Caddy validado antes (PH-29):** as regras novas da homologação e da produção passaram no `caddy validate` num contêiner descartável com a árvore inteira de configuração, sem tocar no Caddy em uso. Depois, `caddy validate` no contêiner de verdade e `caddy reload`, nos dois ambientes.
+- **Homologação primeiro:** commit `c65fb66`, 22 migrações aplicadas (estava parada na 0025), web publicada; páginas novas, entrada do app e cabeçalhos de `/app` conferidos num navegador, sem erro.
+- **Produção:** backup antes (`backups/antes-da-f26.dump`, no Mac); commit `c65fb66`; migrações `0046` e `0047` aplicadas; API saudável; web interna publicada.
+- **Conferido no destino:** `/`, `/sobre`, `/contrato`, `/cookies`, `/termos`, `/privacidade`, `/suporte`, `/robots.txt` e `/sitemap.xml` com 200; página inicial nova com o link da App Store e o recado do Android; `robots.txt` com os 16 robôs de treino de IA barrados; `/app` com HSTS, `X-Frame-Options`, `nosniff`, `noindex` e CSP mínima; `/como-funciona` com HSTS; entrada e cadastro da web sem erro de página nem resposta 5xx. Único endereço de terceiros: o anti-robô da Cloudflare na página com formulário, como a política de cookies descreve.
+- **Demonstração renovada (PH-31):** a semente rodou de novo em produção, gravando em outro arquivo (as senhas dos revisores não foram tocadas e nenhuma conta nova foi criada). Entraram os ministérios Música e Recepção e cinco encontros, de 19/12/2026 a 02/01/2027.
+- **E-mail (PH-23 e PH-03), só leitura:** `SUPORTE_EMAIL` é `contact@solerte.com.br`, e o domínio tem os registros MX do encaminhamento da Cloudflare. Mas `EMAIL_MODO` continua `desligado`: **nenhum e-mail sai da produção**. O aviso de pedido de acesso não chega por e-mail; os pedidos aparecem na fila "Pedidos de acesso" da Plataforma, e o convite da igreja sai como link para o dono mandar.
+- **Cobrança:** continua desligada (o interruptor não foi tocado).
+- **Efeito no app das lojas:** o iOS 1.0.1 continua funcionando; "Criar uma comunidade" agora responde com o recado para atualizar e pedir o acesso. Até a 1.0.2 sair, o pedido é feito pela página inicial.
+- **Versão do app:** `VERSAO` subiu para `1.0.2` (PH-30).
+
 ### F26-E08: verificação de entrega, em 10/12/2026 (D110)
 
 - **Relatório:** [`auditorias/2026-12-10-verificacao-de-entrega.md`](auditorias/2026-12-10-verificacao-de-entrega.md), com a tabela das 11 áreas, a lista do dono em três grupos (piloto, anunciar, cobrar) e o que ficou de fora.

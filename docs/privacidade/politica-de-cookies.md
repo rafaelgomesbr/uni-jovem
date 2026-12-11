@@ -23,7 +23,7 @@ O Uni Jovem usa **só o que é necessário para funcionar**. Não usamos cookies
 - O cookie de sessão é protegido: o código da página não consegue lê-lo (`HttpOnly`), ele só trafega em conexão segura (`Secure`) e nunca é enviado a partir de outro site (`SameSite=Strict`).
 - A verificação anti-robô é um serviço da Cloudflare. Ela aparece só nas páginas com formulário (pedido de acesso, inscrição pública e cadastro, quando ligado) e analisa sinais técnicos do navegador para saber se há uma pessoa ali.
 
-[IMPLEMENTAÇÃO: em 10/12/2026 a produção ainda recebe o script do Cloudflare Web Analytics, injetado pela Cloudflare (PH-20). Ele contradiz a seção 4 até o dono desligá-lo no painel da Cloudflare; desligar antes de publicar esta página.]
+[IMPLEMENTAÇÃO: em 07/12/2026 a produção recebia o script do Cloudflare Web Analytics, injetado pela Cloudflare (PH-20). Em 10/12/2026, depois da implantação, as páginas abertas num navegador não carregaram esse script; o dono confirma no painel e fecha a PH-20.]
 
 [REVISÃO JURÍDICA: confirmar que os três itens se enquadram como estritamente necessários e dispensam consentimento, conforme o Guia Orientativo de Cookies da ANPD.]
 
