@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { NOME_DO_PAPEL } from '@uj/dominio'
+import { NOME_DO_PAPEL, podeCriarComunidade, POLITICAS } from '@uj/dominio'
 import { ESPACO } from '@uj/tokens'
 import Constants from 'expo-constants'
 import { router, type Href } from 'expo-router'
@@ -69,6 +69,39 @@ function useTransferenciaPendente(ligado: boolean): boolean {
 const SAIR_ARMADO_MS = 4000
 
 /**
+ * O que a linha "Comunidades" promete. Desde o acesso por pedido (ADR 0013), a comunidade de cada
+ * igreja é criada pela equipe: a linha só diz "criar" a quem de fato pode criar.
+ */
+function textosDaLinhaComunidades(
+  t: Traduzir,
+  comunidade: string | undefined,
+  criaComunidade: boolean,
+): { descricao: string; rotulo: string } {
+  if (criaComunidade) {
+    return comunidade
+      ? {
+          descricao: t('{{comunidade}} · trocar, entrar, criar, sair', { comunidade }),
+          rotulo: t('Comunidades. Agora em {{comunidade}}. Trocar, entrar, criar ou sair', {
+            comunidade,
+          }),
+        }
+      : {
+          descricao: t('Entrar ou criar uma comunidade'),
+          rotulo: t('Comunidades. Trocar, entrar, criar ou sair'),
+        }
+  }
+  return comunidade
+    ? {
+        descricao: t('{{comunidade}} · trocar, entrar, sair', { comunidade }),
+        rotulo: t('Comunidades. Agora em {{comunidade}}. Trocar, entrar ou sair', { comunidade }),
+      }
+    : {
+        descricao: t('Entrar numa comunidade ou levar para a sua igreja'),
+        rotulo: t('Comunidades. Entrar numa comunidade ou levar para a sua igreja'),
+      }
+}
+
+/**
  * Perfil (D70, UX 3.7 e protótipo da direção A): o cartão da pessoa (abre Editar perfil),
  * seis linhas (Ajustes de notificação, Idioma, Segurança, Privacidade e dados, Comunidades,
  * Ajuda),
@@ -91,6 +124,10 @@ export function TelaPerfil({ naPilha = false }: { naPilha?: boolean }) {
   const [armado, setArmado] = useState(false)
   // O alerta "Desligado" é de quem administra: para o membro, o código extra é opcional e o aviso só incomoda (D62).
   const administra = comunidadeAtiva?.papel === 'admin' || conta?.criador === true
+  // ADR 0013: só promete "criar" a quem pode criar (o Criador, ou todos se a política voltar).
+  const criaComunidade =
+    conta?.criador === true ||
+    podeCriarComunidade(POLITICAS.comunidade, { criador: false, emailConfirmado: true })
 
   useEffect(() => {
     if (!armado) return
@@ -173,19 +210,9 @@ export function TelaPerfil({ naPilha = false }: { naPilha?: boolean }) {
           <LinhaDeLista
             icone="pessoas"
             titulo={t('Comunidades')}
-            descricao={
-              comunidadeAtiva
-                ? t('{{comunidade}} · trocar, entrar, criar, sair', {
-                    comunidade: comunidadeAtiva.nome,
-                  })
-                : t('Entrar ou criar uma comunidade')
-            }
+            descricao={textosDaLinhaComunidades(t, comunidadeAtiva?.nome, criaComunidade).descricao}
             rotuloAcessivel={
-              comunidadeAtiva
-                ? t('Comunidades. Agora em {{comunidade}}. Trocar, entrar, criar ou sair', {
-                    comunidade: comunidadeAtiva.nome,
-                  })
-                : t('Comunidades. Trocar, entrar, criar ou sair')
+              textosDaLinhaComunidades(t, comunidadeAtiva?.nome, criaComunidade).rotulo
             }
             aoPressionar={() => router.push('/trocar-comunidade')}
           />

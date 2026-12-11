@@ -889,7 +889,10 @@ describe('Encontro: o membro', () => {
 
   test('a Preparação aparece na página, com a tarefa própria habilitada e a alheia com o motivo', async () => {
     await montar('membro')
-    expect(await screen.findByRole('checkbox', { name: 'Testar o som' })).toBeEnabled()
+    // A tarefa aparece antes de a tela saber quem é a pessoa; só então a própria fica habilitada.
+    await waitFor(() =>
+      expect(screen.getByRole('checkbox', { name: 'Testar o som' })).toBeEnabled(),
+    )
     expect(screen.getByRole('checkbox', { name: 'Comprar o lanche' })).toBeDisabled()
     expect(screen.queryByText('Notas internas')).toBeNull()
   })

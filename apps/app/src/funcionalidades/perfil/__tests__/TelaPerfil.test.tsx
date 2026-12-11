@@ -101,8 +101,19 @@ describe('Perfil: o cartão da pessoa e cinco linhas (D70)', () => {
     expect(screen.queryByRole('button', { name: /^Plataforma do Criador/ })).toBeNull()
   })
 
-  test('"Comunidades" diz onde a pessoa está e abre a folha de trocar, entrar, criar e sair', async () => {
+  test('"Comunidades" diz onde a pessoa está e não promete criar a quem não cria (ADR 0013)', async () => {
     await renderizarTela(<TelaPerfil />, { papel: 'membro' })
+    expect(
+      await screen.findByRole('button', {
+        name: 'Comunidades. Agora em Jovens Centro. Trocar, entrar ou sair',
+      }),
+    ).toBeOnTheScreen()
+    expect(screen.getByText('Jovens Centro · trocar, entrar, sair')).toBeOnTheScreen()
+    expect(screen.queryByText(/criar/i)).toBeNull()
+  })
+
+  test('para o Criador, "Comunidades" continua dizendo criar', async () => {
+    await renderizarTela(<TelaPerfil />, { rotas: { 'GET /api/v1/eu': euComoCriador() } })
     expect(
       await screen.findByRole('button', {
         name: 'Comunidades. Agora em Jovens Centro. Trocar, entrar, criar ou sair',
