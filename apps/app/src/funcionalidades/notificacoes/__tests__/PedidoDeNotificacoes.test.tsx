@@ -62,15 +62,27 @@ async function abrir(estado: Estado) {
   )
 }
 
-/** Leituras do aparelho feitas pelo pedido de notificação (o idioma, D102, também lê na abertura). */
+/** O passeio do primeiro acesso (D119) vem antes do pedido: aqui a conta já o viu. */
+const ehDoPasseio = (chave: string) => chave.startsWith('uj.passeio.')
+
+/** Lê do aparelho `valor` para o resto, com o passeio já visto. */
+function aparelhoCom(valor: unknown) {
+  jest
+    .mocked(lerPreferenciaLocal)
+    .mockImplementation(async (chave) => (ehDoPasseio(chave) ? true : valor) as never)
+}
+
+/** Leituras do aparelho feitas pelo pedido de notificação (o idioma, D102, e o passeio também leem). */
 const leiturasDoPedido = () =>
-  jest.mocked(lerPreferenciaLocal).mock.calls.filter(([chave]) => chave !== CHAVE_DO_IDIOMA).length
+  jest
+    .mocked(lerPreferenciaLocal)
+    .mock.calls.filter(([chave]) => chave !== CHAVE_DO_IDIOMA && !ehDoPasseio(chave)).length
 
 describe('pedido de notificação ao abrir o app', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     jest.mocked(usePathname).mockReturnValue('/')
-    jest.mocked(lerPreferenciaLocal).mockResolvedValue(null)
+    aparelhoCom(null)
   })
 
   test('quem nunca respondeu vê a explicação e liga os avisos com um toque', async () => {
@@ -131,7 +143,7 @@ describe('pedido de notificação ao abrir o app', () => {
   })
 
   test('adiado ainda valendo: não pergunta nem lembra', async () => {
-    jest.mocked(lerPreferenciaLocal).mockResolvedValue(Date.now() + 1000 * 60)
+    aparelhoCom(Date.now() + 1000 * 60)
     await abrir('nao_perguntada')
     await waitFor(() => expect(lerPreferenciaLocal).toHaveBeenCalled())
     expect(screen.queryByText(TITULO_DO_PEDIDO)).toBeNull()
@@ -166,7 +178,9 @@ describe('pedido de notificação ao abrir o app', () => {
       const aparelho = new Map<string, unknown>()
       jest
         .mocked(lerPreferenciaLocal)
-        .mockImplementation(async (chave) => (aparelho.get(chave) ?? null) as never)
+        .mockImplementation(
+          async (chave) => (ehDoPasseio(chave) ? true : (aparelho.get(chave) ?? null)) as never,
+        )
       jest.mocked(gravarPreferenciaLocal).mockImplementation(async (chave, valor) => {
         if (gravaDeVerdade) aparelho.set(chave, valor)
       })

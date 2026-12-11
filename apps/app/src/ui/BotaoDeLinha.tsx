@@ -12,21 +12,21 @@ import { useTema } from './tema'
  * some do leitor de tela. A linha leva o nome acessível e a ação; isto só
  * mostra, em texto, o que o toque faz.
  *
- * D75 (teste do dono, 22/11/2026: "Chegou parece etiqueta, não botão"): cápsula de 48 com fundo
+ * D75 (teste do dono, 22/11/2026: "Chegou parece etiqueta, não botão"): caixa de 48 com fundo
  * quente e CONTORNO de 2 na cor de destaque, que é o que faz um botão parecer botão. O estado
  * "Presente" é o oposto (verde, com ícone de check e a palavra), então um toque troca uma coisa
  * que se vê pela outra.
  */
 export function BotaoDeLinha({ texto }: { texto: string }) {
-  const { cores, solido } = useTema()
+  const { cores } = useTema()
   const { reduzirTransparencia, aumentarContraste } = usePreferenciasDeAcessibilidade()
   return (
     <View
       style={{
         minHeight: ALTURA.botao.compacto,
         paddingHorizontal: ESPACO.e16,
-        borderRadius: RAIO.pilula,
-        backgroundColor: reduzirTransparencia ? cores.botaoTonalOpaco : solido(cores.quenteFundo),
+        borderRadius: RAIO.botao,
+        backgroundColor: reduzirTransparencia ? cores.botaoTonalOpaco : cores.quenteFundo,
         borderWidth: BORDA.contraste,
         borderColor: aumentarContraste ? cores.texto : cores.destaque,
         alignItems: 'center',

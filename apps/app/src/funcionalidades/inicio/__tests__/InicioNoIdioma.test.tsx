@@ -61,28 +61,30 @@ describe('Início no idioma do celular', () => {
     localizacao.__definirLocais([{ languageTag: 'en-US' }])
     await abrirInicio()
 
-    expect(await screen.findByText('IN 5 DAYS')).toBeOnTheScreen()
-    // A função padrão da banda sai em inglês; o título da etapa ("Louvor") é da comunidade.
-    expect(screen.getByText('Your part: Louvor · Vocals')).toBeOnTheScreen()
+    expect(await screen.findByText('In 5 days, at 16:00')).toBeOnTheScreen()
+    // A parte da pessoa vira frase no idioma (D119); o nome da etapa segue no rótulo do botão.
+    expect(screen.getByText('You sing in worship')).toBeOnTheScreen()
     expect(screen.getByText('Waiting for your answer')).toBeOnTheScreen()
     expect(
       screen.getByRole('button', {
         name: 'Accept the call to serve at Sábado Jovem, Louvor · Vocals',
       }),
     ).toBeOnTheScreen()
-    // "Sat 28 Nov · 16:00": dia da semana e mês em inglês, na ordem britânica; o nome do encontro
-    // não muda.
-    expect(screen.getByText(/^[A-Z][a-z]{2} \d+ [A-Z][a-z]{2} · 16:00$/)).toBeOnTheScreen()
+    // "Saturday 19 Dec · Salão da igreja": dia e mês em inglês, na ordem britânica; o nome do
+    // encontro e o lugar não mudam.
+    expect(
+      screen.getByText(/^[A-Z][a-z]+day \d+ [A-Z][a-z]{2} · Salão da igreja$/),
+    ).toBeOnTheScreen()
     expect(screen.getByText('Sábado Jovem')).toBeOnTheScreen()
-    expect(screen.queryByText('EM 5 DIAS')).toBeNull()
+    expect(screen.queryByText('Em 5 dias, às 16:00')).toBeNull()
   })
 
   test('em espanhol: etiqueta, convocação e botões, tratando por "tú"', async () => {
     localizacao.__definirLocais([{ languageTag: 'es-AR' }])
     await abrirInicio()
 
-    expect(await screen.findByText('EN 5 DÍAS')).toBeOnTheScreen()
-    expect(screen.getByText('Tu parte: Louvor · Voz')).toBeOnTheScreen()
+    expect(await screen.findByText('En 5 días, a las 16:00')).toBeOnTheScreen()
+    expect(screen.getByText('Cantas en la alabanza')).toBeOnTheScreen()
     expect(screen.getByText('Esperando tu respuesta')).toBeOnTheScreen()
     expect(
       screen.getByRole('button', { name: /^No puedo ir: avisar a los líderes/ }),

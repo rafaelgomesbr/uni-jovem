@@ -11,7 +11,7 @@ import { useTema } from '@/ui/tema'
 /**
  * Guarda do grupo público: quem já entrou vai para o app (ou volta ao convite
  * que abriu). Quem acabou de entrar por esta tela espera 200 ms (D63) para o
- * check do botão e o halo do sol aparecerem; quem abre o app já logado nunca
+ * check do botão e o sol aparecerem; quem abre o app já logado nunca
  * espera, porque só o pedido de entrada desta sessão segura o redirecionamento
  * (e ele tem teto próprio, em `sucessoDaEntrada`).
  */

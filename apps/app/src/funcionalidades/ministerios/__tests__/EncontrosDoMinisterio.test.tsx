@@ -277,6 +277,11 @@ function rotasDaAgenda(extras = {}) {
   }
 }
 
+async function filtrarAgenda(opcao: string) {
+  await fireEvent.press(screen.getByRole('button', { name: /^Filtrar: / }))
+  await fireEvent.press(await screen.findByRole('button', { name: opcao }))
+}
+
 describe('Agenda com ministérios', () => {
   test('a etiqueta escrita do ministério na linha; o padrão mostra tudo', async () => {
     await renderizarTela(<TelaAgenda />, { papel: 'membro', rotas: rotasDaAgenda() })
@@ -284,7 +289,7 @@ describe('Agenda com ministérios', () => {
       await screen.findByRole('button', { name: /^Noite de Louvor\..*Ministério Música/ }),
     ).toBeOnTheScreen()
     expect(screen.getByText('Culto')).toBeOnTheScreen()
-    expect(escolhidaEm('Quais encontros?')).toBe('Todos os encontros')
+    expect(screen.getByRole('button', { name: 'Filtrar: Todos os encontros' })).toBeOnTheScreen()
   })
 
   test('um ministério pede à API só os dele (`?ministerio=`); "Meus ministérios" mostra os meus', async () => {
@@ -293,9 +298,9 @@ describe('Agenda com ministérios', () => {
       rotas: rotasDaAgenda(),
     })
     await screen.findByText('Noite de Louvor')
-    // O filtro é um campo de escolha no seletor do aparelho.
-    await escolherNaLista('Quais encontros?', 'Só Recepção')
-    expect(escolhidaEm('Quais encontros?')).toBe('Só Recepção')
+    // O filtro é um botão que abre o menu "Quais encontros?" (D119).
+    await filtrarAgenda('Só Recepção')
+    expect(await screen.findByRole('button', { name: 'Filtrar: Só Recepção' })).toBeOnTheScreen()
     await waitFor(() =>
       expect(
         pedidosPara(servidor, 'GET', `${BASE}/eventos`).some((p) =>
@@ -306,7 +311,7 @@ describe('Agenda com ministérios', () => {
     expect(await screen.findByText('Treino da recepção')).toBeOnTheScreen()
     expect(screen.queryByText('Noite de Louvor')).toBeNull()
 
-    await escolherNaLista('Quais encontros?', 'Só dos meus ministérios')
+    await filtrarAgenda('Só dos meus ministérios')
     expect(await screen.findByText('Noite de Louvor')).toBeOnTheScreen()
     expect(screen.queryByText('Treino da recepção')).toBeNull()
     expect(screen.queryByText('Culto')).toBeNull()
@@ -370,10 +375,11 @@ describe('o líder do ministério que é membro da igreja', () => {
     )
     expect(await screen.findByRole('radio', { name: 'Roteiro' })).toBeOnTheScreen()
     expect(screen.getByRole('radio', { name: 'Escala' })).toBeOnTheScreen()
+    expect(screen.getByRole('button', { name: /^Copiar este encontro/ })).toBeOnTheScreen()
     expect(screen.getByLabelText('Ministério Música')).toBeOnTheScreen()
   })
 
-  test('no encontro de outro ministério e no Geral: a página do membro, sem controles', async () => {
+  test('no encontro de outro ministério e no Geral: a página do membro (as abas são de todos, D119), sem controles', async () => {
     await abrirEncontro(
       LIDER_DA_MUSICA,
       eventoDeTeste({
@@ -382,14 +388,14 @@ describe('o líder do ministério que é membro da igreja', () => {
       }),
     )
     expect(await screen.findByLabelText('Ministério Recepção')).toBeOnTheScreen()
-    expect(screen.queryByRole('radio', { name: 'Roteiro' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Copiar este encontro/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /^Publicar/ })).toBeNull()
   })
 
   test('o Geral (sem ministério) continua só da organização', async () => {
     await abrirEncontro(LIDER_DA_MUSICA, eventoDeTeste({ ministerio: null, possoOrganizar: false }))
     expect(await screen.findByText('Sábado com a juventude')).toBeOnTheScreen()
-    expect(screen.queryByRole('radio', { name: 'Roteiro' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Copiar este encontro/ })).toBeNull()
   })
 
   test('a palavra da API vale: ministério que ele lidera mas arquivado (`possoOrganizar: false`) não mostra controles', async () => {
@@ -401,7 +407,7 @@ describe('o líder do ministério que é membro da igreja', () => {
       }),
     )
     expect(await screen.findByText('Sábado com a juventude')).toBeOnTheScreen()
-    expect(screen.queryByRole('radio', { name: 'Roteiro' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Copiar este encontro/ })).toBeNull()
   })
 
   test('Convocar no encontro do ministério: "Do ministério Música" vem primeiro, depois "Outras pessoas"', async () => {

@@ -92,7 +92,7 @@ export const ICONE_DO_TIPO: Readonly<
   pedido_de_entrada: 'convidar',
   pedido_decidido: 'convidar',
   interesses: 'tenhoInteresse',
-  ministerios: 'abaComunidade',
+  ministerios: 'pessoas',
 }
 
 /** A lista de pedidos da Equipe (segmento "Pedidos"). */

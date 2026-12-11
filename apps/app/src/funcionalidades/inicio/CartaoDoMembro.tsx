@@ -1,5 +1,5 @@
 import type { Idioma } from '@uj/dominio'
-import { ESPACO, type PoseDoSol } from '@uj/tokens'
+import { ESPACO } from '@uj/tokens'
 import type { ReactNode } from 'react'
 import { View } from 'react-native'
 
@@ -16,14 +16,14 @@ import {
   descreverParte,
   estaNoLouvor,
   etiquetaDoMomento,
+  fraseDaMinhaParte,
+  lugarEDia,
   momentoDoDia,
   posicaoNoDia,
-  semVerRepetido,
   tocaNoLouvor,
 } from './momento'
 import { useTravaDeGravacao } from '../comunidade/permissoes'
 import { falaDoMinisterio } from '../ministerios/EtiquetaDoMinisterio'
-import { dataEHoraDoCartao } from './quando'
 import {
   botaoComum,
   ChipsDoTopo,
@@ -47,8 +47,6 @@ interface Props {
   semInternet: boolean
   /** "hoje, 14:32": quando a cópia mostrada foi salva (só com a internet fora). */
   versaoSalva: string | null
-  /** Pose do sol durante um encanto (o primeiro "Aceitar" faz o sol subir). */
-  poseDoEncanto?: PoseDoSol
   aoAceitar: (parte: ParteDoMomento) => void
   aoRecusar: (parte: ParteDoMomento) => void
   /** O que mostrar logo abaixo da parte (a faixa do encanto). */
@@ -71,12 +69,11 @@ function descricaoDasPartes(
 }
 
 /**
- * O cartão do momento do MEMBRO (3.1 do UX, D68 e D79), ENXUTO: a etiqueta do relógio, o título,
- * a data e a hora numa linha, UMA linha do que importa ("Sua parte" com a situação), o botão
- * principal e UM botão secundário de verdade. O botão principal muda com o relógio, a convocação e o
- * instrumento; a pendência vence o relógio ("Aceitar" até no dia). Sem internet, ou com a
- * comunidade só para consulta (ADR 0011), os botões de resposta ficam desabilitados com o motivo
- * escrito embaixo (e dito ao leitor de tela em cada um).
+ * O cartão do momento do MEMBRO (3.1 do UX, D68, D79 e D119): quando, o nome do encontro, onde, a
+ * parte da pessoa dita como se fala ("Você canta no louvor"), o botão principal e um caminho de
+ * apoio. O principal muda com o relógio, a convocação e o instrumento; a pendência vence o relógio
+ * ("Aceitar" até no dia). Sem internet, ou com a comunidade só para consulta (ADR 0011), os botões
+ * de resposta ficam desabilitados com o motivo escrito embaixo (e dito ao leitor de tela em cada um).
  */
 export function CartaoDoMembro({
   momento,
@@ -85,7 +82,6 @@ export function CartaoDoMembro({
   emEspera,
   semInternet,
   versaoSalva,
-  poseDoEncanto,
   aoAceitar,
   aoRecusar,
   rodape,
@@ -155,29 +151,17 @@ export function CartaoDoMembro({
   }
 
   // "Aceitar" e "Não posso ir" são as duas respostas de uma pergunta só: ficam lado a lado. Qualquer
-  // outro caminho é UM botão de verdade abaixo do principal, na mesma largura (D79). Havendo
-  // músicas, o repertório à mão vence o "Ver o encontro" genérico (D73): o cartão já abre o encontro.
+  // outro caminho é UM botão de verdade abaixo do principal, na mesma largura (D79).
   const respondendo = primaria === 'aceitar'
-  const {
-    primaria: primariaDoCartao,
-    secundaria: secundariaDoCartao,
-    semChamada,
-  } = semVerRepetido({
-    primaria,
-    secundaria:
-      secundaria === 'ver' && (musicoConfirmado || musicas > 0) && primaria !== 'repertorio'
-        ? 'repertorio'
-        : secundaria,
-  })
   const botoes = ordenarBotoes(
-    botao(primariaDoCartao, 'primario'),
-    secundariaDoCartao ? botao(secundariaDoCartao, 'secundario') : null,
+    botao(primaria, 'primario'),
+    secundaria ? botao(secundaria, 'secundario') : null,
   )
 
   // A resposta recusada ainda pode ser desfeita enquanto o toast espera.
   const podeDesfazer = esperaDoDesfazer !== null && partes.some((p) => emEspera.has(p.atribuicaoId))
   const etiqueta = etiquetaDoMomento(momento, idioma)
-  const quando = dataEHoraDoCartao(evento.inicio, evento.fuso, idioma)
+  const onde = lugarEDia(momento, idioma)
   const posicao = posicaoNoDia(momento)
   // Rascunho nunca passa por publicado (E1): se chegar aqui (cópia antiga, liderança que mudou),
   // o cartão diz com palavra e ícone que ainda não foi publicado.
@@ -192,22 +176,19 @@ export function CartaoDoMembro({
 
   return (
     <CartaoDoMomento
-      momento={dia}
-      {...(poseDoEncanto ? { pose: poseDoEncanto } : {})}
       etiqueta={etiqueta}
       aoVivo={dia === 'agora'}
       chip={<ChipsDoTopo posicao={posicao} versaoSalva={versaoSalva} ministerio={ministerio} />}
       titulo={evento.titulo}
-      meta={quando}
+      {...(onde ? { meta: onde } : {})}
       aoPressionar={destinos.abrirEncontro}
-      {...(semChamada ? { semChamada: true } : {})}
       rotuloAcessivel={[
         etiqueta,
         posicao ? textoDaPosicao(posicao, idioma) : null,
         evento.titulo,
         rascunho ? t('Rascunho, ainda não publicado') : null,
         falaDoMinisterio(ministerio),
-        quando,
+        onde,
       ]
         .filter(Boolean)
         .join('. ')}
@@ -229,31 +210,11 @@ export function CartaoDoMembro({
                 <Chip tom="alerta" icone="editar" texto={t('Rascunho: ainda não publicado')} />
               ) : null}
               {ativas.length > 0 ? (
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    flexWrap: 'wrap',
-                    alignItems: 'center',
-                    columnGap: ESPACO.e8,
-                    rowGap: ESPACO.e8,
-                  }}
-                >
-                  <Texto variante="corpo" peso="medio">
-                    {t('Sua parte: {{partes}}', { partes: descricaoDasPartes(ativas, t, idioma) })}
-                  </Texto>
-                  {pendente ? (
-                    <Chip situacao="aguardando" texto={t('Aguardando sua resposta')} />
-                  ) : ativas.some((p) => p.estado === 'substituicao_pedida') ? (
-                    <Chip tom="alerta" icone="relogio" texto={t('Troca pedida')} />
-                  ) : (
-                    <Chip
-                      situacao="aceitou"
-                      {...(ativas.some((p) => emEspera.has(p.atribuicaoId))
-                        ? { aparecer: 'confirmado' as const }
-                        : {})}
-                    />
-                  )}
-                </View>
+                <MinhaParte
+                  partes={ativas}
+                  pendente={pendente !== null}
+                  acabouDeAceitar={ativas.some((p) => emEspera.has(p.atribuicaoId))}
+                />
               ) : null}
 
               {todasRecusadas ? (
@@ -290,5 +251,45 @@ export function CartaoDoMembro({
         </View>
       ) : null}
     </CartaoDoMomento>
+  )
+}
+
+/**
+ * A parte da pessoa neste encontro. Confirmada, é uma linha verde com o check ("Você canta no
+ * louvor"). À espera ou com troca pedida, a frase em texto e a situação escrita embaixo.
+ */
+function MinhaParte({
+  partes,
+  pendente,
+  acabouDeAceitar,
+}: {
+  partes: readonly ParteDoMomento[]
+  pendente: boolean
+  acabouDeAceitar: boolean
+}) {
+  const { t, idioma } = useIdioma()
+  const frase =
+    partes.length === 1 && partes[0]
+      ? fraseDaMinhaParte(partes[0], idioma)
+      : t('Sua parte: {{partes}}', { partes: descricaoDasPartes(partes, t, idioma) })
+  const trocaPedida = partes.some((p) => p.estado === 'substituicao_pedida')
+  if (!pendente && !trocaPedida) {
+    return (
+      <Chip
+        situacao="aceitou"
+        texto={frase}
+        {...(acabouDeAceitar ? { aparecer: 'confirmado' as const } : {})}
+      />
+    )
+  }
+  return (
+    <View style={{ gap: ESPACO.e4, alignItems: 'flex-start' }}>
+      <Texto variante="corpo">{frase}</Texto>
+      {pendente ? (
+        <Chip situacao="aguardando" texto={t('Aguardando sua resposta')} />
+      ) : (
+        <Chip tom="alerta" icone="relogio" texto={t('Troca pedida')} />
+      )}
+    </View>
   )
 }

@@ -18,7 +18,7 @@ describe('"Para responder": o título é o encontro, não a função (D75)', () 
     )
     expect(textos.titulo).toBe('Sábado Jovem')
     // "integrante" nunca é o título, e a função ganha a inicial maiúscula.
-    expect(textos.descricao).toMatch(/^Sáb\., 28 de nov\. · 16:00 · Você: Integrante$/)
+    expect(textos.descricao).toBe('Sábado, 28 de novembro, 16:00. Você: Integrante.')
   })
 
   test('com a etapa, a parte vem como "Louvor · Vocal"', () => {
@@ -31,7 +31,7 @@ describe('"Para responder": o título é o encontro, não a função (D75)', () 
       },
       FUSO,
     )
-    expect(textos.descricao).toMatch(/Você: Louvor · Vocal$/)
+    expect(textos.descricao).toMatch(/Você: Louvor · Vocal\.$/)
   })
 
   test('dois encontros do mesmo nome no mesmo dia se distinguem pela hora', () => {

@@ -24,7 +24,7 @@ export function primeiraMaiuscula(texto: string): string {
   return texto.charAt(0).toLocaleUpperCase('pt-BR') + texto.slice(1)
 }
 
-/** "SÁB 16:00 às 17:00 · Salão da igreja": a linha de horário e lugar do encontro. */
+/** "Sáb 16:00 às 17:00 · Salão da igreja": a linha de horário e lugar do encontro. */
 export function horarioELocal(
   e: { inicio: string; fuso: string; duracaoMin: number; localNome: string | null },
   comDia = true,
@@ -36,7 +36,7 @@ export function horarioELocal(
     inicio: formatarHora(e.inicio, e.fuso),
     fim: formatarHora(fim, e.fuso),
   })
-  const diaCurto = (diasCurtos(idioma)[diaDaSemana(dia)] ?? '').toLocaleUpperCase('pt-BR')
+  const diaCurto = primeiraMaiuscula(diasCurtos(idioma)[diaDaSemana(dia)] ?? '')
   return [comDia ? `${diaCurto} ${horas}` : horas, e.localNome].filter(Boolean).join(' · ')
 }
 

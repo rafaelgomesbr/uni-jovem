@@ -20,9 +20,8 @@ import { PontoAoVivo } from './PontoAoVivo'
 import { Texto } from './Texto'
 import { useTema } from './tema'
 
-/** Variantes da 2.12.12. `local` e `destaque` são os nomes antigos de `quente`. */
-export type TomDoChip =
-  'neutro' | 'quente' | 'sucesso' | 'alerta' | 'erro' | 'info' | 'local' | 'destaque'
+/** Tons do selo. `quente` é o que acontece agora (ao vivo, hoje); o resto do app fica fora dele (D119). */
+export type TomDoChip = 'neutro' | 'quente' | 'sucesso' | 'alerta' | 'erro' | 'info'
 
 /**
  * A situação de uma pessoa ou de um encontro, com tom, ícone e palavra já escolhidos (D65). Cor
@@ -31,13 +30,13 @@ export type TomDoChip =
  * - `aguardando`: "Aguardando", âmbar com relógio;
  * - `naoPode`: "Não pode", vermelho com x;
  * - `aoVivo`: "Ao vivo", quente com o ponto que pulsa;
- * - `novo`: "Novo", violeta;
+ * - `novo`: "Novo", azul;
  * - `rascunho`: "Rascunho", neutro.
  */
 export type SituacaoDoChip = 'aceitou' | 'aguardando' | 'naoPode' | 'aoVivo' | 'novo' | 'rascunho'
 
 interface DefinicaoDaSituacao {
-  tom: Exclude<TomDoChip, 'local' | 'destaque'>
+  tom: TomDoChip
   texto: string
   icone?: NomeDoIcone
   ponto?: boolean
@@ -65,9 +64,7 @@ export function palavraDoChip(no: ReactNode, t: Traduzir = traduzirAgora): strin
   return situacao ? t(SITUACOES_DO_CHIP[situacao].texto) : null
 }
 
-const TONS: Readonly<
-  Record<'neutro' | 'quente' | 'sucesso' | 'alerta' | 'erro' | 'info', [keyof Paleta, keyof Paleta]>
-> = {
+const TONS: Readonly<Record<TomDoChip, [keyof Paleta, keyof Paleta]>> = {
   neutro: ['neutroFundo', 'textoSuave'],
   quente: ['quenteFundo', 'destaque'],
   sucesso: ['sucessoFundo', 'sucesso'],
@@ -94,10 +91,10 @@ export interface PropsDoChip {
 }
 
 /**
- * Chip de estado (seção 2.12.12 e 8.4 da direção A; D79): retângulo arredondado de raio 8, para não
- * ser confundido com botão (que é pílula), preenchido, 28 de altura mínima (D75),
- * padding 10 por 4, texto 16/20 600, ícone de 16. Sempre texto; nunca é tocável (o que é tocável é pílula de
- * filtro). Dentro do cartão translúcido, o fundo é composto sobre o opaco.
+ * Estado em palavras (D79, D119). Com ícone ou ponto ("Confirmado", "Ao vivo") não tem caixa: é o
+ * ícone e a palavra na cor do estado, como no protótipo aprovado. Sem ícone ("Rascunho",
+ * "Recomendado"), um retângulo de canto 10, para ninguém confundir com botão nem com filtro (que são
+ * cápsulas). Sempre texto; nunca é tocável.
  */
 export function Chip({ texto, tom, situacao, icone, ponto, aparecer }: PropsDoChip) {
   const { t } = useIdioma()
@@ -106,7 +103,7 @@ export function Chip({ texto, tom, situacao, icone, ponto, aparecer }: PropsDoCh
   const corpo = (
     <CorpoDoChip
       texto={palavra}
-      tom={tom ?? base?.tom ?? 'quente'}
+      tom={tom ?? base?.tom ?? 'neutro'}
       icone={icone ?? base?.icone}
       ponto={ponto ?? base?.ponto ?? false}
     />
@@ -170,11 +167,11 @@ function CorpoDoChip({
   icone: NomeDoIcone | undefined
   ponto: boolean
 }) {
-  const { cores, solido } = useTema()
+  const { cores } = useTema()
   const { aumentarContraste } = usePreferenciasDeAcessibilidade()
-  const nome = tom === 'local' || tom === 'destaque' ? 'quente' : tom
-  const [fundo, frente] = TONS[nome]
+  const [fundo, frente] = TONS[tom]
   const cor = cores[frente]
+  const comSinal = !!icone || ponto
   return (
     <View
       style={{
@@ -182,18 +179,18 @@ function CorpoDoChip({
         maxWidth: '100%',
         flexDirection: 'row',
         alignItems: 'center',
-        gap: ESPACO.e6,
+        gap: comSinal ? 5 : ESPACO.e6,
         minHeight: ALTURA.chip,
-        paddingHorizontal: ESPACO.e10,
+        paddingHorizontal: comSinal ? 0 : ESPACO.e10,
         paddingVertical: ESPACO.e4,
         borderRadius: RAIO.etiqueta,
-        backgroundColor: solido(cores[fundo]),
-        borderWidth: aumentarContraste ? 1 : 0,
+        backgroundColor: comSinal ? 'transparent' : cores[fundo],
+        borderWidth: aumentarContraste && !comSinal ? 1 : 0,
         borderColor: aumentarContraste ? cor : 'transparent',
       }}
     >
       {ponto ? <PontoAoVivo lado={6} cor={cores.primaria} /> : null}
-      {icone ? <Icone nome={icone} cor={cor} tamanho={16} peso="semibold" /> : null}
+      {icone ? <Icone nome={icone} cor={cor} tamanho={17} peso="semibold" /> : null}
       {/* Sem `numberOfLines`: com fonte grande o texto quebra de linha em vez de ser cortado (D75). */}
       <Texto variante="chip" style={{ color: cor, flexShrink: 1 }}>
         {texto}

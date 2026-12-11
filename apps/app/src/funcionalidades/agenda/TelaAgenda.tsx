@@ -7,13 +7,15 @@ import { useSessao } from '@/estado/sessao'
 import { useIdioma } from '@/i18n'
 import type { MinhaEscala, ResumoDoEvento } from '@/servicos/contratoDosEventos'
 import { Aviso } from '@/ui/Aviso'
-import { Botao } from '@/ui/Botao'
+import { Botao, BotaoIcone, ParDeBotoes } from '@/ui/Botao'
+import { Cartao } from '@/ui/Cartao'
 import { EntradaEmCascata } from '@/ui/primitivasDeMovimento'
 import { EstadoVazio } from '@/ui/EstadoVazio'
 import { ErroDaTela } from '@/ui/Falha'
 import { LinhaDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
-import { CampoDeEscolha } from '@/ui/CampoDeEscolha'
 import { MenuDeAcoes } from '@/ui/FolhaNaTela'
+import type { NomeDoIcone } from '@/ui/Icone'
+import { Lista } from '@/ui/LinhaDeLista'
 import { Secao } from '@/ui/Secao'
 import { PilulasDeFiltro } from '@/ui/PilulasDeFiltro'
 import { Segmentos } from '@/ui/Segmentos'
@@ -52,7 +54,7 @@ import { TelaDoApp } from '../navegacao/TelaDoApp'
 import { useEstaOnline } from '../offline/ProvedorOffline'
 import { CalendarioEmFolha } from './CalendarioEmFolha'
 import { useMinhasInscricoesDaAgenda } from './consultas'
-import { LinhaDoEncontro } from './LinhaDoEncontro'
+import { convocacaoPendente, LinhaDoEncontro } from './LinhaDoEncontro'
 import { PedemAjuda } from './PedemAjuda'
 import { agruparEncontrosPorDia, avisoDeHorario, cabecalhoDoDia, type GrupoDoDia } from './dias'
 import { dataCurtaDoEncontro, horarioELocal } from './semanas'
@@ -61,6 +63,9 @@ export type FiltroDaAgenda = 'todos' | 'meu'
 
 /** Quanto do passado "Ver encontros passados" mostra (o histórico completo fica nos relatórios). */
 const DIAS_DO_PASSADO = 180
+
+/** "Novo encontro" com o ícone, na fonte padrão: abaixo disto os dois botões empilham. */
+const LARGURA_DO_PAR = 160
 
 export function TelaAgenda() {
   const { comunidadeAtiva } = useSessao()
@@ -77,10 +82,10 @@ export function TelaAgenda() {
 }
 
 /**
- * Agenda (D69, seção 3.3; D79): a lista por DIA ("Dom., 29 de nov. · 3 encontros"), os encontros do
+ * Agenda (D69, seção 3.3; D79, D119): a lista por DIA ("Amanhã", "Terça"), os encontros do
  * dia por horário, com a parte de cada um na linha e a resposta ali mesmo; dois encontros que se
  * encostam ganham "Ao mesmo tempo que ..."; o filtro "Todos / Só o que é meu" (o que sobrou
- * da aba Escalas); "Pedem ajuda" no alto; o Calendário numa folha, com "Dias em que posso
+ * da aba Escalas); "Pedem ajuda" no alto; o Calendário numa folha, ao lado do título, com "Dias em que posso
  * ajudar"; e "Novo encontro" para quem cria (a organização e quem lidera um ministério, ADR 0010).
  * Com ministérios na igreja, o filtro "Todos os ministérios / Meus ministérios / um ministério": o
  * padrão mostra tudo, nada se esconde sem a pessoa pedir. Links de fora: `?filtro=meu`,
@@ -139,6 +144,7 @@ function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
     setUltimoDia(diaPedido)
     if (diaPedido && /^\d{4}-\d{2}-\d{2}$/.test(diaPedido)) setDia(diaPedido)
   }
+  const [filtrando, setFiltrando] = useState(false)
   const [novoAberto, setNovoAberto] = useState(false)
   const [menuDe, setMenuDe] = useState<ResumoDoEvento | null>(null)
   const [verPassados, setVerPassados] = useState(false)
@@ -198,6 +204,33 @@ function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
   // O estado vazio está na tela (carregou, sem erro, sem nenhum encontro a mostrar).
   const vazioNaTela = !base.isPending && !base.error && visiveis.length === 0
 
+  const temFiltroDeMinisterio = listaDeMinisterios.length > 0
+  const opcoesDoFiltro: { valor: FiltroDeMinisterio; rotulo: string; icone: NomeDoIcone }[] = [
+    { valor: 'todos', rotulo: t('Todos os encontros'), icone: 'agenda' },
+    ...(euParticipo.length > 0
+      ? [
+          {
+            valor: 'meus' as const,
+            rotulo: t('Só dos meus ministérios'),
+            icone: 'pessoa' as const,
+          },
+        ]
+      : []),
+    {
+      valor: 'geral',
+      // Sem "Geral": o dono não via a diferença para "todos" (D114).
+      rotulo: t('Só os da igreja toda, sem ministério'),
+      icone: 'comunidade',
+    },
+    ...listaDeMinisterios.map((m) => ({
+      valor: `ministerio:${m.id}` as const,
+      rotulo: t('Só {{nome}}', { nome: m.nome }),
+      icone: 'pessoas' as const,
+    })),
+  ]
+  const nomeDoFiltro =
+    opcoesDoFiltro.find((o) => o.valor === filtroDoMinisterio)?.rotulo ?? t('Todos os encontros')
+
   const abrir = (e: ResumoDoEvento) =>
     router.push({ pathname: '/evento/[eventoId]', params: { eventoId: e.id } })
   const abrirCalendario = (ajuda: boolean) =>
@@ -243,23 +276,27 @@ function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
     />
   )
 
+  // Convocação à espera de resposta: vira um cartão à parte, com os dois botões.
+  const espera = (e: ResumoDoEvento) =>
+    convocacaoPendente(e, partesPorEncontro.get(e.id) ?? [], otimistas) !== null
+
   const salvaEm =
     proximos.dataUpdatedAt > 0
       ? formatarHora(new Date(proximos.dataUpdatedAt).toISOString(), fuso)
       : null
 
-  const acao = podeCriar ? (
-    <Botao
-      titulo={t('Novo encontro')}
-      icone="adicionar"
-      variante="primario"
-      tamanho="medio"
-      aoPressionar={() => setNovoAberto(true)}
-    />
-  ) : undefined
-
   return (
-    <TelaDoApp titulo={t('Agenda')} {...(acao ? { acaoComTexto: acao } : {})}>
+    <TelaDoApp
+      titulo={t('Agenda')}
+      acaoComTexto={
+        <BotaoIcone
+          icone="agenda"
+          texto={t('Calendário')}
+          rotulo={t('Calendário')}
+          aoPressionar={() => abrirCalendario(false)}
+        />
+      }
+    >
       {!online ? (
         <Aviso
           tipo="alerta"
@@ -281,57 +318,59 @@ function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
               { valor: 'meu', rotulo: t('Só o que é meu') },
             ]}
           />
-          <View
-            style={{
-              flexDirection: 'row',
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: ESPACO.e8,
-            }}
-          >
-            <Botao
-              titulo={t('Calendário')}
-              icone="agenda"
-              variante="secundario"
-              tamanho="medio"
-              aoPressionar={() => abrirCalendario(false)}
+          {podeCriar || temFiltroDeMinisterio ? (
+            <ParDeBotoes larguraMinima={LARGURA_DO_PAR}>
+              {temFiltroDeMinisterio ? (
+                <Botao
+                  titulo={t('Filtrar')}
+                  icone="filtro"
+                  variante="secundario"
+                  rotuloAcessivel={t('Filtrar: {{escolhido}}', { escolhido: nomeDoFiltro })}
+                  aoPressionar={() => setFiltrando(true)}
+                />
+              ) : null}
+              {podeCriar ? (
+                <Botao
+                  titulo={t('Novo encontro')}
+                  icone="adicionar"
+                  variante="secundario"
+                  aoPressionar={() => setNovoAberto(true)}
+                />
+              ) : null}
+            </ParDeBotoes>
+          ) : null}
+          {rascunhos > 0 ? (
+            <PilulasDeFiltro
+              rotulo={t('Filtrar rascunhos')}
+              pilulas={[{ valor: 'rascunhos', rotulo: t('Rascunhos'), contagem: rascunhos }]}
+              selecionadas={soRascunhos ? ['rascunhos'] : []}
+              aoMudar={(v) => setSoRascunhos(v.includes('rascunhos'))}
+              opcional
+              quebrar
             />
-            {rascunhos > 0 ? (
-              <PilulasDeFiltro
-                rotulo={t('Filtrar rascunhos')}
-                pilulas={[{ valor: 'rascunhos', rotulo: t('Rascunhos'), contagem: rascunhos }]}
-                selecionadas={soRascunhos ? ['rascunhos'] : []}
-                aoMudar={(v) => setSoRascunhos(v.includes('rascunhos'))}
-                opcional
-                quebrar
-              />
-            ) : null}
-          </View>
-          {listaDeMinisterios.length > 0 ? (
-            // Um campo com a escolha à vista, no lugar das pílulas que quebravam em várias linhas
-            // e deixavam buraco à direita (pedido do dono, 01/12/2026). A lista inteira abre no
-            // menu do próprio aparelho: nenhum ministério fica escondido.
-            <CampoDeEscolha<FiltroDeMinisterio>
-              rotulo={t('Quais encontros?')}
-              valor={filtroDoMinisterio}
-              aoMudar={setFiltroDoMinisterio}
-              opcoes={[
-                { valor: 'todos', rotulo: t('Todos os encontros') },
-                ...(euParticipo.length > 0
-                  ? [{ valor: 'meus' as const, rotulo: t('Só dos meus ministérios') }]
-                  : []),
-                {
-                  valor: 'geral' as const,
-                  // Sem "Geral": o dono não via a diferença para "todos" (D114).
-                  rotulo: t('Só os da igreja toda, sem ministério'),
-                },
-                ...listaDeMinisterios.map((m) => ({
-                  valor: `ministerio:${m.id}` as const,
-                  rotulo: t('Só {{nome}}', { nome: m.nome }),
-                })),
-              ]}
-            />
+          ) : null}
+          {filtroDoMinisterio !== 'todos' ? (
+            // O filtro ligado fica escrito na tela, com a saída ao lado: ninguém procura um encontro
+            // que está escondido sem saber.
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: ESPACO.e8,
+                flexWrap: 'wrap',
+              }}
+            >
+              <Texto variante="rotulo" style={{ flex: 1 }}>
+                {nomeDoFiltro}
+              </Texto>
+              {vazioNaTela ? null : (
+                <Botao
+                  titulo={t('Ver todos')}
+                  variante="terciario"
+                  aoPressionar={() => setFiltroDoMinisterio('todos')}
+                />
+              )}
+            </View>
           ) : null}
         </View>
       </EntradaEmCascata>
@@ -407,15 +446,13 @@ function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
               }}
             />
           ) : dia ? (
-            <View style={{ gap: ESPACO.e12 }}>
-              {agruparEncontrosPorDia(visiveis).flatMap((g) =>
-                g.itens.map((e) => linha(e, g.itens)),
-              )}
-            </View>
+            agruparEncontrosPorDia(visiveis).map((g) => (
+              <EncontrosDoGrupo key={g.dia} itens={g.itens} linha={linha} espera={espera} />
+            ))
           ) : (
             grupos.map((g, i) => (
               <EntradaEmCascata key={g.dia} ordem={Math.min(i + 2, 5)}>
-                <DiaDaAgenda grupo={g} hoje={hoje} linha={linha} />
+                <DiaDaAgenda grupo={g} hoje={hoje} linha={linha} espera={espera} />
               </EntradaEmCascata>
             ))
           )}
@@ -448,9 +485,9 @@ function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
               </Texto>
             ) : (
               <Secao titulo={t('Encontros passados')}>
-                <View style={{ gap: ESPACO.e16 }}>
+                <View>
                   {agruparEncontrosPorDia(passadosVisiveis, true).map((g) => (
-                    <DiaDaAgenda key={g.dia} grupo={g} hoje={hoje} linha={linha} />
+                    <DiaDaAgenda key={g.dia} grupo={g} hoje={hoje} linha={linha} espera={espera} />
                   ))}
                 </View>
               </Secao>
@@ -480,32 +517,88 @@ function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
           setFiltro('todos')
         }}
       />
+      <MenuDeAcoes
+        aberto={filtrando}
+        titulo={t('Quais encontros?')}
+        aoFechar={() => setFiltrando(false)}
+        acoes={opcoesDoFiltro.map((o) => ({
+          titulo: o.rotulo,
+          icone: o.valor === filtroDoMinisterio ? ('check' as const) : o.icone,
+          aoPressionar: () => setFiltroDoMinisterio(o.valor),
+        }))}
+      />
       <MenuDaLinha evento={menuDe} aoFechar={() => setMenuDe(null)} />
     </TelaDoApp>
   )
 }
 
+type DesenharLinha = (e: ResumoDoEvento, doMesmoDia: readonly ResumoDoEvento[]) => ReactNode
+
 /**
- * Um dia da Agenda: o cabeçalho ("Dom., 29 de nov. · Amanhã · 3 encontros") e, debaixo dele, os
- * encontros por horário. É o que diz, de relance, que o mesmo dia tem várias atividades (D79).
+ * Um dia da Agenda (D79, D119): o cabeçalho ("Amanhã", e a data ao lado) e, debaixo dele, os encontros
+ * por horário numa lista só. É o que diz, de relance, que o mesmo dia tem várias atividades.
  */
 function DiaDaAgenda({
   grupo,
   hoje,
   linha,
+  espera,
 }: {
   grupo: GrupoDoDia<ResumoDoEvento>
   hoje: DataLocal
-  linha: (e: ResumoDoEvento, doMesmoDia: readonly ResumoDoEvento[]) => ReactNode
+  linha: DesenharLinha
+  espera: (e: ResumoDoEvento) => boolean
 }) {
   const { idioma } = useIdioma()
+  const { titulo, data } = cabecalhoDoDia(grupo.dia, hoje, idioma)
   return (
-    <View testID={`dia-${grupo.dia}`} style={{ gap: ESPACO.e8 }}>
-      {/* Título de seção (D83): o dia é o assunto do bloco, um degrau acima da linha de cada encontro. */}
-      <Texto variante="secao" accessibilityRole="header">
-        {cabecalhoDoDia(grupo.dia, hoje, grupo.itens.length, idioma)}
-      </Texto>
-      <View style={{ gap: ESPACO.e12 }}>{grupo.itens.map((e) => linha(e, grupo.itens))}</View>
+    <View testID={`dia-${grupo.dia}`}>
+      <Secao
+        titulo={titulo}
+        estilo="titulo"
+        acao={
+          <Texto variante="apoio" cor="textoSuave">
+            {data}
+          </Texto>
+        }
+      >
+        <EncontrosDoGrupo itens={grupo.itens} linha={linha} espera={espera} />
+      </Secao>
+    </View>
+  )
+}
+
+/**
+ * Os encontros em ordem de horário: os seguidos numa lista só; o que espera a resposta da pessoa, num
+ * cartão próprio no lugar dele, porque tem botões.
+ */
+function EncontrosDoGrupo({
+  itens,
+  linha,
+  espera,
+}: {
+  itens: readonly ResumoDoEvento[]
+  linha: DesenharLinha
+  espera: (e: ResumoDoEvento) => boolean
+}) {
+  const blocos: { sozinho: boolean; itens: ResumoDoEvento[] }[] = []
+  for (const e of itens) {
+    const sozinho = espera(e)
+    const ultimo = blocos.at(-1)
+    if (ultimo && !sozinho && !ultimo.sozinho) ultimo.itens.push(e)
+    else blocos.push({ sozinho, itens: [e] })
+  }
+  return (
+    <View style={{ gap: ESPACO.e12 }}>
+      {blocos.map((b) =>
+        b.sozinho ? (
+          b.itens.map((e) => linha(e, itens))
+        ) : (
+          <Cartao key={b.itens[0]?.id} lista>
+            <Lista>{b.itens.map((e) => linha(e, itens))}</Lista>
+          </Cartao>
+        ),
+      )}
     </View>
   )
 }
@@ -541,7 +634,7 @@ function Vazio({
   const { t } = useIdioma()
   const sol = (
     <View style={{ alignItems: 'center' }}>
-      <Sol pose="escondido" lado={96} />
+      <Sol pose="nascendo" lado={96} />
     </View>
   )
   if (ministerio !== null && !dia) {

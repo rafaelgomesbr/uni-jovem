@@ -6,7 +6,7 @@ import { paraTraduzir, useIdioma } from '@/i18n'
 import { abrirAjustes, NOTIFICACOES_DISPONIVEIS } from '@/servicos/notificacoesDoSistema'
 import { Aviso } from '@/ui/Aviso'
 import { Botao } from '@/ui/Botao'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { Chip } from '@/ui/Chip'
 import { BlocoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { LinhaDeLista } from '@/ui/LinhaDeLista'
@@ -60,7 +60,7 @@ export function PermissaoDoSistema({ ligadoNoApp }: { ligadoNoApp: boolean }) {
 
   if (estado === 'concedida') {
     return (
-      <CartaoDeVidro lista>
+      <Cartao lista>
         <LinhaDeLista
           icone="sino"
           titulo={t('Permitidas no sistema')}
@@ -71,7 +71,7 @@ export function PermissaoDoSistema({ ligadoNoApp }: { ligadoNoApp: boolean }) {
           }
           extra={<Chip texto={t('Permitidas')} tom="sucesso" icone="check" />}
         />
-      </CartaoDeVidro>
+      </Cartao>
     )
   }
 
@@ -102,7 +102,7 @@ export function PermissaoDoSistema({ ligadoNoApp }: { ligadoNoApp: boolean }) {
 
   // Ainda não perguntado: explicação primeiro, diálogo do sistema só depois de "Ativar".
   return (
-    <CartaoDeVidro
+    <Cartao
       acoes={
         <Botao
           titulo={t('Ativar')}
@@ -121,6 +121,6 @@ export function PermissaoDoSistema({ ligadoNoApp }: { ligadoNoApp: boolean }) {
           {t(frase)}
         </Texto>
       ))}
-    </CartaoDeVidro>
+    </Cartao>
   )
 }

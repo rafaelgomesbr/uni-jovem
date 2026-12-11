@@ -4,6 +4,7 @@
  * textos sem "sábado" fixo.
  */
 import { screen, userEvent, within } from '@testing-library/react-native'
+import { ALTURA } from '@uj/tokens'
 import { router } from 'expo-router'
 
 import type { EncontroDoDia } from '@/servicos/contratoV3'
@@ -102,8 +103,8 @@ describe('o cartão enxuto (D79): o que o dono viu no build 11', () => {
     expect(await screen.findByText('Ninguém na escala ainda.')).toBeOnTheScreen()
     // O alerta não é mais uma frase: o botão já diz "Montar o repertório".
     expect(screen.queryByText('O repertório está vazio.')).toBeNull()
-    // Data e hora numa linha só, sem a duração e sem o local.
-    expect(screen.getByText(/^Sáb\., \d+ [a-z]{3}\. · 16:00$/)).toBeOnTheScreen()
+    // D119: a hora vai no alto ("Em 5 dias, às 16:00"); embaixo, o dia e o local numa linha só.
+    expect(screen.getByText(/^Sábado, \d+ de [a-z]{3}\. · Salão da igreja$/)).toBeOnTheScreen()
     expect(screen.queryByText(/às 17:00/)).toBeNull()
     // Nada recolhido: o cartão não tem mais "Ver detalhes".
     expect(screen.queryByRole('button', { name: /^Ver detalhes/ })).toBeNull()
@@ -117,7 +118,7 @@ describe('o cartão enxuto (D79): o que o dono viu no build 11', () => {
     expect(botoes).toHaveLength(3)
   })
 
-  test('"Ver a escala" é um botão de verdade: secundário, com o ícone de pessoas, na largura do cartão', () => {
+  test('"Ver a escala" é um botão de verdade: secundário, na largura do cartão', () => {
     const elemento = botaoComum('verConvocados', false, { titulo: 'Sábado' }, {
       verConvocados: jest.fn(),
       rotuloDoRepertorio: 'Ver o repertório',
@@ -125,13 +126,12 @@ describe('o cartão enxuto (D79): o que o dono viu no build 11', () => {
     expect((elemento as { props: object }).props).toMatchObject({
       titulo: 'Ver a escala',
       variante: 'secundario',
-      icone: 'pessoas',
     })
     // O caminho secundário nunca é terciário (texto solto, que o dono não via como botão).
     expect((elemento as { props: { variante: string } }).props.variante).not.toBe('terciario')
   })
 
-  test('o botão secundário tem fundo próprio (não é texto sobre o cartão) e 48 pt', async () => {
+  test('o botão secundário tem fundo próprio (não é texto sobre o cartão) e a altura dos botões', async () => {
     await como(
       'organizador',
       momentoDeTeste({
@@ -144,12 +144,12 @@ describe('o cartão enxuto (D79): o que o dono viu no build 11', () => {
     expect(botao).toBeOnTheScreen()
     const estilo = JSON.stringify(botao.props.style)
     expect(estilo).not.toContain('"backgroundColor":"transparent"')
-    expect(estilo).toMatch(/"minHeight":48/)
+    expect(estilo).toContain(`"minHeight":${ALTURA.botao.medio}`)
   })
 
-  test('membro: a pendência vira o chip "Aguardando sua resposta" ao lado de "Sua parte"; sem frase longa', async () => {
+  test('membro: a parte em palavras ("Você canta no louvor") e o chip "Aguardando sua resposta"; sem frase longa', async () => {
     await como('membro', momentoDeTeste({ ...RELOGIO.dia, suaParte: [parteDoMomento()] }))
-    expect(await screen.findByText('Sua parte: Louvor · Vocal')).toBeOnTheScreen()
+    expect(await screen.findByText('Você canta no louvor')).toBeOnTheScreen()
     expect(screen.getByText('Aguardando sua resposta')).toBeOnTheScreen()
     expect(screen.queryByText(/Dá tempo de avisar/)).toBeNull()
     expect(screen.queryByRole('button', { name: /^Como chegar/ })).toBeNull()

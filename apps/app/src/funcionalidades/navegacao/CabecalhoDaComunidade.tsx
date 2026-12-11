@@ -1,7 +1,7 @@
 import { NOME_DO_PAPEL } from '@uj/dominio'
 import { ALTURA, ESPACO } from '@uj/tokens'
 import { router } from 'expo-router'
-import { View } from 'react-native'
+import { useWindowDimensions, View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
 import { useIdioma } from '@/i18n'
@@ -55,38 +55,40 @@ function usePilula() {
 }
 
 /** Pílula da comunidade com a sessão (o desenho está em `ui/PilulaDaComunidade`). */
-export function PilulaDaComunidade({ compacta = false }: { compacta?: boolean }) {
-  return <Pilula {...usePilula()} compacta={compacta} />
+export function PilulaDaComunidade() {
+  return <Pilula {...usePilula()} />
 }
 
 /**
  * Linha do topo das raízes de aba (M): pílula à esquerda e, à direita, o
- * status e o sino das notificações (D42), `space-between`, intervalo de 12.
- * Sem comunidade, não há status nem sino. O sino traz a palavra "Notificações" (D75) e, quando
- * a linha não comporta, a direita desce para a linha de baixo, encostada à margem direita.
+ * status e o sino das notificações (D42), `space-between`, intervalo de 8.
+ * Sem comunidade, não há status nem sino. O sino traz a palavra "Notificações" (D75). Tudo cabe numa
+ * linha: nome comprido de comunidade vai a 2 linhas na pílula (D119), em vez de empurrar o sino para
+ * baixo e deixar um buraco no alto. Só com fonte grande a direita desce, encostada à margem direita.
  */
-export function CabecalhoDaComunidade({ compacto = false }: { compacto?: boolean }) {
+export function CabecalhoDaComunidade() {
   const { comunidades } = useSessao()
+  const { fontScale } = useWindowDimensions()
   return (
     <View
       {...soNaWeb({ role: 'banner' })}
       style={{
-        minHeight: compacto ? 36 : ALTURA.pilula,
+        minHeight: ALTURA.pilula,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: ESPACO.e12,
+        flexWrap: fontScale >= 1.35 ? 'wrap' : 'nowrap',
+        gap: ESPACO.e8,
       }}
     >
-      <PilulaDaComunidade compacta={compacto} />
+      <PilulaDaComunidade />
       {comunidades.length ? (
         // `marginLeft: 'auto'` mantém o sino à direita mesmo quando quebra para a linha de baixo.
         <View
           style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e8, marginLeft: 'auto' }}
         >
           <IndicadorDeSincronizacao />
-          <SinoDeNotificacoes comTexto={!compacto} />
+          <SinoDeNotificacoes />
         </View>
       ) : null}
     </View>

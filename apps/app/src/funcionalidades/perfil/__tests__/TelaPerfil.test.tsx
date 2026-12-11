@@ -64,13 +64,13 @@ beforeEach(() => {
 })
 
 describe('Perfil: o cartão da pessoa e cinco linhas (D70)', () => {
-  test('o cartão mostra a pessoa, a função e a comunidade, e abre Editar perfil', async () => {
+  test('o cartão mostra a pessoa e a função, e abre Editar perfil; a comunidade vem no topo', async () => {
     await renderizarTela(<TelaPerfil />, { papel: 'admin' })
     const cartao = await screen.findByRole('button', {
-      name: 'Editar perfil. Ana Souza, Administrador · Jovens Centro',
+      name: 'Editar perfil. Ana Souza, Administração',
     })
-    expect(screen.getByText('Administrador · Jovens Centro')).toBeOnTheScreen()
-    expect(screen.getByText('ana@exemplo.com')).toBeOnTheScreen()
+    expect(screen.getByText('Administração')).toBeOnTheScreen()
+    expect(screen.getByLabelText('Comunidade Jovens Centro, Administrador.')).toBeOnTheScreen()
     await userEvent.setup().press(cartao)
     expect(router.push).toHaveBeenLastCalledWith('/editar-perfil')
     // Uma porta só para os dados: nada de "Editar dados", nada de avatar solto no cartão.
@@ -82,7 +82,7 @@ describe('Perfil: o cartão da pessoa e cinco linhas (D70)', () => {
     await renderizarTela(<TelaPerfil />, { papel: 'admin' })
     const usuario = userEvent.setup()
     for (const [nome, destino] of [
-      ['Ajustes de notificação', '/notificacoes'],
+      ['Quando o app me avisa', '/notificacoes'],
       ['Segurança', '/conta/seguranca'],
       ['Privacidade e dados', '/privacidade'],
       ['Comunidades', '/trocar-comunidade'],
@@ -143,11 +143,11 @@ describe('"Mais opções" dobrado', () => {
     await usuario.press(mais)
     await usuario.press(await screen.findByRole('button', { name: /^Uso sem internet/ }))
     expect(router.push).toHaveBeenLastCalledWith('/pendencias')
-    // Sem repetir (pedido do dono, 30/11/2026): o versículo mora em Ajustes de notificação e as
+    // Sem repetir (pedido do dono, 30/11/2026): o versículo mora em "Quando o app me avisa" e as
     // pessoas bloqueadas em Privacidade e dados, e as duas linhas do Perfil dizem isso.
     expect(screen.queryByRole('button', { name: /^Versículo do dia/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /^Pessoas bloqueadas/ })).toBeNull()
-    expect(screen.getByText('Encontros, convocações, avisos, versículo')).toBeOnTheScreen()
+    expect(screen.getByText('Encontros, convocações e avisos')).toBeOnTheScreen()
     expect(
       screen.getByText('Exportar dados, pessoas bloqueadas, excluir a conta'),
     ).toBeOnTheScreen()
@@ -217,7 +217,7 @@ describe('Sair: um segundo toque no próprio botão, sem diálogo', () => {
       papel: 'membro',
       rotas: { 'POST /api/auth/sair': () => ({ status: 200, corpo: { ok: true } }) },
     })
-    await fireEvent.press(await screen.findByRole('button', { name: 'Sair' }))
+    await fireEvent.press(await screen.findByRole('button', { name: 'Sair da conta' }))
     const armado = await screen.findByRole('button', { name: 'Toque de novo para sair' })
     expect(pedidosPara(servidor, 'POST', '/api/auth/sair')).toHaveLength(0)
 
@@ -233,12 +233,12 @@ describe('Sair: um segundo toque no próprio botão, sem diálogo', () => {
   test('sem o segundo toque, volta a "Sair" depois de 4 segundos', async () => {
     jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] })
     const { servidor } = await renderizarTela(<TelaPerfil />, { papel: 'membro' })
-    await fireEvent.press(await screen.findByRole('button', { name: 'Sair' }))
+    await fireEvent.press(await screen.findByRole('button', { name: 'Sair da conta' }))
     expect(await screen.findByRole('button', { name: 'Toque de novo para sair' })).toBeOnTheScreen()
     await act(async () => {
       jest.advanceTimersByTime(4100)
     })
-    expect(await screen.findByRole('button', { name: 'Sair' })).toBeOnTheScreen()
+    expect(await screen.findByRole('button', { name: 'Sair da conta' })).toBeOnTheScreen()
     expect(screen.queryByRole('button', { name: 'Toque de novo para sair' })).toBeNull()
     expect(pedidosPara(servidor, 'POST', '/api/auth/sair')).toHaveLength(0)
   })

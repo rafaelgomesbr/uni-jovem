@@ -12,7 +12,7 @@ import type {
   MinisterioDaPessoa,
 } from '@/servicos/contratoDosMinisterios'
 import { Botao, ParDeBotoes } from '@/ui/Botao'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { Chip } from '@/ui/Chip'
 import { Texto } from '@/ui/Texto'
 import { falarQuando, formatarQuando } from '@/utilidades/datas'
@@ -85,7 +85,7 @@ export function ProximoDoMinisterio({
   if (!proximo) {
     const nomes = lidera.map((m) => m.nome)
     return (
-      <CartaoDeVidro sobrancelha={t('Você lidera')}>
+      <Cartao sobrancelha={t('Você lidera')}>
         <Texto variante="corpo">
           {nomes.length === 1
             ? t('Nenhum encontro do ministério {{ministerio}} marcado.', {
@@ -103,7 +103,7 @@ export function ProximoDoMinisterio({
             router.push(noMinisterio('/evento/novo', lidera.length === 1 ? lidera[0]!.id : null))
           }
         />
-      </CartaoDeVidro>
+      </Cartao>
     )
   }
 
@@ -111,9 +111,7 @@ export function ProximoDoMinisterio({
   const rascunho = encontro.status === 'rascunho'
   const params = { eventoId: encontro.id }
   return (
-    <CartaoDeVidro
-      sobrancelha={t('Próximo encontro de {{ministerio}}', { ministerio: ministerio.nome })}
-    >
+    <Cartao sobrancelha={t('Próximo encontro de {{ministerio}}', { ministerio: ministerio.nome })}>
       <View style={{ gap: ESPACO.e4 }}>
         <Texto variante="tituloItem" accessibilityRole="header">
           {encontro.titulo}
@@ -150,6 +148,6 @@ export function ProximoDoMinisterio({
           }
         />
       </ParDeBotoes>
-    </CartaoDeVidro>
+    </Cartao>
   )
 }

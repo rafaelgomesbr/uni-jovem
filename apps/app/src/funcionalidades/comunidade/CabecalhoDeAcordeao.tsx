@@ -1,26 +1,30 @@
-import { ALTURA, ESPACO, RAIO } from '@uj/tokens'
+import { ALTURA, ESPACO } from '@uj/tokens'
 import type { ReactNode } from 'react'
 import { View } from 'react-native'
 
 import { Icone, type NomeDoIcone } from '@/ui/Icone'
+import { LADO_DO_ICONE, RECUO_DA_LISTA } from '@/ui/LinhaDeLista'
 import { Texto } from '@/ui/Texto'
 import { useTema } from '@/ui/tema'
 
 /**
  * Cabeçalho de um acordeão dentro de cartão lista ("Organização", "Mais opções"): o mesmo
- * ladrilho quente de 32 das linhas, o título e, à direita, um chip de número em texto que
- * continua visível com o bloco fechado. Fica com a altura de uma linha (56).
+ * ícone lilás solto das linhas (D119), o título e, à direita, um chip de número em texto que
+ * continua visível com o bloco fechado. Fica com a altura de uma linha.
  */
 export function CabecalhoDeAcordeao({
   icone,
   titulo,
+  apoio,
   extra,
 }: {
   icone: NomeDoIcone
   titulo: string
+  /** Segunda linha, em `apoio`: o que há lá dentro ("3 tarefas, 1 atrasada"). */
+  apoio?: string
   extra?: ReactNode
 }) {
-  const { cores, solido } = useTema()
+  const { cores } = useTema()
   // "Banda e equipe: 9 pessoas": o nome em 17/600 e a contagem em apoio (15/400, suave) na mesma
   // linha, para o número não pesar tanto quanto o nome (D83). O texto inteiro segue o mesmo.
   const separador = titulo.indexOf(': ')
@@ -31,26 +35,22 @@ export function CabecalhoDeAcordeao({
       style={{
         flexDirection: 'row',
         alignItems: 'center',
-        gap: ESPACO.e12,
+        gap: RECUO_DA_LISTA.ladrilho - RECUO_DA_LISTA.texto - LADO_DO_ICONE,
         minHeight: ALTURA.linha,
       }}
     >
-      <View
-        style={{
-          width: ALTURA.ladrilho,
-          height: ALTURA.ladrilho,
-          borderRadius: RAIO.celula,
-          backgroundColor: solido(cores.quenteFundo),
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <Icone nome={icone} cor={cores.destaque} tamanho={18} />
+      <Icone nome={icone} cor={cores.info} tamanho={LADO_DO_ICONE} />
+      <View style={{ flex: 1, paddingVertical: ESPACO.e12 }}>
+        <Texto variante="tituloItem">
+          {nome}
+          {detalhe ? <Texto variante="apoio">{` ${detalhe}`}</Texto> : null}
+        </Texto>
+        {apoio ? (
+          <Texto variante="apoio" cor="textoSuave">
+            {apoio}
+          </Texto>
+        ) : null}
       </View>
-      <Texto variante="tituloItem" style={{ flex: 1 }}>
-        {nome}
-        {detalhe ? <Texto variante="apoio">{` ${detalhe}`}</Texto> : null}
-      </Texto>
       {extra}
     </View>
   )

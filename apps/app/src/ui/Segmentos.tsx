@@ -1,24 +1,18 @@
-/* eslint-disable no-restricted-syntax -- opacidade aqui é a camada do polegar que dissolve, não estado (D64) */
-import { ALTURA, ESPACO, MOVIMENTO_DOS_CONTROLES, RAIO, RITMO, TIPO } from '@uj/tokens'
-import { useEffect, useState } from 'react'
-import { Pressable, useWindowDimensions, View, type ViewStyle } from 'react-native'
-import Animated, {
-  Easing,
-  ReduceMotion,
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated'
+import { ALTURA, ESPACO, RAIO, RITMO, TIPO } from '@uj/tokens'
+import { useState } from 'react'
+import { Pressable, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native'
 
 import { LARGURA_MAXIMA_DO_CONTEUDO } from '@/constantes'
 
 import { usePreferenciasDeAcessibilidade } from './acessibilidade'
+import { Gota, LenteParada, type Retangulo } from './Gota'
 import type { NomeDoIcone } from './Icone'
 import { ALVO } from './medidas'
 import { PilulasDeFiltro } from './PilulasDeFiltro'
 import { useSetasDoGrupo } from './setasDoGrupo'
 import { Texto } from './Texto'
 import { useTema } from './tema'
+import { Vidro } from './Vidro'
 
 export interface Segmento<T extends string> {
   valor: T
@@ -38,9 +32,9 @@ interface PropsDosSegmentos<T extends string> {
   aoMudar: (valor: T) => void
 }
 
-/** Trilho (2.12.4): padding de 4 e 4 entre os segmentos. */
-const PADDING_DO_TRILHO = ESPACO.e4
-const INTERVALO = ESPACO.e4
+/** Trilho (D119): folga de 5 em volta; os segmentos se encostam, e a gota corre entre eles. */
+const PADDING_DO_TRILHO = 5
+const INTERVALO = 0
 
 /**
  * Tipo e padding do segmento. Quando o rótulo não cabe no normal, o
@@ -78,8 +72,8 @@ export interface Disposicao {
 }
 
 /**
- * Largura de um rótulo no Inter 600, por excesso: maiúsculas e m/w largas;
- * i, l, j, t, f, r e espaço estreitas. Medido no Inter 600 a 15: "Preparação"
+ * Largura de um rótulo em peso 600, por excesso: maiúsculas e m/w largas;
+ * i, l, j, t, f, r e espaço estreitas. Medido no Inter 600 a 15 (a Figtree é mais estreita): "Preparação"
  * 83 (estimado 87), "Improcedentes" 109 (117), "Mês" 31 (31).
  */
 export function larguraEstimada(rotulo: string, tamanho: number): number {
@@ -132,51 +126,10 @@ export function escolherDisposicao(
 }
 
 /**
- * Fundo do polegar do segmento escolhido: uma camada que só muda de `opacity`
- * (200 ms; 120 com "Reduzir movimento"), em vez de animar a cor.
- */
-function FundoDoPolegar({ marcado }: { marcado: boolean }) {
-  const { cores, solido } = useTema()
-  const { aumentarContraste, reduzirMovimento } = usePreferenciasDeAcessibilidade()
-  const progresso = useSharedValue(marcado ? 1 : 0)
-  useEffect(() => {
-    progresso.set(
-      withTiming(marcado ? 1 : 0, {
-        duration: reduzirMovimento
-          ? MOVIMENTO_DOS_CONTROLES.dissolver
-          : MOVIMENTO_DOS_CONTROLES.segmento,
-        easing: Easing.bezier(0.4, 0, 0.2, 1),
-        reduceMotion: ReduceMotion.Never,
-      }),
-    )
-  }, [marcado, reduzirMovimento, progresso])
-  const estilo = useAnimatedStyle(() => ({ opacity: progresso.value }))
-  return (
-    <Animated.View
-      pointerEvents="none"
-      style={[
-        {
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          borderRadius: RAIO.pilula,
-          backgroundColor: solido(cores.quenteFundo),
-          borderWidth: aumentarContraste ? 2 : 0,
-          borderColor: aumentarContraste ? cores.texto : 'transparent',
-        },
-        estilo,
-      ]}
-    />
-  )
-}
-
-/**
- * Segmentos (seção 2.12.4, D64): trilho em cápsula de largura total (48,
- * tonal) com segmentos de largura igual (40, cápsula). O escolhido tem o fundo
- * quente, o texto em `destaque` e peso 600: forma e peso além da cor. Papel `radio` para o leitor de
- * tela. Nenhum rótulo é cortado: sem espaço para larguras iguais, o tipo fica
+ * Segmentos (D64, D119): trilho de vidro de largura total com segmentos de largura igual. A gota
+ * marca o escolhido e escorre até o outro; o texto dele fica em 600: forma e peso além da cor, e
+ * nunca coral (trocar de visão não é ação). Dentro de cartão, o trilho é um véu liso, sem vidro.
+ * Papel `radio` para o leitor de tela. Nenhum rótulo é cortado: sem espaço para larguras iguais, o tipo fica
  * compacto e as larguras seguem o conteúdo; se nem assim couber, vira pílulas
  * de filtro roláveis. Com fonte grande (1,35 ou mais) nunca rola de lado: as
  * opções empilham, uma por linha (quatro opções ainda tentam a grade antes).
@@ -187,7 +140,7 @@ export function Segmentos<T extends string>({
   valor,
   aoMudar,
 }: PropsDosSegmentos<T>) {
-  const { cores, solido } = useTema()
+  const { cores, superficie } = useTema()
   const { aumentarContraste, reduzirTransparencia } = usePreferenciasDeAcessibilidade()
   const { fontScale, width } = useWindowDimensions()
   const propsDaOpcao = useSetasDoGrupo(segmentos, valor, aoMudar)
@@ -195,6 +148,9 @@ export function Segmentos<T extends string>({
   const [largura, setLargura] = useState<number | null>(null)
   const larguraDoTrilho =
     largura ?? Math.min(width - 2 * RITMO.margemDaTela, LARGURA_MAXIMA_DO_CONTEUDO)
+  const [medidas, setMedidas] = useState<Readonly<Record<string, Retangulo>>>({})
+  const alvoDaGota = valor ? medidas[valor] : undefined
+  const liso = superficie !== 'fundo' || aumentarContraste || reduzirTransparencia
   const borda = aumentarContraste ? 2 : 0
   // Com fonte grande, o trilho de uma linha não comporta o texto: só a grade (ou as pílulas).
   const disposicao = escolherDisposicao(
@@ -226,12 +182,18 @@ export function Segmentos<T extends string>({
           minHeight: ALTURA.trilho,
           padding: PADDING_DO_TRILHO,
           gap: INTERVALO,
-          borderRadius: RAIO.pilula,
-          backgroundColor: reduzirTransparencia ? cores.tonalOpaco : solido(cores.tonal),
+          borderRadius: RAIO.trilho,
+          backgroundColor: !liso
+            ? 'transparent'
+            : reduzirTransparencia
+              ? cores.tonalOpaco
+              : cores.tonal,
           borderWidth: borda,
           borderColor: aumentarContraste ? cores.texto : 'transparent',
         }}
       >
+        {liso ? null : <Vidro raio={RAIO.trilho} style={StyleSheet.absoluteFill} />}
+        {alvoDaGota ? <Gota alvo={alvoDaGota} /> : null}
         {segmentos.map((s) => {
           const marcado = s.valor === valor
           const { variante, padding } = NIVEIS[disposicao.nivel]
@@ -251,26 +213,32 @@ export function Segmentos<T extends string>({
               accessibilityLabel={s.rotulo}
               aria-checked={marcado}
               onPress={() => aoMudar(s.valor)}
-              // O polegar tem 40; os 4 de cima e de baixo completam os 48 de alvo de toque.
-              hitSlop={{ top: PADDING_DO_TRILHO, bottom: PADDING_DO_TRILHO }}
+              onLayout={(e) => {
+                const { x, y, width: l, height: a } = e.nativeEvent.layout
+                setMedidas((antes) => {
+                  const m = antes[s.valor]
+                  if (m && m.x === x && m.y === y && m.largura === l && m.altura === a) return antes
+                  return { ...antes, [s.valor]: { x, y, largura: l, altura: a } }
+                })
+              }}
               style={({ pressed }) => [
                 medida,
                 {
-                  // 44 de toque em qualquer disposição (QA de 29/11/2026: 40 na web, a folga do trilho não conta).
+                  // O alvo inteiro em qualquer disposição (QA de 29/11/2026: a folga do trilho não conta).
                   minHeight: ALVO,
                   paddingHorizontal: padding,
-                  borderRadius: RAIO.pilula,
+                  borderRadius: RAIO.lente,
                   alignItems: 'center',
                   justifyContent: 'center',
                   backgroundColor: !marcado && pressed ? cores.pressionado : 'transparent',
                 },
               ]}
             >
-              <FundoDoPolegar marcado={marcado} />
+              {marcado && !alvoDaGota ? <LenteParada /> : null}
               <Texto
                 variante={variante}
                 peso={marcado ? 'forte' : 'medio'}
-                cor={marcado ? 'destaque' : 'textoSuave'}
+                cor={marcado ? 'texto' : 'textoSuave'}
                 {...(disposicao.pilha ? {} : { numberOfLines: 1 })}
               >
                 {s.rotulo}

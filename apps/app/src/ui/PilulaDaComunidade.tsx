@@ -1,5 +1,5 @@
-import { ALTURA, ESPACO, RAIO } from '@uj/tokens'
-import { Pressable, useWindowDimensions, View } from 'react-native'
+import { ALTURA, ESPACO, RAIO, TAMANHO_DO_AVATAR } from '@uj/tokens'
+import { Pressable, View } from 'react-native'
 
 import { usePreferenciasDeAcessibilidade } from './acessibilidade'
 import { Avatar, type FotoDoAvatar } from './Avatar'
@@ -15,18 +15,14 @@ export interface PropsDaPilula {
   podeTrocar: boolean
   rotulo: string
   aoPressionar: (() => void) | null
-  /** Versão do cabeçalho compacto: avatar de 24, altura de 36. */
-  compacta?: boolean
-  /** Logotipo da comunidade (D33): toma o lugar das iniciais no avatar de 32. */
+  /** Logotipo da comunidade (D33): toma o lugar das iniciais no avatar de 36. */
   logo?: FotoDoAvatar | null
 }
 
 /**
- * Pílula da comunidade (seção 2.12.14, M): altura mínima de 48 (D75), padding 6,
- * 14, 6 e 6, intervalo de 10, raio 999, fundo tonal e borda de 1; avatar de
- * 32 com as iniciais em coral (como o "JC" do mockup) ou o logotipo da
- * comunidade, quando há (D33), e o nome em 16/20 600.
- * Com fonte grande, o nome vai a 2 linhas e o raio vira 22.
+ * O nome da comunidade no alto da tela (D119): avatar de 36 (iniciais ou logotipo, D33), o nome em
+ * 16 de 600 e a seta quando há outra para trocar. Sem caixa em volta: é o nome de onde a pessoa
+ * está, e a seta basta para dizer que se toca. Nome comprido vai a 2 linhas.
  */
 export function PilulaDaComunidade({
   nome,
@@ -34,34 +30,25 @@ export function PilulaDaComunidade({
   podeTrocar,
   rotulo,
   aoPressionar,
-  compacta = false,
   logo = null,
 }: PropsDaPilula) {
-  const { cores, solido } = useTema()
-  const { reduzirTransparencia, aumentarContraste } = usePreferenciasDeAcessibilidade()
-  const { fontScale } = useWindowDimensions()
-  // Com fonte grande o nome quebra em até 2 linhas (D75: o teto de escala é o do papel, 2, em todas as versões).
-  const grande = fontScale >= 1.35
-  const lado = compacta ? 24 : 32
+  const { cores } = useTema()
+  const { aumentarContraste } = usePreferenciasDeAcessibilidade()
+  const lado = TAMANHO_DO_AVATAR.pilula
 
   const caixa = (pressionado: boolean) => (
     <View
       style={{
-        minHeight: compacta ? 40 : ALTURA.pilula,
+        minHeight: ALTURA.pilula,
         flexDirection: 'row',
         alignItems: 'center',
-        gap: compacta ? ESPACO.e8 : ESPACO.e10,
-        paddingVertical: ESPACO.e6,
-        paddingLeft: ESPACO.e6,
-        paddingRight: ESPACO.e14,
-        borderRadius: grande ? RAIO.cartao : RAIO.pilula,
-        borderWidth: aumentarContraste ? 2 : 1,
-        borderColor: aumentarContraste ? cores.texto : cores.tonalBorda,
-        backgroundColor: pressionado
-          ? solido(cores.tonalBorda)
-          : reduzirTransparencia
-            ? cores.tonalOpaco
-            : cores.tonal,
+        gap: ESPACO.e10,
+        paddingVertical: ESPACO.e4,
+        borderRadius: RAIO.botao,
+        ...(aumentarContraste
+          ? { borderWidth: 2, borderColor: cores.texto, paddingHorizontal: ESPACO.e8 }
+          : {}),
+        backgroundColor: pressionado ? cores.pressionado : 'transparent',
         alignSelf: 'flex-start',
         maxWidth: '100%',
       }}
@@ -79,12 +66,12 @@ export function PilulaDaComunidade({
             justifyContent: 'center',
           }}
         >
-          <Icone nome="abaComunidade" cor={cores.textoSuave} tamanho={14} />
+          <Icone nome="pessoas" cor={cores.textoSuave} tamanho={16} />
         </View>
       ) : (
         <Avatar nome={nome} proprio lado={lado} foto={logo} decorativo />
       )}
-      <Texto variante="botao" numberOfLines={grande ? 2 : 1} style={{ flexShrink: 1 }}>
+      <Texto variante="botao" numberOfLines={2} style={{ flexShrink: 1 }}>
         {nome}
       </Texto>
       {podeTrocar ? <Icone nome="abrirLista" cor={cores.texto} tamanho={16} /> : null}
@@ -102,8 +89,6 @@ export function PilulaDaComunidade({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={rotulo}
-      // A versão compacta tem 40 de altura: os 4 de cima e de baixo completam os 48 de alvo.
-      {...(compacta ? { hitSlop: { top: ESPACO.e4, bottom: ESPACO.e4 } } : {})}
       onPress={aoPressionar}
       style={{ flexShrink: 1, minWidth: 0 }}
     >

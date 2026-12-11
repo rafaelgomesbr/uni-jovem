@@ -9,7 +9,7 @@ import { api } from '@/servicos/api'
 import type { ModeloDaComunidade } from '@/servicos/contratoDosEventos'
 import { Aviso } from '@/ui/Aviso'
 import { Botao } from '@/ui/Botao'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { EstadoVazio } from '@/ui/EstadoVazio'
 import { AvisoDeFalha, ErroDaTela } from '@/ui/Falha'
@@ -136,7 +136,7 @@ function ModelosDaComunidade({
             }
           />
         ) : (
-          <CartaoDeVidro lista>
+          <Cartao lista>
             <Lista>
               {daComunidade.map((m) => (
                 <LinhaDeLista
@@ -157,11 +157,11 @@ function ModelosDaComunidade({
                 />
               ))}
             </Lista>
-          </CartaoDeVidro>
+          </Cartao>
         )}
       </Secao>
       <Secao titulo={t('Do app')}>
-        <CartaoDeVidro lista>
+        <Cartao lista>
           <Lista>
             {embutidos.map((m) => (
               <LinhaDeLista
@@ -181,7 +181,7 @@ function ModelosDaComunidade({
               />
             ))}
           </Lista>
-        </CartaoDeVidro>
+        </Cartao>
       </Secao>
       <FolhaDoModelo
         modelo={vendo}

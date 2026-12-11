@@ -1,5 +1,7 @@
 import { ALTURA, BORDA, RAIO, type Paleta } from '@uj/tokens'
-import { View } from 'react-native'
+import { useId } from 'react'
+import { StyleSheet, View } from 'react-native'
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 
 import { usePreferenciasDeAcessibilidade } from './acessibilidade'
 import { useTema } from './tema'
@@ -9,6 +11,7 @@ interface PropsDaBarra {
   fracao: number
   /** Texto lido pelo leitor de tela (ex.: "3 de 7 etapas concluídas"). */
   rotulo: string
+  /** Uma cor lisa no lugar do degradê do sol (o preenchimento padrão, D119). */
   cor?: keyof Paleta
   /** Padrão: 6 (3.3.4 e 3.5.1). */
   altura?: number
@@ -28,11 +31,12 @@ interface PropsDaBarra {
 export function BarraDeProgresso({
   fracao,
   rotulo,
-  cor = 'destaque',
+  cor,
   altura = ALTURA.progresso,
   trilho = 'contorno',
 }: PropsDaBarra) {
-  const { cores, solido } = useTema()
+  const { cores } = useTema()
+  const id = useId().replace(/:/g, '')
   const { aumentarContraste } = usePreferenciasDeAcessibilidade()
   const valor = Math.min(1, Math.max(0, Number.isFinite(fracao) ? fracao : 0))
   const tonal = trilho === 'tonal'
@@ -51,7 +55,7 @@ export function BarraDeProgresso({
         borderRadius: RAIO.pilula,
         borderWidth: comBorda ? BORDA.fina : 0,
         borderColor: aumentarContraste ? cores.texto : cores.campoBorda,
-        backgroundColor: tonal ? solido(cores.tonal) : cores.superficieElevada,
+        backgroundColor: tonal ? cores.tonal : cores.superficieElevada,
         overflow: 'hidden',
         alignSelf: 'stretch',
       }}
@@ -61,9 +65,22 @@ export function BarraDeProgresso({
           width: `${valor * 100}%`,
           height: '100%',
           borderRadius: RAIO.pilula,
-          backgroundColor: cores[cor],
+          overflow: 'hidden',
+          backgroundColor: cores[cor ?? 'solBase'],
         }}
-      />
+      >
+        {cor ? null : (
+          <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
+            <Defs>
+              <LinearGradient id={id} x1="0" y1="0" x2="1" y2="0">
+                <Stop offset="0" stopColor={cores.solBase} />
+                <Stop offset="1" stopColor={cores.solMeio} />
+              </LinearGradient>
+            </Defs>
+            <Rect width="100%" height="100%" fill={`url(#${id})`} />
+          </Svg>
+        )}
+      </View>
     </View>
   )
 }

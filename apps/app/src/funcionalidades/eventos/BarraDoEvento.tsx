@@ -23,7 +23,6 @@ import { naComunidade, useInvalidarEventos } from './consultas'
 import { pessoasDistintas } from './Convocacao'
 import { noMinisterio } from './noMinisterio'
 import { acoesDeStatus, dataJaPassou, faseDoEncontro, pedeInscricao, podeIrAoVivo } from './regras'
-import type { LembreteDoEncontro } from './useLembrete'
 
 export interface AcaoPrincipal {
   titulo: string
@@ -40,13 +39,6 @@ interface Opcoes {
   comunidadeId: string
   /** Para onde ir depois de excluir (na tela própria, voltar; no painel, fechar o painel). */
   aoSair: () => void
-  /** O lembrete a quem não respondeu: é o primário do encontro publicado que ainda vai acontecer. */
-  lembrete: LembreteDoEncontro
-  /**
-   * O cartão da aba "Escala" já mostra "Lembrar os N" na tela: a barra não repete o botão
-   * (pedido do dono, 30/11/2026, sem redundância).
-   */
-  lembreteNaTela?: boolean
   /** Compartilhar o encontro (rascunho e adiado; publicado, o botão do topo já faz isso). */
   aoCompartilhar: () => void
   /** Há algo digitado e não salvo ali: publicar agora publicaria a versão antiga (e avisaria todos). */
@@ -68,7 +60,7 @@ export function textoDePublicado(avisadas: number, t: Traduzir = traduzirAgora):
 
 /**
  * Ações sobre o encontro (D69, 3.4): um primário que depende da hora ("Publicar e avisar 11
- * pessoas" no rascunho, "Lembrar os 2", "Marcar quem chegou", "Conduzir ao vivo", "Marcar o próximo
+ * pessoas" no rascunho, "Marcar quem chegou", "Conduzir ao vivo", "Marcar o próximo
  * encontro") e o menu "Mais" em grupos. Publicar não pergunta "tem certeza?" e não espera: publica
  * na hora e avisa as pessoas (D81); quem quiser voltar atrás usa "Cancelar ou adiar". Cada ação só
  * aparece se o papel permite (matriz de `@uj/dominio`) e se a transição de situação é válida. A API confere de novo.
@@ -77,8 +69,6 @@ export function useAcoesDoEvento({
   evento,
   comunidadeId,
   aoSair,
-  lembrete,
-  lembreteNaTela = false,
   aoCompartilhar,
   edicaoSuja = false,
 }: Opcoes) {
@@ -277,23 +267,8 @@ export function useAcoesDoEvento({
           if (primaria) secundaria = vivo
           else primaria = vivo
         }
-      } else if (lembrete.disponivel && !lembreteNaTela) {
-        // Sem "Ver a escala" na véspera e no dia: a aba e a linha "Escala" do Resumo já levam lá
-        // (pedido do dono, 30/11/2026, sem redundância). O primário cai no lembrete, se houver.
-        primaria = {
-          titulo:
-            lembrete.estado.fase === 'esperando'
-              ? lembrete.rotuloEnviando
-              : lembrete.estado.fase === 'enviado'
-                ? t('Lembrete enviado')
-                : t('Lembrar o {{n}}', { n: lembrete.pendentes, plural: 'Lembrar os {{n}}' }),
-          icone: lembrete.estado.fase === 'enviado' ? 'check' : 'sino',
-          aoPressionar: lembrete.pedir,
-          carregando: false,
-          desabilitado: lembrete.estado.fase !== 'ocioso' || !offline.online,
-          ...(!offline.online ? { motivo: t('Precisa de internet para avisar as pessoas.') } : {}),
-        }
       }
+      // Sem "Lembrar" aqui (D98): o botão mora no cartão da Escala e no do Início.
     }
     // Sem "Editar" na barra: o cabeçalho "Dados do encontro" do Resumo é o único caminho, e
     // aparece sempre que editar é possível (pedido do dono, 30/11/2026, sem redundância).
@@ -523,7 +498,7 @@ function botaoDaBarra(acao: AcaoPrincipal, principal: boolean) {
 export function BarraDoEvento({ acoes }: { acoes: AcoesDoEvento }) {
   if (!acoes.organiza || (!acoes.primaria && !acoes.secundaria)) return null
   return (
-    <BarraDeAcao solta>
+    <BarraDeAcao>
       {acoes.secundaria ? botaoDaBarra(acoes.secundaria, false) : null}
       {acoes.primaria ? botaoDaBarra(acoes.primaria, true) : null}
     </BarraDeAcao>

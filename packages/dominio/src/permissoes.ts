@@ -392,6 +392,14 @@ export function permiteEmAlgumMinisterio<R extends Recurso>(
 
 export const VISIBILIDADES_DE_ORACAO = ['somente_eu', 'equipe_oracao', 'comunidade'] as const
 export type VisibilidadeDeOracao = (typeof VISIBILIDADES_DE_ORACAO)[number]
+
+/**
+ * O que se publica no mural de oração (D121): o pedido ou o agradecimento. As mesmas garantias
+ * valem para os dois (cifra, quem vê, anonimato, denúncia); só o agradecimento não tem resposta.
+ */
+export const TIPOS_DE_ORACAO = ['pedido', 'agradecimento'] as const
+export type TipoDeOracao = (typeof TIPOS_DE_ORACAO)[number]
+
 /** Todo pedido começa no público mais restrito. */
 export const VISIBILIDADE_PADRAO_DE_ORACAO: VisibilidadeDeOracao = 'somente_eu'
 

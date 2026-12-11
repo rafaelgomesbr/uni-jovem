@@ -74,7 +74,7 @@ export interface CorDoAvatar {
   nome: string
 }
 
-/** Paleta da direção Aurora: céu da noite (escuras) e nascer do sol (claras). */
+/** Paleta dos avatares: metade escura com desenho branco, metade clara com desenho escuro. */
 export const CORES_DO_AVATAR = {
   aurora: { fundo: '#B23A17', frente: '#FFFFFF', nome: 'Aurora' },
   violeta: { fundo: '#4B3FC4', frente: '#FFFFFF', nome: 'Violeta' },
@@ -83,11 +83,11 @@ export const CORES_DO_AVATAR = {
   azul: { fundo: '#1F5FA8', frente: '#FFFFFF', nome: 'Azul' },
   rosa: { fundo: '#A3235E', frente: '#FFFFFF', nome: 'Rosa' },
   petroleo: { fundo: '#0E6873', frente: '#FFFFFF', nome: 'Petróleo' },
-  ambar: { fundo: '#FFD166', frente: '#1A0F0A', nome: 'Âmbar' },
-  pessego: { fundo: '#FFB199', frente: '#1A0F0A', nome: 'Pêssego' },
-  lilas: { fundo: '#C9C4EC', frente: '#12102A', nome: 'Lilás' },
-  menta: { fundo: '#7FE0B0', frente: '#0B2A1C', nome: 'Menta' },
-  ceu: { fundo: '#9FD3F5', frente: '#0B1F33', nome: 'Céu' },
+  ambar: { fundo: '#FFD892', frente: '#1C1230', nome: 'Âmbar' },
+  pessego: { fundo: '#FFB49C', frente: '#1C1230', nome: 'Pêssego' },
+  lilas: { fundo: '#C3B8FF', frente: '#1C1230', nome: 'Lilás' },
+  menta: { fundo: '#9BE3CB', frente: '#1C1230', nome: 'Menta' },
+  ceu: { fundo: '#A9CBFF', frente: '#1C1230', nome: 'Céu' },
 } as const satisfies Record<string, CorDoAvatar>
 
 export type NomeDaCorDoAvatar = keyof typeof CORES_DO_AVATAR
@@ -102,6 +102,15 @@ export function ehCorDoAvatar(valor: unknown): valor is NomeDaCorDoAvatar {
   return typeof valor === 'string' && Object.hasOwn(CORES_DO_AVATAR, valor)
 }
 
+/** As cores de quem ainda não escolheu avatar (D119): só as claras, que somam com o céu. */
+export const CORES_PELO_NOME = [
+  'pessego',
+  'lilas',
+  'ambar',
+  'menta',
+  'ceu',
+] as const satisfies readonly NomeDaCorDoAvatar[]
+
 /**
  * Cor estável derivada do nome, para quem ainda não escolheu avatar: a mesma
  * pessoa tem sempre a mesma cor, em qualquer tela e aparelho.
@@ -111,7 +120,7 @@ export function corDoAvatarPeloNome(nome: string): NomeDaCorDoAvatar {
   for (const letra of nome.trim().toLowerCase()) {
     soma = (soma * 31 + (letra.codePointAt(0) ?? 0)) % 2_147_483_647
   }
-  return NOMES_DAS_CORES_DO_AVATAR[soma % NOMES_DAS_CORES_DO_AVATAR.length]!
+  return CORES_PELO_NOME[soma % CORES_PELO_NOME.length]!
 }
 
 /** Até duas iniciais: primeiro e último nome ("Ana Souza Lima" vira "AL"). */

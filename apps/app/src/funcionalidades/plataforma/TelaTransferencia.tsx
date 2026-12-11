@@ -13,7 +13,7 @@ import { confirmar } from '@/utilidades/confirmar'
 import { formatarDataEHora } from '@/utilidades/formatos'
 import { Botao } from '@/ui/Botao'
 import { Campo } from '@/ui/Campo'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { Chip } from '@/ui/Chip'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { EstadoVazio } from '@/ui/EstadoVazio'
@@ -142,7 +142,7 @@ export function TelaTransferencia() {
       ) : aberta.error ? (
         <ErroDaTela erro={aberta.error} aoTentarDeNovo={() => void aberta.refetch()} />
       ) : aberto ? (
-        <CartaoDeVidro
+        <Cartao
           sobrancelha={
             souDestino
               ? t('Transferência para você')
@@ -239,11 +239,10 @@ export function TelaTransferencia() {
                   },
                 )}
           </Texto>
-        </CartaoDeVidro>
+        </Cartao>
       ) : conta?.criador ? (
-        <CartaoDeVidro
+        <Cartao
           sobrancelha={t('Iniciar transferência')}
-          opaco
           acoes={
             <Botao
               titulo={t('Iniciar transferência')}
@@ -270,7 +269,7 @@ export function TelaTransferencia() {
             autoCorrect={false}
             autoComplete="off"
           />
-        </CartaoDeVidro>
+        </Cartao>
       ) : (
         <EstadoVazio
           icone="chave"

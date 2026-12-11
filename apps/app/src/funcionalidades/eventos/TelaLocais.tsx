@@ -12,7 +12,7 @@ import { Aviso } from '@/ui/Aviso'
 import { BotaoIcone } from '@/ui/Botao'
 import { BotaoDoCabecalho } from '@/ui/BotaoDoCabecalho'
 import { Campo } from '@/ui/Campo'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { Chip } from '@/ui/Chip'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { EstadoVazio } from '@/ui/EstadoVazio'
@@ -70,7 +70,6 @@ export function TelaLocais() {
               <BotaoIcone
                 icone="adicionar"
                 rotulo={t('Cadastrar local')}
-                circular
                 aoPressionar={() =>
                   router.push({ pathname: '/locais/[localId]', params: { localId: LOCAL_NOVO } })
                 }
@@ -121,7 +120,7 @@ function ListaDeLocais({ comunidadeId }: { comunidadeId: string }) {
     )
   }
   return (
-    <CartaoDeVidro lista>
+    <Cartao lista>
       <Lista>
         {locais.data.map((l) => (
           <LinhaDeLista
@@ -136,7 +135,7 @@ function ListaDeLocais({ comunidadeId }: { comunidadeId: string }) {
           />
         ))}
       </Lista>
-    </CartaoDeVidro>
+    </Cartao>
   )
 }
 
@@ -283,7 +282,6 @@ function Formulario({ comunidadeId, local }: { comunidadeId: string; local: Loca
               <BotaoIcone
                 icone="maisAcoes"
                 rotulo={t('Mais ações')}
-                circular
                 aoPressionar={() => setMenu(true)}
               />
             ),
@@ -309,7 +307,7 @@ function Formulario({ comunidadeId, local }: { comunidadeId: string; local: Loca
       {salvar.error ? (
         <AvisoDeFalha erro={salvar.error} titulo={t('O local não foi salvo')} />
       ) : null}
-      <CartaoDeVidro opaco intervalo={ESPACO.e16}>
+      <Cartao intervalo={ESPACO.e16}>
         <Campo
           rotulo={t('Nome')}
           value={nome}
@@ -346,7 +344,7 @@ function Formulario({ comunidadeId, local }: { comunidadeId: string; local: Loca
           onChangeText={setReferencia}
           maxLength={300}
         />
-      </CartaoDeVidro>
+      </Cartao>
       {local ? (
         <MenuDeAcoes
           aberto={menu}

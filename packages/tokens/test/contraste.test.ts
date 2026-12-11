@@ -1,22 +1,17 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  alfaDaAurora,
-  AURORA,
-  centroDoBrilho,
   CLARO,
   comAlfa,
   compor,
   comporCamadas,
   contraste,
   CORES_DA_COMUNIDADE,
-  corDaAuroraNoPonto,
   corSobre,
   ESCURO,
   INICIAIS_SOBRE_COR,
   MINIMO,
   paresObrigatorios,
-  PONTOS_CRITICOS_DA_AURORA,
   TEMAS,
   type NomeDoTema,
 } from '../src/index.ts'
@@ -35,10 +30,6 @@ describe('contraste WCAG', () => {
     expect(compor('rgba(0,0,0,0.5)', '#FFFFFF')).toBe('#808080')
     expect(compor('#ABCDEF', '#000000')).toBe('#ABCDEF')
     expect(() => compor('rgba(0,0,0,0.5)', 'rgba(0,0,0,0.5)')).toThrow()
-  })
-
-  it('o cartão translúcido do mockup sobre o fundo é a superfície opaca (#1F1B44)', () => {
-    expect(compor(ESCURO.superficieTranslucida, ESCURO.fundo)).toBe(ESCURO.superficie)
   })
 
   it('comporCamadas exige a camada de baixo opaca', () => {
@@ -81,23 +72,28 @@ describe('contraste WCAG', () => {
     })
   }
 
-  it('o escuro cobre também o cartão translúcido sobre os dois brilhos (D32)', () => {
-    const nomes = paresObrigatorios('escuro').map((p) => p.nome)
-    expect(nomes.filter((n) => n.startsWith('cartão translúcido')).length).toBe(14)
+  it('valores-chave do Amanhecer (D119) não mudaram sem querer', () => {
+    expect(ESCURO.fundo).toBe('#0F0C26')
+    expect(ESCURO.texto).toBe('#F7F4FF')
+    expect(ESCURO.textoSuave).toBe('#C8C2EA')
+    expect(ESCURO.destaque).toBe('#FFB59E')
+    expect(ESCURO.primaria).toBe('#FF8B6A')
+    expect(ESCURO.sobrePrimaria).toBe('#2A0E08')
+    expect(ESCURO.ceuTopo).toBe('#1D1650')
+    expect(TEMAS.escuro.inverso.fundo).toBe('#F7F4FF')
+    expect(CLARO.fundo).toBe('#F7F4FF')
+    expect(CLARO.primaria).toBe('#C3401C')
+    expect(CLARO.ceuTopo).toBe('#DCD4FF')
+    expect(TEMAS.claro.inverso.fundo).toBe('#2A2266')
   })
 
-  it('valores-chave do mockup não mudaram sem querer', () => {
-    expect(ESCURO.fundo).toBe('#12102A')
-    expect(ESCURO.texto).toBe('#F5F3FF')
-    expect(ESCURO.textoSuave).toBe('#C9C4EC')
-    expect(ESCURO.destaque).toBe('#FFB199')
-    expect(ESCURO.primaria).toBe('#FF8A65')
-    expect(ESCURO.sobrePrimaria).toBe('#1A0F0A')
-    expect(TEMAS.escuro.inverso.fundo).toBe('#F5F3FF')
-    expect(TEMAS.escuro.inverso.quenteFundo).toBe('#FFE3D9')
-    expect(TEMAS.escuro.inverso.destaque).toBe('#8A2E12')
-    expect(CLARO.fundo).toBe('#F7F5FF')
-    expect(TEMAS.claro.inverso.fundo).toBe('#1F1B4D')
+  it('o céu, o vidro e o botão em degradê estão na tabela dos dois temas (D119)', () => {
+    for (const tema of TEMAS_TODOS) {
+      const nomes = paresObrigatorios(tema).map((p) => p.nome)
+      expect(nomes.filter((n) => n.startsWith('D119: ')).length).toBeGreaterThanOrEqual(40)
+      expect(nomes).toContain('D119: sobrePrimaria no topo do botão')
+      expect(nomes).toContain('D119: texto no vidro sobre o sol')
+    }
   })
 
   it('iniciais brancas passam 4,5:1 sobre as 6 cores de comunidade', () => {
@@ -114,29 +110,5 @@ describe('contraste WCAG', () => {
       .map((cor) => ({ cor, razao: Number(contraste(corSobre(cor), cor).toFixed(2)) }))
       .filter((c) => c.razao < MINIMO.interface)
     expect(falhas).toEqual([])
-  })
-})
-
-describe('Aurora', () => {
-  it('centros no quadro de referência (coral deslocada 20 e 20 do mockup)', () => {
-    expect(centroDoBrilho('coral')).toEqual({ x: 340, y: 30 })
-    expect(centroDoBrilho('violeta')).toEqual({ x: 20, y: 300 })
-  })
-
-  it('o degradê vai do pico no centro a zero em 70% do canto mais distante (CSS)', () => {
-    expect(alfaDaAurora('coral', centroDoBrilho('coral'), 'escuro')).toBeCloseTo(0.55, 5)
-    const fim = AURORA.paradaFinal * (AURORA.coral.lado / 2) * Math.SQRT2
-    expect(alfaDaAurora('coral', { x: 340, y: 30 + fim - 0.001 }, 'escuro')).toBeCloseTo(0, 3)
-    // Fora do círculo (o raio de borda corta o brilho), zero.
-    expect(alfaDaAurora('coral', { x: 340, y: 30 + 200 }, 'escuro')).toBe(0)
-    // Pilha: 60% da opacidade.
-    expect(alfaDaAurora('violeta', centroDoBrilho('violeta'), 'escuro', 0.6)).toBeCloseTo(0.27, 5)
-  })
-
-  it('o status fica fora do miolo da coral (alfa abaixo de 0,45 no pior ponto)', () => {
-    expect(alfaDaAurora('coral', PONTOS_CRITICOS_DA_AURORA.status, 'escuro')).toBeLessThan(0.45)
-    expect(corDaAuroraNoPonto('coral', PONTOS_CRITICOS_DA_AURORA.status, 'escuro')).toMatch(
-      /^rgba\(255,138,101,0\.\d+\)$/,
-    )
   })
 })

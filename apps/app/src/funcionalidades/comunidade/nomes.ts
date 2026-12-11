@@ -58,10 +58,10 @@ export const DESCRICAO_DO_PAPEL: Readonly<Record<Papel, string>> = {
   membro: paraTraduzir('Participa, vê a agenda, responde às convocações e faz inscrições.'),
 }
 
-/** Papel em chip (quadro 08): Administrador quente, Organizador info, Membro neutro. */
+/** Papel em chip (quadro 08): a palavra diz o papel, e a cor não disputa com os botões (D119). */
 export const CHIP_DO_PAPEL: Readonly<Record<Papel, { tom: TomDoChip; icone: NomeDoIcone }>> = {
-  admin: { tom: 'quente', icone: 'chave' },
-  organizador: { tom: 'info', icone: 'tarefas' },
+  admin: { tom: 'neutro', icone: 'chave' },
+  organizador: { tom: 'neutro', icone: 'tarefas' },
   membro: { tom: 'neutro', icone: 'pessoa' },
 }
 

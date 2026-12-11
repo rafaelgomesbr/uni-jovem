@@ -4,7 +4,7 @@ import { useWindowDimensions, View } from 'react-native'
 
 import { useIdioma } from '@/i18n'
 import { usePreferenciasDeAcessibilidade } from '@/ui/acessibilidade'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { Texto } from '@/ui/Texto'
 import { useTema } from '@/ui/tema'
 
@@ -16,19 +16,19 @@ export interface Barra {
 }
 
 /**
- * Gráfico de barras (3.7.5) num cartão de vidro com a sobrancelha: cada barra
+ * Gráfico de barras (3.7.5) num cartão com a sobrancelha: cada barra
  * tem o rótulo em `legenda` acima, o trilho de 8 (raio 999, tonal) com o
  * preenchimento primário e o valor à direita em `botao` com algarismos
  * tabulares. O valor está sempre escrito e no rótulo do leitor de tela: a
  * barra só reforça, nunca é o único sinal (nem a cor).
  */
 export function GraficoDeBarras({ titulo, barras }: { titulo: string; barras: readonly Barra[] }) {
-  const { cores, solido } = useTema()
+  const { cores } = useTema()
   const { t } = useIdioma()
   const { aumentarContraste } = usePreferenciasDeAcessibilidade()
   const maximo = Math.max(1, ...barras.map((b) => b.valor))
   return (
-    <CartaoDeVidro sobrancelha={titulo}>
+    <Cartao sobrancelha={titulo}>
       <View accessibilityRole="summary" accessibilityLabel={titulo} style={{ gap: ESPACO.e12 }}>
         {barras.length === 0 ? (
           <Texto variante="corpo" cor="textoSuave">
@@ -53,7 +53,7 @@ export function GraficoDeBarras({ titulo, barras }: { titulo: string; barras: re
                       flex: 1,
                       height: ESPACO.e8,
                       borderRadius: RAIO.pilula,
-                      backgroundColor: solido(cores.tonal),
+                      backgroundColor: cores.tonal,
                       // Com "Aumentar contraste", o trilho ganha contorno para a barra vazia aparecer.
                       borderWidth: aumentarContraste ? BORDA.fina : 0,
                       borderColor: aumentarContraste ? cores.texto : 'transparent',
@@ -83,18 +83,18 @@ export function GraficoDeBarras({ titulo, barras }: { titulo: string; barras: re
           })
         )}
       </View>
-    </CartaoDeVidro>
+    </Cartao>
   )
 }
 
 /**
  * Número de relatório (D70): cartão de tinta compacto com o valor grande em `contador`
- * (Bricolage 800 40/40, `tabular-nums`; o `numero` de 28 ficava pequeno para o que a tela
+ * (700, 40/48, `tabular-nums`; o `numero` de 28 ficava pequeno para o que a tela
  * existe para mostrar) e o rótulo escrito em `legenda`, sem depender de cor.
  */
 export function Numero({ rotulo, valor }: { rotulo: string; valor: string | number }) {
   return (
-    <CartaoDeVidro style={{ flex: 1, padding: ESPACO.e16 }}>
+    <Cartao style={{ flex: 1, padding: ESPACO.e16 }}>
       <View accessible accessibilityLabel={`${rotulo}: ${valor}`} style={{ gap: ESPACO.e4 }}>
         <Texto variante="contador" tabular accessibilityRole="text" testID="numero-do-relatorio">
           {String(valor)}
@@ -103,7 +103,7 @@ export function Numero({ rotulo, valor }: { rotulo: string; valor: string | numb
           {rotulo}
         </Texto>
       </View>
-    </CartaoDeVidro>
+    </Cartao>
   )
 }
 

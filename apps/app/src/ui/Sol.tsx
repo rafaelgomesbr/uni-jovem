@@ -178,7 +178,7 @@ export interface PropsDoSol {
 
 /**
  * O sol nascendo (direção A, D65 e D67): o fio condutor da marca em cinco poses, uma por
- * momento do encontro. Mesma geometria do ícone do app e da `MarcaDoSol`; a pose muda só
+ * momento do encontro. Mesma geometria do ícone do app; a pose muda só
  * `transform` e `opacity` de quatro grupos (corpo, raios, halo e barras de horizonte). O
  * corpo é recortado pelo horizonte, então "descer" é transladar para baixo da linha. As
  * cores vêm de `MARCA_DO_SOL` e, no poente, de `SOL_POENTE` (por tema).

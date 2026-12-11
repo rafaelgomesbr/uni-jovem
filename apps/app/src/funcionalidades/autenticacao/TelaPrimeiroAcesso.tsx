@@ -17,7 +17,7 @@ import { Aviso } from '@/ui/Aviso'
 import { BarraDeAcao } from '@/ui/BarraDeAcao'
 import { Botao } from '@/ui/Botao'
 import { Campo } from '@/ui/Campo'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { EstadoVazio } from '@/ui/EstadoVazio'
 import { Tela } from '@/ui/Tela'
 
@@ -63,7 +63,7 @@ export function TelaPrimeiroAcesso() {
 
   if (!token) {
     return (
-      <Tela pilha semVoltar aurora={1}>
+      <Tela pilha semVoltar>
         <EstadoVazio
           icone="link"
           titulo={t('Link incompleto')}
@@ -79,7 +79,7 @@ export function TelaPrimeiroAcesso() {
 
   if (concluir.data) {
     return (
-      <Tela pilha semVoltar aurora={1} titulo={t('Tudo pronto')}>
+      <Tela pilha semVoltar titulo={t('Tudo pronto')}>
         <CodigosDeRecuperacao
           codigos={concluir.data.codigosDeRecuperacao}
           rotuloDeConcluir={t('Ir para entrar')}
@@ -136,7 +136,6 @@ export function TelaPrimeiroAcesso() {
     <Tela
       pilha
       semVoltar
-      aurora={1}
       passos={{ atual, total: TOTAL_DE_PASSOS }}
       titulo={titulos[atual]}
       {...(atual === 1
@@ -162,7 +161,7 @@ export function TelaPrimeiroAcesso() {
       ) : atual === 2 && iniciar.data ? (
         <ConfigurarAutenticador uri={iniciar.data.uri} segredo={iniciar.data.segredo} />
       ) : (
-        <CartaoDeVidro intervalo={ESPACO.e16}>
+        <Cartao intervalo={ESPACO.e16}>
           <RegrasDaSenha senha={senha} />
           <Campo
             rotulo={t('Senha')}
@@ -198,7 +197,7 @@ export function TelaPrimeiroAcesso() {
             onSubmitEditing={enviar}
           />
           {concluir.error && !senhaFraca ? <AvisoDeFalha erro={concluir.error} /> : null}
-        </CartaoDeVidro>
+        </Cartao>
       )}
     </Tela>
   )

@@ -107,7 +107,7 @@ function Dialogo({ aberta }: { aberta: ConfirmacaoAberta }) {
           ...sombra(elevacao.folha),
         }}
       >
-        <ProvedorDeSuperficie superficie="opaca">
+        <ProvedorDeSuperficie superficie="cartao">
           <Texto variante="tituloCartao" nativeID={`titulo-${id}`}>
             {pedido.titulo}
           </Texto>

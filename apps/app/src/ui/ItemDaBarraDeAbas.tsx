@@ -1,18 +1,15 @@
-import { ALTURA, BARRA_DE_ABAS, CURVAS, ESPACO, MOVIMENTO_DAS_TELAS, RAIO, TIPO } from '@uj/tokens'
-import { useEffect } from 'react'
-import { Platform, Pressable, View, type GestureResponderEvent } from 'react-native'
+import { ALTURA, BARRA_DE_ABAS, ESPACO, RAIO, TIPO } from '@uj/tokens'
+import { useEffect, type ReactNode } from 'react'
+import { Platform, Pressable, useWindowDimensions, type GestureResponderEvent } from 'react-native'
 import Animated, {
   cancelAnimation,
-  Easing,
   ReduceMotion,
   useAnimatedStyle,
   useSharedValue,
-  withTiming,
+  withSpring,
 } from 'react-native-reanimated'
 
 import { usePreferenciasDeAcessibilidade } from './acessibilidade'
-
-import { Avatar, type DadosDoAvatar } from './Avatar'
 import { IconeDeTraco, type NomeDoTraco } from './IconeDeTraco'
 import { ALVO } from './medidas'
 import { larguraEstimada } from './Segmentos'
@@ -21,10 +18,10 @@ import { useTema } from './tema'
 import { soNaWeb } from './web'
 
 /**
- * A barra tem 68 de altura (a cápsula da direção A): ícone de 24, 2 de intervalo e o rótulo. Acima
- * de 1,5 vez o rótulo de 16 de linha não cabe mais na altura, então a escala do rótulo para aí
- * mesmo quando a largura sobra (telas largas). O resto do crescimento fica com o visualizador de
- * conteúdo grande do iOS (tocar e segurar) e com o nome falado.
+ * O item tem 60 de altura: ícone de 24, 3 de intervalo e o rótulo. Acima de 1,5 vez
+ * o rótulo de 16 de linha não cabe mais na altura, então a escala do rótulo para aí mesmo quando a
+ * largura sobra (telas largas). O resto do crescimento fica com o visualizador de conteúdo grande
+ * do iOS (tocar e segurar) e com o nome falado.
  */
 const ESCALA_MAXIMA_PELA_ALTURA = 1.5
 
@@ -44,7 +41,8 @@ export function escalaDoRotuloDaBarra(
 ): number {
   const teto = Math.min(fontScale, TIPO.aba.teto ?? fontScale, ESCALA_MAXIMA_PELA_ALTURA)
   const util =
-    larguraDaTela - 2 * BARRA_DE_ABAS.margemLateral - 2 * (BARRA_DE_ABAS.preenchimento + 1)
+    Math.min(larguraDaTela - 2 * BARRA_DE_ABAS.margemLateral, BARRA_DE_ABAS.larguraMaxima) -
+    2 * BARRA_DE_ABAS.preenchimento
   // Estimativa por excesso: conta 2 de cada lado como folga, embora o item não tenha recuo lateral
   // (D79: a web não encolhe o rótulo sozinha, e em 375 "Comunidade" perdia 2 pt e virava "Comunida...").
   const disponivel = util / itens - 2 * ESPACO.e2
@@ -66,18 +64,10 @@ export function rotulosCabemNaBarra(
 
 export interface PropsDoItemDaBarra {
   rotulo: string
-  /** Ícone de traço do mockup; sem ele, o avatar da pessoa (aba Perfil). */
-  icone: NomeDoTraco | null
-  avatar?: { nome: string; dados?: DadosDoAvatar | null } | null
+  icone: NomeDoTraco
   ativo: boolean
   /** O que o leitor de tela ouve ("Perfil de Ana Lima"). */
   nomeAcessivel?: string
-  /**
-   * Só o ícone. Desde a D75 a barra não usa mais (o rótulo nunca some com fonte grande); fica para
-   * quem monta uma barra sem espaço. O rótulo continua no leitor de tela e no visualizador de
-   * conteúdo grande do iOS (tocar e segurar).
-   */
-  semRotulo?: boolean
   /** Até quanto o rótulo cresce com a fonte do sistema (`escalaDoRotuloDaBarra`). */
   escalaDoRotulo?: number
   onPress?: ((e: GestureResponderEvent) => void) | undefined
@@ -85,33 +75,26 @@ export interface PropsDoItemDaBarra {
 }
 
 /**
- * Item da barra de abas (2.12.17, M): mínimo de 58×48, raio 20, ícone de 22
- * numa vaga de 24, 2 e o rótulo 13/16 (D75). O ativo ganha a pílula coral, o
- * rótulo em 600 e o traço em 2,4 (no Perfil, o anel do avatar): peso e forma
- * além da cor. Celular: papel `tab` com estado selecionado; web: link com
+ * Item da barra de abas (D119): ícone de 24, 3 e o rótulo 13/16. O aberto tem a gota atrás (da
+ * `BarraDeAbas`), o ícone que sobe e cresce um pouco, o traço mais grosso e o rótulo em 600: a cor
+ * é só mais um sinal. Celular: papel `tab` com estado selecionado; web: link com
  * `aria-current="page"`.
  *
- * Perfil: o avatar (24, na vaga do ícone) mais a palavra "Perfil", como os
- * outros itens (UX 8.1: "avatar mais texto"). O leitor de tela ouve
- * "Perfil de {nome}" e o estado selecionado; o anel muda de forma no ativo.
- *
- * O rótulo cresce com a fonte do sistema até onde a palavra cabe no item
- * (`escalaDoRotulo`, D75) e nunca some nem é cortado: o texto se ajusta ao item.
+ * O rótulo cresce com a fonte do sistema até onde a palavra cabe no item (`escalaDoRotulo`, D75) e
+ * nunca some nem é cortado: o texto se ajusta ao item.
  */
 export function ItemDaBarraDeAbas({
   rotulo,
   icone,
-  avatar,
   ativo,
   nomeAcessivel,
-  semRotulo = false,
   escalaDoRotulo,
   onPress,
   onLongPress,
 }: PropsDoItemDaBarra) {
   const { cores } = useTema()
-  const cor = ativo ? cores.destaque : cores.textoSuave
   const web = Platform.OS === 'web'
+  const { width } = useWindowDimensions()
   return (
     <Pressable
       accessibilityRole={web ? 'link' : 'tab'}
@@ -125,120 +108,67 @@ export function ItemDaBarraDeAbas({
       onPress={onPress}
       onLongPress={onLongPress}
       style={({ pressed }) => ({
-        // Itens de largura igual: a pílula luminosa da barra desliza de um para o outro.
         flex: 1,
         minWidth: 0,
         minHeight: Math.max(ALVO, ALTURA.aba),
         paddingHorizontal: 0,
         alignItems: 'center',
         justifyContent: 'center',
-        gap: ESPACO.e2,
-        borderRadius: RAIO.barra,
-        // A pílula do ativo é da barra (`PilulaDaAba`); aqui só a camada do toque.
-        backgroundColor: pressed ? cores.botaoTonal : 'transparent',
+        gap: 3,
+        borderRadius: RAIO.aba,
+        backgroundColor: pressed && !ativo ? cores.pressionado : 'transparent',
       })}
     >
-      {!icone && avatar ? (
-        <>
-          {/* A vaga do ícone (24), como nos outros itens: o rótulo fica na mesma linha de base. */}
-          <View
-            style={{
-              height: semRotulo ? undefined : 24,
-              alignItems: 'center',
-              justifyContent: 'center',
-              marginBottom: 0,
-            }}
-          >
-            <Avatar
-              nome={avatar.nome}
-              avatar={avatar.dados ?? null}
-              proprio
-              tamanho={semRotulo ? 'pilula' : 'aba'}
-              anel={ativo ? 'ativo' : 'inativo'}
-              decorativo
-            />
-          </View>
-          {semRotulo ? null : (
-            <RotuloDoItem rotulo={rotulo} ativo={ativo} cor={cor} escala={escalaDoRotulo} />
-          )}
-        </>
-      ) : (
-        <>
-          <ItemComIcone icone={icone} cor={cor} ativo={ativo} />
-          {semRotulo ? null : (
-            <RotuloDoItem rotulo={rotulo} ativo={ativo} cor={cor} escala={escalaDoRotulo} />
-          )}
-        </>
-      )}
+      <IconeQueSobe ativo={ativo}>
+        <IconeDeTraco
+          nome={icone}
+          cor={ativo ? cores.destaque : cores.textoSuave}
+          tamanho={BARRA_DE_ABAS.tamanhoDoIcone}
+          traco={ativo ? 2.1 : 1.75}
+        />
+      </IconeQueSobe>
+      <Texto
+        variante="aba"
+        peso={ativo ? 'forte' : 'medio'}
+        numberOfLines={1}
+        // Uma linha só que se ajusta ao item: encolhe até 15% antes de cortar uma palavra.
+        adjustsFontSizeToFit
+        minimumFontScale={0.85}
+        {...(escalaDoRotulo !== undefined ? { maxFontSizeMultiplier: escalaDoRotulo } : {})}
+        style={{
+          color: ativo ? cores.texto : cores.textoSuave,
+          // O navegador não encolhe o texto sozinho: em tela de 320, "Comunidade" sairia cortado.
+          ...(web && width < 350 ? { fontSize: TIPO.aba.tamanho * 0.85 } : null),
+        }}
+      >
+        {rotulo}
+      </Texto>
     </Pressable>
   )
 }
 
-/** O rótulo de uma linha só que se ajusta ao item: encolhe até 15% antes de cortar uma palavra. */
-function RotuloDoItem({
-  rotulo,
-  ativo,
-  cor,
-  escala,
-}: {
-  rotulo: string
-  ativo: boolean
-  cor: string
-  escala: number | undefined
-}) {
-  return (
-    <Texto
-      variante="aba"
-      peso={ativo ? 'forte' : 'medio'}
-      numberOfLines={1}
-      adjustsFontSizeToFit
-      minimumFontScale={0.85}
-      {...(escala !== undefined ? { maxFontSizeMultiplier: escala } : {})}
-      style={{ color: cor }}
-    >
-      {rotulo}
-    </Texto>
-  )
-}
-
-/** A vaga de 24 com o ícone de traço (o da pessoa enquanto a conta não chega). */
-function ItemComIcone({
-  icone,
-  cor,
-  ativo,
-}: {
-  icone: NomeDoTraco | null
-  cor: string
-  ativo: boolean
-}) {
+/** O ícone da aba aberta sobe 1 e cresce 6%, com a mola do resto do app. */
+function IconeQueSobe({ ativo, children }: { ativo: boolean; children: ReactNode }) {
   const { reduzirMovimento } = usePreferenciasDeAcessibilidade()
   const progresso = useSharedValue(ativo ? 1 : 0)
-  // O ícone ativo sobe 1 pt e cresce 6% em 260 ms; com Reduzir movimento, sem escala.
+  // O motor de animação é um sistema externo: acompanha a aba aberta.
   useEffect(() => {
     progresso.set(
-      withTiming(ativo ? 1 : 0, {
-        duration: reduzirMovimento ? 0 : MOVIMENTO_DAS_TELAS.pilulaDaAba,
-        easing: Easing.bezier(...CURVAS.pilula),
-        reduceMotion: ReduceMotion.Never,
-      }),
+      reduzirMovimento
+        ? ativo
+          ? 1
+          : 0
+        : withSpring(ativo ? 1 : 0, {
+            damping: 12,
+            stiffness: 220,
+            mass: 0.8,
+            reduceMotion: ReduceMotion.Never,
+          }),
     )
     return () => cancelAnimation(progresso)
   }, [ativo, reduzirMovimento, progresso])
   const estilo = useAnimatedStyle(() => ({
-    transform: reduzirMovimento
-      ? []
-      : [{ translateY: -1 * progresso.value }, { scale: 1 + 0.06 * progresso.value }],
+    transform: [{ translateY: -progresso.value }, { scale: 1 + 0.06 * progresso.value }],
   }))
-  return (
-    <View style={{ height: 24, alignItems: 'center', justifyContent: 'center' }}>
-      <Animated.View style={estilo}>
-        <IconeDeTraco
-          nome={icone ?? 'pessoa'}
-          cor={cor}
-          tamanho={BARRA_DE_ABAS.tamanhoDoIcone}
-          traco={ativo && icone ? 2.4 : 2}
-        />
-      </Animated.View>
-    </View>
-  )
+  return <Animated.View style={estilo}>{children}</Animated.View>
 }

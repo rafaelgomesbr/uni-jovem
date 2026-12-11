@@ -55,9 +55,9 @@ interface PropsDasPilulas<T extends string> {
 const ContextoDaLinha = createContext(false)
 
 /**
- * Pílulas de filtro (seção 2.12.5, D64): tonais, 40 de altura visual com folga
- * de toque de 4 em cima e embaixo (48 efetivo), rolagem horizontal, intervalo de
- * 8. A ativa tem fundo quente, texto em destaque e check de 14: forma além da cor.
+ * Pílulas de filtro (D64, D119): cápsula cinza de 48, rolagem horizontal, intervalo de 8. A
+ * escolhida fica em tinta cheia, com o check: forma além da cor, e longe do coral, que é só de
+ * ação. A cápsula é a forma de "escolher"; o botão é retângulo de canto 12.
  */
 export function PilulasDeFiltro<T extends string>({
   rotulo,
@@ -149,7 +149,7 @@ function ItemDePilula<T extends string>({
   papel: 'radio' | 'checkbox'
   aoPressionar: () => void
 }) {
-  const { cores, solido } = useTema()
+  const { cores } = useTema()
   const { aumentarContraste, reduzirTransparencia } = usePreferenciasDeAcessibilidade()
   const toque = useToqueComMola()
   const texto = p.contagem !== undefined ? `${p.rotulo} ${p.contagem}` : p.rotulo
@@ -177,30 +177,29 @@ function ItemDePilula<T extends string>({
           paddingHorizontal: ESPACO.e16,
           overflow: 'hidden',
           borderRadius: RAIO.pilula,
-          // Tonal (D64): a sugestão não parece mais um campo vazio. Ativa: fundo quente, texto em
-          // destaque e o check (forma além da cor); Aumentar contraste ganha a borda de 2.
+          // Aumentar contraste: a inativa ganha a borda; a ativa já é tinta cheia.
           borderWidth: aumentarContraste ? 2 : 0,
-          borderColor: aumentarContraste ? (ativa ? cores.destaque : cores.texto) : 'transparent',
+          borderColor: aumentarContraste ? cores.texto : 'transparent',
           backgroundColor: ativa
-            ? solido(cores.quenteFundo)
+            ? cores.selecao
             : reduzirTransparencia
               ? cores.botaoTonalOpaco
-              : solido(cores.botaoTonal),
+              : cores.botaoTonal,
         }}
       >
         <Animated.View
           pointerEvents="none"
           style={[
             StyleSheet.absoluteFill,
-            { backgroundColor: ativa ? solido(cores.quenteFundo) : cores.botaoTonalPressionado },
+            { backgroundColor: ativa ? cores.selecao : cores.botaoTonalPressionado },
             toque.estiloDaCamada,
           ]}
         />
-        {ativa ? <Icone nome="check" cor={cores.destaque} tamanho={16} peso="forte" /> : null}
+        {ativa ? <Icone nome="check" cor={cores.sobreSelecao} tamanho={16} peso="forte" /> : null}
         <Texto
           variante="meta"
           peso={ativa ? 'forte' : 'medio'}
-          cor={ativa ? 'destaque' : 'texto'}
+          cor={ativa ? 'sobreSelecao' : 'texto'}
           tabular={p.contagem !== undefined}
         >
           {texto}

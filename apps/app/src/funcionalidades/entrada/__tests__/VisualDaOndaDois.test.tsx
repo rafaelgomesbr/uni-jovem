@@ -6,7 +6,6 @@ import { renderizarTela, respostaEu } from '@/testes/telas'
 
 import { TelaComoConseguirConvite } from '../../convite/TelaComoConseguirConvite'
 import { TelaPessoasBloqueadas } from '../../denuncias/TelaPessoasBloqueadas'
-import { Celebracao } from '../../onboarding/TelaMapaDaMissao'
 import { TelaPlataforma } from '../../plataforma/TelaPlataforma'
 import { TelaPrivacidade } from '../../privacidade/TelaPrivacidade'
 import { TelaSeguranca } from '../../seguranca/TelaSeguranca'
@@ -168,15 +167,5 @@ describe('Plataforma do Criador: estados vazios com o sol', () => {
     // Dois "Criar comunidade": o "+" do cabeçalho e a ação do vazio.
     const criar = screen.getAllByRole('button', { name: 'Criar comunidade' })
     expect(criar.length).toBeGreaterThanOrEqual(2)
-  })
-})
-
-describe('Primeiros passos concluídos', () => {
-  test('celebração discreta: o sol radiante e a frase, sem pontos nem confete', async () => {
-    await render(<Celebracao />)
-    expect(screen.getByText('Primeiros passos concluídos')).toBeOnTheScreen()
-    expect(screen.getByText('Tudo pronto')).toBeOnTheScreen()
-    expect(screen.getByTestId('cartao-do-momento')).toBeOnTheScreen()
-    expect(screen.queryByText(/pontos|ranking|confete/i)).toBeNull()
   })
 })

@@ -23,7 +23,6 @@ import { BotaoDoCabecalho, MotivoDoCabecalho } from '@/ui/BotaoDoCabecalho'
 import { CaixaDeMarcar } from '@/ui/CaixaDeMarcar'
 import { Campo } from '@/ui/Campo'
 import { Cartao } from '@/ui/Cartao'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { Esqueleto, LinhaDeEsqueleto } from '@/ui/Esqueleto'
 import { AvisoDeFalha } from '@/ui/Falha'
 import { Icone, type NomeDoIcone } from '@/ui/Icone'
@@ -227,7 +226,7 @@ function Formulario({
           {mensagemDoErro(salvar.error)}
         </Aviso>
       ) : null}
-      <CartaoDeVidro>
+      <Cartao>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e16 }}>
           <Sol pose="pleno" lado={64} />
           <View style={{ flex: 1, minWidth: 0, gap: ESPACO.e4 }}>
@@ -248,7 +247,7 @@ function Formulario({
             {textoDeQuemVe(!!conta?.whatsapp, idioma)}
           </Texto>
         ) : null}
-      </CartaoDeVidro>
+      </Cartao>
       {jaMarcadas ? <AvisarDeNovo comunidadeId={comunidadeId} areas={sugeridas} /> : null}
       {novasSugeridas.length > 0 ? (
         <Aviso tipo="info" titulo={t('Já marcamos para você')} anunciar>
@@ -267,7 +266,7 @@ function Formulario({
       {GRUPOS_DE_INTERESSE.map((grupo) => (
         <View key={grupo.id} style={{ gap: ESPACO.e8 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e8 }}>
-            <Icone nome={ICONE_DO_GRUPO[grupo.id]} cor={cores.destaque} tamanho={22} />
+            <Icone nome={ICONE_DO_GRUPO[grupo.id]} cor={cores.texto} tamanho={22} />
             <Texto variante="secao" accessibilityRole="header">
               {t(grupo.nome)}
             </Texto>
@@ -288,7 +287,7 @@ function Formulario({
         </View>
       ))}
 
-      <CartaoDeVidro sobrancelha={t('Mais alguma coisa?')} opaco>
+      <Cartao sobrancelha={t('Mais alguma coisa?')}>
         <Campo
           rotulo={t('Outra área ou um recado')}
           opcional
@@ -299,7 +298,7 @@ function Formulario({
           mostrarContador
           ajuda={t('Por exemplo: toco flauta, posso ajudar aos domingos.')}
         />
-      </CartaoDeVidro>
+      </Cartao>
     </Tela>
   )
 }
@@ -369,7 +368,7 @@ function AvisarDeNovo({ comunidadeId, areas }: { comunidadeId: string; areas: re
   )
 }
 
-/** A contagem em pílula, com o check quando há alguma: forma e texto, não só cor. */
+/** A contagem em etiqueta, com o check quando há alguma: forma e texto, não só cor. */
 function ContagemDeMarcadas({ n }: { n: number }) {
   const { cores } = useTema()
   const { idioma } = useIdioma()
@@ -383,11 +382,11 @@ function ContagemDeMarcadas({ n }: { n: number }) {
         gap: ESPACO.e8,
         paddingHorizontal: ESPACO.e12,
         paddingVertical: ESPACO.e8,
-        borderRadius: RAIO.pilula,
+        borderRadius: RAIO.etiqueta,
         backgroundColor: n > 0 ? cores.botaoTonal : cores.superficieElevada,
       }}
     >
-      {n > 0 ? <Icone nome="check" cor={cores.destaque} tamanho={16} peso="forte" /> : null}
+      {n > 0 ? <Icone nome="check" cor={cores.texto} tamanho={16} peso="forte" /> : null}
       <Texto variante="apoio" peso="medio">
         {textoDasMarcadas(n, idioma)}
       </Texto>

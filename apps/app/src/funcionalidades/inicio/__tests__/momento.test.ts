@@ -14,17 +14,13 @@ import {
   emOnde,
   estaNoLouvor,
   etiquetaDoMomento,
-  frasesDoQueFalta,
   momentoDoDia,
   quandoFoiSalva,
   posicaoNoDia,
-  seloDoCartaoDoLider,
-  semVerRepetido,
   textoDaDespedida,
   textoDoObrigado,
   tituloDoBlocoDoDia,
   tocaNoLouvor,
-  type EntradaDoQueFalta,
   type SituacaoDoLider,
   type SituacaoDoMembro,
 } from '../momento'
@@ -71,23 +67,23 @@ describe('o momento do dia (a Aurora e o sol falam juntos)', () => {
   })
 })
 
-describe('a etiqueta do alto do cartão', () => {
-  test('longe: "EM 5 DIAS"; véspera: "AMANHÃ · 16:00"; no dia: "HOJE · EM 3 H"; ao vivo; terminou', () => {
-    expect(etiquetaDoMomento(momentoDeTeste())).toBe('EM 5 DIAS')
-    expect(etiquetaDoMomento(momentoDeTeste({ ...RELOGIO.vespera }))).toBe('AMANHÃ · 16:00')
-    expect(etiquetaDoMomento(momentoDeTeste({ ...RELOGIO.dia }))).toBe('HOJE · EM 3 H')
+describe('a etiqueta do alto do cartão (D119: frase, sem caixa-alta)', () => {
+  test('longe, véspera, no dia, ao vivo e terminou', () => {
+    expect(etiquetaDoMomento(momentoDeTeste())).toBe('Em 5 dias, às 16:00')
+    expect(etiquetaDoMomento(momentoDeTeste({ ...RELOGIO.vespera }))).toBe('Amanhã, às 16:00')
+    expect(etiquetaDoMomento(momentoDeTeste({ ...RELOGIO.dia }))).toBe('Hoje, às 16:00')
     expect(etiquetaDoMomento(momentoDeTeste({ ...RELOGIO.dia, minutosParaInicio: 40 }))).toBe(
-      'HOJE · EM 40 MIN',
+      'Hoje, em 40 min',
     )
-    expect(etiquetaDoMomento(momentoDeTeste({ ...RELOGIO.agora }))).toBe('ACONTECENDO AGORA')
-    expect(etiquetaDoMomento(momentoDeTeste({ estado: 'terminou' }))).toBe('TERMINOU')
+    expect(etiquetaDoMomento(momentoDeTeste({ ...RELOGIO.agora }))).toBe('Acontecendo agora')
+    expect(etiquetaDoMomento(momentoDeTeste({ estado: 'terminou' }))).toBe('Terminou')
   })
 
-  test('rascunho (só a organização) ganha o prefixo; sem encontro, "NADA MARCADO"', () => {
+  test('rascunho (só a organização) ganha o prefixo; sem encontro, "Nada marcado"', () => {
     expect(
       etiquetaDoMomento(momentoDeTeste({ evento: eventoDoMomento({ status: 'rascunho' }) })),
-    ).toBe('RASCUNHO · EM 5 DIAS')
-    expect(etiquetaDoMomento(momentoDeTeste({ evento: null, estado: null }))).toBe('NADA MARCADO')
+    ).toBe('Rascunho: Em 5 dias, às 16:00')
+    expect(etiquetaDoMomento(momentoDeTeste({ evento: null, estado: null }))).toBe('Nada marcado')
   })
 })
 
@@ -374,115 +370,6 @@ describe('a UMA próxima ação do cartão do LÍDER (D75, ordem do documento de
   })
 })
 
-describe('"Ver o encontro" não aparece duas vezes (a chamada do cartão já cobre)', () => {
-  test('secundário "ver" some; o principal fica', () => {
-    expect(semVerRepetido({ primaria: 'comoChegar', secundaria: 'ver' })).toEqual({
-      primaria: 'comoChegar',
-      secundaria: null,
-      semChamada: false,
-    })
-  })
-
-  test('principal "ver" com outro botão: o outro vira o principal', () => {
-    expect(semVerRepetido({ primaria: 'ver', secundaria: 'repertorio' })).toEqual({
-      primaria: 'repertorio',
-      secundaria: null,
-      semChamada: false,
-    })
-    expect(semVerRepetido({ primaria: 'verProximo', secundaria: 'repertorio' }).primaria).toBe(
-      'repertorio',
-    )
-  })
-
-  test('principal "ver" sozinho: o botão fica e a chamada do cartão se esconde', () => {
-    expect(semVerRepetido({ primaria: 'ver', secundaria: null })).toEqual({
-      primaria: 'ver',
-      secundaria: null,
-      semChamada: true,
-    })
-    expect(semVerRepetido({ primaria: 'verProximo', secundaria: 'ver' }).semChamada).toBe(true)
-  })
-
-  test('as outras ações passam sem mudar', () => {
-    expect(semVerRepetido({ primaria: 'aceitar', secundaria: 'naoPossoIr' })).toEqual({
-      primaria: 'aceitar',
-      secundaria: 'naoPossoIr',
-      semChamada: false,
-    })
-  })
-})
-
-describe('"o que falta" do cartão: no máximo 2 frases (D75)', () => {
-  const base: EntradaDoQueFalta = {
-    convocados: 11,
-    pendentes: 2,
-    quemFalta: 'Faltam: Bruno e Camila',
-    lembrou: null,
-    faltaFuncao: ['Bateria'],
-    semMusicas: true,
-  }
-
-  test('quem não respondeu, a banda e o repertório vazio: só as 2 mais importantes aparecem', () => {
-    const frases = frasesDoQueFalta(base)
-    expect(frases.map((f) => f.texto)).toEqual(['Faltam: Bruno e Camila', 'Falta: bateria'])
-    expect(frases.map((f) => f.alerta)).toEqual([false, true])
-  })
-
-  test('todos responderam: "Todos responderam ✓" uma vez só, depois o que ainda falta', () => {
-    const frases = frasesDoQueFalta({ ...base, pendentes: 0, quemFalta: '' })
-    expect(frases.map((f) => f.texto)).toEqual(['Todos responderam ✓', 'Falta: bateria'])
-    expect(frases.filter((f) => /Todos responderam/.test(f.texto))).toHaveLength(1)
-  })
-
-  test('tudo certo: uma frase só', () => {
-    expect(
-      frasesDoQueFalta({
-        ...base,
-        pendentes: 0,
-        quemFalta: '',
-        faltaFuncao: [],
-        semMusicas: false,
-      }),
-    ).toEqual([{ texto: 'Todos responderam ✓', alerta: false }])
-  })
-
-  test('depois de lembrar, a frase é o que o líder fez (nunca a mesma coisa duas vezes)', () => {
-    const frases = frasesDoQueFalta({
-      ...base,
-      lembrou: 'Você lembrou Bruno e Camila, hoje às 11:07.',
-      faltaFuncao: [],
-      semMusicas: false,
-    })
-    expect(frases.map((f) => f.texto)).toEqual(['Você lembrou Bruno e Camila, hoje às 11:07.'])
-  })
-
-  test('ninguém convocado e o repertório vazio', () => {
-    expect(
-      frasesDoQueFalta({
-        ...base,
-        convocados: 0,
-        pendentes: 0,
-        quemFalta: '',
-        faltaFuncao: [],
-      }).map((f) => f.texto),
-    ).toEqual(['Ninguém na escala ainda.', 'O repertório está vazio.'])
-  })
-
-  test('nunca passa de 2 frases, qualquer que seja a combinação', () => {
-    for (const convocados of [0, 5]) {
-      for (const pendentes of [0, 2]) {
-        for (const faltaFuncao of [[], ['Bateria', 'Teclado']]) {
-          for (const semMusicas of [true, false]) {
-            expect(
-              frasesDoQueFalta({ ...base, convocados, pendentes, faltaFuncao, semMusicas }).length,
-            ).toBeLessThanOrEqual(2)
-          }
-        }
-      }
-    }
-  })
-})
-
 describe('vários encontros no mesmo dia (D79)', () => {
   const doDia = (ids: string[]) =>
     ids.map((id) => ({
@@ -522,30 +409,6 @@ describe('vários encontros no mesmo dia (D79)', () => {
       /^Sáb\., \d+ de [a-z]{3}\.: 2 encontros$/,
     )
     expect(tituloDoBlocoDoDia(momentoDeTeste({ ...base, doDia: doDia(['a']) }))).toBeNull()
-  })
-})
-
-describe('o selo do cartão do líder: só o que o botão principal não diz (D79)', () => {
-  test('"Montar o repertório" já diz que está vazio: sem selo; outra ação: "Sem músicas"', () => {
-    expect(
-      seloDoCartaoDoLider({ primaria: 'repertorio', faltaFuncao: [], semMusicas: true }),
-    ).toBeNull()
-    expect(seloDoCartaoDoLider({ primaria: 'lembrar', faltaFuncao: [], semMusicas: true })).toBe(
-      'Sem músicas',
-    )
-  })
-
-  test('"Convocar bateria" já diz que falta: sem selo; outra ação: "Falta: bateria"; no máximo um', () => {
-    expect(
-      seloDoCartaoDoLider({
-        primaria: 'convocarFuncao',
-        faltaFuncao: ['Bateria'],
-        semMusicas: false,
-      }),
-    ).toBeNull()
-    expect(
-      seloDoCartaoDoLider({ primaria: 'lembrar', faltaFuncao: ['Bateria'], semMusicas: true }),
-    ).toBe('Falta: bateria')
   })
 })
 

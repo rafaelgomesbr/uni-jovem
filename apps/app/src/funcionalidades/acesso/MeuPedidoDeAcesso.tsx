@@ -3,7 +3,7 @@ import { View } from 'react-native'
 
 import { paraTraduzir, useIdioma } from '@/i18n'
 import { Botao } from '@/ui/Botao'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { Chip, type TomDoChip } from '@/ui/Chip'
 import { AvisoDeFalha } from '@/ui/Falha'
 import { Texto } from '@/ui/Texto'
@@ -77,8 +77,7 @@ export function MeuPedidoDeAcesso({ pedido }: { pedido: Pedido }) {
   }
 
   return (
-    <CartaoDeVidro
-      opaco
+    <Cartao
       sobrancelha={t('Seu pedido de acesso')}
       extra={<Chip texto={t(situacao.chip)} tom={situacao.tom} icone={situacao.icone} />}
       acoes={
@@ -106,6 +105,6 @@ export function MeuPedidoDeAcesso({ pedido }: { pedido: Pedido }) {
       {cancelar.error ? (
         <AvisoDeFalha erro={cancelar.error} titulo={t('O pedido não foi cancelado')} />
       ) : null}
-    </CartaoDeVidro>
+    </Cartao>
   )
 }

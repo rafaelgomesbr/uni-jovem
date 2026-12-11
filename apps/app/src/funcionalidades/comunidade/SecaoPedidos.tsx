@@ -13,7 +13,7 @@ import type {
 } from '@/servicos/contratoDosConvites'
 import { Avatar } from '@/ui/Avatar'
 import { Botao, ParDeBotoes } from '@/ui/Botao'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { EstadoVazio } from '@/ui/EstadoVazio'
 import { AvisoDeFalha, ErroDaTela } from '@/ui/Falha'
@@ -162,9 +162,8 @@ export function SecaoPedidos({
       {(pedidos.data as PedidoDeEntrada[]).map((p) => {
         const ocupado = decidir.isPending && decidir.variables.pedidoId === p.id
         return (
-          <CartaoDeVidro
+          <Cartao
             key={p.id}
-            opaco
             {...(podeDecidir
               ? {
                   acoes: (
@@ -232,7 +231,7 @@ export function SecaoPedidos({
                 )}
               </View>
             </View>
-          </CartaoDeVidro>
+          </Cartao>
         )
       })}
     </View>

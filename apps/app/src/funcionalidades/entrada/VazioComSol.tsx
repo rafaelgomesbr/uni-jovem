@@ -41,7 +41,7 @@ export function VazioComSol({
   descricao,
   acao,
   acaoSecundaria,
-  pose = 'escondido',
+  pose = 'nascendo',
   anunciar = false,
   rodape,
 }: PropsDoVazioComSol) {

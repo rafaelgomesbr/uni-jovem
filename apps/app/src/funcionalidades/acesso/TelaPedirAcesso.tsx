@@ -9,7 +9,6 @@ import { BarraDeAcao } from '@/ui/BarraDeAcao'
 import { Botao } from '@/ui/Botao'
 import { Campo } from '@/ui/Campo'
 import { Cartao } from '@/ui/Cartao'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { AvisoDeFalha } from '@/ui/Falha'
 import { useConfirmarDescarte, useTravaDeEnvio } from '@/ui/navegacao'
 import { RolarAoTopoQuando, Tela } from '@/ui/Tela'
@@ -58,7 +57,6 @@ export function TelaPedirAcesso() {
       <Tela pilha titulo={t('Pedido enviado')}>
         <Cartao
           variante="momento"
-          pose="nascendo"
           etiqueta={t('Aguardando a nossa resposta')}
           titulo={pedir.data.pedido.igreja}
           acoes={
@@ -104,7 +102,7 @@ export function TelaPedirAcesso() {
       {pedir.error ? (
         <AvisoDeFalha erro={pedir.error} titulo={t('O pedido não foi enviado')} />
       ) : null}
-      <CartaoDeVidro opaco intervalo={ESPACO.e8}>
+      <Cartao intervalo={ESPACO.e8}>
         <Campo
           rotulo={t('Nome da igreja')}
           value={igreja}
@@ -138,7 +136,7 @@ export function TelaPedirAcesso() {
           maxLength={MAXIMO_DO_RECADO_DE_ACESSO}
           mostrarContador
         />
-      </CartaoDeVidro>
+      </Cartao>
       {conta ? (
         <Texto variante="meta" cor="textoSuave">
           {t('Vai com o nome e o e-mail da sua conta: {{nome}}, {{email}}.', {

@@ -1,12 +1,11 @@
 import {
-  CORES_DA_COMUNIDADE,
   CORES_DO_AVATAR,
+  corDoAvatarPeloNome,
   corSobre,
   ehCorDoAvatar,
   ehIconeDoAvatar,
   ESPACO,
   INICIAIS_DO_AVATAR,
-  INICIAIS_SOBRE_COR,
   iniciaisDoNome,
   TAMANHO_DO_AVATAR,
   type IconeDoAvatar,
@@ -233,7 +232,7 @@ interface PropsDoAvatar {
    * leitor de tela para o nome não ser lido duas vezes.
    */
   decorativo?: boolean
-  /** A pessoa que usa o app: `primaria` com `sobrePrimaria` enquanto não escolher avatar. */
+  /** A pessoa que usa o app: tinta (`selecao` com `sobreSelecao`) enquanto não escolher avatar. */
   proprio?: boolean
   /** Avatar de comunidade: a cor da comunidade. */
   cor?: string
@@ -244,15 +243,6 @@ interface PropsDoAvatar {
   anel?: 'inativo' | 'ativo' | 'perfil'
 }
 
-/** Cor estável da pessoa sem avatar escolhido: uma das 6 cores de comunidade (iniciais brancas). */
-export function corDaPessoa(nome: string): string {
-  let soma = 0
-  for (const letra of nome.trim().toLowerCase()) {
-    soma = (soma * 31 + (letra.codePointAt(0) ?? 0)) % 2_147_483_647
-  }
-  return CORES_DA_COMUNIDADE[soma % CORES_DA_COMUNIDADE.length]!.valor
-}
-
 /** Cor e ícone que valem para este avatar (o escolhido ou o derivado do nome). */
 export function aparenciaDoAvatar(nome: string, avatar?: DadosDoAvatar | null) {
   const corEscolhida = avatar?.cor
@@ -260,15 +250,15 @@ export function aparenciaDoAvatar(nome: string, avatar?: DadosDoAvatar | null) {
   const icone = ehIconeDoAvatar(iconeEscolhido) ? iconeEscolhido : null
   const cor = ehCorDoAvatar(corEscolhida)
     ? CORES_DO_AVATAR[corEscolhida]
-    : { fundo: corDaPessoa(nome), frente: INICIAIS_SOBRE_COR, nome: '' }
+    : CORES_DO_AVATAR[corDoAvatarPeloNome(nome)]
   return { cor, icone }
 }
 
 /**
  * Avatar (seção 2.12.13): a foto, quando há (D33), cobrindo o círculo com
  * borda de 1 `tonalBorda`; sem foto (ou enquanto ela chega), o ícone escolhido
- * sobre a cor escolhida ou as iniciais (Bricolage 800, 40% do lado) em branco
- * sobre uma cor estável. A própria pessoa usa a cor primária; a comunidade, a
+ * sobre a cor escolhida ou as iniciais (40% do lado) sobre uma cor clara e
+ * estável, tirada do nome. A própria pessoa usa a cor primária; a comunidade, a
  * cor dela.
  */
 export function Avatar({
@@ -294,15 +284,15 @@ export function Avatar({
     : corDaComunidade
       ? corDaComunidade
       : proprio
-        ? cores.primaria
+        ? cores.selecao
         : aparencia.cor.fundo
   const frente = escolhido
     ? aparencia.cor.frente
     : corDaComunidade
       ? corSobre(corDaComunidade)
       : proprio
-        ? cores.sobrePrimaria
-        : INICIAIS_SOBRE_COR
+        ? cores.sobreSelecao
+        : aparencia.cor.frente
   const iniciais = iniciaisDoNome(nome)
   const tamanhoDaLetra = ladoPedido ? Math.round(lado * 0.4) : INICIAIS_DO_AVATAR[tamanho]
   const comFoto = foto.carregada && !!foto.fonte
@@ -348,7 +338,7 @@ export function Avatar({
           accessibilityElementsHidden
           style={{
             color: frente,
-            fontFamily: FAMILIA.tituloForte,
+            fontFamily: FAMILIA.titulo,
             fontSize: tamanhoDaLetra,
             lineHeight: Math.round(tamanhoDaLetra * 1.25),
           }}
@@ -381,7 +371,7 @@ export function Avatar({
         padding: afastamento,
         borderRadius: lado,
         borderWidth: espessura,
-        borderColor: anel === 'inativo' ? cores.textoSuave : cores.destaque,
+        borderColor: anel === 'inativo' ? cores.textoSuave : cores.texto,
         margin: anel === 'perfil' ? 0 : -(afastamento + espessura),
       }}
     >
@@ -394,18 +384,28 @@ interface PropsDaPilha {
   nomes: readonly string[]
   /** Quantas mostrar antes do "+N". */
   maximo?: number
+  /** `aba` (24, na linha de quem está orando) ou `pilula` (36, no cartão do encontro). */
+  tamanho?: 'aba' | 'pilula'
+  /** Sem o "+N": o texto ao lado já diz quantas pessoas são. */
+  semResto?: boolean
 }
 
 /**
  * Pilha de avatares pequenos (quem está orando). Decorativa: o texto ao lado
  * diz quantas pessoas são; o "+N" também vai escrito.
  */
-export function PilhaDeAvatares({ nomes, maximo = 4 }: PropsDaPilha) {
+export function PilhaDeAvatares({
+  nomes,
+  maximo = 4,
+  tamanho = 'aba',
+  semResto = false,
+}: PropsDaPilha) {
   const { cores } = useTema()
   if (nomes.length === 0) return null
   const visiveis = nomes.slice(0, maximo)
   const resto = nomes.length - visiveis.length
-  const lado = TAMANHO_DO_AVATAR.aba
+  // O anel de 2 fica do lado de fora: o rosto não encolhe.
+  const lado = TAMANHO_DO_AVATAR[tamanho] + 4
   return (
     <View
       accessibilityElementsHidden
@@ -416,16 +416,16 @@ export function PilhaDeAvatares({ nomes, maximo = 4 }: PropsDaPilha) {
         <View
           key={`${nome}-${i}`}
           style={{
-            marginLeft: i === 0 ? 0 : -lado / 4,
+            marginLeft: i === 0 ? 0 : -(lado / 4),
             borderRadius: lado,
             borderWidth: 2,
-            borderColor: cores.superficie,
+            borderColor: cores.superficieElevada,
           }}
         >
-          <Avatar nome={nome} tamanho="aba" decorativo />
+          <Avatar nome={nome} tamanho={tamanho} decorativo />
         </View>
       ))}
-      {resto > 0 ? (
+      {resto > 0 && !semResto ? (
         <Texto variante="chip" cor="textoSuave" tabular style={{ marginLeft: ESPACO.e4 }}>
           +{resto}
         </Texto>

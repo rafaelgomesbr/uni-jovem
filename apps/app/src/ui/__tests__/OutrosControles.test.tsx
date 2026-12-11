@@ -4,7 +4,7 @@
  * filtro tonal, rádio e caixa de marcar de 24, e o motivo na barra de ação.
  */
 import { render, screen, userEvent, within } from '@testing-library/react-native'
-import { TEMAS } from '@uj/tokens'
+import { ALTURA, RAIO, TEMAS } from '@uj/tokens'
 import { useState } from 'react'
 import { Dimensions, StyleSheet, View } from 'react-native'
 
@@ -46,10 +46,10 @@ describe('Interruptor com trilho próprio (o Switch nativo desligado sumia a 1,2
     expect(estilo(screen.getByTestId('interruptor-preenchimento', COM_ESCONDIDOS)).opacity).toBe(0)
   })
 
-  test('ligado: o trilho enche com `primaria` e o polegar anda 20 e cresce ao disco de 24', async () => {
+  test('ligado: o trilho enche com `selecao` e o polegar anda 20 e cresce ao disco de 24', async () => {
     await render(<Exemplo inicial />)
     const preenchimento = estilo(screen.getByTestId('interruptor-preenchimento', COM_ESCONDIDOS))
-    expect(preenchimento).toMatchObject({ backgroundColor: C.primaria, opacity: 1 })
+    expect(preenchimento).toMatchObject({ backgroundColor: C.selecao, opacity: 1 })
     const polegar = estilo(screen.getByTestId('interruptor-polegar', COM_ESCONDIDOS))
     expect(polegar.transform).toEqual([{ translateX: 20 }, { scale: 1 }])
   })
@@ -81,23 +81,23 @@ describe('Interruptor com trilho próprio (o Switch nativo desligado sumia a 1,2
 })
 
 describe('Botão de ícone e botão de linha', () => {
-  test('o botão de ícone é circular, tonal e sem borda; 48 de lado (alvo de 48, D75)', async () => {
+  test('o botão de ícone é redondo, sem fundo nem borda; 48 de lado (alvo de 48, D75)', async () => {
     await render(<BotaoIcone icone="voltar" rotulo="Voltar" aoPressionar={() => {}} />)
     expect(estilo(screen.getByRole('button', { name: 'Voltar' }))).toMatchObject({
       width: 48,
       height: 48,
-      borderRadius: 999,
-      backgroundColor: C.botaoTonal,
+      borderRadius: RAIO.lente,
+      backgroundColor: 'transparent',
       borderWidth: 0,
     })
   })
 
-  test('o botão de linha parece botão: cápsula de 48 com contorno de 2 e texto em destaque (D75)', async () => {
+  test('o botão de linha parece botão: 48 de altura, cantos de botão e contorno de 2 e texto em destaque (D75)', async () => {
     await render(<BotaoDeLinha texto="Chegou" />)
     const caixa = screen.getByText('Chegou').parent as never
     expect(estilo(caixa)).toMatchObject({
       minHeight: 48,
-      borderRadius: 999,
+      borderRadius: RAIO.botao,
       borderWidth: 2,
       borderColor: C.destaque,
     })
@@ -162,7 +162,9 @@ describe('Barra de ação com botões grandes', () => {
       </BarraDeAcao>,
     )
     expect(screen.getAllByText('Falta escolher a data.')).toHaveLength(1)
-    expect(estilo(screen.getByRole('button', { name: 'Publicar' })).minHeight).toBe(56)
+    expect(estilo(screen.getByRole('button', { name: 'Publicar' })).minHeight).toBe(
+      ALTURA.botao.grande,
+    )
   })
 })
 
@@ -183,7 +185,7 @@ describe('Pílula de filtro tonal (D64)', () => {
     )
   }
 
-  test('48 de altura (D75) em cápsula, tonal sem contorno; a ativa tem fundo quente, `destaque` e check', async () => {
+  test('48 de altura (D75) em cápsula, tonal sem contorno; a ativa tem a cor de seleção e check', async () => {
     await render(<Filtro />)
     expect(estilo(screen.getByRole('radio', { name: 'Minhas' }))).toMatchObject({
       minHeight: 48,
@@ -192,9 +194,9 @@ describe('Pílula de filtro tonal (D64)', () => {
       borderWidth: 0,
     })
     expect(estilo(screen.getByRole('radio', { name: 'Todas' }))).toMatchObject({
-      backgroundColor: C.quenteFundo,
+      backgroundColor: C.selecao,
     })
-    expect(screen.getByText('Todas')).toHaveStyle({ color: C.destaque })
+    expect(screen.getByText('Todas')).toHaveStyle({ color: C.sobreSelecao })
     expect(screen.getByRole('radio', { name: 'Minhas' })).toHaveProp('hitSlop', {
       top: 4,
       bottom: 4,
@@ -254,7 +256,11 @@ describe('Rádio e caixa de marcar de 24', () => {
     )
     const faixas = screen.getAllByTestId('faixa-da-opcao-marcada')
     expect(faixas).toHaveLength(1)
-    expect(estilo(faixas[0] as never)).toMatchObject({ borderRadius: 14, left: 8, right: 8 })
+    expect(estilo(faixas[0] as never)).toMatchObject({
+      borderRadius: RAIO.controle,
+      left: 8,
+      right: 8,
+    })
     expect(
       within(screen.getByRole('radio', { name: 'Toda semana' })).getByTestId(
         'faixa-da-opcao-marcada',
@@ -267,7 +273,7 @@ describe('Rádio e caixa de marcar de 24', () => {
     ).toBeNull()
   })
 
-  test('a caixa de marcar tem 24, raio 8 e borda de 2; marcada, vira `primaria`', async () => {
+  test('a caixa de marcar tem 24, raio 8 e borda de 2; marcada, vira `selecao`', async () => {
     const { rerender } = await render(
       <CaixaDeMarcar rotulo="Li e aceito" marcada={false} aoMudar={() => {}} />,
     )
@@ -275,6 +281,6 @@ describe('Rádio e caixa de marcar de 24', () => {
       estilo(screen.getByRole('checkbox', { name: 'Li e aceito' }).children[0] as never)
     expect(caixa()).toMatchObject({ width: 24, height: 24, borderRadius: 8, borderWidth: 2 })
     await rerender(<CaixaDeMarcar rotulo="Li e aceito" marcada aoMudar={() => {}} />)
-    expect(caixa()).toMatchObject({ backgroundColor: C.primaria })
+    expect(caixa()).toMatchObject({ backgroundColor: C.selecao })
   })
 })

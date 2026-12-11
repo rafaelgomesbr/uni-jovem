@@ -26,6 +26,8 @@ export type LogoDoAcesso = 'apple' | 'google' | 'email' | 'faceId' | null
 
 export interface AparenciaDoAcesso {
   fundo: string
+  /** Degradê do primário, o mesmo do `Botao`; `null` nos demais e nas marcas. */
+  degrade: readonly [string, string] | null
   texto: string
   /** Contorno de 1 pt por dentro; `null` sem contorno. */
   borda: string | null
@@ -33,12 +35,6 @@ export interface AparenciaDoAcesso {
   camada: string
   altura: number
   logo: LogoDoAcesso
-  /** O botão branco do Google no claro ganha a sombra de cartão. */
-  sombra: boolean
-  /** Degradê do primário de e-mail, Face ID e ação (D64); `null` nos demais. */
-  degrade: string | null
-  /** Realce e brilho do primário (`boxShadow`); `null` nos demais. */
-  brilho: string | null
 }
 
 const LOGO: Record<MarcaDoAcesso, LogoDoAcesso> = {
@@ -64,14 +60,12 @@ export function aparenciaDoAcesso({ marca, nivel, cores, escuro }: Entrada): Apa
     const a = escuro ? MARCA_DA_APPLE.escuro : MARCA_DA_APPLE.claro
     return {
       fundo: a.fundo,
+      degrade: null,
       texto: a.texto,
       borda: null,
       camada: escuro ? CAMADA_DE_TOQUE_DO_ACESSO.appleEscuro : CAMADA_DE_TOQUE_DO_ACESSO.appleClaro,
       altura: ALTURA_DO_ACESSO,
       logo,
-      sombra: false,
-      degrade: null,
-      brilho: null,
     }
   }
 
@@ -83,48 +77,37 @@ export function aparenciaDoAcesso({ marca, nivel, cores, escuro }: Entrada): Apa
       const g = MARCA_DO_GOOGLE_ESCURO
       return {
         fundo: g.fundo,
+        degrade: null,
         texto: g.texto,
         borda: g.borda,
         camada: CAMADA_DE_TOQUE_DO_ACESSO.googleEscuro,
         altura: ALTURA_DO_ACESSO,
         logo,
-        sombra: false,
-        degrade: null,
-        brilho: null,
       }
     }
     const g = MARCA_DO_GOOGLE
     return {
       fundo: g.fundo,
+      degrade: null,
       texto: g.texto,
       borda: g.borda,
       camada: CAMADA_DE_TOQUE_DO_ACESSO.googleClaro,
       altura: ALTURA_DO_ACESSO,
       logo,
-      sombra: !escuro,
-      degrade: null,
-      brilho: null,
     }
   }
 
   // E-mail, Face ID e botões de ação: a tabela única do `Botao` (D64).
   const variante =
     nivel === 'primario' ? 'primario' : nivel === 'secundario' ? 'secundario' : 'terciario'
-  const a = aparenciaDoBotao(variante, false, {
-    cores,
-    escuro,
-    solido: (cor) => cor,
-    semFundo: 'transparent',
-  })
+  const a = aparenciaDoBotao(variante, false, { cores, escuro })
   return {
     fundo: a.fundo,
+    degrade: a.degrade,
     texto: a.texto,
     borda: null,
     camada: a.camadaDeToque,
     altura: nivel === 'terciario' ? ALTURA_DO_ACESSO_TERCIARIO : ALTURA_DO_ACESSO,
     logo,
-    sombra: false,
-    degrade: a.degrade,
-    brilho: a.sombra,
   }
 }

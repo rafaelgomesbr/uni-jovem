@@ -15,7 +15,7 @@ import { Aviso } from '@/ui/Aviso'
 import { BarraDeAcao } from '@/ui/BarraDeAcao'
 import { Botao } from '@/ui/Botao'
 import { Campo } from '@/ui/Campo'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { Tela } from '@/ui/Tela'
 import { voltarOu } from '@/ui/navegacao'
 
@@ -91,7 +91,7 @@ export function TelaAtivar2fa() {
           </BarraDeAcao>
         }
       >
-        <CartaoDeVidro opaco>
+        <Cartao>
           <Campo
             rotulo={t('Senha atual')}
             senha
@@ -104,7 +104,7 @@ export function TelaAtivar2fa() {
             textContentType="password"
             onSubmitEditing={continuar}
           />
-        </CartaoDeVidro>
+        </Cartao>
         {iniciar.error ? <ErroDaAcao erro={iniciar.error} /> : null}
       </Tela>
     )
@@ -133,7 +133,7 @@ export function TelaAtivar2fa() {
       }
     >
       <ConfigurarAutenticador uri={iniciar.data.uri} segredo={iniciar.data.segredo} />
-      <CartaoDeVidro sobrancelha={t('Confirme o código')} opaco intervalo={ESPACO.e16}>
+      <Cartao sobrancelha={t('Confirme o código')} intervalo={ESPACO.e16}>
         <Campo
           rotulo={t('Código do app autenticador')}
           value={codigo}
@@ -146,7 +146,7 @@ export function TelaAtivar2fa() {
           maxLength={6}
           onSubmitEditing={enviar}
         />
-      </CartaoDeVidro>
+      </Cartao>
       {confirmar.error ? <ErroDaAcao erro={confirmar.error} /> : null}
     </Tela>
   )

@@ -31,11 +31,14 @@ import { usePreferenciasDeAcessibilidade } from './acessibilidade'
 import { aparenciaDoBotao, type VarianteDoBotao } from './aparenciaDoBotao'
 import { ALFA_DESABILITADO, comOpacidade } from './cor'
 import { useAnelDeFoco, type NoDeView } from './foco'
+import { CheckQueSeDesenha } from './CheckQueSeDesenha'
+import { IconeQueBalanca } from './IconeQueBalanca'
 import { Icone, type NomeDoIcone } from './Icone'
 import { ALVO } from './medidas'
 import { Texto } from './Texto'
-import { useTema } from './tema'
+import { sombra, useTema } from './tema'
 import { useToqueComMola } from './useToqueComMola'
+import { Vidro } from './Vidro'
 import { soNaWeb } from './web'
 
 export { aparenciaDoBotao, type AparenciaDoBotao, type VarianteDoBotao } from './aparenciaDoBotao'
@@ -92,6 +95,8 @@ export interface PropsDoBotao {
    * do cabeçalho: "Salvando..." não cabe na largura de "Salvar" e quebraria em duas linhas.
    */
   travarLargura?: boolean
+  /** O sino balança uma vez: o lembrete está saindo (D119). Com "Reduzir movimento", fica parado. */
+  balancar?: boolean
   ref?: Ref<NoDeView>
 }
 
@@ -105,7 +110,7 @@ export function useDentroDoPar(): boolean {
 
 /**
  * Botão ao lado de um campo (`Campo.botao`): vira peça única com ele, com a
- * altura da caixa (56) e o raio do campo, em vez de cápsula.
+ * altura da caixa (56).
  */
 export const ContextoDoBotaoEncaixado = createContext(false)
 
@@ -115,13 +120,6 @@ export const ContextoDoBotaoEncaixado = createContext(false)
  * coluna de meia largura espremia o texto); só aponta para ele.
  */
 export const ContextoDoMotivoNaBarra = createContext<string | null>(null)
-
-/**
- * Dentro da barra de ação solta (D78) o botão fica sobre o conteúdo que rola: o fundo tonal
- * translúcido deixava o texto de baixo aparecer através dele (QA de 29/11/2026). Aqui o fundo é
- * sempre o opaco, como com "Reduzir transparência".
- */
-export const ContextoDaBarraSolta = createContext(false)
 
 /** O anel de foco (2, afastado 2) desenhado sem foco de verdade, para o catálogo. */
 function ANEL_DE_VITRINE(cor: string): ViewStyle {
@@ -175,12 +173,12 @@ export function Botao({
   marcado,
   estadoDeVitrine,
   travarLargura = true,
+  balancar = false,
   ref,
 }: PropsDoBotao) {
   const noPar = useContext(ContextoDoPar)
   const encaixado = useContext(ContextoDoBotaoEncaixado)
   const idDoMotivoNaBarra = useContext(ContextoDoMotivoNaBarra)
-  const naBarraSolta = useContext(ContextoDaBarraSolta)
   const larguraTotal = larguraTotalPedida ?? noPar
   const tema = useTema()
   const { cores } = tema
@@ -195,13 +193,13 @@ export function Botao({
   const inativo = desabilitado || carregando
   const aparencia = aparenciaDoBotao(variante, desabilitado && !carregando, tema, !!marcado, {
     aumentarContraste,
-    reduzirTransparencia: reduzirTransparencia || naBarraSolta,
+    reduzirTransparencia,
   })
   const mostrarMotivo = desabilitado && !carregando && motivo
   const idDoMotivo = idDoMotivoNaBarra ?? idProprio
   const altura = encaixado ? ALTURA.campo : alturaDoBotao(tamanho)
   const padding = paddingDoBotao(tamanho, noPar, alinhado)
-  const raio = encaixado ? RAIO.campo : RAIO.pilula
+  const raio = RAIO.botao
   const vitrinePressionado = estadoDeVitrine === 'pressionado'
 
   // O indicador só aparece depois de 250 ms (resposta rápida não pisca) e dissolve em 140 ms.
@@ -269,38 +267,37 @@ export function Botao({
           onLayout={(e) => {
             if (!carregando) setLarguraNormal(e.nativeEvent.layout.width)
           }}
-          style={({ pressed: tocado }) => {
-            const pressed = tocado || vitrinePressionado
-            return [
-              {
-                minHeight: altura,
-                minWidth:
-                  carregando && larguraNormal
-                    ? larguraNormal
-                    : tamanho === 'grande' && !alinhado
-                      ? 96
-                      : ALVO,
-                ...(carregando && larguraNormal ? { width: larguraNormal } : {}),
-                paddingHorizontal: padding,
-                paddingVertical: ESPACO.e8,
-                borderRadius: raio,
-                overflow: 'hidden',
-                backgroundColor: aparencia.fundo,
-                // Degradê com o sólido por baixo: onde `backgroundImage` não é desenhado, vale o sólido.
-                ...(aparencia.degrade ? { backgroundImage: aparencia.degrade } : {}),
-                borderWidth: aparencia.larguraDaBorda,
-                borderColor: aparencia.borda ?? 'transparent',
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: ESPACO.e8,
-                // Pressionado: sem sombra nem realce (o botão "afunda").
-                ...(aparencia.sombra && !pressed ? { boxShadow: aparencia.sombra } : {}),
-              },
-              anel.estilo,
-              estadoDeVitrine === 'foco' ? ANEL_DE_VITRINE(cores.foco) : null,
-            ]
-          }}
+          style={[
+            {
+              minHeight: altura,
+              minWidth:
+                carregando && larguraNormal
+                  ? larguraNormal
+                  : tamanho === 'grande' && !alinhado
+                    ? 96
+                    : ALVO,
+              ...(carregando && larguraNormal ? { width: larguraNormal } : {}),
+              paddingHorizontal: padding,
+              paddingVertical: ESPACO.e8,
+              borderRadius: raio,
+              overflow: 'hidden',
+              backgroundColor: aparencia.fundo,
+              ...(aparencia.degrade
+                ? {
+                    backgroundImage: `linear-gradient(180deg, ${aparencia.degrade[0]}, ${aparencia.degrade[1]})`,
+                    ...sombra(tema.elevacao.realceDoBotao),
+                  }
+                : {}),
+              borderWidth: aparencia.larguraDaBorda,
+              borderColor: aparencia.borda ?? 'transparent',
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: ESPACO.e8,
+            },
+            anel.estilo,
+            estadoDeVitrine === 'foco' ? ANEL_DE_VITRINE(cores.foco) : null,
+          ]}
         >
           {aparencia.camadaDeHover ? (
             <Animated.View
@@ -339,6 +336,10 @@ export function Botao({
                 size={Platform.OS === 'android' ? 18 : 'small'}
               />
             </Animated.View>
+          ) : (variante === 'feito' && !icone) || marcado ? (
+            <CheckQueSeDesenha cor={aparencia.texto} tamanho={ladoDoIcone} />
+          ) : icone && balancar ? (
+            <IconeQueBalanca nome={icone} cor={aparencia.texto} tamanho={ladoDoIcone} />
           ) : icone ? (
             <Icone nome={icone} cor={aparencia.texto} tamanho={ladoDoIcone} />
           ) : null}
@@ -389,18 +390,16 @@ export interface PropsDoBotaoIcone {
   aoPressionar: () => void
   dica?: string
   desabilitado?: boolean
-  /** Mantido por compatibilidade: o botão de ícone é sempre circular (cápsula com `texto`). */
-  circular?: boolean
   /** 44 por padrão; 48 na barra de ação; 56 nos controles do Ao vivo (ícone de 24). */
   lado?: number
   ref?: Ref<NoDeView>
 }
 
 /**
- * Botão de ícone (44×44, círculo tonal, sem borda): voltar, mais ações, subir e
- * descer. Com `texto`, a mesma altura e o texto visível ao lado (ou embaixo) do
- * ícone; a largura segue o texto. Mesma gramática do `Botao`: camada de
- * pressionado, escala 0,98 com mola, anel de foco coral.
+ * Botão de ícone (48 de altura, cápsula): voltar, mais ações, subir e descer. Direto sobre o céu é
+ * de vidro (D119); dentro de cartão ou barra, o mesmo véu do botão secundário. Com `texto`, o
+ * texto visível fica ao lado (ou embaixo) do ícone; a largura segue o texto. Mesma gramática do
+ * `Botao`: camada de pressionado, escala com mola, anel de foco coral.
  */
 export function BotaoIcone({
   icone,
@@ -413,11 +412,16 @@ export function BotaoIcone({
   lado = ALTURA.iconeSo,
   ref,
 }: PropsDoBotaoIcone) {
-  const { cores, solido } = useTema()
+  const { cores, superficie } = useTema()
   const { reduzirTransparencia, aumentarContraste } = usePreferenciasDeAcessibilidade()
   const anel = useAnelDeFoco(cores.foco)
   const toque = useToqueComMola()
-  const fundo = reduzirTransparencia ? cores.botaoTonalOpaco : solido(cores.botaoTonal)
+  const deVidro = superficie === 'fundo' && !(reduzirTransparencia || aumentarContraste)
+  const fundo = deVidro
+    ? 'transparent'
+    : reduzirTransparencia
+      ? cores.botaoTonalOpaco
+      : cores.botaoTonal
   const cor = desabilitado ? comOpacidade(cores.texto, ALFA_DESABILITADO) : cores.texto
   const comPonteiro = Platform.OS === 'web'
   return (
@@ -445,15 +449,17 @@ export function BotaoIcone({
                 minHeight: lado,
                 flexDirection: disposicao === 'lado' ? 'row' : 'column',
                 gap: disposicao === 'lado' ? ESPACO.e6 : ESPACO.e2,
-                paddingHorizontal: disposicao === 'lado' ? ESPACO.e14 : ESPACO.e8,
+                paddingLeft: disposicao === 'lado' ? ESPACO.e14 : ESPACO.e8,
+                paddingRight: disposicao === 'lado' ? ESPACO.e18 : ESPACO.e8,
                 paddingVertical: ESPACO.e4,
               }
             : { width: lado, height: lado },
           {
             alignItems: 'center',
             justifyContent: 'center',
-            overflow: 'hidden',
-            borderRadius: RAIO.pilula,
+            // O vidro tem sombra: quem corta as camadas de toque são elas mesmas, com o canto.
+            overflow: deVidro ? 'visible' : 'hidden',
+            borderRadius: RAIO.lente,
             backgroundColor: fundo,
             borderWidth: aumentarContraste ? 2 : 0,
             borderColor: aumentarContraste ? cores.texto : 'transparent',
@@ -461,11 +467,12 @@ export function BotaoIcone({
           anel.estilo,
         ]}
       >
+        {deVidro ? <Vidro raio={RAIO.lente} style={StyleSheet.absoluteFill} /> : null}
         <Animated.View
           pointerEvents="none"
           style={[
             StyleSheet.absoluteFill,
-            { backgroundColor: cores.botaoTonalPressionado },
+            { backgroundColor: cores.botaoTonalPressionado, borderRadius: RAIO.lente },
             toque.estiloDoHover,
           ]}
         />
@@ -473,16 +480,19 @@ export function BotaoIcone({
           pointerEvents="none"
           style={[
             StyleSheet.absoluteFill,
-            { backgroundColor: cores.botaoTonalPressionado },
+            { backgroundColor: cores.botaoTonalPressionado, borderRadius: RAIO.lente },
             toque.estiloDaCamada,
           ]}
         />
-        <Icone
-          nome={icone}
-          cor={cor}
-          tamanho={lado >= ALTURA.botao.grande ? 24 : 22}
-          peso="semibold"
-        />
+        {/* Na web o símbolo não é posicionado: sem esta caixa, o vidro (absoluto) o cobria. */}
+        <View>
+          <Icone
+            nome={icone}
+            cor={cor}
+            tamanho={lado >= ALTURA.botao.grande ? 24 : 22}
+            peso="semibold"
+          />
+        </View>
         {texto ? (
           <Texto
             variante={disposicao === 'lado' ? 'botao' : 'legenda'}
@@ -504,7 +514,7 @@ export function BotaoIcone({
 function ehPrimario(filho: ReactNode): boolean {
   if (typeof filho !== 'object' || filho === null || !('props' in filho)) return false
   const variante = (filho.props as { variante?: unknown }).variante
-  return variante === undefined || variante === 'primario'
+  return variante === undefined || variante === 'primario' || variante === 'feito'
 }
 
 /** Botões que dividem a linha (barra de ação): largura total e padding 12, como no par. */
@@ -513,7 +523,7 @@ export function EmPar({ children }: { children: ReactNode }) {
 }
 
 /**
- * Até 2 botões lado a lado, cada um com `flex: 1` e intervalo de 12 (D64). Com
+ * Até 2 botões lado a lado, cada um com `flex: 1` e intervalo de 10 (D64, D119). Com
  * fonte grande (`fontScale` de 1,35 ou mais), viram coluna, o primário em cima.
  * Com `larguraMinima` (a de cada botão, na fonte padrão), também viram coluna
  * quando a metade da linha não comporta o rótulo: nada de rótulo cortado. `empilhar` força a coluna.
@@ -532,7 +542,7 @@ export function ParDeBotoes({
   // Largura real da linha (a do cartão em que o par está), medida no layout.
   const [largura, setLargura] = useState<number | null>(null)
   const itens = Children.toArray(children).filter(Boolean)
-  const metade = largura === null ? null : (largura - ESPACO.e12) / 2
+  const metade = largura === null ? null : (largura - ESPACO.e10) / 2
   const naoCabe =
     larguraMinima !== undefined &&
     itens.length > 1 &&
@@ -547,7 +557,7 @@ export function ParDeBotoes({
     <ContextoDoPar.Provider value>
       <View
         onLayout={(e) => setLargura(e.nativeEvent.layout.width)}
-        style={{ flexDirection: coluna ? 'column' : 'row', gap: ESPACO.e12 }}
+        style={{ flexDirection: coluna ? 'column' : 'row', gap: ESPACO.e10 }}
       >
         {ordenados.map((filho, i) => (
           <View key={i} style={coluna ? { alignSelf: 'stretch' } : { flex: 1 }}>

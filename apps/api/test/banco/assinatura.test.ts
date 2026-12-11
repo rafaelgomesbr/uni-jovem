@@ -134,7 +134,23 @@ async function semProva(p: Pessoa): Promise<Pessoa> {
 
 const emailsPara = (email: string) => enviados.filter((m) => m.para === email)
 
+/** Liga a cobrança de uma igreja, como o Criador no painel (D120). */
+async function ligarIgreja(com: string, quem: Pessoa = criador) {
+  const r = await pedir('POST', `/api/v1/plataforma/assinaturas/${com}/cobranca`, quem, {
+    ligada: true,
+  })
+  if (r.statusCode !== 200) throw new Error(`falha ao ligar a igreja: ${r.body}`)
+}
+
+/**
+ * O interruptor geral. Antes, o Criador liga a cobrança das igrejas que já existem (D120): é o
+ * cenário das suítes abaixo, escritas quando ligar o geral ligava todas.
+ */
 async function ligar(criadorId: string) {
+  await b.dono.query(
+    'update uj.assinaturas set cobranca_ligada_em = now(), cobranca_ligada_por = $1',
+    [criadorId],
+  )
   await b.dono.query(
     'update uj.configuracao_da_cobranca set ativa = true, ligada_por = $1 where id = 1',
     [criadorId],
@@ -314,11 +330,20 @@ describe('ligar o interruptor', () => {
     expect(await assinatura(comP)).toMatchObject({ piloto: true, fundador: true })
   })
 
-  it('comunidade nova, com o interruptor ligado, nasce com 60 dias de teste e sem ser fundadora', async () => {
+  it('comunidade nova nasce fora da cobrança; o Criador liga e o teste de 60 dias começa, sem ser fundadora', async () => {
     const nova = await criarComunidade(b, 'Igreja Nova')
+    expect(await assinatura(nova)).toMatchObject({ situacao: 'teste', teste_ate: null })
+    const paraCobrar = await b.dono.query(
+      `select comunidade_id from uj.assinaturas_para_cobrar(now() + interval '400 days', '7 days')
+        where comunidade_id = $1`,
+      [nova],
+    )
+    expect(paraCobrar.rows).toEqual([])
+    const antes = Date.now()
+    await ligarIgreja(nova)
     const a = await assinatura(nova)
-    expect(a.situacao).toBe('teste')
     expect(a.teste_ate!.getTime() - a.teste_desde!.getTime()).toBe(60 * DIA)
+    expect(a.teste_desde!.getTime()).toBeGreaterThanOrEqual(antes - 60_000)
     expect(a).toMatchObject({ fundador: false, preco_travado_ate: null })
   })
 })
@@ -849,6 +874,7 @@ describe('painel do Criador', () => {
 
   it('piloto recalcula o teste para 90 dias e volta para 60; plano e ciclo mudam', async () => {
     const nova = await criarComunidade(b, 'Igreja que Vira Piloto')
+    await ligarIgreja(nova)
     const r = await pedir('PATCH', `/api/v1/plataforma/assinaturas/${nova}`, criador, {
       piloto: true,
       plano: 'congregacao',
@@ -1027,6 +1053,7 @@ describe('isenção marcada por engano e desfeita', () => {
 
   it('a tolerância passou durante a isenção: a antiga fica cancelada e o ciclo cobra de novo, a partir de hoje', async () => {
     const com = await criarComunidade(b, 'Igreja Isenta Tempo Demais')
+    await ligarIgreja(com)
     await b.su.query(
       `update uj.assinaturas set situacao = 'em_atraso', tolerancia_ate = now() - interval '1 day'
         where comunidade_id = $1`,
@@ -1052,6 +1079,7 @@ describe('fundador, mudança de plano com cobrança em aberto e o e-mail da pró
 
   beforeAll(async () => {
     com = await criarComunidade(b, 'Igreja Fundadora Depois')
+    await ligarIgreja(com)
     const admin = await pessoaComSessao(b, app, config, 'Admin Fundadora')
     await vincular(b, admin.id, com, 'admin')
     email = admin.email
@@ -1113,15 +1141,18 @@ describe('fundador, mudança de plano com cobrança em aberto e o e-mail da pró
 describe('estado da comunidade: suspensa e em exclusão ficam fora do ciclo', () => {
   it('suspensa: sem cobrança nova, sem vencer, sem só consulta e sem e-mail', async () => {
     const aVencer = await criarComunidade(b, 'Igreja Suspensa com Cobranca')
+    await ligarIgreja(aVencer)
     const adminA = await criarConta(b, 'Admin Suspensa A')
     await vincular(b, adminA, aVencer, 'admin')
     const cob = await cobrancaDireta(aVencer, 'pendente', '1 day')
     const semCobranca = await criarComunidade(b, 'Igreja Suspensa sem Cobranca')
+    await ligarIgreja(semCobranca)
     await b.su.query(
       "update uj.assinaturas set teste_ate = now() - interval '1 day' where comunidade_id = $1",
       [semCobranca],
     )
     const emAtraso = await criarComunidade(b, 'Igreja Suspensa em Atraso')
+    await ligarIgreja(emAtraso)
     await b.su.query(
       `update uj.assinaturas set situacao = 'em_atraso', tolerancia_ate = now() + interval '1 day'
         where comunidade_id = $1`,
@@ -1146,6 +1177,7 @@ describe('estado da comunidade: suspensa e em exclusão ficam fora do ciclo', ()
 
   it('a exclusão agendada cancela a cobrança aberta; desfazer não a reabre e o ciclo segue a partir do dia', async () => {
     const com = await criarComunidade(b, 'Igreja que Quase Saiu')
+    await ligarIgreja(com)
     const admin = await pessoaComSessao(b, app, config, 'Admin que Quase Saiu')
     await vincular(b, admin.id, com, 'admin')
     await b.su.query(
@@ -1320,6 +1352,7 @@ describe('desligar e religar', () => {
 describe('e-mail por administrador', () => {
   it('o envio ao segundo admin falha: o primeiro não recebe de novo, o segundo recebe no dia seguinte', async () => {
     const com = await criarComunidade(b, 'Igreja de Dois Admins')
+    await ligarIgreja(com)
     const primeiro = await pessoaComSessao(b, app, config, 'Primeiro Admin')
     const segundo = await pessoaComSessao(b, app, config, 'Segundo Admin')
     await vincular(b, primeiro.id, com, 'admin')
@@ -1350,6 +1383,18 @@ describe('e-mail por administrador', () => {
       [com],
     )
     expect(marcas.rows[0]).toEqual({ n: 2 })
+
+    // O painel conta o envio (D120): o tipo, o primeiro envio e quantos admins, sem endereço.
+    const painel = (await pedir('GET', '/api/v1/plataforma/assinaturas', criador)).json()
+    const linha = painel.assinaturas.find(
+      (a: { comunidade: { id: string } }) => a.comunidade.id === com,
+    )
+    expect(linha).toMatchObject({
+      cobrancaLigadaEm: expect.any(String),
+      cobrancaLigadaPor: 'Criador da Cobranca',
+      envios: [{ tipo: 'criada', enviadoEm: expect.any(String), administradores: 2 }],
+    })
+    expect(JSON.stringify(linha)).not.toContain(primeiro.email)
   })
 })
 

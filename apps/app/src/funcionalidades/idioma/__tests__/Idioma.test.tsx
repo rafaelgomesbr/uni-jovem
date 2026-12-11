@@ -74,7 +74,7 @@ describe('Perfil: a linha Idioma', () => {
     const linha = await screen.findByRole('button', {
       name: 'Idioma. Seguir o celular (Português)',
     })
-    expect(screen.getByRole('button', { name: /^Ajustes de notificação/ })).toBeOnTheScreen()
+    expect(screen.getByRole('button', { name: /^Quando o app me avisa/ })).toBeOnTheScreen()
 
     await usuario.press(linha)
     // Cada idioma escrito nele mesmo, e "Seguir o celular" diz qual é o do celular.
@@ -86,9 +86,9 @@ describe('Perfil: a linha Idioma', () => {
 
     // Inglês na hora, sem reiniciar nada.
     expect(await screen.findByRole('button', { name: 'Language. English' })).toBeOnTheScreen()
-    expect(screen.getByRole('button', { name: /^Notification settings/ })).toBeOnTheScreen()
-    expect(screen.getByText('Member · Jovens Centro')).toBeOnTheScreen()
-    expect(screen.queryByText('Ajustes de notificação')).toBeNull()
+    expect(screen.getByRole('button', { name: /^When the app notifies me/ })).toBeOnTheScreen()
+    expect(screen.getByText('Member')).toBeOnTheScreen()
+    expect(screen.queryByText('Quando o app me avisa')).toBeNull()
     await waitFor(() =>
       expect(pedidosPara(servidor, 'PATCH', '/api/v1/eu').map((p) => p.corpo)).toEqual([
         { idioma: 'en' },
@@ -98,7 +98,7 @@ describe('Perfil: a linha Idioma', () => {
     await usuario.press(screen.getByRole('button', { name: 'Language. English' }))
     await usuario.press(screen.getByRole('radio', { name: 'Español' }))
     expect(await screen.findByRole('button', { name: 'Idioma. Español' })).toBeOnTheScreen()
-    expect(screen.getByRole('button', { name: /^Ajustes de notificaciones/ })).toBeOnTheScreen()
+    expect(screen.getByRole('button', { name: /^Cuándo me avisa la app/ })).toBeOnTheScreen()
     expect(screen.getByRole('button', { name: /^Seguridad/ })).toBeOnTheScreen()
     await waitFor(() =>
       expect(pedidosPara(servidor, 'PATCH', '/api/v1/eu').at(-1)?.corpo).toEqual({ idioma: 'es' }),
@@ -133,7 +133,7 @@ describe('Perfil: a linha Idioma', () => {
   test('o idioma da conta vale ao abrir, em qualquer aparelho', async () => {
     await renderizarTela(<TelaPerfil />, { rotas: contaQueGuardaOIdioma('es') })
     expect(await screen.findByRole('button', { name: 'Idioma. Español' })).toBeOnTheScreen()
-    expect(screen.getByText('Miembro · Jovens Centro')).toBeOnTheScreen()
+    expect(screen.getByText('Miembro')).toBeOnTheScreen()
   })
 
   test('sem internet: o idioma volta ao que era e a pessoa vê o porquê, no idioma de antes', async () => {

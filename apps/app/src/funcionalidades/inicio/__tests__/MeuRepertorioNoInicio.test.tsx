@@ -115,7 +115,7 @@ describe('modo músico no Início (D61, D62, D68): o botão "Abrir o repertório
     expect(screen.queryByRole('button', ABRIR)).toBeNull()
   })
 
-  test('na véspera o primário é "Como chegar", e o repertório continua a um toque', async () => {
+  test('na véspera o primário é "Como chegar"; o repertório fica no encontro (D119)', async () => {
     await renderizarTela(<TelaInicio />, {
       papel: 'membro',
       rotas: rotasCom({ funcao: 'Vocal', etapaTitulo: 'Louvor' }, RELOGIO.vespera),
@@ -123,8 +123,8 @@ describe('modo músico no Início (D61, D62, D68): o botão "Abrir o repertório
     expect(
       await screen.findByRole('button', { name: 'Como chegar a Sábado Jovem' }),
     ).toBeOnTheScreen()
-    await userEvent.setup().press(screen.getByRole('button', ABRIR))
-    expect(router.push).toHaveBeenCalledWith('/meu-repertorio')
+    expect(screen.getByRole('button', { name: 'Ver o encontro' })).toBeOnTheScreen()
+    expect(screen.queryByRole('button', ABRIR)).toBeNull()
   })
 })
 
@@ -145,11 +145,10 @@ describe('repertório para toda a comunidade (D73): "Ver o repertório" quando o
     })
   })
 
-  test('sem nenhuma convocação também vê: o repertório é de todos, e "Ver o encontro" é só a chamada do cartão', async () => {
+  test('sem nenhuma convocação também vê: o repertório é de todos, ao lado de "Ver o encontro"', async () => {
     await renderizarTela(<TelaInicio />, { papel: 'membro', rotas: rotasCom(null, {}, 2) })
     expect(await screen.findByRole('button', VER)).toBeOnTheScreen()
-    expect(screen.queryByRole('button', { name: 'Ver o encontro' })).toBeNull()
-    expect(screen.getAllByText('Ver o encontro')).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Ver o encontro' })).toBeOnTheScreen()
   })
 
   test('sem músicas e sem tocar: nenhum botão de repertório', async () => {
@@ -217,7 +216,7 @@ describe('repertório para toda a comunidade (D73): "Ver o repertório" quando o
     })
   })
 
-  test('o líder na véspera, com músicas: "Ver o repertório" à mão, fora do par de botões', async () => {
+  test('o líder na véspera, todos confirmados: "Ver a escala" e "Ver o encontro" (D119)', async () => {
     await renderizarTela(<TelaInicio />, {
       papel: 'organizador',
       rotas: {
@@ -248,11 +247,7 @@ describe('repertório para toda a comunidade (D73): "Ver o repertório" quando o
         }),
       },
     })
-    const ver = await screen.findByRole('button', VER)
-    await userEvent.setup().press(ver)
-    expect(router.push).toHaveBeenCalledWith({
-      pathname: '/evento/[eventoId]/repertorio',
-      params: { eventoId: 'e1' },
-    })
+    expect(await screen.findByRole('button', { name: 'Ver a escala' })).toBeOnTheScreen()
+    expect(screen.getByRole('button', { name: 'Ver o encontro' })).toBeOnTheScreen()
   })
 })

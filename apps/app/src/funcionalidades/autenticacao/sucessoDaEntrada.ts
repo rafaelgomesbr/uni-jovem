@@ -4,7 +4,7 @@ import { MOVIMENTO_DE_ACESSO } from '@uj/tokens'
 
 /**
  * O redirecionamento do guarda do grupo público, segurado por 200 ms depois de
- * entrar (D63), para o check do botão e o halo do sol aparecerem antes da troca
+ * entrar (D63), para o check do botão e o sol aparecerem antes da troca
  * de tela. É o único adiamento da navegação, e tem três travas contra laço e
  * contra atrasar quem já está logado:
  * - só segura quem acabou de pedir a entrada (`segurar` é chamado ao enviar);

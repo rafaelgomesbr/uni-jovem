@@ -15,7 +15,7 @@ import { Acordeao } from '@/ui/Acordeao'
 import { Botao } from '@/ui/Botao'
 import { BotaoDoCabecalho } from '@/ui/BotaoDoCabecalho'
 import { Campo } from '@/ui/Campo'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { EstadoVazio } from '@/ui/EstadoVazio'
 import { AvisoDeFalha } from '@/ui/Falha'
 import { useFocoAoMudar, type NoDeTexto } from '@/ui/foco'
@@ -279,7 +279,7 @@ function FormularioDeConvite({ comunidade }: { comunidade: ComunidadeDoVinculo }
             />
           </Secao>
           <Secao titulo={t('Para quem (opcional)')}>
-            <CartaoDeVidro opaco intervalo={ESPACO.e8}>
+            <Cartao intervalo={ESPACO.e8}>
               <Campo
                 rotulo={t('E-mail')}
                 opcional
@@ -307,7 +307,7 @@ function FormularioDeConvite({ comunidade }: { comunidade: ComunidadeDoVinculo }
                   {t('Sem e-mail, vale para quem abrir o link primeiro.')}
                 </Texto>
               )}
-            </CartaoDeVidro>
+            </Cartao>
           </Secao>
         </View>
       </Acordeao>

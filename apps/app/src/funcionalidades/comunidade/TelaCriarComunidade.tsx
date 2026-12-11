@@ -15,7 +15,7 @@ import { BarraDeAcao } from '@/ui/BarraDeAcao'
 import { Botao } from '@/ui/Botao'
 import { CaixaDeMarcar } from '@/ui/CaixaDeMarcar'
 import { Campo } from '@/ui/Campo'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { EstadoVazio } from '@/ui/EstadoVazio'
 import { AvisoDeFalha } from '@/ui/Falha'
 import { focar, type NoDeTexto } from '@/ui/foco'
@@ -46,7 +46,7 @@ function PerguntaDaIdade() {
   })
   return (
     <Tela pilha modal titulo={t('Criar comunidade')}>
-      <CartaoDeVidro>
+      <Cartao>
         <Texto variante="tituloCartao" accessibilityRole="header">
           {t('Você tem 18 anos ou mais?')}
         </Texto>
@@ -68,7 +68,7 @@ function PerguntaDaIdade() {
             aoPressionar={() => declarar.mutate('16_17')}
           />
         </View>
-      </CartaoDeVidro>
+      </Cartao>
       {declarar.error ? (
         <AvisoDeFalha
           erro={declarar.error}
@@ -307,7 +307,7 @@ function Assistente() {
             'Você vira o administrador e convida a equipe depois. Dá para mudar tudo nas configurações.',
           )}
         </Texto>
-        <CartaoDeVidro opaco intervalo={ESPACO.e16}>
+        <Cartao intervalo={ESPACO.e16}>
           <Campo
             rotulo={t('Nome da comunidade')}
             exemplo={t('Jovens da Igreja Central')}
@@ -328,7 +328,7 @@ function Assistente() {
             maxLength={80}
             onSubmitEditing={avancarDoNome}
           />
-        </CartaoDeVidro>
+        </Cartao>
       </>
     )
   } else if (passo === 2) {
@@ -346,9 +346,9 @@ function Assistente() {
     conteudo = (
       <>
         <Secao titulo={t('Cor')}>
-          <CartaoDeVidro opaco>
+          <Cartao>
             <SeletorDeCor valor={cor} aoMudar={setCor} />
-          </CartaoDeVidro>
+          </Cartao>
         </Secao>
         <EscolhaDeImagem
           nome={nomeDaPrevia}
@@ -368,14 +368,14 @@ function Assistente() {
           }}
         />
         <Secao titulo={t('Prévia')} rodape={t('Assim a comunidade aparece para quem participa.')}>
-          <CartaoDeVidro>
+          <Cartao>
             <IdentidadeDaComunidade
               nome={nomeDaPrevia}
               cor={cor}
               {...(cidade.trim() ? { detalhe: cidade.trim() } : {})}
               logo={logo ? { caminho: `data:image/jpeg;base64,${logo}`, versao: 'local' } : null}
             />
-          </CartaoDeVidro>
+          </Cartao>
         </Secao>
       </>
     )
@@ -406,10 +406,10 @@ function Assistente() {
     )
     conteudo = (
       <>
-        <CartaoDeVidro opaco>
+        <Cartao>
           <TermoDoAdministrador aceite={aceite} aoMudar={setAceite} />
-        </CartaoDeVidro>
-        <CartaoDeVidro opaco>
+        </Cartao>
+        <Cartao>
           <ConsentimentoDaEntrada
             comunidade={nomeDaPrevia}
             forma="criacao"
@@ -419,7 +419,7 @@ function Assistente() {
             responsavel={false}
             aoMudarResponsavel={() => undefined}
           />
-        </CartaoDeVidro>
+        </Cartao>
         {criar.error ? (
           <AvisoDeFalha erro={criar.error} titulo={tituloDoErro(criar.error, t)} />
         ) : null}

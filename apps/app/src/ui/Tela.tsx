@@ -1,8 +1,10 @@
-import { ALTURA, AURORA, DURACAO, ESPACO, RITMO, type MomentoDoDia } from '@uj/tokens'
+import { ALTURA, DURACAO, ESPACO, RAIO, RITMO } from '@uj/tokens'
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -15,12 +17,14 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  StyleSheet,
   useWindowDimensions,
   View,
   type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native'
+import { useSharedValue } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { LARGURA_MAXIMA_DO_CONTEUDO, LARGURA_MAXIMA_LARGA } from '@/constantes'
@@ -32,16 +36,15 @@ import {
   fimComBarraDeAcao,
 } from './BarraDeAcao'
 import { BotaoDeSaida, CabecalhoDeTela, voltar } from './CabecalhoDeTela'
+import { Ceu, ContextoDoCeu } from './Ceu'
 import type { NoDeTexto } from './foco'
-import { FundoAurora } from './FundoAurora'
-import { LuzDeBase } from './LuzDeBase'
 import { useTecladoAberto } from './teclado'
 import { Texto } from './Texto'
-import { sombra, useTema } from './tema'
+import { ProvedorDeSuperficie, useTema } from './tema'
 import { Vidro } from './Vidro'
 
 /**
- * Altura que a barra de abas flutuante ocupa no fim da tela: nas abas e nas
+ * Altura que a barra de abas ocupa no fim da tela: nas abas e nas
  * telas empilhadas que mostram a barra (D56); 0 nas exceções e fora do app.
  * A barra fica por cima do conteúdo; a tela reserva esse espaço no fim da rolagem.
  */
@@ -113,10 +116,10 @@ export function RolarAoTopoQuando({ pedido }: { pedido: number }) {
 
 /**
  * Padding do fim da rolagem: o último bloco sempre rola até 16 acima do que
- * flutua embaixo. Com barra de ação, a altura dela (medida, porque o botão
- * cresce com a fonte), que já inclui a barra de abas flutuante quando esta
- * está embaixo (`barraFlutuante`, no lugar da área segura). Só com a barra
- * flutuante, 120 ou a barra mais 16. Sem nada, a área segura mais 24.
+ * fica preso embaixo. Com barra de ação, a altura dela (medida, porque o botão
+ * cresce com a fonte), que já inclui a barra de abas quando esta está
+ * embaixo (`barraFlutuante`, no lugar da área segura). Só com a barra de abas,
+ * a altura dela mais 24. Sem nada, a área segura mais 24.
  */
 export function fimDaTela({
   margemDeBaixo,
@@ -132,7 +135,7 @@ export function fimDaTela({
     const base = baseDaBarraDeAcao(margemDeBaixo, barraFlutuante)
     return Math.max(fimComBarraDeAcao(base), barraDeAcao + ESPACO.e16)
   }
-  if (barraFlutuante > 0) return Math.max(RITMO.fimDasAbas, barraFlutuante + ESPACO.e16)
+  if (barraFlutuante > 0) return barraFlutuante + RITMO.fimDasAbas
   return margemDeBaixo + ESPACO.e24
 }
 
@@ -164,19 +167,29 @@ export function soltouSemInercia(velocidade: number | undefined): boolean {
 
 interface PropsDaTela {
   children: ReactNode
-  /** Raiz: `display` 34/38. Pilha: `tituloTela` 28/32. Anunciado como cabeçalho de nível 1. */
+  /** Raiz: `display` 30/36. Pilha: `tituloTela` 28/34. Anunciado como cabeçalho de nível 1. */
   titulo?: string
   descricao?: string
   /** Bloco próprio 8 abaixo do título (meta e chips do detalhe do evento). */
   abaixoDoTitulo?: ReactNode
-  /** Tela de pilha: voltar circular de 44, título 28/32 e Aurora a 60%. */
+  /** Tela de pilha: voltar de 48 e título 28/34. */
   pilha?: boolean
   /** Pilha aberta como modal (`fullScreenModal`, `modal`): "Fechar" no lugar de "Voltar". */
   modal?: boolean
-  /** Raiz de aba: a linha de 44 com a pílula e o status. */
+  /**
+   * Raiz de aba: a linha com a comunidade e o sino. Fica presa no alto; ao rolar, ganha o vidro por
+   * baixo. Com fonte grande ela rola com a tela, para não tomar o lugar do conteúdo.
+   */
   topo?: ReactNode
-  /** Raiz: a mesma linha em versão compacta, no cabeçalho que aparece ao rolar. */
-  topoCompacto?: ReactNode
+  /**
+   * Altura do sol atrás do destaque, de 0 a 1 (Início, Entrar). Sem ela, a tela fica só com a luz da
+   * aurora no alto.
+   */
+  sol?: number | null
+  /** Cada número novo faz o sol crescer e voltar uma vez. */
+  pulsoDoSol?: number
+  /** Boas-vindas e fim do passeio: o sol grande, no centro. */
+  palco?: boolean
   /** Raiz: só ícone à direita do título. */
   acaoDoTitulo?: ReactNode
   /** Pilha: ações de 44 à direita do voltar. */
@@ -197,23 +210,17 @@ interface PropsDaTela {
   refDoTitulo?: Ref<NoDeTexto>
   /** Rodapé fixo com a ação principal (`BarraDeAcao`). Sobe com o teclado. */
   barraDeAcao?: ReactNode
-  /** Intensidade da Aurora: 1 na raiz e na entrada, 0,6 na pilha, 0 no Ao vivo. */
-  aurora?: number
   /** A tela desenha o próprio topo (Entrar): sem cabeçalho e com o respiro de 40. */
   semCabecalho?: boolean
-  /**
-   * O momento do encontro que a tela mostra (`longe`, `vespera`, `dia`, `agora`, `fim`): o brilho
-   * coral e a luz de base acompanham o relógio, junto da pose do sol no cartão do momento. Sem
-   * ele, `longe` (a luz de base discreta).
-   */
-  momento?: MomentoDoDia
 }
 
+/** A partir desta rolagem a linha do alto ganha o vidro. */
+const ROLAGEM_DO_VIDRO = 16
+
 /**
- * Esqueleto de toda tela (seção 2.13): fundo Aurora rolando com o conteúdo,
- * margem lateral de 20, topo na área segura mais 8, intervalo de 16 entre
- * blocos, cabeçalho próprio (nunca o nativo), largura máxima de 720 na web e
- * o fim de 120 nas abas (24 de fundo, 64 de barra e 32 de folga).
+ * Esqueleto de toda tela (seção 2.13, D119): o céu atrás, margem lateral de 20, topo na
+ * área segura mais 8, intervalo de 16 entre blocos, cabeçalho próprio (nunca o
+ * nativo), largura máxima de 720 na web e a folga da barra de abas no fim.
  */
 export function Tela({
   children,
@@ -223,7 +230,9 @@ export function Tela({
   pilha = false,
   modal = false,
   topo,
-  topoCompacto,
+  sol = null,
+  pulsoDoSol = 0,
+  palco = false,
   acaoDoTitulo,
   acoes,
   acao,
@@ -233,12 +242,10 @@ export function Tela({
   larga = false,
   refDoTitulo,
   barraDeAcao: barraDaTela,
-  aurora,
   semCabecalho = false,
-  momento = 'longe',
 }: PropsDaTela) {
   const { cores } = useTema()
-  const { reduzirMovimento, aumentarContraste } = usePreferenciasDeAcessibilidade()
+  const { reduzirMovimento } = usePreferenciasDeAcessibilidade()
   const margens = useSafeAreaInsets()
   const espacoDaBarra = useContext(ContextoDaBarraDeAbas)
   const faixa = useSyncExternalStore(assinarFaixa, lerFaixa, lerFaixa)
@@ -250,9 +257,21 @@ export function Tela({
   const [compacto, setCompacto] = useState(false)
   // Altura real da barra de ação: com fonte grande o botão cresce, e o ao vivo usa controles de 56.
   const [alturaDaBarraDeAcao, setAlturaDaBarraDeAcao] = useState(0)
-  const alturaDoCompacto = margens.top + 52
+  const alturaDoCompacto = margens.top + 64
+  const { fontScale } = useWindowDimensions()
+  const topoPreso = !!topo && fontScale < 1.35
+  const [alturaDoTopo, setAlturaDoTopo] = useState<number>(ALTURA.pilula)
+  const [comVidro, setComVidro] = useState(false)
+  // O céu acompanha a rolagem; o sol nasce atrás do destaque, onde quer que ele comece.
+  const rolagemDoCeu = useSharedValue(0)
+  const [ancora, setAncora] = useState<number | null>(null)
+  const comSol = sol !== null
   // Medidas da rolagem para quem rola a tela sozinho (a cifra): lidas só na hora de rolar.
   const medidas = useRef({ atual: 0, janela: 0, conteudo: 0 })
+  const ancorar = useCallback((topoDoCartao: number) => {
+    setAncora(Math.round(topoDoCartao + medidas.current.atual))
+  }, [])
+  const ceu = useMemo(() => ({ ancorar }), [ancorar])
   const ouvintesDoToque = useRef(new Set<() => void>())
   // A barra que um filho põe no rodapé (os controles da cifra rolando) vale mais que a da tela.
   const [barraDoConteudo, setBarraDoConteudo] = useState<ReactNode>(null)
@@ -273,7 +292,6 @@ export function Tela({
   }
 
   const temCabecalho = !semCabecalho && !!(titulo || topo || pilha || passos)
-  const intensidade = aurora ?? (pilha ? AURORA.intensidadeNaPilha : 1)
   // Com o teclado aberto a barra flutuante some, e a barra de ação volta a encostar no fim.
   const barraFlutuanteEmbaixo = barraDeAcao && !teclado ? espacoDaBarra : 0
   const fim = fimDaTela({
@@ -294,7 +312,9 @@ export function Tela({
         {...(descricao ? { subtitulo: descricao } : {})}
         {...(abaixoDoTitulo ? { abaixoDoTitulo } : {})}
         {...(modal ? { modal } : {})}
-        {...(topo ? { linhaDoTopo: topo } : {})}
+        {...(topo
+          ? { linhaDoTopo: topoPreso ? <View style={{ height: alturaDoTopo }} /> : topo }
+          : {})}
         {...(acaoDoTitulo ? { acaoDoTitulo } : {})}
         {...(acoes ? { acoes } : {})}
         {...(pilha && acao ? { acao } : {})}
@@ -329,7 +349,11 @@ export function Tela({
   }
 
   function aoRolar(e: NativeSyntheticEvent<NativeScrollEvent>) {
-    medidas.current.atual = e.nativeEvent.contentOffset.y
+    const y = e.nativeEvent.contentOffset.y
+    medidas.current.atual = y
+    rolagemDoCeu.set(y)
+    if (topoPreso && y > ROLAGEM_DO_VIDRO !== comVidro) setComVidro(y > ROLAGEM_DO_VIDRO)
+    if (!pilha) return
     if (fimDoTitulo === null || !titulo) return
     // O título "sai da tela" quando passa por baixo do cabeçalho compacto.
     const saiu =
@@ -339,7 +363,7 @@ export function Tela({
 
   // A rolagem parou: se foi no meio da troca de cabeçalho, termina a troca.
   function assentar(y: number) {
-    if (fimDoTitulo === null || !titulo) return
+    if (!pilha || fimDoTitulo === null || !titulo) return
     const alvo = pontoDeAssentar(y, fimDoTitulo + preenchimento.paddingTop - alturaDoCompacto)
     if (alvo === null) {
       ultimoAssento.current = null
@@ -359,122 +383,169 @@ export function Tela({
   return (
     <ContextoDoTopo.Provider value={rolarAoTopo}>
       <ContextoDaRolagemDaTela.Provider value={rolar ? rolagemDaTela : null}>
-        <View
-          style={{
-            flex: 1,
-            backgroundColor: cores.fundo,
-            // O fundo desce do `fundo` para o `fundoProfundo` a partir da metade (direção A, D65).
-            ...(aumentarContraste || intensidade <= 0
-              ? {}
-              : {
-                  backgroundImage: `linear-gradient(180deg, ${cores.fundo} 0%, ${cores.fundo} 55%, ${cores.fundoProfundo} 100%)`,
-                }),
-          }}
-        >
-          {intensidade > 0 ? <LuzDeBase momento={momento} /> : null}
-          <KeyboardAvoidingView
-            style={{ flex: 1 }}
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          >
-            {rolar ? (
-              <ScrollView
-                ref={rolagem}
-                contentInsetAdjustmentBehavior="never"
-                keyboardShouldPersistTaps="handled"
-                onScroll={aoRolar}
-                onLayout={(e: LayoutChangeEvent) => {
-                  medidas.current.janela = e.nativeEvent.layout.height
-                }}
-                onContentSizeChange={(_largura, altura) => {
-                  medidas.current.conteudo = altura
-                }}
-                onTouchStart={avisarToque}
-                // Tocar de novo (inclusive para parar a rolagem) cancela o assentar automático.
-                onScrollBeginDrag={() => {
-                  ultimoAssento.current = null
-                  avisarToque()
-                }}
-                // Sem inércia, o dedo soltou e a rolagem parou ali; com inércia, espera ela acabar.
-                onScrollEndDrag={(e) => {
-                  if (soltouSemInercia(e.nativeEvent.velocity?.y)) {
-                    assentar(e.nativeEvent.contentOffset.y)
-                  }
-                }}
-                onMomentumScrollEnd={(e) => assentar(e.nativeEvent.contentOffset.y)}
-                scrollEventThrottle={16}
-                contentContainerStyle={[{ flexGrow: 1 }, preenchimento]}
-              >
-                <FundoAurora intensidade={intensidade} movimento="ambiente" momento={momento} />
-                {conteudo}
-              </ScrollView>
-            ) : (
-              <View style={[{ flex: 1 }, preenchimento]}>
-                <FundoAurora intensidade={intensidade} movimento="ambiente" momento={momento} />
-                {conteudo}
-              </View>
-            )}
-            {barraDeAcao ? (
-              <View
-                // A barra solta (D78) deixa o toque passar pela área em volta dos botões.
-                pointerEvents="box-none"
-                style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}
-                onLayout={(e: LayoutChangeEvent) => {
-                  const altura = Math.ceil(e.nativeEvent.layout.height)
-                  if (altura !== alturaDaBarraDeAcao) setAlturaDaBarraDeAcao(altura)
-                }}
-              >
-                <ContextoDaBarraFlutuanteEmbaixo.Provider value={barraFlutuanteEmbaixo}>
-                  {barraDeAcao}
-                </ContextoDaBarraFlutuanteEmbaixo.Provider>
-              </View>
-            ) : null}
-          </KeyboardAvoidingView>
-          {compacto && titulo ? (
-            <CabecalhoCompacto
-              altura={alturaDoCompacto}
-              topo={margens.top}
-              pilha={pilha}
-              titulo={titulo}
-              topoCompacto={topoCompacto}
-              semVoltar={!!semVoltar}
-              modal={modal}
-              acao={pilha ? acao : undefined}
+        <ContextoDoCeu.Provider value={comSol ? ceu : null}>
+          <View style={{ flex: 1, backgroundColor: cores.fundo }}>
+            <Ceu
+              sol={sol}
+              ancora={ancora}
+              palco={palco}
+              rolagem={rolagemDoCeu}
+              pulso={pulsoDoSol}
             />
-          ) : null}
-        </View>
+            {topoPreso ? (
+              <LinhaDoAlto
+                topo={margens.top}
+                comVidro={comVidro}
+                larga={larga}
+                aoMedir={(altura) => {
+                  if (altura !== alturaDoTopo) setAlturaDoTopo(altura)
+                }}
+              >
+                {topo}
+              </LinhaDoAlto>
+            ) : null}
+            <KeyboardAvoidingView
+              style={{ flex: 1 }}
+              behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+            >
+              {rolar ? (
+                <ScrollView
+                  ref={rolagem}
+                  contentInsetAdjustmentBehavior="never"
+                  keyboardShouldPersistTaps="handled"
+                  onScroll={aoRolar}
+                  onLayout={(e: LayoutChangeEvent) => {
+                    medidas.current.janela = e.nativeEvent.layout.height
+                  }}
+                  onContentSizeChange={(_largura, altura) => {
+                    medidas.current.conteudo = altura
+                  }}
+                  onTouchStart={avisarToque}
+                  // Tocar de novo (inclusive para parar a rolagem) cancela o assentar automático.
+                  onScrollBeginDrag={() => {
+                    ultimoAssento.current = null
+                    avisarToque()
+                  }}
+                  // Sem inércia, o dedo soltou e a rolagem parou ali; com inércia, espera ela acabar.
+                  onScrollEndDrag={(e) => {
+                    if (soltouSemInercia(e.nativeEvent.velocity?.y)) {
+                      assentar(e.nativeEvent.contentOffset.y)
+                    }
+                  }}
+                  onMomentumScrollEnd={(e) => assentar(e.nativeEvent.contentOffset.y)}
+                  scrollEventThrottle={16}
+                  contentContainerStyle={[{ flexGrow: 1 }, preenchimento]}
+                >
+                  {conteudo}
+                </ScrollView>
+              ) : (
+                <View style={[{ flex: 1 }, preenchimento]}>{conteudo}</View>
+              )}
+              {barraDeAcao ? (
+                <View
+                  style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}
+                  onLayout={(e: LayoutChangeEvent) => {
+                    const altura = Math.ceil(e.nativeEvent.layout.height)
+                    if (altura !== alturaDaBarraDeAcao) setAlturaDaBarraDeAcao(altura)
+                  }}
+                >
+                  <ContextoDaBarraFlutuanteEmbaixo.Provider value={barraFlutuanteEmbaixo}>
+                    {barraDeAcao}
+                  </ContextoDaBarraFlutuanteEmbaixo.Provider>
+                </View>
+              ) : null}
+            </KeyboardAvoidingView>
+            {pilha && compacto && titulo ? (
+              <CabecalhoCompacto
+                altura={alturaDoCompacto}
+                topo={margens.top}
+                titulo={titulo}
+                semVoltar={!!semVoltar}
+                modal={modal}
+                acao={acao}
+              />
+            ) : null}
+          </View>
+        </ContextoDoCeu.Provider>
       </ContextoDaRolagemDaTela.Provider>
     </ContextoDoTopo.Provider>
   )
 }
 
+/** Os cantos de baixo das barras que encostam no alto da tela. */
+const CANTOS_DO_ALTO = {
+  borderBottomLeftRadius: RAIO.vidro,
+  borderBottomRightRadius: RAIO.vidro,
+} as const
+
 /**
- * Cabeçalho compacto (2.12.16): barra de vidro com a área segura mais 52 e
- * borda de baixo, que dissolve em 200 ms quando o título sai da tela
- * (instantâneo com "Reduzir movimento"). Raiz: pílula compacta e status;
- * pilha: voltar, o título em uma linha e a ação da tela ("Salvar"), se houver.
+ * A linha do alto das raízes de aba: a comunidade e o sino, sempre à vista. Parada no topo não tem
+ * fundo; ao rolar, o vidro aparece por baixo dela. Vem antes da rolagem na árvore para o leitor de
+ * tela e o teclado a encontrarem primeiro.
+ */
+function LinhaDoAlto({
+  topo,
+  comVidro,
+  larga,
+  aoMedir,
+  children,
+}: {
+  topo: number
+  comVidro: boolean
+  larga: boolean
+  aoMedir: (altura: number) => void
+  children: ReactNode
+}) {
+  return (
+    <View
+      pointerEvents="box-none"
+      style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 5 }}
+    >
+      {comVidro ? (
+        <Vidro tipo="barra" cantos={CANTOS_DO_ALTO} style={StyleSheet.absoluteFill} />
+      ) : null}
+      <View
+        onLayout={(e) =>
+          aoMedir(Math.round(e.nativeEvent.layout.height - topo - RITMO.topoDaTela - ESPACO.e4))
+        }
+        style={{
+          width: '100%',
+          maxWidth:
+            (larga ? LARGURA_MAXIMA_LARGA : LARGURA_MAXIMA_DO_CONTEUDO) + RITMO.margemDaTela * 2,
+          alignSelf: 'center',
+          paddingTop: topo + RITMO.topoDaTela,
+          paddingBottom: ESPACO.e4,
+          paddingHorizontal: RITMO.margemDaTela,
+        }}
+      >
+        {children}
+      </View>
+    </View>
+  )
+}
+
+/**
+ * Cabeçalho compacto da pilha (2.12.16): barra de vidro com a área segura mais 64, que dissolve em
+ * 200 ms quando o título sai da tela (instantâneo com "Reduzir movimento"): voltar, o título em uma
+ * linha e a ação da tela ("Salvar"), se houver.
  * A altura é mínima: com fonte grande os botões crescem e a barra cresce junto
  * (nada vaza nem é cortado); a 150% ou mais o título sai e fica o essencial.
  */
 function CabecalhoCompacto({
   altura,
   topo,
-  pilha,
   titulo,
-  topoCompacto,
   semVoltar,
   modal,
   acao,
 }: {
   altura: number
   topo: number
-  pilha: boolean
   titulo: string
-  topoCompacto: ReactNode
   semVoltar: boolean
   modal: boolean
   acao?: ReactNode
 }) {
-  const { elevacao } = useTema()
   const { fontScale } = useWindowDimensions()
   // Com fonte grande, voltar e ação já ocupam a linha: o título, espremido, viraria só "…".
   const semTitulo = !!acao && fontScale >= 1.5
@@ -498,52 +569,48 @@ function CabecalhoCompacto({
     <Animated.View
       style={[{ position: 'absolute', top: 0, left: 0, right: 0, minHeight: altura }, dissolver]}
     >
-      <Vidro tipo="cabecalho" borda="baixo" style={[{ flex: 1 }, sombra(elevacao.flutuante)]}>
-        <View
-          style={{
-            flex: 1,
-            minHeight: altura - topo,
-            marginTop: topo,
-            paddingHorizontal: RITMO.margemDaTela,
-            paddingVertical: acao ? ESPACO.e2 : 0,
-            flexDirection: 'row',
-            flexWrap: acao ? 'wrap' : 'nowrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: ESPACO.e8,
-            width: '100%',
-            maxWidth: LARGURA_MAXIMA_DO_CONTEUDO + RITMO.margemDaTela * 2,
-            alignSelf: 'center',
-          }}
-        >
-          {pilha ? (
-            <>
-              {semVoltar ? (
-                <View style={{ width: ALTURA.iconeSo }} />
-              ) : (
-                <BotaoDeSaida modal={modal} aoPressionar={voltar} />
-              )}
-              {semTitulo ? null : (
-                <Texto
-                  variante="tituloItem"
-                  numberOfLines={1}
-                  centralizado
-                  accessibilityRole="text"
-                  style={{ flex: 1, minWidth: 0 }}
-                >
-                  {titulo}
-                </Texto>
-              )}
-              {acao ? (
-                <View style={{ marginLeft: 'auto' }}>{acao}</View>
-              ) : (
-                <View style={{ width: ALTURA.iconeSo }} />
-              )}
-            </>
-          ) : (
-            <View style={{ flex: 1 }}>{topoCompacto}</View>
-          )}
-        </View>
+      <Vidro tipo="barra" cantos={CANTOS_DO_ALTO} style={{ flex: 1 }}>
+        <ProvedorDeSuperficie superficie="cartao">
+          <View
+            style={{
+              flex: 1,
+              minHeight: altura - topo,
+              marginTop: topo,
+              paddingHorizontal: RITMO.margemDaTela,
+              paddingVertical: acao ? ESPACO.e2 : 0,
+              flexDirection: 'row',
+              flexWrap: acao ? 'wrap' : 'nowrap',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: ESPACO.e8,
+              width: '100%',
+              maxWidth: LARGURA_MAXIMA_DO_CONTEUDO + RITMO.margemDaTela * 2,
+              alignSelf: 'center',
+            }}
+          >
+            {semVoltar ? (
+              <View style={{ width: ALTURA.iconeSo }} />
+            ) : (
+              <BotaoDeSaida modal={modal} aoPressionar={voltar} />
+            )}
+            {semTitulo ? null : (
+              <Texto
+                variante="tituloItem"
+                numberOfLines={1}
+                centralizado
+                accessibilityRole="text"
+                style={{ flex: 1, minWidth: 0 }}
+              >
+                {titulo}
+              </Texto>
+            )}
+            {acao ? (
+              <View style={{ marginLeft: 'auto' }}>{acao}</View>
+            ) : (
+              <View style={{ width: ALTURA.iconeSo }} />
+            )}
+          </View>
+        </ProvedorDeSuperficie>
       </Vidro>
     </Animated.View>
   )

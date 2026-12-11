@@ -33,11 +33,6 @@ export const ICONES = {
   ocultar: { ios: 'eye.slash', android: 'visibility_off', web: 'visibility_off' },
   avancar: { ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' },
   abrirLista: { ios: 'chevron.down', android: 'expand_more', web: 'expand_more' },
-  // Barra de abas: traços como no mockup (casa, calendário, três linhas, duas pessoas).
-  abaInicio: { ios: 'house', android: 'home', web: 'home' },
-  abaAgenda: { ios: 'calendar', android: 'calendar_today', web: 'calendar_today' },
-  abaEscalas: { ios: 'text.alignleft', android: 'notes', web: 'notes' },
-  abaComunidade: { ios: 'person.2', android: 'group', web: 'group' },
   voltar: { ios: 'chevron.left', android: 'arrow_back', web: 'arrow_back' },
   email: { ios: 'envelope', android: 'mail', web: 'mail' },
   tarefas: { ios: 'checklist', android: 'checklist', web: 'checklist' },
@@ -95,6 +90,8 @@ export const ICONES = {
   ajustes: { ios: 'gearshape', android: 'settings', web: 'settings' },
   // Idioma (D102): o globo, que se reconhece em qualquer idioma.
   idioma: { ios: 'globe', android: 'language', web: 'language' },
+  // Aparência (D121): metade clara, metade escura.
+  aparencia: { ios: 'circle.lefthalf.filled', android: 'contrast', web: 'contrast' },
   denuncia: { ios: 'flag.badge.ellipsis', android: 'report', web: 'report' },
   documento: { ios: 'doc.text', android: 'description', web: 'description' },
   ajuda: { ios: 'questionmark.circle', android: 'help', web: 'help' },
@@ -120,6 +117,8 @@ export const ICONES = {
   // Foto de perfil e logotipo (D33): "Tirar foto" e "Escolher da galeria".
   camera: { ios: 'camera', android: 'photo_camera', web: 'photo_camera' },
   galeria: { ios: 'photo.on.rectangle', android: 'photo_library', web: 'photo_library' },
+  // "Quais encontros?" da Agenda (D119).
+  filtro: { ios: 'line.3.horizontal.decrease', android: 'filter_list', web: 'filter_list' },
   // "Tenho interesse" (D85): a mão levantada ("eu quero ajudar") e um ícone por grupo de áreas.
   tenhoInteresse: { ios: 'hand.raised', android: 'back_hand', web: 'back_hand' },
   criancas: {
@@ -138,11 +137,11 @@ export const ICONES = {
 
 export type NomeDoIcone = keyof typeof ICONES
 
-/** Peso do traço: médio por padrão (o traço de 2 px do mockup); `forte` na aba ativa e no chevron. */
+/** Peso do traço: médio por padrão (1,75, o do protótipo aprovado); `forte` na aba ativa e no chevron. */
 export type PesoDoIcone = 'medio' | 'semibold' | 'forte'
 
 const PESO_DO_SIMBOLO = { medio: 'medium', semibold: 'semibold', forte: 'bold' } as const
-const TRACO = { medio: 2, semibold: 2.25, forte: 2.5 } as const
+const TRACO = { medio: 1.75, semibold: 2.2, forte: 2.4 } as const
 
 interface PropsDoIcone {
   nome: NomeDoIcone

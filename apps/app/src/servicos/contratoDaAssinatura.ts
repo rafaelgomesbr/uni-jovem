@@ -63,8 +63,29 @@ export interface UltimaCobranca {
   pagaEm?: string | null
 }
 
+/** Os e-mails da cobrança, na ordem em que saem. */
+export type TipoDeEnvio = 'criada' | 'atraso_1' | 'atraso_7' | 'atraso_14' | 'so_leitura'
+
+/** Um e-mail da última cobrança: o primeiro envio e quantos administradores receberam. */
+export interface EnvioDaCobranca {
+  tipo: TipoDeEnvio
+  enviadoEm: string
+  administradores: number
+}
+
 /** Uma linha de `GET .../assinaturas`. Datas em ISO; `null` quando não se aplica. */
 export interface AssinaturaDaComunidade {
+  /**
+   * A API já liga a cobrança igreja por igreja (D120)? Sem isso (API anterior), o painel não
+   * mostra o controle por igreja nem a situação "Fora da cobrança".
+   */
+  controlePorIgreja: boolean
+  /** Quando a cobrança desta igreja foi ligada; `null` = fora da cobrança. */
+  cobrancaLigadaEm: string | null
+  /** O nome de quem ligou (a conta pode ter sido apagada: `null`). */
+  cobrancaLigadaPor: string | null
+  /** Os e-mails da última cobrança. */
+  envios: EnvioDaCobranca[]
   comunidadeId: string
   nome: string
   situacao: SituacaoDaAssinatura
@@ -102,6 +123,8 @@ export const ROTAS_DA_ASSINATURA = {
   /** Só existe fora da produção (gateway simulado), e só para o item com `podeSimular`. */
   simular: (comunidadeId: string) =>
     `${PREFIXO}/${encodeURIComponent(comunidadeId)}/simular-pagamento`,
+  /** Liga ou tira a cobrança da igreja (`{ ligada: boolean }`, D120). */
+  cobranca: (comunidadeId: string) => `${PREFIXO}/${encodeURIComponent(comunidadeId)}/cobranca`,
 } as const
 
 /** `GET .../assinaturas` já no formato do app. */
@@ -148,6 +171,10 @@ export function normalizarAssinaturas(resposta: unknown): AssinaturaDaComunidade
     if (!id) return []
     return [
       {
+        controlePorIgreja: 'cobrancaLigadaEm' in l,
+        cobrancaLigadaEm: texto(l.cobrancaLigadaEm),
+        cobrancaLigadaPor: texto(l.cobrancaLigadaPor),
+        envios: envios(l.envios),
         comunidadeId: id,
         nome: texto(l.nome) ?? texto(comunidade.nome) ?? traduzirAgora('Comunidade sem nome'),
         situacao: SITUACOES.has(l.situacao as SituacaoDaAssinatura)
@@ -177,6 +204,26 @@ const SITUACOES: ReadonlySet<SituacaoDaAssinatura> = new Set([
 
 function texto(v: unknown): string | null {
   return typeof v === 'string' && v.length > 0 ? v : null
+}
+
+const TIPOS_DE_ENVIO: ReadonlySet<TipoDeEnvio> = new Set([
+  'criada',
+  'atraso_1',
+  'atraso_7',
+  'atraso_14',
+  'so_leitura',
+])
+
+function envios(v: unknown): EnvioDaCobranca[] {
+  if (!Array.isArray(v)) return []
+  return v.flatMap((item: unknown) => {
+    if (!item || typeof item !== 'object') return []
+    const e = item as Record<string, unknown>
+    const enviadoEm = texto(e.enviadoEm)
+    if (!TIPOS_DE_ENVIO.has(e.tipo as TipoDeEnvio) || !enviadoEm) return []
+    const n = typeof e.administradores === 'number' ? e.administradores : 0
+    return [{ tipo: e.tipo as TipoDeEnvio, enviadoEm, administradores: n }]
+  })
 }
 
 function cobranca(v: unknown): UltimaCobranca | null {

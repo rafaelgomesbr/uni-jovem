@@ -24,7 +24,7 @@ export function FaixaSoParaConsulta({ mensagem: recebida }: { mensagem?: string 
   const { t } = useIdioma()
   // `mensagem` chega já traduzida; sem ela, a frase padrão no idioma da tela.
   const mensagem = recebida ?? t(MENSAGEM_SO_PARA_CONSULTA)
-  const { cores, solido } = useTema()
+  const { cores } = useTema()
   const { aumentarContraste } = usePreferenciasDeAcessibilidade()
   return (
     <View
@@ -39,7 +39,7 @@ export function FaixaSoParaConsulta({ mensagem: recebida }: { mensagem?: string 
         paddingVertical: ESPACO.e8,
         paddingHorizontal: ESPACO.e12,
         borderRadius: RAIO.controle,
-        backgroundColor: solido(cores.neutroFundo),
+        backgroundColor: cores.neutroFundo,
         borderWidth: aumentarContraste ? 2 : 0,
         borderColor: aumentarContraste ? cores.campoBorda : 'transparent',
         alignSelf: 'stretch',

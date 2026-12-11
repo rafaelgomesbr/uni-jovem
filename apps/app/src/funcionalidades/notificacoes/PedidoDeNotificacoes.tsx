@@ -12,6 +12,7 @@ import { FolhaNaTela } from '@/ui/FolhaNaTela'
 import { Texto } from '@/ui/Texto'
 import { mostrarToast } from '@/ui/Toast'
 
+import { usePasseioVisto } from '../passeio/regras'
 import { pedirPermissaoEmContexto, usePermissaoDoSistema } from './permissao'
 
 export const CHAVE_DO_ADIAMENTO = 'uj.pedidoDeNotificacoes.adiadoAte'
@@ -89,6 +90,9 @@ export function PedidoDeNotificacoes() {
     }
   }, [naBoasVindas])
 
+  // O passeio do primeiro acesso vem antes: duas coisas pedindo atenção juntas, nenhuma é lida.
+  const { visto } = usePasseioVisto()
+  const passeioPendente = comunidadeAtiva !== null && visto !== true
   const termoDoAdminPendente =
     comunidadeAtiva?.papel === 'admin' && comunidadeAtiva.precisaAceitarTermoDoAdmin === true
   const podeMostrar =
@@ -97,6 +101,7 @@ export function PedidoDeNotificacoes() {
     adiado !== undefined &&
     // As boas-vindas já fazem esta pergunta; o Termo do Administrador vem antes.
     !naBoasVindas &&
+    !passeioPendente &&
     !termoDoAdminPendente
   const modo =
     !podeMostrar || adiado === undefined

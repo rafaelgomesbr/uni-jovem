@@ -13,7 +13,10 @@ import { Texto } from '@/ui/Texto'
 import { TextoAnunciado } from '@/ui/TextoAnunciado'
 
 import { explicarVisibilidade, NOME_DA_VISIBILIDADE } from '../oracao/visibilidade'
-import type { Demonstracao } from './missao'
+
+/** Os exemplos que a apresentação da igreja mostra (`TelaLevarParaAIgreja`). */
+export type Demonstracao =
+  'evento' | 'escala' | 'oracao' | 'aoVivo' | 'checkin' | 'aviso' | 'convite' | null
 
 /**
  * Demonstrações com dados de exemplo, só no estado desta tela. Nenhuma delas
@@ -192,7 +195,7 @@ function DemoAviso() {
   return (
     <Exemplo>
       <Texto variante="tituloItem">{t('Aviso de exemplo: ensaio na sexta')}</Texto>
-      {fixado ? <Chip texto={t('Fixado')} tom="quente" icone="fixar" /> : null}
+      {fixado ? <Chip texto={t('Fixado')} tom="neutro" icone="fixar" /> : null}
       <Texto variante="corpo">{t('Quem toca, chegue às 19:00. Traga a cifra impressa.')}</Texto>
       <Botao
         titulo={fixado ? t('Desafixar o aviso de exemplo') : t('Fixar o aviso de exemplo')}

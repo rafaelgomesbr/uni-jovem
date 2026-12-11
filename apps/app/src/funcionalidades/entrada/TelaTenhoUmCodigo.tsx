@@ -14,7 +14,7 @@ import { Aviso } from '@/ui/Aviso'
 import { BarraDeAcao } from '@/ui/BarraDeAcao'
 import { Botao, ParDeBotoes } from '@/ui/Botao'
 import { Campo } from '@/ui/Campo'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { Esqueleto, EsqueletoDoMomento } from '@/ui/Esqueleto'
 import { EstadoVazio } from '@/ui/EstadoVazio'
 import { AvisoDeFalha } from '@/ui/Falha'
@@ -192,7 +192,7 @@ export function TelaTenhoUmCodigo() {
       {entrar.error && !consentimento.erroVirouCampo(entrar.error) ? (
         <AvisoDeFalha erro={entrar.error} titulo={t('Não deu para entrar com esse código')} />
       ) : null}
-      <CartaoDeVidro opaco intervalo={ESPACO.e16}>
+      <Cartao intervalo={ESPACO.e16}>
         <Campo
           rotulo={t('Código ou link')}
           exemplo="ABCD 2345"
@@ -235,7 +235,7 @@ export function TelaTenhoUmCodigo() {
             />
           )}
         </ParDeBotoes>
-      </CartaoDeVidro>
+      </Cartao>
       {camera ? (
         <LeitorDeCodigo
           aoLer={(lido) => {
@@ -258,7 +258,7 @@ export function TelaTenhoUmCodigo() {
         <>
           <CamposDoConsentimento consentimento={consentimento} comunidade={rotuloDaComunidade} />
           {comMensagem ? (
-            <CartaoDeVidro opaco intervalo={ESPACO.e8}>
+            <Cartao intervalo={ESPACO.e8}>
               <Campo
                 rotulo={t('Mensagem para a liderança')}
                 opcional
@@ -272,7 +272,7 @@ export function TelaTenhoUmCodigo() {
                 mostrarContador
               />
               <AvisoDoPedido />
-            </CartaoDeVidro>
+            </Cartao>
           ) : (
             <View style={{ gap: ESPACO.e4 }}>
               <Botao
@@ -424,7 +424,7 @@ function LeitorDeCodigo({ aoLer }: { aoLer: (codigo: string) => void }) {
   }
 
   return (
-    <CartaoDeVidro sobrancelha={t('Ler o QR')}>
+    <Cartao sobrancelha={t('Ler o QR')}>
       <View
         accessible
         accessibilityLabel={t('Visor da câmera. Aponte para o QR da comunidade.')}
@@ -449,6 +449,6 @@ function LeitorDeCodigo({ aoLer }: { aoLer: (codigo: string) => void }) {
       <Texto variante="corpo" cor="textoSuave">
         {t('Aponte para o QR que a liderança mostrou. O código aparece no campo sozinho.')}
       </Texto>
-    </CartaoDeVidro>
+    </Cartao>
   )
 }

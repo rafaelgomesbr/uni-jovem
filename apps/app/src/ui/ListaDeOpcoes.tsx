@@ -3,7 +3,7 @@ import { Fragment } from 'react'
 import { Pressable, View } from 'react-native'
 
 import { ALFA_DESABILITADO, comOpacidade } from './cor'
-import { CartaoDeVidro } from './CartaoDeVidro'
+import { Cartao } from './Cartao'
 import { useSetasDoGrupo, type OrigemDaEscolha } from './setasDoGrupo'
 import { Texto } from './Texto'
 import { useTema } from './tema'
@@ -71,9 +71,7 @@ export function ListaDeOpcoes<T extends string>({
   return (
     <View style={{ gap: ESPACO.e8 }}>
       <Texto variante="sobrancelha">{rotulo}</Texto>
-      <CartaoDeVidro lista opaco>
-        {linhas}
-      </CartaoDeVidro>
+      <Cartao lista>{linhas}</Cartao>
     </View>
   )
 }
@@ -96,7 +94,7 @@ function LinhaDeOpcao<T extends string>({
   aoEscolher: () => void
   extra: object
 }) {
-  const { cores, solido } = useTema()
+  const { cores } = useTema()
   const corDoTexto = opcao.desabilitada ? comOpacidade(cores.texto, ALFA_DESABILITADO) : cores.texto
   return (
     <Pressable
@@ -120,7 +118,7 @@ function LinhaDeOpcao<T extends string>({
       })}
     >
       {marcada ? (
-        // A linha marcada ganha uma faixa quente (a 50%), recuada 8 dos lados e com cantos
+        // A linha marcada ganha uma faixa cinza, recuada 8 dos lados e com cantos
         // redondos: a escolha se vê de longe, além do miolo do rádio.
         <View
           pointerEvents="none"
@@ -132,7 +130,7 @@ function LinhaDeOpcao<T extends string>({
             left: ESPACO.e8,
             right: ESPACO.e8,
             borderRadius: RAIO.controle,
-            backgroundColor: solido(comOpacidade(cores.quenteFundo, 0.5)),
+            backgroundColor: cores.tonal,
           }}
         />
       ) : null}
@@ -147,10 +145,10 @@ function LinhaDeOpcao<T extends string>({
   )
 }
 
-/** Rádio de 24 (D64): anel de 2 (`campoBorda`); marcado, anel e miolo de 12 em `primaria`. */
+/** Rádio de 24 (D64): anel de 2 (`campoBorda`); marcado, anel e miolo de 12 em tinta (`selecao`). */
 export function Radio({ marcado, desabilitado }: { marcado: boolean; desabilitado?: boolean }) {
-  const { cores, semFundo } = useTema()
-  const cor = desabilitado ? cores.tonalBorda : marcado ? cores.primaria : cores.campoBorda
+  const { cores } = useTema()
+  const cor = desabilitado ? cores.tonalBorda : marcado ? cores.selecao : cores.campoBorda
   return (
     <View
       style={{
@@ -159,7 +157,7 @@ export function Radio({ marcado, desabilitado }: { marcado: boolean; desabilitad
         borderRadius: 12,
         borderWidth: 2,
         borderColor: cor,
-        backgroundColor: semFundo,
+        backgroundColor: 'transparent',
         alignItems: 'center',
         justifyContent: 'center',
       }}

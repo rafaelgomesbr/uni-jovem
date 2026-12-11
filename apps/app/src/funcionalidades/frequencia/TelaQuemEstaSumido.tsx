@@ -6,7 +6,7 @@ import { ENCONTROS_PARA_SUMIR } from '@/servicos/contratoDaFrequencia'
 import { ehErroDaApi } from '@/servicos/erros'
 import { parametro } from '@/utilidades/parametros'
 import { Aviso } from '@/ui/Aviso'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { EstadoVazio } from '@/ui/EstadoVazio'
 import { ErroDaTela } from '@/ui/Falha'
@@ -155,7 +155,7 @@ export function TelaQuemEstaSumido() {
           <Texto variante="apoio" cor="textoSuave">
             {t('{{n}} pessoa', { n: sumidas.length, plural: '{{n}} pessoas' })}
           </Texto>
-          <CartaoDeVidro lista>
+          <Cartao lista>
             <Lista>
               {sumidas.map((p) => {
                 const descricao = textoDoSumido(p, fuso, new Date(), t)
@@ -178,7 +178,7 @@ export function TelaQuemEstaSumido() {
                 )
               })}
             </Lista>
-          </CartaoDeVidro>
+          </Cartao>
         </>
       )}
     </Tela>

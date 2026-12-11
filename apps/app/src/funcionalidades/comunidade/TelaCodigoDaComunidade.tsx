@@ -9,7 +9,6 @@ import type { CodigoDaComunidade, ComunidadeDoVinculo } from '@/servicos/contrat
 import { Aviso } from '@/ui/Aviso'
 import { Botao, ParDeBotoes } from '@/ui/Botao'
 import { Cartao } from '@/ui/Cartao'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { CodigoQR } from '@/ui/CodigoQR'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { EstadoVazio } from '@/ui/EstadoVazio'
@@ -283,7 +282,7 @@ function Codigo({
 
       <AvisoDeComunidadeNova detalhe={detalhe.data} />
 
-      <CartaoDeVidro lista>
+      <Cartao lista>
         <Lista>
           <LinhaDeLista
             icone="link"
@@ -298,7 +297,7 @@ function Codigo({
             aoPressionar={() => router.push('/configurar-comunidade')}
           />
         </Lista>
-      </CartaoDeVidro>
+      </Cartao>
 
       <View style={{ alignItems: 'flex-start', gap: ESPACO.e4 }}>
         <Botao

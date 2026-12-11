@@ -8,7 +8,7 @@ import { useSessao } from '@/estado/sessao'
 import { paraTraduzir, useIdioma, type Traduzir } from '@/i18n'
 import { Botao, BotaoIcone } from '@/ui/Botao'
 import { CampoDeBusca } from '@/ui/Campo'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { Chip } from '@/ui/Chip'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { EstadoVazio } from '@/ui/EstadoVazio'
@@ -94,7 +94,6 @@ export function TelaPlataforma() {
         <BotaoIcone
           icone="adicionar"
           rotulo={t('Criar comunidade')}
-          circular
           aoPressionar={() => router.push('/plataforma/nova')}
         />
       }
@@ -130,9 +129,9 @@ export function TelaPlataforma() {
         <Vazio filtro={filtro} buscando={termo.length > 0} aoLimpar={() => setBusca('')} />
       ) : (
         <Secao titulo={t('Comunidades')}>
-          <CartaoDeVidro lista>
+          <Cartao lista>
             <Lista>{comunidades.map((c) => linhaDaComunidade(c, t, idioma))}</Lista>
-          </CartaoDeVidro>
+          </Cartao>
           {lista.isFetchNextPageError ? (
             <AvisoDeFalha erro={lista.error} titulo={t('As próximas não carregaram')} />
           ) : null}
@@ -152,37 +151,37 @@ export function TelaPlataforma() {
 
       {/* ADR 0013: as igrejas que pediram o app, pelo site e pelo app. */}
       <Secao titulo={t(TITULO_DOS_PEDIDOS_DE_ACESSO)}>
-        <CartaoDeVidro lista>
+        <Cartao lista>
           <LinhaDeLista
             icone="pessoas"
             titulo={t('Ver os pedidos de acesso')}
             descricao={t('Igrejas que pediram o app, com o contato de quem pediu')}
             aoPressionar={() => router.push(ROTA_DOS_PEDIDOS_DE_ACESSO)}
           />
-        </CartaoDeVidro>
+        </Cartao>
       </Secao>
 
       {/* ADR 0011: a situação da assinatura de cada igreja (painel interno, sem valores). */}
       <Secao titulo={t(TITULO_DO_PAINEL_DE_ASSINATURAS)}>
-        <CartaoDeVidro lista>
+        <Cartao lista>
           <LinhaDeLista
             icone="documento"
             titulo={t(ENTRADA_DO_PAINEL_DE_ASSINATURAS)}
             descricao={t('Situação, isenção, piloto, plano e ciclo de cada igreja')}
             aoPressionar={() => router.push(ROTA_DO_PAINEL_DE_ASSINATURAS)}
           />
-        </CartaoDeVidro>
+        </Cartao>
       </Secao>
 
       <Secao titulo={t('Propriedade')}>
-        <CartaoDeVidro lista>
+        <Cartao lista>
           <LinhaDeLista
             icone="chave"
             titulo={t('Transferir a propriedade')}
             descricao={t('Passar o papel de Criador para outra conta, com espera de 72 horas')}
             aoPressionar={() => router.push('/plataforma/transferencia')}
           />
-        </CartaoDeVidro>
+        </Cartao>
       </Secao>
     </Tela>
   )

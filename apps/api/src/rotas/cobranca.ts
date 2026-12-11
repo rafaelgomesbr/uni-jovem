@@ -172,6 +172,9 @@ export function registrarRotasDeCobranca(app: FastifyInstance, d: DependenciasDa
         cobranca_vencimento: Date | null
         cobranca_situacao: string | null
         cobranca_paga_em: Date | null
+        cobranca_ligada_em: Date | null
+        cobranca_ligada_por_nome: string | null
+        envios: { tipo: string; enviadoEm: string; administradores: number }[]
       }>('select * from uj.assinaturas_da_plataforma()')
       // O painel vive no app das lojas: nenhum valor em dinheiro sai daqui (só situação e datas).
       return {
@@ -197,6 +200,11 @@ export function registrarRotasDeCobranca(app: FastifyInstance, d: DependenciasDa
           pagoAte: r.pago_ate,
           toleranciaAte: r.tolerancia_ate,
           atualizadoEm: r.atualizado_em,
+          // D120: a cobrança vale igreja por igreja. `null` = fora da cobrança.
+          cobrancaLigadaEm: r.cobranca_ligada_em,
+          cobrancaLigadaPor: r.cobranca_ligada_por_nome,
+          // Os e-mails da última cobrança: tipo, primeiro envio e quantos administradores.
+          envios: r.envios,
           podeSimular:
             simulacao && (r.cobranca_situacao === 'pendente' || r.cobranca_situacao === 'vencida'),
           ultimaCobranca:
@@ -270,6 +278,50 @@ export function registrarRotasDeCobranca(app: FastifyInstance, d: DependenciasDa
           null,
         )
         return { ok: true, ...mudanca.depois }
+      })
+    },
+  )
+
+  /**
+   * Liga ou tira a cobrança de uma igreja (D120). Ligar com o interruptor geral ligado começa o
+   * teste agora; tirar só vale enquanto a igreja está no teste (depois disso, a isenção).
+   */
+  app.post(
+    '/api/v1/plataforma/assinaturas/:comunidadeId/cobranca',
+    criadorSemProva('alterar_assinatura'),
+    async (pedido) => {
+      const id = idDoCaminho(pedido, 'comunidadeId')
+      const corpo = validar(z.object({ ligada: z.boolean() }).strict(), pedido.body)
+      await provaSeLigada(pedido)
+      return comoCriador(pedido, async (c) => {
+        const r = await c.query<{
+          m:
+            | { recusado: 'fora_do_teste' }
+            | { antes: { ligada: boolean }; depois: { ligada: boolean; teste_ate: string | null } }
+            | null
+        }>('select uj.mudar_cobranca_da_igreja($1, $2) as m', [id, corpo.ligada])
+        const m = r.rows[0]?.m ?? null
+        if (m === null) throw NAO_ENCONTRADO()
+        if ('recusado' in m) {
+          throw new ErroHttp(
+            'fora_do_teste',
+            409,
+            'Só dá para tirar da cobrança uma igreja que ainda está no teste. Depois disso, marque como isenta.',
+          )
+        }
+        if (m.antes.ligada !== m.depois.ligada) {
+          await auditar(
+            c,
+            pedido,
+            m.depois.ligada
+              ? 'plataforma.cobranca_da_igreja_ligada'
+              : 'plataforma.cobranca_da_igreja_desligada',
+            { tipo: 'comunidade', id },
+            { testeAte: m.depois.teste_ate },
+            null,
+          )
+        }
+        return { ok: true, ligada: m.depois.ligada, testeAte: m.depois.teste_ate }
       })
     },
   )

@@ -7,7 +7,7 @@ import { mensagemDoErro } from '@/servicos/erros'
 import { Aviso } from '@/ui/Aviso'
 import { BotaoDoCabecalho, MotivoDoCabecalho } from '@/ui/BotaoDoCabecalho'
 import { Campo } from '@/ui/Campo'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { Interruptor } from '@/ui/Interruptor'
 import { useConfirmarDescarte, useTravaDeEnvio, voltarOu } from '@/ui/navegacao'
 import { RolarAoTopoQuando, Tela } from '@/ui/Tela'
@@ -94,7 +94,7 @@ function Formulario({ comunidadeId }: { comunidadeId: string }) {
           {mensagemDoErro(criar.error)}
         </Aviso>
       ) : null}
-      <CartaoDeVidro opaco intervalo={ESPACO.e16}>
+      <Cartao intervalo={ESPACO.e16}>
         <Campo
           rotulo={t('Título')}
           value={titulo}
@@ -111,8 +111,8 @@ function Formulario({ comunidadeId }: { comunidadeId: string }) {
           maxLength={4000}
           mostrarContador
         />
-      </CartaoDeVidro>
-      <CartaoDeVidro sobrancelha={t('Quem vê que foi você')} opaco comecaComTitulo>
+      </Cartao>
+      <Cartao sobrancelha={t('Quem vê que foi você')} comecaComTitulo>
         <Interruptor
           rotulo={t('Enviar como anônima')}
           ligado={anonima}
@@ -128,7 +128,7 @@ function Formulario({ comunidadeId }: { comunidadeId: string }) {
         <Texto variante="legenda" cor="textoSuave">
           {t(TEXTO_DO_ANONIMATO)}
         </Texto>
-      </CartaoDeVidro>
+      </Cartao>
     </Tela>
   )
 }

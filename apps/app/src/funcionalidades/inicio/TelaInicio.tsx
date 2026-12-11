@@ -1,10 +1,10 @@
-import { ESPACO } from '@uj/tokens'
+import { alturaDoSol, ESPACO } from '@uj/tokens'
 import { router } from 'expo-router'
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
-import { useIdioma, type Traduzir } from '@/i18n'
+import { useIdioma } from '@/i18n'
 import { participacoesAtivas } from '@/servicos/contratoDasPontas'
 import type { EscalaDoInicio } from '@/servicos/contratoDosEventos'
 import type { MomentoDoInicio, ParteDoMomento } from '@/servicos/contratoV3'
@@ -42,9 +42,9 @@ import {
   useResumoPronto,
 } from '../frequencia/AvisosDaLideranca'
 import { EventosPreparados } from '../offline/EventosPreparados'
-import { CartaoDaMissao, useMissaoPendente } from '../onboarding/CartaoDaMissao'
 import { AvisoDosTermos } from '../privacidade/AvisoDosTermos'
 import { ConviteDoInteresse } from '../interesses/ConviteDoInteresse'
+import { useAbrirNoPrimeiroAcesso } from '../passeio/useAbrirNoPrimeiroAcesso'
 import { CartaoDoVersiculo } from '../versiculo/CartaoDoVersiculo'
 import { AvisoDaAssinatura } from './AvisoDaAssinatura'
 import { AvisosDoInicio } from './AvisosDoInicio'
@@ -52,36 +52,28 @@ import { useBandaCompleta } from './banda'
 import { CartaoDoLider } from './CartaoDoLider'
 import { CartaoDoMembro } from './CartaoDoMembro'
 import { useAndamentoDoCartao, useInicio, type RespostaDoInicioComMomento } from './consultas'
-import { FaixaDoEncanto, HaloDoEncanto, useEncantoDoInicio } from './EncantoDoSol'
+import { FaixaDoEncanto, useEncantoDoInicio } from './EncantoDoSol'
 import { EncontrosDoDia } from './EncontrosDoDia'
 import {
   momentoDoDia,
   quandoFoiSalva,
   textoDaCopiaSemInternet,
   textoDaDespedida,
-  textoDoAceite,
   textoDoObrigado,
   tituloDoBlocoDoDia,
 } from './momento'
 import { ParaResponder } from './ParaResponder'
 import { AvisoDeEspera } from './PecasDoCartao'
 import { ProximoDoMinisterio } from './ProximoDoMinisterio'
+import { saudacao } from './saudacao'
 import { SuaSemana } from './SuaSemana'
 
 export { useInicio } from './consultas'
 
-function saudacao(t: Traduzir, agora = new Date()): string {
-  const hora = agora.getHours()
-  if (hora < 12) return t('Bom dia')
-  if (hora < 18) return t('Boa tarde')
-  return t('Boa noite')
-}
-
 /**
  * Início (seções 3.1 e 3.2 do UX, D68), nas três variações: com dados (o cartão do momento, do
  * membro ou do líder), sem comunidade para o Criador e sem comunidade para a conta ("Comece por
- * aqui", ADR 0007). A saudação é o título, sem "!". A Aurora acompanha o relógio do encontro:
- * o `momento` da `Tela` e a pose do sol no cartão falam juntos.
+ * aqui", ADR 0007). A saudação é o título, sem "!".
  */
 export function TelaInicio() {
   const { conta, comunidadeAtiva, comunidades } = useSessao()
@@ -89,6 +81,9 @@ export function TelaInicio() {
   const inicio = useInicio(comunidadeAtiva?.id ?? null)
   const nome = primeiroNome(conta?.nome)
   const ola = saudacao(t)
+  // O sol do alto: quanto mais perto do encontro, mais alto (D119). Pulsa quando alguém aceita.
+  const [pulso, setPulso] = useState(0)
+  useAbrirNoPrimeiroAcesso(inicio.data !== undefined)
   // Conta sem comunidade (ADR 0007): "Comece por aqui", com os três caminhos.
   if (!comunidadeAtiva && comunidades.length === 0 && !conta?.criador) {
     return (
@@ -108,11 +103,11 @@ export function TelaInicio() {
       </TelaDoApp>
     )
   }
-  const momento = inicio.data?.momento
   return (
     <TelaDoApp
-      titulo={nome ? t('{{saudacao}}, {{nome}}', { saudacao: ola, nome }) : ola}
-      momento={momento ? momentoDoDia(momento) : 'longe'}
+      titulo={nome ? `${ola},\n${nome}` : ola}
+      sol={alturaDoSolDoInicio(inicio.data?.momento)}
+      pulsoDoSol={pulso}
     >
       <AvisoDosTermos />
       <AvisoDaAssinatura />
@@ -121,6 +116,7 @@ export function TelaInicio() {
           comunidadeId={comunidadeAtiva.id}
           nomeDaComunidade={comunidadeAtiva.nome}
           inicio={inicio}
+          aoAceitar={() => setPulso((n) => n + 1)}
         />
       ) : conta?.criador ? (
         <>
@@ -132,15 +128,21 @@ export function TelaInicio() {
   )
 }
 
+/** O sol no alto do Início: no encontro que acontece, inteiro; sem encontro, rente ao horizonte. */
+function alturaDoSolDoInicio(momento: MomentoDoInicio | null | undefined): number {
+  if (!momento?.evento) return alturaDoSol(null)
+  return momento.estado === 'acontecendo' ? alturaDoSol(0) : alturaDoSol(momento.minutosParaInicio)
+}
+
 type ConsultaDoInicio = ReturnType<typeof useInicio>
 
 /** Cartões da liderança ao mesmo tempo no Início (F23): mais que isso vira ruído. */
 const MAXIMO_DE_CARTOES_DA_LIDERANCA = 2
 
 /**
- * O Início da comunidade (D62, D68, D85). Ordem fixa, nunca muda de lugar, só o conteúdo: saudação
- * (o título da tela), versículo em uma linha, cartão do momento, "Para responder", "Sua semana"
- * (a escala dos próximos 7 dias), os avisos da liderança (no máximo 2) e os aniversariantes (F23),
+ * O Início da comunidade (D62, D68, D85, D119). Ordem fixa, nunca muda de lugar, só o conteúdo:
+ * saudação (o título da tela), cartão do momento com o sol atrás, "Para responder", "Sua semana" (os
+ * próximos 7 dias), o versículo, os avisos da liderança (no máximo 2) e os aniversariantes (F23),
  * cada um só quando tem conteúdo, o "Tenho interesse" e os avisos. O "Seu resumo" saiu (D85): era
  * contagem sem ação; os números da liderança seguem em Comunidade, Relatórios. Cada estado assíncrono tem a sua tela: esqueleto
  * com a forma final, erro com saída no lugar do cartão e o que o aparelho já guardou.
@@ -149,10 +151,12 @@ function Inicio({
   comunidadeId,
   nomeDaComunidade,
   inicio,
+  aoAceitar,
 }: {
   comunidadeId: string
   nomeDaComunidade: string
   inicio: ConsultaDoInicio
+  aoAceitar: () => void
 }) {
   const { t } = useIdioma()
   // Antes do cartão chegar, "organiza" é o que a pessoa pode em algum encontro: a organização ou
@@ -168,33 +172,29 @@ function Inicio({
   if (inicio.isPending && inicio.fetchStatus === 'paused') {
     return (
       <>
-        <CartaoDoVersiculo />
         <Aviso tipo="alerta" titulo={t('Sem internet: o Início volta quando a internet voltar')}>
           {t('O que foi baixado neste aparelho continua aqui.')}
         </Aviso>
         <EventosPreparados />
+        <CartaoDoVersiculo />
       </>
     )
   }
   if (inicio.isPending || (inicio.data && !inicio.data.momento)) {
     return (
-      <>
-        <CartaoDoVersiculo />
-        <Esqueleto rotulo={t('Carregando {{comunidade}}', { comunidade: nomeDaComunidade })}>
-          <View style={{ gap: ESPACO.e16 }}>
-            <EsqueletoDoMomento />
-            <LinhaDeEsqueleto altura={72} />
-            <LinhaDeEsqueleto altura={64} />
-          </View>
-        </Esqueleto>
-      </>
+      <Esqueleto rotulo={t('Carregando {{comunidade}}', { comunidade: nomeDaComunidade })}>
+        <View style={{ gap: ESPACO.e16 }}>
+          <EsqueletoDoMomento />
+          <LinhaDeEsqueleto altura={72} />
+          <LinhaDeEsqueleto altura={64} />
+        </View>
+      </Esqueleto>
     )
   }
   if (!inicio.data) {
     // O versículo e o "Tenho interesse" não dependem do cartão: seguem, e o erro fica no lugar dele.
     return (
       <>
-        <CartaoDoVersiculo />
         <AvisoDeFalha
           erro={inicio.error}
           titulo={
@@ -207,6 +207,7 @@ function Inicio({
         />
         <ConviteDoInteresse comunidadeId={comunidadeId} organiza={veQuemQuerAjudar} />
         <EventosPreparados />
+        <CartaoDoVersiculo />
       </>
     )
   }
@@ -217,6 +218,7 @@ function Inicio({
       salvaEm={inicio.dataUpdatedAt}
       semInternet={semInternet}
       veQuemQuerAjudar={veQuemQuerAjudar}
+      aoAceitarConvocacao={aoAceitar}
     />
   )
 }
@@ -227,12 +229,14 @@ function ConteudoDoInicio({
   salvaEm,
   semInternet,
   veQuemQuerAjudar,
+  aoAceitarConvocacao,
 }: {
   comunidadeId: string
   dados: RespostaDoInicioComMomento
   salvaEm: number
   semInternet: boolean
   veQuemQuerAjudar: boolean
+  aoAceitarConvocacao: () => void
 }) {
   const { t, idioma } = useIdioma()
   const momento = dados.momento as MomentoDoInicio
@@ -264,10 +268,9 @@ function ConteudoDoInicio({
   const hoje = hojeNoFuso(fusoDaComunidade, new Date(momento.agora))
   const podeEmAlgum = usePodeEmAlgumMinisterio()
   const notificacoes = usePermissaoDoSistema()
-  const missaoPendente = useMissaoPendente()
   const otimistas = useRespostasOtimistas()
   const responder = useResponderComDesfazer(comunidadeId)
-  const { emCena, animando, mostrar, encerrar } = useEncantoDoInicio()
+  const { emCena, mostrar, encerrar } = useEncantoDoInicio()
   const andamento = useAndamentoDoCartao(
     comunidadeId,
     evento?.id ?? null,
@@ -314,7 +317,7 @@ function ConteudoDoInicio({
       funcao: parte.funcao,
       etapaTitulo: parte.etapaTitulo,
     })
-    void mostrar('aceitar', textoDoAceite(parte, idioma))
+    aoAceitarConvocacao()
   }
   function recusar(parte: ParteDoMomento) {
     if (!evento) return
@@ -328,7 +331,7 @@ function ConteudoDoInicio({
   }
   function aceitarDeOutro(item: EscalaDoInicio) {
     responder.aceitar(parteParaResponder(item, fuso))
-    void mostrar('aceitar', textoDoAceite(item, idioma))
+    aoAceitarConvocacao()
   }
   function recusarDeOutro(item: EscalaDoInicio) {
     responder.recusar(parteParaResponder(item, fuso))
@@ -344,8 +347,6 @@ function ConteudoDoInicio({
     emCena && emCena.tipo !== 'tudoEmDia' && emCena.tipo !== 'presenca' ? (
       <FaixaDoEncanto key={emCena.texto} texto={emCena.texto} aoTerminar={encerrar} />
     ) : null
-  const encantoDoCartao = emCena?.tipo === 'aceitar' || emCena?.tipo === 'publicou'
-  const poseDoEncanto = animando && emCena?.tipo === 'aceitar' ? ('pleno' as const) : undefined
 
   // Só com o cartão já no encontro seguinte: aí a faixa diz de qual encontro fala (o que acabou).
   const despedida =
@@ -363,7 +364,6 @@ function ConteudoDoInicio({
       semInternet={semInternet}
       versaoSalva={versaoSalva}
       andamento={andamento.data}
-      {...(poseDoEncanto ? { poseDoEncanto } : {})}
       aoEncanto={aoEncanto}
       rodape={faixaAoLado}
       ministerio={ministerio}
@@ -376,7 +376,6 @@ function ConteudoDoInicio({
       emEspera={emEspera}
       semInternet={semInternet}
       versaoSalva={versaoSalva}
-      {...(poseDoEncanto ? { poseDoEncanto } : {})}
       aoAceitar={aceitar}
       aoRecusar={recusar}
       rodape={faixaAoLado}
@@ -391,26 +390,16 @@ function ConteudoDoInicio({
   // Dois ou mais encontros no mesmo dia: o cartão é o próximo e o bloco lista todos (D79).
   const tituloDoBloco = tituloDoBlocoDoDia(momento, idioma)
 
-  // No máximo 2 cartões da liderança de uma vez (F23), nesta ordem: sumidos, resumo do mês e os
-  // "Primeiros passos" (do líder, só depois do primeiro encontro criado, D62). Os aniversários
-  // contam à parte: são da comunidade.
+  // No máximo 2 cartões da liderança de uma vez (F23), nesta ordem: sumidos e resumo do mês. Os
+  // aniversários contam à parte: são da comunidade.
   const cartoesDaLideranca = [
     sumidos > 0 ? <AvisoDeSumidos key="sumidos" quantas={sumidos} /> : null,
     resumoPronto ? <CartaoDoResumoPronto key="resumo" resumo={resumoPronto} /> : null,
   ].filter((c) => c !== null)
-  const mostraMissao =
-    missaoPendente &&
-    organizaAComunidade &&
-    (dados.proximosEventos.length > 0 || !!momento.recemTerminado) &&
-    cartoesDaLideranca.length < MAXIMO_DE_CARTOES_DA_LIDERANCA
   const comAniversarios = aniversariantes.length > 0 || lembrete.visivel
 
   return (
     <>
-      <EntradaEmCascata ordem={1}>
-        <CartaoDoVersiculo />
-      </EntradaEmCascata>
-
       <EntradaEmCascata ordem={2}>
         <View style={{ gap: ESPACO.e12 }}>
           {semInternet ? (
@@ -420,10 +409,7 @@ function ConteudoDoInicio({
             />
           ) : null}
           {despedida ? <LinhaDeDespedida texto={despedida} /> : null}
-          <View>
-            <HaloDoEncanto ativo={animando && encantoDoCartao} />
-            {cartao}
-          </View>
+          {cartao}
         </View>
       </EntradaEmCascata>
 
@@ -467,16 +453,15 @@ function ConteudoDoInicio({
             encontros={dados.semana}
             fuso={fuso}
             agora={new Date(momento.agora)}
-            jaMostrados={[
-              ...(evento ? [evento.id] : []),
-              ...(tituloDoBloco ? (momento.doDia ?? []).map((e) => e.id) : []),
-            ]}
-            depois={dados.proximosEventos}
             podeCriar={podeEmAlgum('evento', 'criar')}
             criarSoNoDia={organiza && !evento}
           />
         </EntradaEmCascata>
       ) : null}
+
+      <EntradaEmCascata ordem={5}>
+        <CartaoDoVersiculo />
+      </EntradaEmCascata>
 
       {/* F23: o que a liderança precisa saber; sem nada, o bloco nem ocupa espaço. */}
       {cartoesDaLideranca.length > 0 ? (
@@ -506,7 +491,6 @@ function ConteudoDoInicio({
           <AvisosDoInicio avisos={dados.avisos ?? []} />
         </EntradaEmCascata>
       ) : null}
-      {mostraMissao ? <CartaoDaMissao /> : null}
     </>
   )
 }
@@ -528,7 +512,7 @@ function LinhaDeDespedida({ texto }: { texto: string }) {
       testID="linha-de-despedida"
       style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e8, minHeight: ALVO }}
     >
-      <Sol pose="poente" lado={32} halo={false} />
+      <Sol pose="poente" lado={32} />
       <Texto variante="corpo" peso="medio" style={{ flex: 1 }}>
         {texto}
       </Texto>
@@ -545,7 +529,7 @@ function VazioDoMembro({ comLigarOsAvisos }: { comLigarOsAvisos: boolean }) {
   return (
     <Cartao>
       <View style={{ alignItems: 'center', gap: ESPACO.e12 }}>
-        <Sol pose="escondido" lado={104} />
+        <Sol pose="nascendo" lado={104} />
         <Texto variante="tituloItem" style={{ textAlign: 'center' }}>
           {t('Ainda não há encontro marcado.')}
         </Texto>

@@ -26,7 +26,7 @@ export function VazioComSol({
   titulo,
   descricao,
   acao,
-  pose = 'escondido',
+  pose = 'nascendo',
   lado = 88,
 }: PropsDoVazioComSol) {
   return (

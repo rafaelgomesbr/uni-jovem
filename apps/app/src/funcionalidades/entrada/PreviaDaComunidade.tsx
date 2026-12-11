@@ -30,7 +30,6 @@ export function PreviaDaComunidade({ comunidade }: { comunidade: ComunidadeDaPre
   return (
     <Cartao
       variante="momento"
-      pose="nascendo"
       etiqueta={t('Convite')}
       titulo={t('Você foi convidado para {{nome}}', { nome: comunidade.nome })}
       rotuloAcessivel={t('Convite. Você foi convidado para {{nome}}. {{pessoas}}.', {

@@ -16,7 +16,7 @@ import { Botao } from '@/ui/Botao'
 import { BotaoDoCabecalho } from '@/ui/BotaoDoCabecalho'
 import { CampoDeEscolha } from '@/ui/CampoDeEscolha'
 import { CampoDeHora } from '@/ui/CampoDeMomento'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { AvisoDeFalha } from '@/ui/Falha'
 import { useConfirmarDescarte, useTravaDeEnvio } from '@/ui/navegacao'
@@ -527,7 +527,7 @@ function NovoEvento({
       ) : null}
 
       {oferecerAtalhos && (podeCopiar || podeUsarModelo) ? (
-        <CartaoDeVidro opaco intervalo={ESPACO.e12}>
+        <Cartao intervalo={ESPACO.e12}>
           <Texto variante="tituloItem">{t('Começar de outro jeito?')}</Texto>
           {podeCopiar ? (
             <Botao
@@ -556,7 +556,7 @@ function NovoEvento({
               }
             />
           ) : null}
-        </CartaoDeVidro>
+        </Cartao>
       ) : null}
 
       {escolherModelo ? (
@@ -574,7 +574,7 @@ function NovoEvento({
           ) : (
             // Os modelos da comunidade se somam aos embutidos: o seletor do aparelho. As etapas e a
             // duração do escolhido aparecem embaixo do campo.
-            <CartaoDeVidro opaco intervalo={ESPACO.e16}>
+            <Cartao intervalo={ESPACO.e16}>
               <CampoDeEscolha
                 rotulo={t('Modelo')}
                 valor={modelo}
@@ -606,7 +606,7 @@ function NovoEvento({
                 ]}
               />
               {etapasDoModelo ? <EtapasDoModelo etapas={etapasDoModelo} /> : null}
-            </CartaoDeVidro>
+            </Cartao>
           )}
         </Secao>
       ) : null}
@@ -651,7 +651,7 @@ function NovoEvento({
           <>
             {/* Quem cria também repete: a organização e o líder, no ministério dele (D92). */}
             <Secao titulo={t('Repetição')}>
-              <CartaoDeVidro opaco intervalo={ESPACO.e16}>
+              <Cartao intervalo={ESPACO.e16}>
                 {varios ? (
                   <Texto variante="corpo" cor="textoSuave">
                     {t(
@@ -667,7 +667,7 @@ function NovoEvento({
                     erroDoFim={erroDoFim}
                   />
                 )}
-              </CartaoDeVidro>
+              </Cartao>
             </Secao>
             {ehSerie ? (
               <Aviso tipo="info" titulo={t('Encontros que se repetem')}>

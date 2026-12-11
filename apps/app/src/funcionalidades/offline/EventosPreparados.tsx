@@ -2,7 +2,7 @@ import { router } from 'expo-router'
 
 import { useIdioma } from '@/i18n'
 import { formatarQuando } from '@/utilidades/datas'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { LinhaDeLista, Lista } from '@/ui/LinhaDeLista'
 import { Secao } from '@/ui/Secao'
 
@@ -21,7 +21,7 @@ export function EventosPreparados() {
         'Abrem mesmo sem conexão. O que você marcar vai para o servidor quando a internet voltar.',
       )}
     >
-      <CartaoDeVidro lista>
+      <Cartao lista>
         <Lista>
           {offline.pacotes.map((p) => (
             <LinhaDeLista
@@ -57,7 +57,7 @@ export function EventosPreparados() {
             />
           ))}
         </Lista>
-      </CartaoDeVidro>
+      </Cartao>
     </Secao>
   )
 }

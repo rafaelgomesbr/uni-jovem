@@ -1,4 +1,4 @@
-import { ALVO_MINIMO, DESFAZER, ESPACO, RAIO, TOAST } from '@uj/tokens'
+import { ALVO_MINIMO, DESFAZER, ESPACO, RAIO } from '@uj/tokens'
 import * as Roteador from 'expo-router'
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { AccessibilityInfo, AppState, Platform, Pressable, View } from 'react-native'
@@ -19,8 +19,9 @@ import { ehErroDaApi, SemConexao } from '@/servicos/erros'
 import { usePreferenciasDeAcessibilidade } from './acessibilidade'
 import { anunciar } from './anunciar'
 import { useRevelar } from './primitivasDeMovimento'
-import { sombra, useTema } from './tema'
+import { useTema } from './tema'
 import { Texto } from './Texto'
+import { Vidro } from './Vidro'
 
 export interface PedidoDeDesfazer {
   /** O verbo no presente, o número de pessoas: "Publicando e avisando 11 pessoas." */
@@ -396,14 +397,14 @@ export function useDesfazerPendente(): Pendente | null {
 }
 
 /**
- * O toast: cápsula de raio 20 em `toastFundo` (sempre escuro, texto claro), com o texto, a
+ * O toast: cápsula de vidro nas cores do tema (D119), com o texto, a
  * contagem em número ("10 s"), o botão "Desfazer" de 44 por 44 no mínimo em `acao` e a barra
  * fina de 3 pt no rodapé que encolhe por 5 s, linear. O número é o equivalente da barra: com
  * Reduzir movimento a barra some e o número continua. É uma região `status` anunciada uma
  * vez ("Desfazer disponível por 5 segundos"); o foco nunca é roubado.
  */
 export function CaixaDoDesfazer({ pendente: p }: { pendente: Pendente }) {
-  const { cores, elevacao } = useTema()
+  const { cores } = useTema()
   const { t } = useIdioma()
   const { reduzirMovimento } = usePreferenciasDeAcessibilidade()
   const entrada = useRevelar(true)
@@ -453,76 +454,80 @@ export function CaixaDoDesfazer({ pendente: p }: { pendente: Pendente }) {
       testID="toast-com-desfazer"
       role="status"
       accessibilityLiveRegion="polite"
-      style={[
-        {
+      style={entrada}
+    >
+      <Vidro
+        tipo="folha"
+        raio={RAIO.medio}
+        style={{
           flexDirection: 'row',
           alignItems: 'center',
           gap: ESPACO.e8,
-          minHeight: 52,
-          paddingVertical: ESPACO.e6,
-          paddingLeft: ESPACO.e16,
-          paddingRight: ESPACO.e6,
-          borderRadius: RAIO.medio,
-          overflow: 'hidden',
-          backgroundColor: cores.toastFundo,
-        },
-        sombra(elevacao.flutuante),
-        entrada,
-      ]}
-    >
-      <Texto
-        variante="meta"
-        style={{ flex: 1, paddingVertical: ESPACO.e6, color: TOAST.texto, lineHeight: 22 }}
+          minHeight: 54,
+          paddingVertical: ESPACO.e2,
+          paddingLeft: ESPACO.e20,
+          paddingRight: ESPACO.e8,
+        }}
       >
-        {p.texto}
-      </Texto>
-      {p.fixo ? null : (
-        <Texto
-          variante="legenda"
-          tabular
-          accessible={false}
-          importantForAccessibility="no"
-          style={{ color: TOAST.textoSuave }}
-        >
-          {`${p.restante} s`}
+        <Texto variante="meta" style={{ flex: 1, paddingVertical: ESPACO.e6, lineHeight: 22 }}>
+          {p.texto}
         </Texto>
-      )}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={p.rotuloDoBotao}
-        onPress={desfazerAgora}
-        style={({ pressed }) => ({
-          minWidth: ALVO_MINIMO.ios,
-          minHeight: Platform.OS === 'android' ? ALVO_MINIMO.android : ALVO_MINIMO.ios,
-          paddingHorizontal: ESPACO.e14,
-          borderRadius: RAIO.pilula,
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: pressed ? 'rgba(255,255,255,0.1)' : 'transparent',
-        })}
-      >
-        <Texto variante="botao" peso="forte" style={{ color: TOAST.acao, fontWeight: '700' }}>
-          {p.rotuloDoBotao}
-        </Texto>
-      </Pressable>
-      {reduzirMovimento || p.fixo ? null : (
-        <View
-          pointerEvents="none"
-          style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 3 }}
+        {p.fixo ? null : (
+          <Texto
+            variante="legenda"
+            tabular
+            accessible={false}
+            importantForAccessibility="no"
+            cor="textoSuave"
+          >
+            {`${p.restante} s`}
+          </Texto>
+        )}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={p.rotuloDoBotao}
+          onPress={desfazerAgora}
+          style={({ pressed }) => ({
+            minWidth: ALVO_MINIMO.ios,
+            minHeight: Platform.OS === 'android' ? ALVO_MINIMO.android : ALVO_MINIMO.ios,
+            paddingHorizontal: ESPACO.e14,
+            borderRadius: RAIO.controle,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: pressed ? cores.pressionado : 'transparent',
+          })}
         >
-          <Animated.View
-            testID="toast-barra"
-            style={[
-              {
-                height: 3,
-                backgroundColor: TOAST.acao,
-                transformOrigin: ['0%', '50%', 0],
-              },
-              estiloDaBarra,
-            ]}
-          />
-        </View>
-      )}
+          <Texto variante="botao" cor="destaque">
+            {p.rotuloDoBotao}
+          </Texto>
+        </Pressable>
+        {reduzirMovimento || p.fixo ? null : (
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              left: RAIO.medio,
+              right: RAIO.medio,
+              bottom: 0,
+              height: 3,
+              borderRadius: RAIO.pilula,
+              overflow: 'hidden',
+            }}
+          >
+            <Animated.View
+              testID="toast-barra"
+              style={[
+                {
+                  height: 3,
+                  backgroundColor: cores.destaque,
+                  transformOrigin: ['0%', '50%', 0],
+                },
+                estiloDaBarra,
+              ]}
+            />
+          </View>
+        )}
+      </Vidro>
     </Animated.View>
   )
 }

@@ -12,9 +12,7 @@ import { descreverRegra } from '../nomes'
 import {
   acoesDeStatus,
   diasAteOEncontro,
-  etiquetaDoEncontro,
   faseDoEncontro,
-  momentoDaFase,
   motivoSemInscricao,
   reordenarEtapas,
 } from '../regras'
@@ -137,17 +135,5 @@ describe('o relógio do encontro (D69)', () => {
     expect(diasAteOEncontro(SABADO, em('2026-11-28T01:00:00.000Z'))).toBe(1)
     // 04:00 UTC já é 01:00 de sábado lá: é hoje.
     expect(diasAteOEncontro(SABADO, em('2026-11-28T04:00:00.000Z'))).toBe(0)
-  })
-
-  test('a etiqueta ao lado do título e a luz da tela acompanham a fase', () => {
-    expect(etiquetaDoEncontro(SABADO, em('2026-11-23T15:00:00.000Z'))).toBe('Em 5 dias')
-    expect(etiquetaDoEncontro(SABADO, em('2026-11-27T20:00:00.000Z'))).toBe('Amanhã')
-    expect(etiquetaDoEncontro(SABADO, em('2026-11-28T12:00:00.000Z'))).toBe('Hoje')
-    expect(etiquetaDoEncontro(SABADO, em('2026-11-28T19:10:00.000Z'))).toBe('Acontecendo agora')
-    expect(etiquetaDoEncontro(SABADO, em('2026-11-29T12:00:00.000Z'))).toBe('Terminou')
-    expect(momentoDaFase('longe')).toBe('longe')
-    expect(momentoDaFase('checkin')).toBe('dia')
-    expect(momentoDaFase('acontecendo')).toBe('agora')
-    expect(momentoDaFase('terminou')).toBe('fim')
   })
 })

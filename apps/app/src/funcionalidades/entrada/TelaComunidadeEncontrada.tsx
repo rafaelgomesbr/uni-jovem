@@ -9,7 +9,7 @@ import { Aviso } from '@/ui/Aviso'
 import { BarraDeAcao } from '@/ui/BarraDeAcao'
 import { Botao } from '@/ui/Botao'
 import { Campo } from '@/ui/Campo'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { EstadoVazio } from '@/ui/EstadoVazio'
 import { AvisoDeFalha } from '@/ui/Falha'
 import { useSemConexao } from '@/ui/IndicadorDeConexao'
@@ -124,7 +124,7 @@ function Detalhe({ comunidade }: { comunidade: ComunidadeEncontrada }) {
             ),
           })}
     >
-      <CartaoDeVidro>
+      <Cartao>
         <View style={{ gap: ESPACO.e12 }}>
           <IdentidadeDaComunidade
             nome={comunidade.nome}
@@ -141,7 +141,7 @@ function Detalhe({ comunidade }: { comunidade: ComunidadeEncontrada }) {
             </View>
           ) : null}
         </View>
-      </CartaoDeVidro>
+      </Cartao>
 
       {pedir.error && !consentimento.erroVirouCampo(pedir.error) ? (
         <AvisoDeFalha erro={pedir.error} titulo={t('O pedido não foi enviado')} />
@@ -154,7 +154,7 @@ function Detalhe({ comunidade }: { comunidade: ComunidadeEncontrada }) {
           )}
         </Aviso>
       ) : (
-        <CartaoDeVidro opaco intervalo={ESPACO.e8}>
+        <Cartao intervalo={ESPACO.e8}>
           <Texto variante="corpo">
             {direta
               ? t('Você entra na hora, como membro.')
@@ -177,7 +177,7 @@ function Detalhe({ comunidade }: { comunidade: ComunidadeEncontrada }) {
               <AvisoDoPedido />
             </>
           )}
-        </CartaoDeVidro>
+        </Cartao>
       )}
       {soConvite ? null : (
         <CamposDoConsentimento consentimento={consentimento} comunidade={comunidade.nome} />

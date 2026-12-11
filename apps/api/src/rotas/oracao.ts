@@ -5,8 +5,10 @@ import { z } from 'zod'
 import {
   podeVerPedidoDeOracao,
   QUEM_VE_O_PEDIDO,
+  TIPOS_DE_ORACAO,
   VISIBILIDADE_PADRAO_DE_ORACAO,
   VISIBILIDADES_DE_ORACAO,
+  type TipoDeOracao,
   type VisibilidadeDeOracao,
 } from '@uj/dominio'
 import { cifrar, decifrar } from '../autenticacao/cripto.ts'
@@ -22,7 +24,7 @@ import {
 } from './contexto.ts'
 
 /**
- * Pedidos de oração (F15).
+ * Pedidos de oração (F15) e agradecimentos (D121): a mesma rota, o mesmo dado, as mesmas garantias.
  *
  * Garantias (plano, seção 9):
  * - O texto é cifrado aqui (AES-256-GCM, ORACAO_CHAVE, dado autenticado
@@ -44,11 +46,12 @@ const visibilidade = z.enum(VISIBILIDADES_DE_ORACAO)
 const textoDoPedido = z
   .string()
   .trim()
-  .min(1, 'Escreva o seu pedido.')
-  .max(2000, 'O pedido pode ter até 2.000 caracteres.')
+  .min(1, 'Escreva o que você quer publicar.')
+  .max(2000, 'O texto pode ter até 2.000 caracteres.')
 
 interface LinhaDoPedido {
   id: string
+  tipo: TipoDeOracao
   minha: boolean
   textoCifrado: Buffer
   visibilidade: VisibilidadeDeOracao
@@ -75,7 +78,7 @@ const CONSULTA = `
   ),
   meus as materialized (select uj.meus_pedidos_de_oracao() as id),
   eu as materialized (select nome from uj.pessoas_da_comunidade() where conta_id = $2)
-  select p.id, p.id in (select id from meus) as minha, p.texto_cifrado as "textoCifrado",
+  select p.id, p.tipo, p.id in (select id from meus) as minha, p.texto_cifrado as "textoCifrado",
          p.visibilidade, p.anonimo,
          case when p.id in (select id from meus) then (select nome from eu) else a.nome end
            as "autorNome",
@@ -141,6 +144,7 @@ export function registrarRotasDeOracao(
     }
     return {
       id: linha.id,
+      tipo: linha.tipo,
       texto,
       visibilidade: linha.visibilidade,
       quemVe: QUEM_VE_O_PEDIDO[linha.visibilidade],
@@ -189,6 +193,7 @@ export function registrarRotasDeOracao(
       z.object({
         filtro: z.enum(['todos', 'meus', 'outros']).default('todos'),
         respondidos: z.enum(['incluir', 'ocultar', 'somente']).default('incluir'),
+        tipo: z.enum(['todos', ...TIPOS_DE_ORACAO]).default('todos'),
       }),
       pedido.query,
     )
@@ -197,9 +202,10 @@ export function registrarRotasDeOracao(
         `${CONSULTA}
            and ($3 = 'todos' or ($3 = 'meus') = (p.id in (select id from meus)))
            and ($4 = 'incluir' or ($4 = 'somente') = (p.respondido_em is not null))
+           and ($5 = 'todos' or p.tipo = $5)
          order by p.respondido_em is not null, p.criado_em desc
          limit 200`,
-        [pedido.comunidade!.id, pedido.sessao!.contaId, q.filtro, q.respondidos],
+        [pedido.comunidade!.id, pedido.sessao!.contaId, q.filtro, q.respondidos, q.tipo],
       )
       return {
         pedidos: rows.filter((r) => visivel(pedido, r)).map((r) => apresentar(pedido, r)),
@@ -211,6 +217,7 @@ export function registrarRotasDeOracao(
     exigir(pedido, 'pedido_oracao', 'criar')
     const p = validar(
       z.object({
+        tipo: z.enum(TIPOS_DE_ORACAO).default('pedido'),
         texto: textoDoPedido,
         visibilidade: visibilidade.default(VISIBILIDADE_PADRAO_DE_ORACAO),
         anonimo: z.boolean().default(false),
@@ -220,14 +227,16 @@ export function registrarRotasDeOracao(
     const id = randomUUID()
     return tx(pedido, async (c) => {
       const { rows } = await c.query<{ versao: number; criadoEm: Date }>(
-        `insert into uj.pedidos_oracao (id, comunidade_id, texto_cifrado, visibilidade, anonimo)
-         values ($1, $2, $3, $4, $5) returning versao, criado_em as "criadoEm"`,
+        `insert into uj.pedidos_oracao (id, comunidade_id, texto_cifrado, visibilidade, anonimo,
+                                        tipo)
+         values ($1, $2, $3, $4, $5, $6) returning versao, criado_em as "criadoEm"`,
         [
           id,
           pedido.comunidade!.id,
           cifrar(chave, p.texto, `oracao:${id}`),
           p.visibilidade,
           p.anonimo,
+          p.tipo,
         ],
       )
       await auditar(
@@ -235,10 +244,11 @@ export function registrarRotasDeOracao(
         pedido,
         'oracao.criado',
         { tipo: 'pedido_oracao', id },
-        { visibilidade: p.visibilidade, anonimo: p.anonimo },
+        { tipo: p.tipo, visibilidade: p.visibilidade, anonimo: p.anonimo },
       )
       return {
         id,
+        tipo: p.tipo,
         visibilidade: p.visibilidade,
         anonimo: p.anonimo,
         quemVe: QUEM_VE_O_PEDIDO[p.visibilidade],
@@ -349,7 +359,14 @@ export function registrarRotasDeOracao(
     const pedidoId = idDoCaminho(pedido, 'pedidoId')
     const p = validar(z.object({ respondido: z.boolean() }), pedido.body)
     return tx(pedido, async (c) => {
-      await lerMeuPedido(c, pedido, pedidoId, 'marcar_respondido')
+      const atual = await lerMeuPedido(c, pedido, pedidoId, 'marcar_respondido')
+      if (atual.tipo === 'agradecimento') {
+        throw new ErroHttp(
+          'sem_resposta',
+          400,
+          'Um agradecimento não precisa ser marcado como respondido.',
+        )
+      }
       const { rows } = await c.query<{ respondidoEm: Date | null; versao: number }>(
         `update uj.pedidos_oracao
             set respondido_em = case when $3 then coalesce(respondido_em, now()) end

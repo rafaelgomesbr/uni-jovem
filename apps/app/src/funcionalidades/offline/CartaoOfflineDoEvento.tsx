@@ -5,7 +5,7 @@ import { mensagemDoErro } from '@/servicos/erros'
 import { confirmar } from '@/utilidades/confirmar'
 import { Aviso } from '@/ui/Aviso'
 import { Botao, ParDeBotoes } from '@/ui/Botao'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { Texto } from '@/ui/Texto'
 
 import { textoDoPreparo } from './formatos'
@@ -33,11 +33,11 @@ export function CartaoOfflineDoEvento({ eventoId, titulo }: { eventoId: string; 
 
   if (!offline.disponivel) {
     return (
-      <CartaoDeVidro sobrancelha={t('Usar sem internet')}>
+      <Cartao sobrancelha={t('Usar sem internet')}>
         <Texto variante="corpo" cor="textoSuave">
           {t(offline.motivoIndisponivel ?? MENSAGEM_DA_WEB)}
         </Texto>
-      </CartaoDeVidro>
+      </Cartao>
     )
   }
 
@@ -58,7 +58,7 @@ export function CartaoOfflineDoEvento({ eventoId, titulo }: { eventoId: string; 
 
   const erro = preparar.error ?? remover.error
   return (
-    <CartaoDeVidro
+    <Cartao
       sobrancelha={t('Usar sem internet')}
       acoes={
         <ParDeBotoes>
@@ -102,6 +102,6 @@ export function CartaoOfflineDoEvento({ eventoId, titulo }: { eventoId: string; 
           {mensagemDoErro(erro)}
         </Aviso>
       ) : null}
-    </CartaoDeVidro>
+    </Cartao>
   )
 }

@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { useSessao } from '@/estado/sessao'
 import { paraTraduzir, useIdioma } from '@/i18n'
 import { CampoDeEscolha } from '@/ui/CampoDeEscolha'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { EstadoVazio } from '@/ui/EstadoVazio'
 import { AvisoDeFalha } from '@/ui/Falha'
@@ -116,7 +116,7 @@ export function TelaNotificacoes() {
       </Secao>
 
       <Secao titulo={t('Versículo')}>
-        <CartaoDeVidro lista>
+        <Cartao lista>
           <LinhaDeLista
             icone="versiculo"
             titulo={t('Versículo do dia')}
@@ -138,7 +138,7 @@ export function TelaNotificacoes() {
             dica={t('Abre o horário e a notificação do versículo.')}
             aoPressionar={() => router.push('/versiculo')}
           />
-        </CartaoDeVidro>
+        </Cartao>
       </Secao>
     </Tela>
   )
@@ -173,7 +173,7 @@ function PreferenciasDaComunidade({ comunidadeId, nome }: { comunidadeId: string
   const principal = t('Receber de {{comunidade}}', { comunidade: nome })
   return (
     <>
-      <CartaoDeVidro intervalo={0}>
+      <Cartao intervalo={0}>
         <Lista>
           <Interruptor
             rotulo={principal}
@@ -199,7 +199,7 @@ function PreferenciasDaComunidade({ comunidadeId, nome }: { comunidadeId: string
             />
           ))}
         </Lista>
-      </CartaoDeVidro>
+      </Cartao>
       {salvar.error ? <AvisoDeFalha erro={salvar.error} /> : null}
     </>
   )

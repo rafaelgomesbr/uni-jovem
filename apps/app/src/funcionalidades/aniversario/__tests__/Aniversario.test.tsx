@@ -617,18 +617,12 @@ describe('entradas da liderança no Início', () => {
     expect(screen.queryByText(/está pronto/)).toBeNull()
   })
 
-  test('sem nada da liderança, os "Primeiros passos" aparecem', async () => {
-    await inicio('organizador', { agora: '2026-12-10T15:00:00.000Z' })
-    expect(await screen.findByText('Primeiros passos')).toBeOnTheScreen()
-  })
-
-  test('no máximo 2 cartões da liderança: sumidos e resumo; os "Primeiros passos" esperam', async () => {
+  test('no máximo 2 cartões da liderança: sumidos e resumo', async () => {
     await inicio('organizador', { rotas: { [`GET ${BASE}/frequencia`]: ok(FREQUENCIA) } })
     expect(
       await screen.findByRole('button', { name: '3 pessoas faltaram aos últimos encontros' }),
     ).toBeOnTheScreen()
     expect(await screen.findByText('O resumo de novembro está pronto')).toBeOnTheScreen()
-    expect(screen.queryByText('Primeiros passos')).toBeNull()
     // Na ordem: sumidos antes do resumo.
     const arvore = JSON.stringify(screen.toJSON())
     expect(arvore.indexOf('faltaram aos últimos encontros')).toBeLessThan(

@@ -5,7 +5,7 @@ import { Alert } from 'react-native'
 
 import { BASE, pedidosPara, renderizarTela } from '@/testes/telas'
 
-import { MARCA_DO_ANONIMO } from '../CartaoDoPedido'
+import { MARCA_DO_ANONIMO } from '../textosDoTipo'
 import { AVISO_DO_TEXTO, TelaNovoPedido } from '../TelaNovoPedido'
 import { TelaOracao } from '../TelaOracao'
 import { TelaPedidoDeOracao } from '../TelaPedidoDeOracao'
@@ -79,7 +79,7 @@ describe('novo pedido: publicar como anônimo', () => {
 
     await fireEvent.press(interruptor)
     expect(screen.getByRole('switch', { name: 'Publicar como anônimo' })).toBeChecked()
-    expect(screen.getByText(/^Ligado: o pedido sai como "Anônimo"\./)).toBeOnTheScreen()
+    expect(screen.getByText(/^Ligado: sai como "Anônimo"\./)).toBeOnTheScreen()
     expect(screen.queryByText(/^Desligado:/)).toBeNull()
 
     await fireEvent.changeText(screen.getByLabelText('Seu pedido'), 'Pela minha ansiedade')
@@ -96,6 +96,7 @@ describe('novo pedido: publicar como anônimo', () => {
       texto: 'Pela minha ansiedade',
       visibilidade: 'comunidade',
       anonimo: true,
+      tipo: 'pedido',
     })
   })
 
@@ -159,9 +160,8 @@ describe('lista e detalhe: pedido anônimo', () => {
       },
     })
     expect(await screen.findByText('Pela minha ansiedade')).toBeOnTheScreen()
-    // O chip (com o ícone de anônimo) e a sobrancelha dizem "Anônimo" por extenso.
+    // Quem assina diz "Anônimo" por extenso, sem nome.
     expect(screen.getByText('Anônimo')).toBeOnTheScreen()
-    expect(screen.getByText(/^Anônimo · /)).toBeOnTheScreen()
     expect(screen.queryByText(MARCA_DO_ANONIMO)).toBeNull()
     expect(
       screen.getByRole('button', { name: 'Estou orando pelo pedido anônimo' }),
@@ -183,7 +183,8 @@ describe('lista e detalhe: pedido anônimo', () => {
     })
     expect(await screen.findByText('Pela minha entrevista')).toBeOnTheScreen()
     expect(screen.getByLabelText(MARCA_DO_ANONIMO)).toBeOnTheScreen()
-    expect(screen.getByText('Anônimo')).toBeOnTheScreen()
+    // Para a própria autora, quem assina é "Você"; a marca diz que saiu como anônimo.
+    expect(screen.getByText('Você')).toBeOnTheScreen()
     await lista.unmount()
     ;(useLocalSearchParams as jest.Mock).mockReturnValue({ pedidoId: MEU_ANONIMO.id })
     await renderizarTela(<TelaPedidoDeOracao />, {

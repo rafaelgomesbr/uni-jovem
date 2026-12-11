@@ -10,7 +10,7 @@ import { parametro } from '@/utilidades/parametros'
 import { Aviso } from '@/ui/Aviso'
 import { BotaoDoCabecalho, MotivoDoCabecalho } from '@/ui/BotaoDoCabecalho'
 import { Campo } from '@/ui/Campo'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { ListaDeOpcoes } from '@/ui/ListaDeOpcoes'
 import { useTravaDeEnvio, voltarOu } from '@/ui/navegacao'
 import { RolarAoTopoQuando, Tela } from '@/ui/Tela'
@@ -118,7 +118,7 @@ function PedirSubstituicao({
       <RolarAoTopoQuando pedido={pedir.isError ? pedir.submittedAt : 0} />
       {pedir.error ? <AvisoDeFalha erro={pedir.error} /> : null}
       {escala ? (
-        <CartaoDeVidro
+        <Cartao
           sobrancelha={dataCurtaDoEncontro(escala.eventoInicio, fuso, idioma)}
           comecaComTitulo
         >
@@ -126,7 +126,7 @@ function PedirSubstituicao({
           <Texto variante="meta" cor="textoSuave">
             {escala.eventoTitulo}
           </Texto>
-        </CartaoDeVidro>
+        </Cartao>
       ) : null}
       <ListaDeOpcoes
         rotulo={t('Para quem')}
@@ -149,7 +149,7 @@ function PedirSubstituicao({
         ]}
       />
       {para === 'pessoa' ? (
-        <CartaoDeVidro opaco>
+        <Cartao>
           <SeletorDePessoa
             comunidadeId={comunidadeId}
             rotulo={t('Pessoa')}
@@ -160,9 +160,9 @@ function PedirSubstituicao({
             }}
             excluir={eu ? [eu] : []}
           />
-        </CartaoDeVidro>
+        </Cartao>
       ) : null}
-      <CartaoDeVidro opaco>
+      <Cartao>
         <Campo
           rotulo={t('Motivo')}
           opcional
@@ -173,7 +173,7 @@ function PedirSubstituicao({
           maxLength={500}
           mostrarContador
         />
-      </CartaoDeVidro>
+      </Cartao>
       {erro ? (
         <Aviso tipo="erro" titulo={t('Falta escolher')} anunciar>
           {erro}

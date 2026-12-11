@@ -13,23 +13,13 @@ export interface AtalhoDoMural {
   icone: NomeDoIcone
 }
 
-export interface AcaoRapida {
-  id: 'pedir_oracao' | 'sugerir' | 'novo_aviso' | 'convidar'
-  titulo: string
-  icone: NomeDoIcone
-  href: Href
-  /** O que a ação precisa para valer: avisar gente ou publicar texto exige internet. */
-  motivoSemInternet: string
-}
-
 /**
  * Tudo que a aba Comunidade oferece além do que vem da API do mural, decidido pela
  * matriz de permissões (a API decide de verdade; aqui só se evita oferecer o impossível):
  *
- * - **Ações rápidas:** quem organiza ganha "Novo aviso" e, se a matriz deixa, "Convidar";
- *   o par se completa com "Pedir oração" e "Sugerir uma ideia" quando falta (o organizador
- *   não convida: só a administração cria convite). O membro tem as duas últimas.
- * - **Mais:** Ministérios (todos, ADR 0010), Tenho interesse (todos), Quem quer ajudar (liderança
+ * - **Novo aviso** e **Convidar:** ao lado do que elas mudam (os avisos, as pessoas), só para quem
+ *   a matriz deixa e só com a comunidade ativa. Só para consulta, nenhuma das duas aparece.
+ * - **Mais:** (os ministérios ficam em "Pessoas e grupos", D119) Tenho interesse (todos), Quem quer ajudar (liderança
  *   e líderes de ministério, D85), Quem está sumido (idem, F23), Biblioteca, Louvor (de toda a comunidade: o repertório e a banda
  *   são de todos, D73) e Sugestões.
  * - **Organização:** o que a matriz libera, dobrado na tela. Comunidade que não está ativa
@@ -39,69 +29,12 @@ export function useAtalhosDoMural(ativa: boolean) {
   const { t } = useIdioma()
   const pode = usePode()
   const podeEmAlgum = usePodeEmAlgumMinisterio()
-  // ADR 0011: só para consulta, nenhuma ação rápida grava (a faixa explica o porquê).
   const soConsulta = useSoParaConsulta()
   const modera = pode('sugestao', 'moderar')
   // "Quem está sumido" (F23): a organização e quem lidera um ministério.
   const { verSumidos } = usePermissoesDaFrequencia()
 
-  const pedirOracao: AcaoRapida = {
-    id: 'pedir_oracao',
-    titulo: t('Pedir oração'),
-    icone: 'oracao',
-    href: '/oracao/novo',
-    motivoSemInternet: t('Precisa de internet para publicar. O texto não é guardado no aparelho.'),
-  }
-  const sugerir: AcaoRapida = {
-    id: 'sugerir',
-    titulo: t('Sugerir uma ideia'),
-    icone: 'sugestao',
-    href: '/sugestoes/nova',
-    motivoSemInternet: t('Precisa de internet para enviar a ideia.'),
-  }
-  const daOrganizacao: AcaoRapida[] = [
-    ...(pode('aviso', 'publicar')
-      ? [
-          {
-            id: 'novo_aviso' as const,
-            titulo: t('Novo aviso'),
-            icone: 'aviso' as const,
-            href: '/avisos/novo' as const,
-            motivoSemInternet: t('Precisa de internet para avisar as pessoas.'),
-          },
-        ]
-      : []),
-    ...(pode('convite', 'criar') && ativa
-      ? [
-          {
-            id: 'convidar' as const,
-            titulo: t('Convidar'),
-            icone: 'convidar' as const,
-            href: '/convidar' as const,
-            motivoSemInternet: t('Precisa de internet para criar o convite.'),
-          },
-        ]
-      : []),
-  ]
-  const acoes: AcaoRapida[] = soConsulta
-    ? []
-    : daOrganizacao.length >= 2
-      ? daOrganizacao.slice(0, 2)
-      : daOrganizacao.length === 1
-        ? [...daOrganizacao, pedirOracao]
-        : [pedirOracao, sugerir]
-
   const mais: AtalhoDoMural[] = [
-    ...(pode('ministerio', 'ler')
-      ? [
-          {
-            href: '/ministerios' as const,
-            rotulo: t('Ministérios'),
-            descricao: t('Os grupos da igreja, quem lidera e quem participa.'),
-            icone: 'comunidade' as const,
-          },
-        ]
-      : []),
     {
       href: '/tenho-interesse',
       rotulo: t('Tenho interesse'),
@@ -233,7 +166,10 @@ export function useAtalhosDoMural(ativa: boolean) {
   ]
 
   return {
-    acoes,
+    /** ADR 0011: só para consulta, nada que grava é oferecido (a faixa explica o porquê). */
+    podeAvisar: !soConsulta && pode('aviso', 'publicar'),
+    podeConvidar: !soConsulta && ativa && pode('convite', 'criar'),
+    podePublicarOracao: !soConsulta,
     mais,
     organizacao,
     /** "Pedidos de entrada e convites": a administração e o organizador (pedidos) ou só a administração (convites). */

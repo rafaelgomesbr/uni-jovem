@@ -19,7 +19,7 @@ import { Aviso } from '@/ui/Aviso'
 import { Botao, ParDeBotoes } from '@/ui/Botao'
 import { BotaoDoCabecalho } from '@/ui/BotaoDoCabecalho'
 import { CaixaDeMarcar } from '@/ui/CaixaDeMarcar'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { Chip } from '@/ui/Chip'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { EstadoVazio } from '@/ui/EstadoVazio'
@@ -144,7 +144,7 @@ function Exportacoes({
         </Secao>
       ) : null}
       {comContatosPermitido ? (
-        <CartaoDeVidro opaco>
+        <Cartao>
           <CaixaDeMarcar
             rotulo={t('Incluir e-mail e telefone')}
             descricao={t(
@@ -153,7 +153,7 @@ function Exportacoes({
             marcada={comContatos}
             aoMudar={setComContatos}
           />
-        </CartaoDeVidro>
+        </Cartao>
       ) : (
         <Texto variante="legenda" cor="textoSuave">
           {t('O arquivo sai sem e-mail e telefone. Exportar contatos é só para administradores.')}
@@ -212,14 +212,14 @@ function ListaDeExportacoes({
 }) {
   const { cores } = useTema()
   return (
-    <CartaoDeVidro intervalo={ESPACO.e12}>
+    <Cartao intervalo={ESPACO.e12}>
       {exportacoes.map((e, i) => (
         <Fragment key={e.id}>
           {i > 0 ? <View style={{ height: BORDA.fina, backgroundColor: cores.separador }} /> : null}
           <LinhaDaExportacao comunidadeId={comunidadeId} exportacao={e} />
         </Fragment>
       ))}
-    </CartaoDeVidro>
+    </Cartao>
   )
 }
 

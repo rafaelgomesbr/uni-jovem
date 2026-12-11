@@ -12,7 +12,6 @@ import { BarraDeAcao } from '@/ui/BarraDeAcao'
 import { Botao } from '@/ui/Botao'
 import { Campo } from '@/ui/Campo'
 import { Cartao } from '@/ui/Cartao'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { EstadoVazio } from '@/ui/EstadoVazio'
 import { Tela } from '@/ui/Tela'
 import { Texto } from '@/ui/Texto'
@@ -39,7 +38,7 @@ export function TelaRedefinirSenha() {
 
   if (!token) {
     return (
-      <Tela pilha aurora={1} semVoltar>
+      <Tela pilha semVoltar>
         <EstadoVazio
           icone="link"
           titulo={t('Link incompleto')}
@@ -56,10 +55,9 @@ export function TelaRedefinirSenha() {
 
   if (redefinir.isSuccess) {
     return (
-      <Tela pilha aurora={1} semVoltar titulo={t('Criar uma senha nova')}>
+      <Tela pilha semVoltar titulo={t('Criar uma senha nova')}>
         <Cartao
           variante="momento"
-          pose="pleno"
           etiqueta={t('Tudo certo')}
           titulo={t('Senha alterada')}
           acoes={
@@ -85,7 +83,6 @@ export function TelaRedefinirSenha() {
   return (
     <Tela
       pilha
-      aurora={1}
       semVoltar
       titulo={t('Criar uma senha nova')}
       barraDeAcao={
@@ -99,7 +96,7 @@ export function TelaRedefinirSenha() {
         </BarraDeAcao>
       }
     >
-      <CartaoDeVidro intervalo={ESPACO.e16}>
+      <Cartao intervalo={ESPACO.e16}>
         <RegrasDaSenha senha={senha} />
         <Campo
           rotulo={t('Senha nova')}
@@ -124,7 +121,7 @@ export function TelaRedefinirSenha() {
           onSubmitEditing={enviar}
         />
         {redefinir.error && !erroDaSenha ? <AvisoDeFalha erro={redefinir.error} /> : null}
-      </CartaoDeVidro>
+      </Cartao>
     </Tela>
   )
 }

@@ -1,4 +1,4 @@
-import { ALTURA, ESPACO, RAIO } from '@uj/tokens'
+import { ALTURA, ESPACO, RAIO, RITMO } from '@uj/tokens'
 import type { ReactNode, Ref } from 'react'
 import { View } from 'react-native'
 
@@ -57,10 +57,10 @@ export function voltar() {
 
 /**
  * Cabeçalho de tela próprio (seção 2.12.16), no lugar do cabeçalho nativo:
- * - raiz: linha de 44 (pílula e status), 20, `display` 30/34 (D83, era 34/38);
- * - pilha: linha de 44 com o voltar circular (rótulo "Voltar"; "Fechar" no
- *   modal) e ações, 12, `tituloTela` 28/32 e subtítulo 4 abaixo;
- * - folha: título `tituloCartao` (22/26) à esquerda e o fechar à direita.
+ * - raiz: linha de 48 (comunidade e sino), 26, `display` 33/37 (D119);
+ * - pilha: linha de 48 com o voltar em vidro (rótulo "Voltar"; "Fechar" no
+ *   modal) e ações, 26, `tituloTela` 33/37 e subtítulo 4 abaixo;
+ * - folha: título `tituloCartao` (23/28) à esquerda e o fechar à direita.
  */
 export function CabecalhoDeTela({
   tipo,
@@ -97,7 +97,6 @@ export function CabecalhoDeTela({
             icone="fechar"
             texto={t('Fechar')}
             rotulo={t('Fechar')}
-            circular
             aoPressionar={aoFechar}
           />
         ) : null}
@@ -138,7 +137,7 @@ export function CabecalhoDeTela({
       </View>
     )
 
-  const espacoAteOTitulo = linha ? (tipo === 'raiz' ? ESPACO.e20 : ESPACO.e12) : 0
+  const espacoAteOTitulo = linha ? RITMO.acimaDoTitulo : 0
 
   return (
     <View>
@@ -196,7 +195,6 @@ export function BotaoDeSaida({
       icone="fechar"
       texto={t('Fechar')}
       rotulo={t('Fechar')}
-      circular
       aoPressionar={aoPressionar}
     />
   ) : (
@@ -204,7 +202,6 @@ export function BotaoDeSaida({
       icone="voltar"
       texto={t('Voltar')}
       rotulo={t('Voltar')}
-      circular
       aoPressionar={aoPressionar}
     />
   )
@@ -212,7 +209,7 @@ export function BotaoDeSaida({
 
 /** "PASSO 2 DE 3", 8, barra de segmentos de 4 (concluídos e o atual em primária). */
 function Passos({ atual, total, margem }: { atual: number; total: number; margem: number }) {
-  const { cores, solido } = useTema()
+  const { cores } = useTema()
   const { t } = useIdioma()
   const texto = t('Passo {{atual}} de {{total}}', { atual, total })
   return (
@@ -228,7 +225,7 @@ function Passos({ atual, total, margem }: { atual: number; total: number; margem
               flex: 1,
               height: 4,
               borderRadius: RAIO.pilula,
-              backgroundColor: i < atual ? cores.primaria : solido(cores.tonal),
+              backgroundColor: i < atual ? cores.primaria : cores.tonal,
             }}
           />
         ))}

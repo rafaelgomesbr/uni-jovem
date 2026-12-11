@@ -12,7 +12,7 @@ import { NOME_DO_APP } from '@/constantes'
 import { Aviso } from '@/ui/Aviso'
 import { BotaoDoCabecalho } from '@/ui/BotaoDoCabecalho'
 import { Campo } from '@/ui/Campo'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { EstadoVazio } from '@/ui/EstadoVazio'
 import { AvisoDeFalha, ErroDaTela } from '@/ui/Falha'
@@ -183,7 +183,7 @@ function Formulario({
         }}
       />
       <AvisoDeComunidadeNova detalhe={detalhe} />
-      <CartaoDeVidro opaco intervalo={ESPACO.e16}>
+      <Cartao intervalo={ESPACO.e16}>
         <Campo
           rotulo={t('Nome da comunidade')}
           value={nome}
@@ -202,7 +202,7 @@ function Formulario({
           autoCapitalize="words"
           maxLength={80}
         />
-      </CartaoDeVidro>
+      </Cartao>
       {detalhe.modoEntrada !== undefined ? (
         <Secao titulo={t('Quem pode entrar')}>
           <ListaDeOpcoes
@@ -214,7 +214,7 @@ function Formulario({
         </Secao>
       ) : null}
       {detalhe.encontravel !== undefined ? (
-        <CartaoDeVidro opaco intervalo={ESPACO.e8}>
+        <Cartao intervalo={ESPACO.e8}>
           <Interruptor
             rotulo={t('Aparecer na busca')}
             ligado={encontravel}
@@ -232,43 +232,43 @@ function Formulario({
               {t('Informe a cidade para as pessoas acharem a comunidade certa.')}
             </Aviso>
           ) : null}
-        </CartaoDeVidro>
+        </Cartao>
       ) : null}
-      <CartaoDeVidro lista>
+      <Cartao lista>
         <LinhaDeLista
           icone="qr"
           titulo={t('Código da comunidade')}
           descricao={t('O código, o QR e o envio pelo WhatsApp')}
           aoPressionar={() => router.push('/codigo-da-comunidade')}
         />
-      </CartaoDeVidro>
+      </Cartao>
       <Secao titulo={t('Cor')}>
-        <CartaoDeVidro opaco>
+        <Cartao>
           <SeletorDeCor valor={cor} aoMudar={setCor} />
-        </CartaoDeVidro>
+        </Cartao>
       </Secao>
       <Secao titulo={t('Prévia')}>
-        <CartaoDeVidro>
+        <Cartao>
           <IdentidadeDaComunidade
             nome={nomeLimpo || detalhe.nome}
             cor={cor}
             detalhe={t('Como a comunidade aparece para todos')}
             logo={logoDaComunidade(comunidade)}
           />
-        </CartaoDeVidro>
+        </Cartao>
       </Secao>
       <Secao
         titulo={t('Fuso horário')}
         rodape={t('A agenda e os horários seguem o fuso do lugar dos encontros.')}
       >
-        <CartaoDeVidro opaco intervalo={ESPACO.e8}>
+        <Cartao intervalo={ESPACO.e8}>
           <ListaDeOpcoes
             rotulo={t('Fuso')}
             valor={fuso}
             aoMudar={setFuso}
             opcoes={opcoesDeFuso(detalhe.fuso, t)}
           />
-        </CartaoDeVidro>
+        </Cartao>
       </Secao>
       <ZonaDeCuidado ativa={detalhe.estado === 'ativa'} />
     </Tela>
@@ -291,7 +291,7 @@ function ZonaDeCuidado({ ativa }: { ativa: boolean }) {
       titulo={t('Cuidado: apaga dados')}
       rodape={t('Cada uma pede duas confirmações antes de apagar qualquer coisa.')}
     >
-      <CartaoDeVidro lista>
+      <Cartao lista>
         {limpar ? (
           <LinhaDeLista
             icone="excluir"
@@ -309,7 +309,7 @@ function ZonaDeCuidado({ ativa }: { ativa: boolean }) {
             aoPressionar={() => router.push('/excluir-comunidade')}
           />
         ) : null}
-      </CartaoDeVidro>
+      </Cartao>
     </Secao>
   )
 }

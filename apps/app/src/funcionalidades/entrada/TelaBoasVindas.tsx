@@ -137,15 +137,9 @@ export function BoasVindas({ comunidade, cor, lider = false, ministerio }: Props
   const comAgoraNao = !lider && permissao !== 'concedida' && permissao !== 'indisponivel'
 
   return (
-    <Tela
-      pilha
-      semVoltar
-      titulo={nome ? t('Tudo pronto, {{nome}}.', { nome }) : t('Tudo pronto.')}
-      momento="dia"
-    >
+    <Tela pilha semVoltar titulo={nome ? t('Tudo pronto, {{nome}}.', { nome }) : t('Tudo pronto.')}>
       <Cartao
         variante="momento"
-        momento="dia"
         etiqueta={t('Bem-vindo')}
         titulo={
           ministerio

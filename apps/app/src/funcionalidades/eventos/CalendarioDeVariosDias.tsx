@@ -223,7 +223,7 @@ function CelulaDoDia({
           borderRadius: RAIO.pilula,
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: marcado ? cores.primaria : 'transparent',
+          backgroundColor: marcado ? cores.selecao : 'transparent',
           // Hoje: um anel (forma), para não depender de cor.
           borderWidth: ehHoje && !marcado ? 2 : 0,
           borderColor: cores.texto,
@@ -232,7 +232,7 @@ function CelulaDoDia({
         <Texto
           variante="corpo"
           peso={marcado || ehHoje ? 'forte' : 'medio'}
-          cor={marcado ? 'sobrePrimaria' : bloqueado ? 'textoSuave' : 'texto'}
+          cor={marcado ? 'sobreSelecao' : bloqueado ? 'textoSuave' : 'texto'}
           centralizado
           tabular
           maxFontSizeMultiplier={ESCALA_DA_LISTA}
@@ -241,7 +241,7 @@ function CelulaDoDia({
         </Texto>
       </View>
       <View style={{ height: ESPACO.e12, justifyContent: 'center' }}>
-        {marcado ? <Icone nome="check" cor={cores.destaque} tamanho={12} peso="forte" /> : null}
+        {marcado ? <Icone nome="check" cor={cores.texto} tamanho={12} peso="forte" /> : null}
       </View>
     </Pressable>
   )

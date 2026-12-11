@@ -8,7 +8,7 @@ import { traduzirAgora, useIdioma, type Traduzir } from '@/i18n'
 import { api } from '@/servicos/api'
 import type { ComunidadeDoVinculo, ConviteDaComunidade } from '@/servicos/contrato'
 import { Botao } from '@/ui/Botao'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { Chip } from '@/ui/Chip'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { EstadoVazio } from '@/ui/EstadoVazio'
@@ -155,7 +155,7 @@ export function SecaoConvites({
       {revogar.error ? (
         <AvisoDeFalha erro={revogar.error} titulo={t('O convite não foi cancelado')} />
       ) : null}
-      <CartaoDeVidro
+      <Cartao
         lista
         {...(!verTodos && encerrados.length > ENCERRADOS_VISIVEIS
           ? {
@@ -202,7 +202,7 @@ export function SecaoConvites({
             )
           })}
         </Lista>
-      </CartaoDeVidro>
+      </Cartao>
       <Texto variante="legenda" cor="textoSuave">
         {t(
           'Por segurança, o link só aparece quando o convite é criado. Perdeu o link? Cancele e convide de novo.',

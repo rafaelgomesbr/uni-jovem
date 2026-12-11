@@ -18,7 +18,7 @@ import { BotaoDoCabecalho } from '@/ui/BotaoDoCabecalho'
 import { CaixaDeMarcar } from '@/ui/CaixaDeMarcar'
 import { CampoDeEscolha } from '@/ui/CampoDeEscolha'
 import { CampoDeData, CampoDeHora } from '@/ui/CampoDeMomento'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { CartaoDoMomento } from '@/ui/CartaoDoMomento'
 import { Chip } from '@/ui/Chip'
 import { BlocoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
@@ -370,7 +370,7 @@ function Conferencia({
     return (
       <Tela pilha titulo={t('Marcar o próximo encontro')}>
         <View style={{ alignItems: 'center' }}>
-          <Sol pose="escondido" lado={96} />
+          <Sol pose="nascendo" lado={96} />
         </View>
         <EstadoVazio
           icone="agenda"
@@ -467,7 +467,6 @@ function Conferencia({
         ) : null}
 
         <CartaoDoMomento
-          momento="longe"
           etiqueta={etiquetaDoCabecalho}
           titulo={titulo}
           meta={`${dataCurtaDoEncontro(rascunho.inicio, rascunho.fuso, idioma)} · ${hora}${detalhe?.local ? ` · ${detalhe.local.nome}` : ''}`}
@@ -540,7 +539,7 @@ function Conferencia({
           ]}
         />
         {escolhida === 'outra' ? (
-          <CartaoDeVidro opaco>
+          <Cartao>
             <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: ESPACO.e12 }}>
               <View style={{ flex: 1.4 }}>
                 <CampoDeData
@@ -558,7 +557,7 @@ function Conferencia({
                 />
               </View>
             </View>
-          </CartaoDeVidro>
+          </Cartao>
         ) : null}
         {ocupada ? (
           <TextoAnunciado variante="apoio">{t('Atualizando a cópia...')}</TextoAnunciado>
@@ -573,7 +572,7 @@ function Conferencia({
           />
         ) : null}
 
-        <CartaoDeVidro lista>
+        <Cartao lista>
           <Acordeao
             recuo={RECUO_DA_LISTA.texto}
             rotuloRecolhido={t('{{roteiro}}. Recolhido, toque para ver e mudar as etapas.', {
@@ -589,10 +588,10 @@ function Conferencia({
               <TextoDoAcordeao>{t('Carregando as etapas...')}</TextoDoAcordeao>
             )}
           </Acordeao>
-        </CartaoDeVidro>
+        </Cartao>
 
         {temEquipe ? (
-          <CartaoDeVidro lista>
+          <Cartao lista>
             <Acordeao
               recuo={RECUO_DA_LISTA.texto}
               rotuloRecolhido={
@@ -689,11 +688,11 @@ function Conferencia({
                     : t('Todos voltam como "aguardando resposta".')}
               </TextoDoAcordeao>
             </Acordeao>
-          </CartaoDeVidro>
+          </Cartao>
         ) : null}
 
         {resumo.musicas.naOrigem > 0 ? (
-          <CartaoDeVidro opaco>
+          <Cartao>
             <CaixaDeMarcar
               rotulo={t('Levar as músicas também')}
               descricao={t(
@@ -709,7 +708,7 @@ function Conferencia({
                 if (!ocupada) refazer({ incluirMusicas: v })
               }}
             />
-          </CartaoDeVidro>
+          </Cartao>
         ) : null}
 
         {detalhe ? (

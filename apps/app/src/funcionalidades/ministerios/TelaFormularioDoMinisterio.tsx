@@ -24,7 +24,6 @@ import { BotaoDoCabecalho } from '@/ui/BotaoDoCabecalho'
 import { CaixaDeMarcar } from '@/ui/CaixaDeMarcar'
 import { Campo } from '@/ui/Campo'
 import { Cartao } from '@/ui/Cartao'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { Esqueleto, LinhaDeEsqueleto } from '@/ui/Esqueleto'
 import { AvisoDeFalha } from '@/ui/Falha'
 import { RECUO_DA_LISTA } from '@/ui/LinhaDeLista'
@@ -298,7 +297,7 @@ function Formulario({
         </View>
       ) : null}
 
-      <CartaoDeVidro opaco intervalo={ESPACO.e16}>
+      <Cartao intervalo={ESPACO.e16}>
         <Campo
           rotulo={t('Nome do ministério')}
           value={nome}
@@ -322,7 +321,7 @@ function Formulario({
           mostrarContador
           ajuda={t('Uma frase para todos entenderem. Por exemplo: louvor dos sábados.')}
         />
-      </CartaoDeVidro>
+      </Cartao>
 
       <Cartao lista>
         <Acordeao

@@ -1,45 +1,28 @@
-import {
-  compor,
-  ehTranslucida,
-  ELEVACAO,
-  TEMAS,
-  VIDRO,
-  type NomeDoTema,
-  type Paleta,
-} from '@uj/tokens'
+import { ELEVACAO, TEMAS, type NomeDoTema, type Paleta } from '@uj/tokens'
 import { createContext, useContext, type ReactNode } from 'react'
 import { useColorScheme } from 'react-native'
 
+import { useAparencia } from '@/estado/aparencia'
+
 /**
  * Onde o componente está desenhado:
- * - `fundo`: direto na tela (sobre a Aurora);
- * - `translucida`: dentro do cartão de vidro translúcido (D32);
- * - `opaca`: dentro de um cartão opaco (folha, cartão de formulário);
- * - `inversa`: dentro do cartão de destaque ou do toast (paleta inversa).
+ * - `fundo`: direto na tela;
+ * - `cartao`: dentro de um cartão, de uma folha ou de um diálogo (sempre opacos);
+ * - `inversa`: dentro do toast (paleta inversa).
  */
-export type Superficie = 'fundo' | 'translucida' | 'opaca' | 'inversa'
+export type Superficie = 'fundo' | 'cartao' | 'inversa'
 
 export interface Tema {
   /** A paleta em vigor: a base do tema ou, sob `ProvedorDeTemaInverso`, a inversa. */
   cores: Paleta
   /** As cores em vigor são escuras? (no inverso do escuro, não são). */
   escuro: boolean
-  /** Tema do sistema (não muda dentro do inverso). */
+  /** Tema do app (não muda dentro do inverso). */
   nome: NomeDoTema
   inverso: boolean
   superficie: Superficie
-  /** Sombras por nível (`boxShadow`), do tema do sistema. */
+  /** Sombras do que flutua (toast, diálogo, folha), do tema do app. Cartão não tem sombra. */
   elevacao: (typeof ELEVACAO)[NomeDoTema]
-  /** Vidro da barra (barra de abas, cabeçalho compacto, barra de ação). */
-  vidro: (typeof VIDRO)['barra'][NomeDoTema]
-  /**
-   * Fundo próprio de um componente (chip, aviso, trilho): dentro do cartão
-   * translúcido, a cor translúcida é composta sobre a superfície opaca, para
-   * o contraste não depender do ponto da Aurora (pares em `PARES_QUE_EXIGEM_FUNDO_OPACO`).
-   */
-  solido: (cor: string) => string
-  /** Fundo de controle "sem fundo" (secundário, destrutivo): opaco no cartão translúcido. */
-  semFundo: string
 }
 
 const ContextoDoInverso = createContext(false)
@@ -47,14 +30,18 @@ const ContextoDoInverso = createContext(false)
 const ContextoDoTemaForcado = createContext<NomeDoTema | null>(null)
 const ContextoDaSuperficie = createContext<Superficie>('fundo')
 
-/** Tema claro ou escuro, sempre seguindo o sistema, com a paleta da superfície em que está. */
+/**
+ * Tema escuro por padrão, ou o escolhido em Perfil, Aparência (D121), com a paleta da superfície em
+ * que está.
+ */
 export function useTema(): Tema {
   const doSistema: NomeDoTema = useColorScheme() === 'dark' ? 'escuro' : 'claro'
-  const nome = useContext(ContextoDoTemaForcado) ?? doSistema
+  const aparencia = useAparencia()
+  const nome =
+    useContext(ContextoDoTemaForcado) ?? (aparencia === 'sistema' ? doSistema : aparencia)
   const inverso = useContext(ContextoDoInverso)
   const superficie = useContext(ContextoDaSuperficie)
   const cores = inverso ? TEMAS[nome].inverso : TEMAS[nome].base
-  const translucida = superficie === 'translucida' && ehTranslucida(cores.superficieTranslucida)
   return {
     cores,
     escuro: inverso ? nome === 'claro' : nome === 'escuro',
@@ -62,15 +49,12 @@ export function useTema(): Tema {
     inverso,
     superficie,
     elevacao: ELEVACAO[nome],
-    vidro: VIDRO.barra[nome],
-    solido: (cor) => (translucida && ehTranslucida(cor) ? compor(cor, cores.superficie) : cor),
-    semFundo: translucida ? cores.superficie : 'transparent',
   }
 }
 
 /**
- * Todo filho do cartão de destaque e do toast lê a paleta inversa (claro no
- * tema escuro, índigo no tema claro) sem código especial.
+ * Todo filho do toast lê a paleta inversa (claro no tema escuro, tinta no tema claro) sem código
+ * especial.
  */
 export function ProvedorDeTemaInverso({ children }: { children: ReactNode }) {
   return (
@@ -80,7 +64,7 @@ export function ProvedorDeTemaInverso({ children }: { children: ReactNode }) {
   )
 }
 
-/** Força o tema dos filhos (catálogo de componentes). As telas seguem sempre o sistema. */
+/** Força o tema dos filhos (catálogo de componentes). As telas seguem a aparência do app. */
 export function ProvedorDeTemaForcado({
   nome,
   children,
@@ -104,7 +88,7 @@ export function ProvedorDeSuperficie({
   )
 }
 
-/** `boxShadow` do nível, ou nada quando o nível é `none` (escuro: a borda faz o papel). */
-export function sombra(valor: string): { boxShadow?: string } {
-  return valor === 'none' ? {} : { boxShadow: valor }
+/** `boxShadow` de um nível de `elevacao`. */
+export function sombra(valor: string): { boxShadow: string } {
+  return { boxShadow: valor }
 }

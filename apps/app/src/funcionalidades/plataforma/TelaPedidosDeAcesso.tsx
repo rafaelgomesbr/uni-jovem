@@ -3,7 +3,7 @@ import { useState } from 'react'
 
 import { useSessao } from '@/estado/sessao'
 import { paraTraduzir, useIdioma } from '@/i18n'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { Chip } from '@/ui/Chip'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { EstadoVazio } from '@/ui/EstadoVazio'
@@ -83,7 +83,7 @@ export function TelaPedidosDeAcesso() {
           )}
         />
       ) : (
-        <CartaoDeVidro lista>
+        <Cartao lista>
           <Lista>
             {visiveis.map((p) => {
               const situacao = SITUACAO_DO_PEDIDO_DE_ACESSO[p.estado]
@@ -111,7 +111,7 @@ export function TelaPedidosDeAcesso() {
               )
             })}
           </Lista>
-        </CartaoDeVidro>
+        </Cartao>
       )}
     </Tela>
   )

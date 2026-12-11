@@ -10,7 +10,6 @@ import { useIdioma } from '@/i18n'
 import { Aviso } from '@/ui/Aviso'
 import { Botao, BotaoIcone } from '@/ui/Botao'
 import { Cartao } from '@/ui/Cartao'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { CartaoDeEsqueleto, Esqueleto, LinhaDeEsqueleto } from '@/ui/Esqueleto'
 import { Chip } from '@/ui/Chip'
 import { AvisoDeFalha, ErroDaTela } from '@/ui/Falha'
@@ -163,7 +162,7 @@ function ConteudoDaCaixa() {
     return (
       <Cartao>
         <View style={{ alignItems: 'center', gap: ESPACO.e12 }}>
-          <Sol pose="escondido" lado={88} />
+          <Sol pose="nascendo" lado={88} />
           <Texto variante="tituloItem" style={{ textAlign: 'center' }}>
             {t('Nenhuma novidade.')}
           </Texto>
@@ -196,7 +195,7 @@ function ConteudoDaCaixa() {
           style={{ flexDirection: 'row', flexWrap: 'wrap', gap: ESPACO.e8 }}
         >
           {porTipo.map((tipo) => (
-            <Chip key={tipo.chave} tom="quente" texto={tipo.texto} />
+            <Chip key={tipo.chave} tom="neutro" texto={tipo.texto} />
           ))}
         </View>
       ) : null}
@@ -260,7 +259,7 @@ function ConteudoDaCaixa() {
       contentContainerStyle={{ gap: RITMO.entreSecoes, paddingBottom: RITMO.entreSecoes }}
       renderItem={({ item: grupo }) => (
         <Secao titulo={grupo.rotulo}>
-          <CartaoDeVidro lista>
+          <Cartao lista>
             <Lista>
               {grupo.itens.map((n) => (
                 <LinhaDaNotificacao
@@ -271,7 +270,7 @@ function ConteudoDaCaixa() {
                 />
               ))}
             </Lista>
-          </CartaoDeVidro>
+          </Cartao>
         </Secao>
       )}
     />
@@ -300,7 +299,7 @@ function LinhaDaNotificacao({
       // de 95 pt (capturas de 22/11/2026), e na frente nunca some no corte das 3 linhas.
       descricao={`${quando} · ${descricao}`}
       linhasDaDescricao={3}
-      extra={n.lida ? undefined : <Chip tom="quente" texto={t('Nova')} />}
+      extra={n.lida ? undefined : <Chip tom="info" texto={t('Nova')} />}
       rotuloAcessivel={[
         n.lida ? null : t('Nova.'),
         frase(n.titulo),

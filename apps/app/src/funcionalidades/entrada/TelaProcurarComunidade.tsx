@@ -6,7 +6,7 @@ import { useIdioma, type Traduzir } from '@/i18n'
 import type { ComunidadeEncontrada } from '@/servicos/contrato'
 import { Botao } from '@/ui/Botao'
 import { Campo, CampoDeBusca } from '@/ui/Campo'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { Chip } from '@/ui/Chip'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { ErroDaTela } from '@/ui/Falha'
@@ -55,7 +55,7 @@ export function TelaProcurarComunidade() {
         'Busque pelo nome da igreja ou do grupo. A cidade ajuda quando há nomes parecidos.',
       )}
     >
-      <CartaoDeVidro opaco intervalo={ESPACO.e16}>
+      <Cartao intervalo={ESPACO.e16}>
         <CampoDeBusca
           rotulo={t('Nome da comunidade')}
           rotuloVisivel
@@ -85,7 +85,7 @@ export function TelaProcurarComunidade() {
           carregando={busca.isFetching}
           aoPressionar={procurar}
         />
-      </CartaoDeVidro>
+      </Cartao>
       <Resultados
         pedida={pedida !== null}
         busca={busca}
@@ -147,12 +147,12 @@ function Resultados({
     )
   }
   return (
-    <CartaoDeVidro
+    <Cartao
       sobrancelha={t('1 encontrada', { n: busca.data.length, plural: '{{n}} encontradas' })}
       lista
     >
       <Lista>{busca.data.map((c) => linha(c, t))}</Lista>
-    </CartaoDeVidro>
+    </Cartao>
   )
 }
 

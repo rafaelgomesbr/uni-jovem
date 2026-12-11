@@ -21,7 +21,7 @@ import { Aviso } from '@/ui/Aviso'
 import { Botao, BotaoIcone } from '@/ui/Botao'
 import { BotaoDoCabecalho } from '@/ui/BotaoDoCabecalho'
 import { CaixaDeMarcar } from '@/ui/CaixaDeMarcar'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { Chip } from '@/ui/Chip'
 import { Esqueleto, LinhaDeEsqueleto, LinhasDeEsqueleto } from '@/ui/Esqueleto'
 import { EstadoVazio } from '@/ui/EstadoVazio'
@@ -182,9 +182,9 @@ function NovoConteudo({ comunidadeId, def }: { comunidadeId: string; def: Defini
     >
       <RolarAoTopoQuando pedido={criar.isError ? criar.submittedAt : 0} />
       {criar.error ? <Erro titulo={t('Não deu para salvar')} erro={criar.error} /> : null}
-      <CartaoDeVidro opaco intervalo={ESPACO.e16}>
+      <Cartao intervalo={ESPACO.e16}>
         <Formulario def={def} valores={valores} aoMudar={setValores} erros={erros} />
-      </CartaoDeVidro>
+      </Cartao>
     </Tela>
   )
 }
@@ -470,9 +470,9 @@ function Leitura({
     def.tipo === 'musicas' ? (registro['links'] as LinkDaMusica[] | undefined) : undefined
   const cartaoDosLinks =
     linksAbriveisDaMusica(links).length > 0 ? (
-      <CartaoDeVidro sobrancelha={t('Links')}>
+      <Cartao sobrancelha={t('Links')}>
         <LinksDaMusica links={links} musica={String(registro[def.principal] ?? '')} />
-      </CartaoDeVidro>
+      </Cartao>
     ) : null
   // O link único de antes (qualquer endereço https): só leitura, até a organização apagá-lo na edição.
   const linkAntigo =
@@ -500,7 +500,7 @@ function Leitura({
       {cartaoDosLinks}
       {detalhes.length || quemToca || linkAntigo || quemE ? (
         <Secao titulo={t('Detalhes')}>
-          <CartaoDeVidro lista>
+          <Cartao lista>
             <Lista>
               {quemE ? <LinhaDeLista key="quem-e" titulo={t('Quem é')} valor={quemE} /> : null}
               {detalhes.map((c) => {
@@ -536,7 +536,7 @@ function Leitura({
                 />
               ) : null}
             </Lista>
-          </CartaoDeVidro>
+          </Cartao>
         </Secao>
       ) : null}
       {textos.map((c) =>
@@ -554,11 +554,11 @@ function Leitura({
             }
           />
         ) : (
-          <CartaoDeVidro key={c.campo} sobrancelha={t(c.rotulo)}>
+          <Cartao key={c.campo} sobrancelha={t(c.rotulo)}>
             <Texto variante="leitura" selectable>
               {textoDoCampo(registro[c.campo])}
             </Texto>
-          </CartaoDeVidro>
+          </Cartao>
         ),
       )}
     </>
@@ -703,7 +703,7 @@ function Edicao({
     >
       <RolarAoTopoQuando pedido={editar.isError ? editar.submittedAt : 0} />
       {editar.error ? <Erro titulo={t('Não deu para salvar')} erro={editar.error} /> : null}
-      <CartaoDeVidro opaco intervalo={ESPACO.e16}>
+      <Cartao intervalo={ESPACO.e16}>
         <Formulario
           def={def}
           valores={valores}
@@ -711,9 +711,9 @@ function Edicao({
           erros={erros}
           cifraSalva={cifraSalva}
         />
-      </CartaoDeVidro>
+      </Cartao>
       {linkAntigo ? (
-        <CartaoDeVidro opaco sobrancelha={t('Link antigo')} intervalo={ESPACO.e12}>
+        <Cartao sobrancelha={t('Link antigo')} intervalo={ESPACO.e12}>
           <Texto variante="corpo">{linkAntigo}</Texto>
           <Texto variante="meta" cor="textoSuave">
             {t(
@@ -728,7 +728,7 @@ function Edicao({
             desabilitado={editar.isPending}
             aoPressionar={removerLinkAntigo}
           />
-        </CartaoDeVidro>
+        </Cartao>
       ) : null}
       {def.tipo === 'musicas' ? (
         <CampoDePdf
@@ -760,7 +760,7 @@ function Edicao({
         aoPressionar={aoTerminar}
       />
       {excluir.error ? <Erro titulo={t('Não deu para excluir')} erro={excluir.error} /> : null}
-      <CartaoDeVidro lista opaco>
+      <Cartao lista>
         <Lista>
           <LinhaDeLista
             icone={arquivado ? 'confirmado' : 'material'}
@@ -776,7 +776,7 @@ function Edicao({
             aoPressionar={excluir.isPending ? undefined : () => void pedirExclusao()}
           />
         </Lista>
-      </CartaoDeVidro>
+      </Cartao>
     </Tela>
   )
 }
@@ -827,9 +827,8 @@ function QuemToca({ comunidadeId, musica }: { comunidadeId: string; musica: Musi
     )
   }
   return (
-    <CartaoDeVidro
+    <Cartao
       sobrancelha={t('Quem toca')}
-      opaco
       intervalo={0}
       acoes={
         <Botao
@@ -867,6 +866,6 @@ function QuemToca({ comunidadeId, musica }: { comunidadeId: string; musica: Musi
       {definir.error ? (
         <Erro titulo={t('Não deu para salvar quem toca')} erro={definir.error} />
       ) : null}
-    </CartaoDeVidro>
+    </Cartao>
   )
 }

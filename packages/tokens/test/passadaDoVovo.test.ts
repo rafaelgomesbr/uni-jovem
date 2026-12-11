@@ -11,6 +11,7 @@ import { ALTURA, ALVO_MINIMO, TIPO, type NomeDoPapel } from '../src/index.ts'
 /** Papéis que não são texto corrido de informação: títulos grandes, números, cifra e o cronômetro. */
 const TITULOS: readonly NomeDoPapel[] = [
   'display',
+  'palco',
   'tituloTela',
   'tituloCartao',
   'tituloMomento',
@@ -24,6 +25,7 @@ const TITULOS: readonly NomeDoPapel[] = [
 /** Títulos cujo teto de escala foi reduzido na D83 (o tamanho já nasce grande). */
 const TITULOS_COM_TETO_CURTO: readonly NomeDoPapel[] = [
   'display',
+  'palco',
   'tituloTela',
   'tituloCartao',
   'tituloMomento',
@@ -33,22 +35,28 @@ const TITULOS_COM_TETO_CURTO: readonly NomeDoPapel[] = [
 /**
  * Os únicos papéis de texto abaixo de 16, cada um com o piso escrito aqui (D75 e D83): a aba (13,
  * rótulo que ajuda o ícone), o apoio (15, metadado de uma linha primária de 17), o rótulo em caixa-alta
- * e o chip (14, etiquetas curtas). Texto de erro, motivo, aviso, botão e corpo não entram aqui.
+ * e o chip (14, etiquetas curtas) e o nome do dia na faixa da semana (14, "Seg", D119). Texto de
+ * erro, motivo, aviso, botão e corpo não entram aqui.
  */
 const PISO_DOS_MENORES: Readonly<Partial<Record<NomeDoPapel, number>>> = {
   aba: 13,
   apoio: 15,
   sobrancelha: 14,
   chip: 14,
+  diaDaFaixa: 14,
 }
 
-/** O cronômetro do Ao vivo já nasce em 64: crescer até 2 estouraria a tela de um celular. */
-const EXCECOES_DE_TETO: readonly NomeDoPapel[] = ['cronometro']
+/**
+ * O cronômetro do Ao vivo já nasce em 64: crescer até 2 estouraria a tela de um celular. A faixa da
+ * semana tem sete colunas em 320 de largura (D119): o nome e o número do dia param em 1,4, e o dia
+ * escolhido aparece por extenso logo abaixo, em letra que cresce até 2.
+ */
+const EXCECOES_DE_TETO: readonly NomeDoPapel[] = ['cronometro', 'diaDaFaixa', 'numeroDoDia']
 
 const NOMES = Object.keys(TIPO) as NomeDoPapel[]
 
 describe('hierarquia e tamanhos de letra (D75 e D83)', () => {
-  it('nenhum texto que informa fica abaixo de 16 pt, salvo os quatro papéis menores com piso escrito', () => {
+  it('nenhum texto que informa fica abaixo de 16 pt, salvo os cinco papéis menores com piso escrito', () => {
     const abaixo = NOMES.filter(
       (n) => !TITULOS.includes(n) && !(n in PISO_DOS_MENORES) && TIPO[n].tamanho < 16,
     ).map((n) => `${n}: ${TIPO[n].tamanho}`)
@@ -61,7 +69,7 @@ describe('hierarquia e tamanhos de letra (D75 e D83)', () => {
       expect(TIPO[nome].tamanho, nome).toBeLessThan(16)
     }
     const menores = NOMES.filter((n) => TIPO[n].tamanho < 16 && !TITULOS.includes(n)).sort()
-    expect(menores).toEqual(['aba', 'apoio', 'chip', 'sobrancelha'])
+    expect(menores).toEqual(['aba', 'apoio', 'chip', 'diaDaFaixa', 'sobrancelha'])
   })
 
   it('o texto que se lê para agir (erro, motivo, aviso, corpo, botão, campo) tem 16 pt ou mais', () => {

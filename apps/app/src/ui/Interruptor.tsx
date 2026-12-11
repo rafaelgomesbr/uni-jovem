@@ -42,8 +42,8 @@ const CURSO = LARGURA_DO_TRILHO - 2 * BORDA_DO_TRILHO - 2 * 2 - LADO_DO_POLEGAR
  * Interruptor (seção 2.12.8, D64): trilho próprio de 52 por 32 à direita de uma
  * linha de 56, com o estado também em texto. O `Switch` nativo desligado
  * sumia no escuro (1,28:1): aqui o desligado é um trilho vazado com borda de 2
- * em `campoBorda` (3:1) e um ponto de 14; o ligado, trilho `primaria` com disco
- * de 24 em `sobrePrimaria` e um check (a forma diz o estado além da cor). O
+ * em `campoBorda` (3:1) e um ponto de 14; o ligado, trilho em tinta (`selecao`) com disco
+ * de 24 em `sobreSelecao` e um check (a forma diz o estado além da cor). O
  * polegar anda e cresce com mola; com "Reduzir movimento", 80 ms lineares.
  * Para notificações, versículo, Face ID e afins.
  */
@@ -88,7 +88,7 @@ export function Interruptor({
   const estiloDoDiscoLigado = useAnimatedStyle(() => ({ opacity: Math.min(progresso.value, 1) }))
 
   const corDaBorda = desabilitado ? cores.tonalBorda : cores.campoBorda
-  const corDoPreenchimento = desabilitado ? comOpacidade(cores.primaria, 0.4) : cores.primaria
+  const corDoPreenchimento = desabilitado ? comOpacidade(cores.selecao, 0.4) : cores.selecao
   const corDoPonto = desabilitado ? cores.tonalBorda : cores.campoBorda
   return (
     <Pressable
@@ -186,14 +186,14 @@ export function Interruptor({
                 width: LADO_DO_POLEGAR,
                 height: LADO_DO_POLEGAR,
                 borderRadius: LADO_DO_POLEGAR / 2,
-                backgroundColor: cores.sobrePrimaria,
+                backgroundColor: cores.sobreSelecao,
                 alignItems: 'center',
                 justifyContent: 'center',
               },
               estiloDoDiscoLigado,
             ]}
           >
-            <Icone nome="check" cor={cores.primaria} tamanho={14} peso="forte" />
+            <Icone nome="check" cor={cores.selecao} tamanho={14} peso="forte" />
           </Animated.View>
         </Animated.View>
       </View>

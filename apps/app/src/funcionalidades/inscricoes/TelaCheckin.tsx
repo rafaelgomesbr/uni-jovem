@@ -26,7 +26,6 @@ import { Tela } from '@/ui/Tela'
 import { Texto } from '@/ui/Texto'
 import { mostrarToast } from '@/ui/Toast'
 import { useAnunciar } from '@/ui/useAnunciar'
-import { momentoDoEncontro } from '@/utilidades/momentoDoEncontro'
 import { parametro } from '@/utilidades/parametros'
 
 import { SoQuemPodeNoEncontro } from './SoQuemPodeNoEncontro'
@@ -546,7 +545,6 @@ function Checkin({ comunidadeId, eventoId }: { comunidadeId: string; eventoId: s
   const erroDaLista = !dadosDaLista && lista.error && !(lista.error instanceof SemConexao)
   const semPreparo = !dadosDaLista && semRede
   const e = evento.data
-  const momento = e ? momentoDoEncontro(e.inicio, e.fuso, { duracaoMin: e.duracaoMin }) : 'dia'
   const esperados = visiveis.filter((p) => p.grupo === 'esperados')
   const outras = visiveis.filter((p) => p.grupo === 'outras')
   const totalEsperados = filtradas.filter((p) => p.grupo === 'esperados').length
@@ -555,7 +553,6 @@ function Checkin({ comunidadeId, eventoId }: { comunidadeId: string; eventoId: s
   return (
     <Tela
       pilha
-      momento={momento}
       titulo={t('Marcar quem chegou')}
       {...(e ? { descricao: e.titulo } : {})}
       acoes={

@@ -99,13 +99,12 @@ describe('Início do membro: o cartão do momento (3.1 do UX)', () => {
   test('longe, convocação pendente: etiqueta, título, data, local e a pergunta "Aceitar ou não"', async () => {
     await comoMembro(momentoDeTeste({ suaParte: [parteDoMomento()] }))
 
-    expect(await screen.findByText('EM 5 DIAS')).toBeOnTheScreen()
+    expect(await screen.findByText('Em 5 dias, às 16:00')).toBeOnTheScreen()
     expect(screen.getByText('Sábado Jovem')).toBeOnTheScreen()
-    // Uma linha só de data e hora, sem a duração nem o local (D79): isso fica no encontro.
-    expect(screen.getByText(/^Sáb\., \d+ [a-z]{3}\. · 16:00$/)).toBeOnTheScreen()
+    // D119: a hora vai no alto; embaixo, o dia e o lugar numa linha só, sem a duração.
+    expect(screen.getByText(/^Sábado, \d+ de [a-z]{3}\. · Salão da igreja$/)).toBeOnTheScreen()
     expect(screen.queryByText(/16:00 às 17:00/)).toBeNull()
-    expect(screen.queryByText(/Salão da igreja/)).toBeNull()
-    expect(screen.getByText('Sua parte: Louvor · Vocal')).toBeOnTheScreen()
+    expect(screen.getByText('Você canta no louvor')).toBeOnTheScreen()
     expect(screen.getByText('Aguardando sua resposta')).toBeOnTheScreen()
     expect(
       screen.getByRole('button', { name: 'Aceitar a convocação em Sábado Jovem, Louvor · Vocal' }),
@@ -115,7 +114,7 @@ describe('Início do membro: o cartão do momento (3.1 do UX)', () => {
     ).toBeOnTheScreen()
   })
 
-  test('a ordem fixa: versículo, cartão do momento, sua semana, aviso', async () => {
+  test('a ordem fixa: cartão do momento, sua semana, versículo e aviso', async () => {
     await comoMembro(momentoDeTeste({ suaParte: [parteDoMomento()] }), {
       [`GET ${BASE}/inicio`]: ok(
         inicioComMomento(momentoDeTeste({ suaParte: [parteDoMomento()] }), {
@@ -135,9 +134,10 @@ describe('Início do membro: o cartão do momento (3.1 do UX)', () => {
     await screen.findByText('Aviso fixado: Ensaio às 15h')
     const arvore = JSON.stringify(screen.toJSON())
     const posicao = (trecho: string) => arvore.indexOf(trecho)
+    // D119: o cartão do momento abre a tela; o versículo vem depois da semana.
     expect(posicao('Versículo do dia, ')).toBeGreaterThan(-1)
-    expect(posicao('Versículo do dia, ')).toBeLessThan(posicao('Sábado Jovem'))
     expect(posicao('Sábado Jovem')).toBeLessThan(posicao('Sua semana'))
+    expect(posicao('Sua semana')).toBeLessThan(posicao('Versículo do dia, '))
     expect(posicao('Sua semana')).toBeLessThan(posicao('Aviso fixado: Ensaio às 15h'))
     expect(posicao('Seu resumo')).toBe(-1)
   })
@@ -145,16 +145,15 @@ describe('Início do membro: o cartão do momento (3.1 do UX)', () => {
   test('confirmado e toca no louvor: o primário é "Abrir o repertório" (vai para Meu repertório)', async () => {
     await comoMembro(momentoDeTeste({ suaParte: [parteDoMomento({ estado: 'confirmada' })] }))
 
-    expect(await screen.findByText('Sua parte: Louvor · Vocal')).toBeOnTheScreen()
-    expect(screen.getByText('Confirmado')).toBeOnTheScreen()
+    expect(await screen.findByText('Você canta no louvor')).toBeOnTheScreen()
+    expect(screen.queryByText('Aguardando sua resposta')).toBeNull()
     expect(screen.queryByRole('button', { name: /^Aceitar/ })).toBeNull()
     await userEvent
       .setup()
       .press(screen.getByRole('button', { name: 'Abrir o repertório: Sábado Jovem' }))
     expect(router.push).toHaveBeenCalledWith('/meu-repertorio')
-    // "Ver o encontro" é a chamada do cartão: não há um segundo, em botão, ao lado.
-    expect(screen.queryByRole('button', { name: 'Ver o encontro' })).toBeNull()
-    expect(screen.getAllByText('Ver o encontro')).toHaveLength(1)
+    // D119: "Ver o encontro" é o segundo botão do cartão.
+    expect(screen.getByRole('button', { name: 'Ver o encontro' })).toBeOnTheScreen()
   })
 
   test('confirmado em outra parte: só "Ver o encontro", sem repertório', async () => {
@@ -183,13 +182,11 @@ describe('Início do membro: o cartão do momento (3.1 do UX)', () => {
     )
     expect(await screen.findByText('Inscrições abertas')).toBeOnTheScreen()
     expect(screen.getByRole('button', { name: 'Inscrever-me' })).toBeOnTheScreen()
-    expect(screen.queryByRole('button', { name: 'Ver o encontro' })).toBeNull()
-    expect(screen.getAllByText('Ver o encontro')).toHaveLength(1)
   })
 
   test('véspera: "AMANHÃ · 16:00" e o primário "Como chegar", que abre o mapa do sistema', async () => {
     await comoMembro(momentoDeTeste({ ...RELOGIO.vespera }))
-    expect(await screen.findByText('AMANHÃ · 16:00')).toBeOnTheScreen()
+    expect(await screen.findByText('Amanhã, às 16:00')).toBeOnTheScreen()
     // O mesmo texto não se repete como link: o primário já é "Como chegar".
     await userEvent
       .setup()
@@ -225,7 +222,7 @@ describe('Início do membro: o cartão do momento (3.1 do UX)', () => {
 
   test('no dia, sem responder: o aviso do dia e o primário continua "Aceitar"', async () => {
     await comoMembro(momentoDeTeste({ ...RELOGIO.dia, suaParte: [parteDoMomento()] }))
-    expect(await screen.findByText('HOJE · EM 3 H')).toBeOnTheScreen()
+    expect(await screen.findByText('Hoje, às 16:00')).toBeOnTheScreen()
     // A frase longa saiu (D79): o chip "Aguardando sua resposta" e o botão "Aceitar" já dizem tudo.
     expect(screen.getByText('Aguardando sua resposta')).toBeOnTheScreen()
     expect(screen.queryByText(/Dá tempo de avisar/)).toBeNull()
@@ -239,7 +236,7 @@ describe('Início do membro: o cartão do momento (3.1 do UX)', () => {
         suaParte: [parteDoMomento({ estado: 'confirmada', funcao: 'Recepção', etapaTitulo: null })],
       }),
     )
-    expect(await screen.findByText('ACONTECENDO AGORA')).toBeOnTheScreen()
+    expect(await screen.findByText('Acontecendo agora')).toBeOnTheScreen()
     await userEvent.setup().press(screen.getByRole('button', { name: 'Acompanhar ao vivo' }))
     expect(router.push).toHaveBeenCalledWith({
       pathname: '/evento/[eventoId]/ao-vivo',
@@ -282,7 +279,7 @@ describe('Início do membro: o cartão do momento (3.1 do UX)', () => {
     )
     // O cartão é do PRÓXIMO encontro (em 5 dias) e a faixa é do de ontem: a faixa diz "de ontem" e
     // não afirma "0 presentes" (sem check-in o zero não é um fato).
-    expect(await screen.findByText('EM 5 DIAS')).toBeOnTheScreen()
+    expect(await screen.findByText('Em 5 dias, às 16:00')).toBeOnTheScreen()
     expect(screen.getByText('O encontro de ontem terminou.')).toBeOnTheScreen()
     expect(screen.queryByText(/0 presentes/)).toBeNull()
     // O título do encontro não vira texto fixo na faixa (D79).
@@ -321,7 +318,7 @@ describe('Início do membro: o cartão do momento (3.1 do UX)', () => {
         },
       }),
     )
-    await screen.findByText('EM 5 DIAS')
+    await screen.findByText('Em 5 dias, às 16:00')
     expect(screen.queryByText('Obrigado por servir ontem.')).toBeNull()
   })
 })
@@ -336,8 +333,8 @@ describe('Aceitar e Não posso ir: sem "tem certeza?", com Desfazer de 5 s (5.2)
     const usuario = userEvent.setup()
     await usuario.press(await screen.findByRole('button', { name: /^Aceitar a convocação/ }))
 
-    expect(await screen.findByText('Confirmado')).toBeOnTheScreen()
-    expect(screen.queryByText('Aguardando sua resposta')).toBeNull()
+    await waitFor(() => expect(screen.queryByText('Aguardando sua resposta')).toBeNull())
+    expect(screen.queryByRole('button', { name: /^Aceitar a convocação/ })).toBeNull()
     expect(mostrarDesfazer).toHaveBeenCalledTimes(1)
     expect(pedidosPara(servidor, 'POST', `${BASE}/atribuicoes/a1/confirmar`)).toHaveLength(0)
 
@@ -417,7 +414,7 @@ describe('Início com a comunidade só para consulta (ADR 0011)', () => {
         }),
       ),
     })
-    expect(await screen.findByText('Para responder (1)')).toBeOnTheScreen()
+    expect(await screen.findByText('Para responder')).toBeOnTheScreen()
     for (const nome of ['Aceitar', 'Não posso ir']) {
       for (const b of screen.getAllByRole('button', { name: nome })) {
         expect(b).toBeDisabled()
@@ -456,10 +453,10 @@ describe('Para responder: as convocações de outros encontros', () => {
 
   test('"Para responder (1)" com os dois botões sempre visíveis; a pendência do cartão não repete aqui', async () => {
     await comoMembro(undefined, { [`GET ${BASE}/inicio`]: ok(comOutro()) })
-    expect(await screen.findByText('Para responder (1)')).toBeOnTheScreen()
+    expect(await screen.findByText('Para responder')).toBeOnTheScreen()
     // O título é o encontro (nunca só a função), e a descrição diz o dia, a hora e a parte da pessoa.
     expect(screen.getAllByText('Sábado Jovem').length).toBeGreaterThan(0)
-    expect(screen.getByText(/ · \d{2}:\d{2} · Você: Recepção$/)).toBeOnTheScreen()
+    expect(screen.getByText(/, \d{2}:\d{2}\. Você: Recepção\.$/)).toBeOnTheScreen()
     expect(screen.queryByText('Recepção')).toBeNull()
     expect(screen.getAllByRole('button', { name: 'Aceitar' }).length).toBeGreaterThan(0)
     expect(screen.getAllByRole('button', { name: 'Não posso ir' }).length).toBeGreaterThan(0)
@@ -470,7 +467,7 @@ describe('Para responder: as convocações de outros encontros', () => {
       [`GET ${BASE}/inicio`]: ok(comOutro()),
       [`POST ${BASE}/atribuicoes/a2/confirmar`]: ok({ estado: 'confirmada' }),
     })
-    await screen.findByText('Para responder (1)')
+    await screen.findByText('Para responder')
     const [aceitar] = screen.getAllByRole('button', { name: 'Aceitar' })
     await userEvent.setup().press(aceitar!)
 
@@ -487,7 +484,7 @@ describe('Para responder: as convocações de outros encontros', () => {
       [`GET ${BASE}/inicio`]: ok(comOutro()),
       [`POST ${BASE}/atribuicoes/a2/recusar`]: ok({ estado: 'recusada' }),
     })
-    await screen.findByText('Para responder (1)')
+    await screen.findByText('Para responder')
     const [recusar] = screen.getAllByRole('button', { name: 'Não posso ir' })
     await userEvent.setup().press(recusar!)
     await waitFor(() => expect(mostrarDesfazer).toHaveBeenCalledTimes(1))
@@ -499,7 +496,7 @@ describe('Para responder: as convocações de outros encontros', () => {
 
   test('sem a linha: o bloco não existe', async () => {
     await comoMembro(momentoDeTeste({ suaParte: [parteDoMomento({ estado: 'confirmada' })] }))
-    await screen.findByText('Sua parte: Louvor · Vocal')
+    await screen.findByText('Você canta no louvor')
     expect(screen.queryByText(/^Para responder/)).toBeNull()
   })
 })
@@ -511,8 +508,9 @@ describe('Início do líder: o cartão do momento (3.2 do UX)', () => {
     await comoLider(momentoDeTeste({ lider: lider() }))
 
     // Uma linha do que importa (quem falta) e o que sobra vira um selo pequeno, não uma frase.
-    expect(await screen.findByText('Faltam: Bruno e Camila')).toBeOnTheScreen()
-    expect(screen.getByText('Falta: bateria')).toBeOnTheScreen()
+    expect(
+      await screen.findByRole('button', { name: 'Lembrar Bruno e Camila de responder' }),
+    ).toBeOnTheScreen()
     expect(screen.queryByText('O repertório está vazio.')).toBeNull()
     expect(screen.queryByText('Sem músicas')).toBeNull()
     // O botão principal e UM secundário, os dois botões de verdade.
@@ -527,7 +525,7 @@ describe('Início do líder: o cartão do momento (3.2 do UX)', () => {
 
   test('uma ação só: não há segundo botão cheio no cartão do líder', async () => {
     await comoLider(momentoDeTeste({ lider: lider() }))
-    await screen.findByText('Faltam: Bruno e Camila')
+    await screen.findByRole('button', { name: 'Lembrar Bruno e Camila de responder' })
     expect(screen.queryByRole('button', { name: 'Editar' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Ver o resumo' })).toBeNull()
   })
@@ -545,7 +543,7 @@ describe('Início do líder: o cartão do momento (3.2 do UX)', () => {
 
     expect(mostrarDesfazer).toHaveBeenCalledTimes(1)
     expect(pedidoDoDesfazer().texto).toBe('Lembrando Bruno e Camila.')
-    expect(screen.getByText(/^Enviando em \d+ s$/)).toBeOnTheScreen()
+    expect(screen.getByRole('button', { name: 'Lembrando quem falta' })).toBeDisabled()
     expect(pedidosPara(servidor, 'POST', `${BASE}/eventos/e1/lembrar-pendentes`)).toHaveLength(0)
 
     await act(async () => pedidoDoDesfazer().aoConfirmar())
@@ -553,9 +551,6 @@ describe('Início do líder: o cartão do momento (3.2 do UX)', () => {
       expect(pedidosPara(servidor, 'POST', `${BASE}/eventos/e1/lembrar-pendentes`)).toHaveLength(1),
     )
     expect(await screen.findByText('Lembrete enviado')).toBeOnTheScreen()
-    expect(
-      screen.getByText(/^Você lembrou Bruno e Camila, hoje às \d{2}:\d{2}\.$/),
-    ).toBeOnTheScreen()
   })
 
   test('Desfazer cancela o lembrete: o botão volta e nada vai para a API', async () => {
@@ -602,7 +597,7 @@ describe('Início do líder: o cartão do momento (3.2 do UX)', () => {
     })
   })
 
-  test('"Lembrar" usa o singular certo: "Lembrar 1 pessoa"', async () => {
+  test('"Lembrar" com uma pessoa só diz quem', async () => {
     await comoLider(
       momentoDeTeste({
         lider: lider({
@@ -613,10 +608,10 @@ describe('Início do líder: o cartão do momento (3.2 do UX)', () => {
         }),
       }),
     )
-    expect(await screen.findByText('Lembrar 1 pessoa')).toBeOnTheScreen()
+    expect(await screen.findByRole('button', { name: /^Lembrar Bruno/ })).toBeOnTheScreen()
   })
 
-  test('tudo respondido e a banda completa: a ação é "Montar o repertório" (vazio); "Todos responderam ✓" aparece uma vez só', async () => {
+  test('tudo respondido e a banda completa: a ação é "Montar o repertório" (vazio)', async () => {
     await comoLider(
       momentoDeTeste({
         lider: lider({
@@ -629,11 +624,9 @@ describe('Início do líder: o cartão do momento (3.2 do UX)', () => {
         }),
       }),
     )
-    expect(await screen.findByText('Todos responderam ✓')).toBeOnTheScreen()
-    // Uma vez só: nada de "11 de 11 responderam" nem de outro "Todos responderam" ao lado.
-    expect(screen.queryByText('11 de 11 responderam')).toBeNull()
-    expect(screen.queryByText('Todos responderam')).toBeNull()
-    expect(screen.getAllByText(/Todos responderam/)).toHaveLength(1)
+    expect(
+      await screen.findByRole('button', { name: 'Montar o repertório: Sábado Jovem' }),
+    ).toBeOnTheScreen()
     // Respostas e banda em dia: o próximo passo é o repertório vazio (o líder não toca: "Montar"). O
     // botão já diz tudo: nada de "O repertório está vazio." em frase nem de selo repetido (D79).
     expect(screen.queryByText('O repertório está vazio.')).toBeNull()
@@ -644,7 +637,7 @@ describe('Início do líder: o cartão do momento (3.2 do UX)', () => {
     expect(screen.queryByRole('button', { name: /^Lembrar/ })).toBeNull()
   })
 
-  test('publicado, longe e sem pendência: "Ver o encontro" é só a chamada do cartão, sem botão repetido', async () => {
+  test('publicado, longe e sem pendência: "Ver o encontro" e o repertório', async () => {
     await comoLider(
       momentoDeTeste({
         evento: eventoDoMomento({ musicas: 3 }),
@@ -659,10 +652,8 @@ describe('Início do líder: o cartão do momento (3.2 do UX)', () => {
         }),
       }),
     )
-    expect(await screen.findByText('Todos responderam ✓')).toBeOnTheScreen()
-    // Uma chamada visível no bloco; o botão que sobra é o do repertório (o que há de útil a fazer).
-    expect(screen.getAllByText('Ver o encontro')).toHaveLength(1)
-    expect(screen.queryByRole('button', { name: 'Ver o encontro' })).toBeNull()
+    // D119: "Ver o encontro" é o botão principal e o repertório, o de apoio.
+    expect(await screen.findByRole('button', { name: 'Ver o encontro' })).toBeOnTheScreen()
     expect(screen.getByRole('button', { name: /^Ver o repertório/ })).toBeOnTheScreen()
   })
 
@@ -671,18 +662,14 @@ describe('Início do líder: o cartão do momento (3.2 do UX)', () => {
       momentoDeTeste({ evento: eventoDoMomento({ status: 'rascunho' }), lider: lider() }),
       { [`POST ${BASE}/eventos/e1/status`]: ok({ status: 'publicado' }) },
     )
-    expect(await screen.findByText('RASCUNHO · EM 5 DIAS')).toBeOnTheScreen()
+    expect(await screen.findByText('Rascunho: Em 5 dias, às 16:00')).toBeOnTheScreen()
     expect(screen.getByText('Ainda não publicado. Ninguém foi avisado.')).toBeOnTheScreen()
-    // Um caminho só para editar: a chamada do cartão (texto e lápis). Nada de "Ver e editar",
-    // "Ver o encontro" nem botão "Editar" ao lado.
-    expect(screen.getByText('Editar o encontro')).toBeOnTheScreen()
-    expect(screen.queryByText('Ver e editar')).toBeNull()
+    // Um caminho só para editar: o próprio cartão (D119). Nada de "Ver o encontro" nem "Editar".
     expect(screen.queryByText('Ver o encontro')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Editar' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Editar o encontro' })).toBeNull()
-    // O leitor de tela ouve o mesmo texto que se vê (WCAG 2.5.3).
-    const bloco = screen.getByRole('button', { name: /Editar o encontro$/ })
-    await userEvent.setup().press(bloco)
+    await userEvent
+      .setup()
+      .press(screen.getByRole('button', { name: /^Rascunho: Em 5 dias, às 16:00\. Sábado Jovem/ }))
     // Editar é dentro do encontro: abre o detalhe com a seção "Dados do encontro" já aberta.
     expect(router.push).toHaveBeenCalledWith({
       pathname: '/evento/[eventoId]',
@@ -703,14 +690,15 @@ describe('Início do líder: o cartão do momento (3.2 do UX)', () => {
 
   test('véspera: "AMANHÃ · 16:00", a pendência manda: "Lembrar 2 pessoas", com "Ver a escala" como link', async () => {
     await comoLider(momentoDeTeste({ ...RELOGIO.vespera, lider: lider() }))
-    expect(await screen.findByText('AMANHÃ · 16:00')).toBeOnTheScreen()
-    expect(screen.getByText('Faltam: Bruno e Camila')).toBeOnTheScreen()
-    expect(screen.getByText('Falta: bateria')).toBeOnTheScreen()
+    expect(await screen.findByText('Amanhã, às 16:00')).toBeOnTheScreen()
+    expect(
+      screen.getByRole('button', { name: 'Lembrar Bruno e Camila de responder' }),
+    ).toBeOnTheScreen()
     expect(screen.getByRole('button', { name: /^Lembrar Bruno e Camila/ })).toBeOnTheScreen()
     expect(screen.getByRole('button', { name: 'Ver a escala' })).toBeOnTheScreen()
   })
 
-  test('véspera, tudo certo, com músicas: "Ver a escala" é a ação e "Ver o repertório" o botão de apoio', async () => {
+  test('véspera, tudo certo, com músicas: "Ver a escala" e "Ver o encontro" (D119)', async () => {
     await comoLider(
       momentoDeTeste({
         ...RELOGIO.vespera,
@@ -726,14 +714,12 @@ describe('Início do líder: o cartão do momento (3.2 do UX)', () => {
         }),
       }),
     )
-    expect(await screen.findByText('Todos responderam ✓')).toBeOnTheScreen()
-    expect(screen.getByRole('button', { name: 'Ver a escala' })).toBeOnTheScreen()
-    expect(screen.getByRole('button', { name: 'Ver o repertório: Sábado Jovem' })).toBeOnTheScreen()
+    expect(await screen.findByRole('button', { name: 'Ver a escala' })).toBeOnTheScreen()
+    expect(screen.getByRole('button', { name: 'Ver o encontro' })).toBeOnTheScreen()
   })
 
   test('no dia, de 2 h antes: "Marcar quem chegou" é o botão (vence lembrar e banda) e leva ao check-in', async () => {
     await comoLider(momentoDeTeste({ ...RELOGIO.diaCheckin, lider: lider() }))
-    expect(await screen.findByText('9 confirmados. 12 inscritos.')).toBeOnTheScreen()
     await userEvent.setup().press(screen.getByRole('button', { name: 'Marcar quem chegou' }))
     expect(router.push).toHaveBeenCalledWith({
       pathname: '/evento/[eventoId]/checkin',
@@ -775,7 +761,7 @@ describe('Início do líder: o cartão do momento (3.2 do UX)', () => {
         ],
       }),
     })
-    expect(await screen.findByText('ACONTECENDO AGORA')).toBeOnTheScreen()
+    expect(await screen.findByText('Acontecendo agora')).toBeOnTheScreen()
     expect(
       await screen.findByText('Agora: Louvor, até 16:20. Depois: Oração intercessora.'),
     ).toBeOnTheScreen()
@@ -803,7 +789,7 @@ describe('Início do líder: o cartão do momento (3.2 do UX)', () => {
         },
       }),
     )
-    expect(await screen.findByText('TERMINOU')).toBeOnTheScreen()
+    expect(await screen.findByText('Terminou')).toBeOnTheScreen()
     expect(screen.getByText('O encontro terminou. 12 presentes.')).toBeOnTheScreen()
     await userEvent.setup().press(screen.getByRole('button', { name: 'Marcar o próximo encontro' }))
     // Do zero (sem roteiro imposto): copiar o último é um atalho dentro da tela de novo encontro.
@@ -813,7 +799,7 @@ describe('Início do líder: o cartão do momento (3.2 do UX)', () => {
 
   test('nada marcado: "NADA MARCADO" e "Marcar o próximo encontro"', async () => {
     await comoLider(momentoDeTeste({ evento: null, estado: null, minutosParaInicio: null }))
-    expect(await screen.findByText('NADA MARCADO')).toBeOnTheScreen()
+    expect(await screen.findByText('Nada marcado')).toBeOnTheScreen()
     expect(screen.getByText('Nenhum encontro marcado.')).toBeOnTheScreen()
     expect(
       screen.getByText('Marque o próximo para a comunidade ver e responder.'),
@@ -826,32 +812,26 @@ describe('Início do líder: o cartão do momento (3.2 do UX)', () => {
 
   test('sem seletor "Minha visão | Da comunidade": o mesmo Início, com os dois grupos no resumo', async () => {
     await comoLider(momentoDeTeste({ lider: lider() }))
-    await screen.findByText('Faltam: Bruno e Camila')
+    await screen.findByRole('button', { name: 'Lembrar Bruno e Camila de responder' })
     expect(screen.queryByText('Minha visão')).toBeNull()
     expect(screen.queryByText('Da comunidade')).toBeNull()
   })
 
-  test('"Primeiros passos" é do líder e só depois do primeiro encontro', async () => {
-    await comoLider(momentoDeTeste({ lider: lider() }))
-    expect(await screen.findByText('Primeiros passos')).toBeOnTheScreen()
-  })
-
   test('membro nunca vê "Primeiros passos" nem os botões do líder', async () => {
     await comoMembro(momentoDeTeste({ suaParte: [parteDoMomento({ estado: 'confirmada' })] }))
-    await screen.findByText('Sua parte: Louvor · Vocal')
+    await screen.findByText('Você canta no louvor')
     expect(screen.queryByText('Primeiros passos')).toBeNull()
     expect(screen.queryByText(/^Lembrar/)).toBeNull()
   })
 })
 
 describe('estados do Início: carregando, vazio, erro e sem internet', () => {
-  test('carregando: o versículo já está lá e o esqueleto tem rótulo para o leitor de tela', async () => {
+  test('carregando: o esqueleto tem rótulo para o leitor de tela', async () => {
     await renderizarTela(<TelaInicio />, {
       papel: 'membro',
       rotas: { ...VISAO, [`GET ${BASE}/inicio`]: () => new Promise(() => undefined) },
     })
     expect(await screen.findByLabelText('Carregando Jovens Centro')).toBeOnTheScreen()
-    expect(screen.getByRole('button', { name: /^Versículo do dia, / })).toBeOnTheScreen()
   })
 
   test('vazio, membro: diz que o aviso chega e oferece "Ligar os avisos" (que estão desligados)', async () => {
@@ -886,7 +866,7 @@ describe('estados do Início: carregando, vazio, erro e sem internet', () => {
     // O versículo e o resumo não dependem do cartão.
     expect(screen.getByRole('button', { name: /^Versículo do dia, / })).toBeOnTheScreen()
     await userEvent.setup().press(screen.getByRole('button', { name: 'Tentar de novo' }))
-    expect(await screen.findByText('EM 5 DIAS')).toBeOnTheScreen()
+    expect(await screen.findByText('Em 5 dias, às 16:00')).toBeOnTheScreen()
   })
 
   test('erro, líder: "Não deu para carregar o encontro."', async () => {
@@ -914,7 +894,9 @@ describe('estados do Início: carregando, vazio, erro e sem internet', () => {
       expect(screen.getByText('Precisa de internet para responder.')).toBeOnTheScreen()
       expect(screen.getByRole('button', { name: /^Aceitar a convocação/ })).toBeDisabled()
       // O que só leva a uma tela continua: o cartão inteiro abre o encontro.
-      expect(screen.getByRole('button', { name: /^EM 5 DIAS\. Sábado Jovem/ })).toBeEnabled()
+      expect(
+        screen.getByRole('button', { name: /^Em 5 dias, às 16:00\. Sábado Jovem/ }),
+      ).toBeEnabled()
     } finally {
       NetInfo.useNetInfo.mockReset()
       NetInfo.useNetInfo.mockReturnValue({ isConnected: true, isInternetReachable: true })
@@ -940,28 +922,13 @@ describe('estados do Início: carregando, vazio, erro e sem internet', () => {
 })
 
 describe('os momentos de encanto do sol: uma vez por conta, um por sessão', () => {
-  const comPendente = () => momentoDeTeste({ suaParte: [parteDoMomento()] })
-
-  test('o primeiro Aceitar da conta: "Que bom ter você no Louvor." (e o halo atrás do cartão)', async () => {
-    await comoMembro(comPendente())
+  test('Aceitar não abre faixa de texto: o sol do céu pulsa (D119)', async () => {
+    await comoMembro(momentoDeTeste({ suaParte: [parteDoMomento()] }))
     await userEvent
       .setup()
       .press(await screen.findByRole('button', { name: /^Aceitar a convocação/ }))
-    expect(await screen.findByText('Que bom ter você no Louvor.')).toBeOnTheScreen()
-    expect(screen.getByTestId('faixa-do-encanto')).toBeOnTheScreen()
-    expect(screen.getByTestId('halo-do-encanto', { includeHiddenElements: true })).toBeOnTheScreen()
-  })
-
-  test('o segundo Aceitar da mesma conta não repete, nem em outra sessão', async () => {
-    // A conta já viu o encanto 1 (guardado no aparelho).
-    cofre.set('uj.encantos.conta-eu', JSON.stringify({ aceitar: true }))
-    await comoMembro(comPendente())
-    await userEvent
-      .setup()
-      .press(await screen.findByRole('button', { name: /^Aceitar a convocação/ }))
-    await screen.findByText('Confirmado')
-    expect(screen.queryByText('Que bom ter você no Louvor.')).toBeNull()
-    expect(screen.queryByTestId('halo-do-encanto', { includeHiddenElements: true })).toBeNull()
+    await waitFor(() => expect(screen.queryByText('Aguardando sua resposta')).toBeNull())
+    expect(screen.queryByTestId('faixa-do-encanto')).toBeNull()
   })
 
   test('banda completa: o líder vê o encanto "Banda completa: 2 de 2."', async () => {

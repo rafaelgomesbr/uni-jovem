@@ -8,6 +8,7 @@ import Animated, {
   ReduceMotion,
   useAnimatedStyle,
   useSharedValue,
+  withDelay,
   withTiming,
 } from 'react-native-reanimated'
 
@@ -20,12 +21,11 @@ import type { EscalaDoInicio } from '@/servicos/contratoDosEventos'
 import { usePreferenciasDeAcessibilidade } from '@/ui/acessibilidade'
 import { DeslizarParaResponder } from '@/ui/DeslizarParaResponder'
 import { Secao } from '@/ui/Secao'
-import { formatarHora } from '@/utilidades/datas'
+import { dataDoInstante, formatarDataPorExtenso, formatarHora } from '@/utilidades/datas'
 
 import { useTravaDeGravacao } from '../comunidade/permissoes'
 import { useRespostasOtimistas } from '../escalas/respostasOtimistas'
 import { descreverParte } from './momento'
-import { dataCurta } from './quando'
 
 export const MOTIVO_SEM_INTERNET = paraTraduzir('Precisa de internet para responder.')
 
@@ -39,10 +39,9 @@ interface Props {
 }
 
 /**
- * O que a linha diz (D75, teste do dono de 22/11/2026: dois cartões com o título "integrante" e
- * nenhum jeito de saber qual era qual): o título é o NOME DO ENCONTRO; a descrição, o dia, a hora e a
- * parte da pessoa, "Sáb., 28 de nov. · 16:00 · Você: Integrante". Dois encontros no mesmo dia
- * se distinguem pela hora e pela parte.
+ * O que o cartão diz (D75, D119): o título é o NOME DO ENCONTRO; embaixo, uma frase com o dia, a hora
+ * e a parte da pessoa, "Sexta, 25 de dezembro, 20:00. Você: Louvor · Vocal." Dois encontros no mesmo
+ * dia se distinguem pela hora e pela parte.
  */
 export function textosDaLinhaParaResponder(
   item: Pick<EscalaDoInicio, 'eventoTitulo' | 'eventoInicio' | 'funcao' | 'etapaTitulo'>,
@@ -51,28 +50,30 @@ export function textosDaLinhaParaResponder(
 ): { titulo: string; descricao: string } {
   const t = tradutorPara(idioma)
   const parte = descreverParte(item, idioma)
-  const parteComInicial = parte.charAt(0).toLocaleUpperCase('pt-BR') + parte.slice(1)
+  const data = formatarDataPorExtenso(dataDoInstante(item.eventoInicio, fuso), false, idioma)
   return {
     titulo: item.eventoTitulo,
-    descricao: t('{{dia}} · {{hora}} · Você: {{parte}}', {
-      dia: dataCurta(item.eventoInicio, fuso, idioma),
+    descricao: t('{{dia}}, {{hora}}. Você: {{parte}}.', {
+      dia: data.charAt(0).toLocaleUpperCase('pt-BR') + data.slice(1),
       hora: formatarHora(item.eventoInicio, fuso),
-      parte: parteComInicial,
+      parte: parte.charAt(0).toLocaleUpperCase('pt-BR') + parte.slice(1),
     }),
   }
 }
 
 /**
- * Uma linha que encolhe em 200 ms quando a pessoa responde (a altura é a exceção declarada do
- * movimento, 9 da direção A). Com Reduzir movimento, some na hora. A linha continua montada
+ * Uma linha que encolhe quando a pessoa responde (a altura é a exceção declarada do movimento, 9 da
+ * direção A). Quem aceita vê "Aceito" por um instante antes (`espera`). Com Reduzir movimento, some na hora. A linha continua montada
  * até o fim do encolher; `aoTerminar` avisa quem a tira da lista.
  */
 function LinhaQueEncolhe({
   encolher,
+  espera = 0,
   aoTerminar,
   children,
 }: {
   encolher: boolean
+  espera?: number
   aoTerminar: () => void
   children: ReactNode
 }) {
@@ -81,6 +82,12 @@ function LinhaQueEncolhe({
   const progresso = useSharedValue(1)
   const medida = useRef(0)
 
+  // Quem chama passa uma função nova a cada desenho; a animação não pode recomeçar por isso.
+  const terminar = useRef(aoTerminar)
+  useEffect(() => {
+    terminar.current = aoTerminar
+  }, [aoTerminar])
+
   // A animação é um sistema externo: roda quando a resposta é dada.
   useEffect(() => {
     if (!encolher) {
@@ -88,23 +95,28 @@ function LinhaQueEncolhe({
       return
     }
     if (reduzirMovimento || medida.current === 0) {
-      progresso.set(0)
-      aoTerminar()
-      return
+      const sumir = setTimeout(() => {
+        progresso.set(0)
+        terminar.current()
+      }, espera)
+      return () => clearTimeout(sumir)
     }
     progresso.set(
-      withTiming(0, {
-        duration: MOVIMENTO_DAS_TELAS.linhaEncolhe,
-        easing: Easing.bezier(...CURVAS.padrao),
-        reduceMotion: ReduceMotion.Never,
-      }),
+      withDelay(
+        espera,
+        withTiming(0, {
+          duration: MOVIMENTO_DAS_TELAS.linhaEncolhe,
+          easing: Easing.bezier(...CURVAS.padrao),
+          reduceMotion: ReduceMotion.Never,
+        }),
+      ),
     )
-    const fim = setTimeout(aoTerminar, MOVIMENTO_DAS_TELAS.linhaEncolhe)
+    const fim = setTimeout(() => terminar.current(), espera + MOVIMENTO_DAS_TELAS.linhaEncolhe)
     return () => {
       clearTimeout(fim)
       cancelAnimation(progresso)
     }
-  }, [encolher, reduzirMovimento, progresso, aoTerminar])
+  }, [encolher, espera, reduzirMovimento, progresso])
 
   const estilo = useAnimatedStyle(() => ({
     opacity: progresso.value,
@@ -128,12 +140,10 @@ function LinhaQueEncolhe({
 }
 
 /**
- * "Para responder (n)" (3.1 do UX): as convocações de OUTROS encontros que esperam a pessoa
- * (o do cartão de cima responde dentro do cartão). Cada linha diz o encontro, o dia, a hora e a
- * parte da pessoa, e tem "Aceitar" e "Não posso ir" sempre visíveis (sem o chip "Aguardando": o
- * título do bloco já diz que espera resposta) e, como atalho, deslizar para a direita aceita (a esquerda só revela "Não
- * posso ir"). O toque no nome abre o encontro. Quem responde encolhe em 200 ms (a resposta
- * em espera vem de `useRespostasOtimistas`) e volta se a pessoa desfaz. Sem internet, ou com a
+ * "Para responder" (3.1 do UX, D119): as convocações de OUTROS encontros que esperam a pessoa (o do
+ * cartão de cima responde dentro do cartão). Cada cartão diz o encontro, o dia, a hora e a parte da
+ * pessoa, e tem "Não posso ir" e "Aceitar" sempre visíveis; deslizar é atalho. O toque no nome abre o
+ * encontro. Quem aceita vê "Aceito" e o cartão recolhe; se desfaz, ele volta. Sem internet, ou com a
  * comunidade só para consulta (ADR 0011), os botões ficam desabilitados com o motivo escrito.
  */
 export function ParaResponder({ itens, fuso, semInternet, aoAceitar, aoRecusar }: Props) {
@@ -142,34 +152,38 @@ export function ParaResponder({ itens, fuso, semInternet, aoAceitar, aoRecusar }
   const trava = useTravaDeGravacao(semInternet, t(MOTIVO_SEM_INTERNET))
   // Linhas que já terminaram de encolher: só somem de vez enquanto a resposta segue em espera.
   const [ocultas, setOcultas] = useState<ReadonlySet<string>>(new Set())
-  const aindaPrecisam = itens.filter((i) => !otimistas.has(i.id))
   const visiveis = itens.filter((i) => !(ocultas.has(i.id) && otimistas.has(i.id)))
   if (visiveis.length === 0) return null
 
   return (
-    <Secao titulo={t('Para responder ({{n}})', { n: aindaPrecisam.length })} estilo="titulo">
+    <Secao titulo={t('Para responder')} estilo="titulo">
       <View style={{ gap: ESPACO.e12 }}>
-        {visiveis.map((item) => (
-          <LinhaQueEncolhe
-            key={item.id}
-            encolher={otimistas.has(item.id)}
-            aoTerminar={() => setOcultas((atual) => new Set(atual).add(item.id))}
-          >
-            <DeslizarParaResponder
-              {...textosDaLinhaParaResponder(item, fuso, idioma)}
-              aoAceitar={() => aoAceitar(item)}
-              aoRecusar={() => aoRecusar(item)}
-              desabilitado={trava.travado}
-              {...(trava.motivo ? { motivo: trava.motivo } : {})}
-              aoPressionar={() =>
-                router.push({
-                  pathname: '/evento/[eventoId]',
-                  params: { eventoId: item.eventoId },
-                })
-              }
-            />
-          </LinhaQueEncolhe>
-        ))}
+        {visiveis.map((item) => {
+          const resposta = otimistas.get(item.id)
+          return (
+            <LinhaQueEncolhe
+              key={item.id}
+              encolher={resposta !== undefined}
+              espera={resposta === 'confirmada' ? MOVIMENTO_DAS_TELAS.respostaAVista : 0}
+              aoTerminar={() => setOcultas((atual) => new Set(atual).add(item.id))}
+            >
+              <DeslizarParaResponder
+                {...textosDaLinhaParaResponder(item, fuso, idioma)}
+                resposta={resposta ? (resposta === 'confirmada' ? 'aceita' : 'recusada') : null}
+                aoAceitar={() => aoAceitar(item)}
+                aoRecusar={() => aoRecusar(item)}
+                desabilitado={trava.travado}
+                {...(trava.motivo ? { motivo: trava.motivo } : {})}
+                aoPressionar={() =>
+                  router.push({
+                    pathname: '/evento/[eventoId]',
+                    params: { eventoId: item.eventoId },
+                  })
+                }
+              />
+            </LinhaQueEncolhe>
+          )
+        })}
       </View>
     </Secao>
   )

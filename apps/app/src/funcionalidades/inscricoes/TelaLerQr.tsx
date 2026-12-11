@@ -80,7 +80,7 @@ export function TelaLerQr() {
 
 /**
  * Ler QR (3.5.3): câmera de ponta a ponta, sempre escura; o visor de 240 no
- * centro com cantos em L na cor primária; a instrução numa pílula de vidro no
+ * centro com cantos em L na cor primária; a instrução numa faixa opaca no
  * topo; o resultado em toast (anunciado); embaixo, "Buscar pelo nome", que
  * volta para a lista. Sem permissão, um estado vazio com a ação.
  */
@@ -294,16 +294,16 @@ function Moldura({
             icone="fechar"
             texto={t('Fechar')}
             rotulo={t('Fechar')}
-            circular
             aoPressionar={voltar}
           />
           <Vidro
+            tipo="folha"
+            raio={RAIO.lente}
             style={{
               flexShrink: 1,
               minHeight: ALTURA.pilula,
               justifyContent: 'center',
               paddingHorizontal: ESPACO.e16,
-              borderRadius: RAIO.pilula,
             }}
           >
             <TextoAnunciado variante="botao" accessibilityRole="text">

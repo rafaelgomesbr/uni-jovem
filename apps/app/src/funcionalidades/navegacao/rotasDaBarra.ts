@@ -16,6 +16,8 @@ export const ROTAS_SEM_BARRA_FLUTUANTE: ReadonlySet<string> = new Set([
   // Folhas e modais (`formSheet`, `modal`, `fullScreenModal` no layout).
   'trocar-comunidade',
   'como-conseguir-convite',
+  // O passeio desenha a própria barra de exemplo (D119).
+  'passeio',
   'criar-comunidade',
   // Formulário de criação (D78: página comum da pilha, não folha, para o encontro criado abrir por
   // cima com a barra de abas).

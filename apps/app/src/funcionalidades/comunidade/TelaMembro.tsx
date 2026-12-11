@@ -17,7 +17,7 @@ import { Avatar } from '@/ui/Avatar'
 import { Aviso } from '@/ui/Aviso'
 import { BotaoIcone } from '@/ui/Botao'
 import { BotaoDoCabecalho } from '@/ui/BotaoDoCabecalho'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { Chip } from '@/ui/Chip'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { EstadoVazio } from '@/ui/EstadoVazio'
@@ -263,7 +263,7 @@ function EditarMembro({
               tom={CHIP_DO_ESTADO_DO_VINCULO[membro.estado].tom}
             />
           ) : null}
-          {oracao ? <Chip texto={t('Oração')} tom="quente" /> : null}
+          {oracao ? <Chip texto={t('Oração')} tom="neutro" /> : null}
         </View>
       </View>
 
@@ -279,7 +279,7 @@ function EditarMembro({
       ) : null}
 
       {verContato && (membro.email || membro.whatsapp) ? (
-        <CartaoDeVidro sobrancelha={t('Contato')} lista>
+        <Cartao sobrancelha={t('Contato')} lista>
           <Lista>
             {membro.email ? (
               <LinhaDeLista
@@ -316,7 +316,7 @@ function EditarMembro({
               />
             ) : null}
           </Lista>
-        </CartaoDeVidro>
+        </Cartao>
       ) : null}
 
       <MinisteriosDaPessoa membro={membro} />
@@ -354,7 +354,7 @@ function EditarMembro({
       ) : null}
 
       {pode('vinculo', 'designar_equipe_oracao') && membro.estado === 'ativo' ? (
-        <CartaoDeVidro opaco>
+        <Cartao>
           <Interruptor
             rotulo={t('Equipe de oração')}
             descricao={
@@ -373,7 +373,7 @@ function EditarMembro({
               })
             }
           />
-        </CartaoDeVidro>
+        </Cartao>
       ) : null}
 
       {pode('vinculo', 'desativar') ? (
@@ -381,7 +381,7 @@ function EditarMembro({
           titulo={t('Situação')}
           rodape={t('A comunidade sempre precisa de pelo menos uma pessoa administradora ativa.')}
         >
-          <CartaoDeVidro lista opaco>
+          <Cartao lista>
             <Lista>
               {membro.estado === 'ativo' ? (
                 <LinhaDeLista
@@ -458,7 +458,7 @@ function EditarMembro({
                 />
               ) : null}
             </Lista>
-          </CartaoDeVidro>
+          </Cartao>
         </Secao>
       ) : (
         <Texto variante="legenda" cor="textoSuave">
@@ -482,13 +482,13 @@ function MinisteriosDaPessoa({ membro }: { membro: Membro }) {
     <>
       {ativos.length > 0 ? (
         <Secao titulo={t('Ministérios')}>
-          <CartaoDeVidro lista>
+          <Cartao lista>
             <Lista>
               {ativos.map((m) => (
                 <LinhaDoMinisterioDaPessoa key={m.id} ministerio={m} />
               ))}
             </Lista>
-          </CartaoDeVidro>
+          </Cartao>
         </Secao>
       ) : null}
       {guardados.length > 0 ? (
@@ -496,13 +496,13 @@ function MinisteriosDaPessoa({ membro }: { membro: Membro }) {
           titulo={t('Ministérios guardados')}
           rodape={t('A pessoa está desativada. Se for reativada, volta a estes ministérios.')}
         >
-          <CartaoDeVidro lista>
+          <Cartao lista>
             <Lista>
               {guardados.map((m) => (
                 <LinhaDoMinisterioDaPessoa key={m.id} ministerio={m} guardado />
               ))}
             </Lista>
-          </CartaoDeVidro>
+          </Cartao>
         </Secao>
       ) : null}
     </>
@@ -524,7 +524,7 @@ function LinhaDoMinisterioDaPessoa({
       titulo={m.nome}
       {...(guardado ? { descricao: t('{{funcao}}, guardado até a reativação', { funcao }) } : {})}
       {...(m.funcao === 'lider' && !guardado
-        ? { extra: <Chip texto={t('Líder')} tom="quente" icone="missao" /> }
+        ? { extra: <Chip texto={t('Líder')} tom="neutro" icone="missao" /> }
         : {})}
       rotuloAcessivel={
         guardado

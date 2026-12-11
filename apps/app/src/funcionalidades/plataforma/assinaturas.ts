@@ -44,6 +44,11 @@ export function mudarAssinatura(comunidadeId: string, mudanca: MudancaDaAssinatu
   return api.patch<unknown>(ROTAS_DA_ASSINATURA.uma(comunidadeId), mudanca)
 }
 
+/** Liga ou tira a cobrança da igreja (D120). A lista volta do servidor com as datas novas. */
+export function mudarCobrancaDaIgreja(comunidadeId: string, ligada: boolean) {
+  return api.post<unknown>(ROTAS_DA_ASSINATURA.cobranca(comunidadeId), { ligada })
+}
+
 export function simularPagamento(comunidadeId: string) {
   return api.post<unknown>(ROTAS_DA_ASSINATURA.simular(comunidadeId))
 }

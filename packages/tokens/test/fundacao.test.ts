@@ -1,7 +1,7 @@
 /**
- * D65 e D67: a fundação da direção A "Aurora Viva". Valores da especificação
- * (`docs/design/v3/a/especificacao.md`) e do protótipo, com os pares de contraste novos
- * medidos nos dois temas (4,5:1 para texto, 3:1 para componente).
+ * D65 e D67, revistos no Amanhecer (D119): a fundação visual. Valores de `cores.ts` e de
+ * `docs/design/amanhecer/`, com os pares do céu e do vidro medidos nos dois temas
+ * (4,5:1 para texto, 3:1 para componente).
  */
 import { describe, expect, it } from 'vitest'
 
@@ -9,15 +9,11 @@ import {
   ALTURA,
   BARRA_DE_ABAS,
   CLARO,
-  compor,
-  comporCamadas,
   contraste,
   CURVAS,
   DESFAZER,
   DESLIZAR,
-  ELEVACAO,
   ESCURO,
-  LUZ_POR_MOMENTO,
   MINIMO,
   MOMENTOS_EM_ORDEM,
   MOVIMENTO_DAS_TELAS,
@@ -27,6 +23,7 @@ import {
   POSES_DO_SOL_EM_ORDEM,
   RAIO,
   SOL_POENTE,
+  SOL_POR_MOMENTO,
   TEMAS,
   TIPO,
   TOAST,
@@ -42,105 +39,78 @@ function medir(tema: NomeDoTema, nome: string) {
   return { ...par, razao: contraste(par.frente, par.fundo) }
 }
 
-describe('cores novas da direção A (seções 2.1 e 2.2 da especificação)', () => {
-  it('escuro: a tinta, o momento, os fundos revelados, o toast e o vidro', () => {
+describe('cores do Amanhecer (D119)', () => {
+  it('escuro: cartão, céu, vidro, fundos revelados, toast e palco', () => {
     expect(ESCURO).toMatchObject({
-      superficie: '#1F1B44',
-      superficieTranslucida: 'rgba(38,33,82,0.64)',
-      superficieElevada: '#262250',
-      realceDoCartao: 'rgba(255,255,255,0.06)',
-      momentoTopo: '#342C6E',
-      momentoBase: '#221D4E',
-      momentoBorda1: '#FF8A65',
-      momentoBorda2: '#9D8FFF',
-      momentoBorda3: '#5B4BDB',
+      superficie: '#1D193C',
+      superficieElevada: '#221B52',
+      vidroTinta: 'rgba(30,24,78,0.62)',
+      vidroTopo: 'rgba(255,255,255,0.13)',
+      brilhoAurora: 'rgba(255,112,92,0.62)',
+      brilhoVioleta: 'rgba(116,96,255,0.50)',
+      solMeio: '#FFAE78',
       aceitarFundo: '#17513B',
-      recusarFundo: '#432D4F',
-      toastFundo: '#2E2A66',
-      vidroCabecalho: 'rgba(18,16,42,0.78)',
-      brilhoHorizonte: 'rgba(255,160,110,0.40)',
-      brilhoPoente: 'rgba(214,80,150,0.38)',
-      botaoTonalPressionado: 'rgba(179,168,255,0.26)',
-      botaoTonalOpaco: '#373262',
+      recusarFundo: '#4A2B4B',
+      toastFundo: '#2C2566',
       palco: '#07061A',
-      fundoProfundo: '#0C0A20',
     })
   })
 
-  it('claro: o par fiel (sem realce de topo, cartão a 80%, toast índigo)', () => {
+  it('claro: cartão branco, vidro claro, toast índigo', () => {
     expect(CLARO).toMatchObject({
       superficie: '#FFFFFF',
-      superficieTranslucida: 'rgba(255,255,255,0.80)',
-      superficieBorda: 'rgba(27,24,56,0.09)',
-      realceDoCartao: 'rgba(255,255,255,0)',
-      momentoTopo: '#FFFFFF',
-      momentoBase: '#F1ECFF',
-      momentoBorda1: '#C2491F',
-      momentoBorda2: '#7C6CFF',
-      momentoBorda3: '#4B3FC4',
-      aceitarFundo: '#E3F4EA',
-      recusarFundo: '#FDE4E1',
-      toastFundo: '#1F1B4D',
-      brilhoHorizonte: 'rgba(255,170,120,0.30)',
-      brilhoPoente: 'rgba(214,80,150,0.20)',
-      botaoTonalPressionado: 'rgba(75,63,196,0.20)',
-      fundoProfundo: '#EFEBFF',
+      superficieElevada: '#FAF8FF',
+      vidroTinta: 'rgba(255,255,255,0.30)',
+      vidroTopo: 'rgba(255,255,255,0.78)',
+      aceitarFundo: '#DFF3E8',
+      recusarFundo: '#FCE4EA',
+      toastFundo: '#2A2266',
     })
-  })
-
-  it('o cartão translúcido sobre o fundo escuro é a superfície opaca (o fallback não muda a cor)', () => {
-    expect(compor(ESCURO.superficieTranslucida, ESCURO.fundo)).toBe(ESCURO.superficie)
   })
 
   it('os inversos herdam os campos novos (nenhum token novo fica indefinido)', () => {
     for (const tema of TEMAS_TODOS) {
       for (const paleta of [TEMAS[tema].base, TEMAS[tema].inverso]) {
-        expect(paleta.momentoTopo).toMatch(/^#/)
+        expect(paleta.ceuTopo).toMatch(/^#/)
         expect(paleta.toastFundo).toMatch(/^#/)
         expect(paleta.aceitarFundo).toMatch(/^#/)
+        expect(paleta.vidroTinta).toMatch(/^rgba/)
       }
     }
   })
 
-  it('vidro: barra a 24, cabeçalho a 20, folha a 30, com o fallback opaco de cada um', () => {
-    expect(VIDRO.barra.desfoque).toBe(24)
-    expect(VIDRO.cabecalho.desfoque).toBe(20)
-    expect(VIDRO.folha.desfoque).toBe(30)
-    expect(VIDRO.barra.escuro).toMatchObject({ fundo: 'rgba(24,21,58,0.78)', opaco: '#1B1840' })
-    expect(VIDRO.barra.claro).toMatchObject({ fundo: 'rgba(255,255,255,0.82)', opaco: '#FFFFFF' })
-    expect(VIDRO.folha.escuro).toMatchObject({ fundo: 'rgba(38,34,80,0.92)', opaco: '#262250' })
-    expect(VIDRO.folha.claro).toMatchObject({ fundo: 'rgba(255,255,255,0.94)', opaco: '#FFFFFF' })
-    expect(VIDRO.cabecalho.claro.opaco).toBe(CLARO.fundo)
-    expect(VIDRO.cabecalho.escuro.opaco).toBe(ESCURO.fundo)
+  it('vidro: cartão e folha a 26, barra a 22, com a tinta de cada tema', () => {
+    expect(VIDRO.cartao.desfoque).toBe(26)
+    expect(VIDRO.barra).toMatchObject({
+      desfoque: 22,
+      escuro: 'rgba(38,31,88,0.66)',
+      claro: 'rgba(255,255,255,0.72)',
+    })
+    expect(VIDRO.folha).toMatchObject({
+      desfoque: 26,
+      escuro: 'rgba(34,27,82,0.80)',
+      claro: 'rgba(250,248,255,0.90)',
+    })
   })
 
-  it('toast: sempre escuro com texto claro, "Desfazer" em #FFB199', () => {
-    expect(TOAST).toEqual({ texto: '#F5F3FF', textoSuave: '#C9C4EC', acao: '#FFB199' })
+  it('toast: sempre escuro com texto claro, "Desfazer" em #FFB59E', () => {
+    expect(TOAST).toEqual({ texto: '#F7F4FF', textoSuave: '#C8C2EA', acao: '#FFB59E' })
   })
 })
 
 describe('formas, tipografia e medidas', () => {
-  it('raios: miolo do momento é 28 menos a moldura de 1,5; barra de abas é cápsula de 68', () => {
-    expect(RAIO.barra - 1.5).toBe(RAIO.miolo)
-    expect(RAIO.medio).toBe(RAIO.abaAtiva)
-    expect(BARRA_DE_ABAS.altura).toBe(68)
-    expect(RAIO.barraFlutuante).toBe(BARRA_DE_ABAS.altura / 2)
+  it('raios: cartão 26, vidro 28, folha 40; barra de abas de 72 com raio 36 (cápsula)', () => {
+    expect(RAIO).toMatchObject({ cartao: 26, vidro: 28, folha: 40, barra: 36 })
+    expect(BARRA_DE_ABAS.altura).toBe(72)
+    expect(RAIO.barra).toBe(BARRA_DE_ABAS.altura / 2)
     expect(ALTURA.linhaAlta).toBe(72)
   })
 
-  it('tipografia (D83): corpo 16/24, título do momento 24/28, contador 40/40 tabular', () => {
+  it('tipografia (D119): corpo 16/24, título do momento 29/33, contador 40/48 tabular', () => {
     expect(TIPO.corpo).toMatchObject({ tamanho: 16, altura: 24 })
-    expect(TIPO.tituloMomento).toMatchObject({ tamanho: 24, altura: 28, peso: '800' })
-    expect(TIPO.contador).toMatchObject({ tamanho: 40, altura: 40, tabular: true })
-    expect(TIPO.tituloCartao).toMatchObject({ tamanho: 22, altura: 26 })
-  })
-
-  it('sombra do momento: queda funda mais brilho coral no escuro, índigo no claro', () => {
-    expect(ELEVACAO.escuro.momento).toContain('rgba(255,138,101,0.38)')
-    expect(ELEVACAO.claro.momento).toContain('rgba(75,63,196,0.30)')
-    expect(ELEVACAO.claro.cartao).toBe(
-      '0px 1px 2px rgba(27,24,56,0.06), 0px 8px 20px rgba(27,24,56,0.07)',
-    )
+    expect(TIPO.tituloMomento).toMatchObject({ tamanho: 29, altura: 33, peso: '600' })
+    expect(TIPO.contador).toMatchObject({ tamanho: 40, altura: 48, tabular: true })
+    expect(TIPO.tituloCartao).toMatchObject({ tamanho: 23, altura: 28 })
   })
 })
 
@@ -150,19 +120,17 @@ describe('movimento (seção 9 da especificação)', () => {
     expect(CURVAS.pilula).toEqual([0.34, 1.3, 0.5, 1])
   })
 
-  it('a cascata de entrada termina em 350 ms: 5 passos de 30 mais 200', () => {
+  it('a cascata de entrada (D119) termina em 1040 ms: 8 passos de 55 mais 600', () => {
     const { cascata } = MOVIMENTO_DAS_TELAS
-    expect(cascata.maximo * cascata.passo + cascata.duracao).toBe(350)
-    expect(cascata.deslocamento).toBe(12)
+    expect(cascata.maximo * cascata.passo + cascata.duracao).toBe(1040)
+    expect(cascata.deslocamento).toBe(18)
   })
 
-  it('durações: aba 160 e 120, pílula 260, pilha 350 e 300, folha 340 e 240, toast 200 e 160', () => {
+  it('durações: aba 160 e 120, gota 480, pilha 350 e 300, folha 340 e 240, toast 200 e 160', () => {
     const m = MOVIMENTO_DAS_TELAS
-    expect([m.abaDissolve, m.abaDissolveSai, m.pilulaDaAba]).toEqual([160, 120, 260])
+    expect([m.abaDissolve, m.abaDissolveSai, m.gota.duracao]).toEqual([160, 120, 480])
     expect([m.pilhaIda, m.pilhaVolta, m.folhaIda, m.folhaVolta]).toEqual([350, 300, 340, 240])
-    expect([m.toast.entra, m.toast.sai, m.luz, m.sol.pose, m.sol.passoDoRaio]).toEqual([
-      200, 160, 900, 600, 40,
-    ])
+    expect([m.toast.entra, m.toast.sai, m.sol.pose, m.sol.passoDoRaio]).toEqual([200, 160, 600, 40])
     expect(m.dissolver).toBe(120)
     expect(m.esqueleto).toMatchObject({ pulso: 1200, opacidadeMinima: 0.5, aparece: 160 })
   })
@@ -213,7 +181,7 @@ describe('as cinco poses do sol e a luz de cada momento (seção 7)', () => {
     expect(SOL_POENTE.claro.corpoTopo).toBe('#D9650C')
   })
 
-  it('cada momento tem uma pose, e o relógio sobe a luz de base até "agora" e a desce no "fim"', () => {
+  it('cada momento tem uma pose, e o sol do céu sobe até "agora" e desce no "fim"', () => {
     expect(MOMENTOS_EM_ORDEM.map((m) => POSE_DO_MOMENTO[m])).toEqual([
       'escondido',
       'nascendo',
@@ -221,19 +189,15 @@ describe('as cinco poses do sol e a luz de cada momento (seção 7)', () => {
       'radiante',
       'poente',
     ])
-    const horizonte = MOMENTOS_EM_ORDEM.map((m) => LUZ_POR_MOMENTO[m].horizonte.opacidade)
-    expect(horizonte).toEqual([0.3, 0.45, 0.65, 0.95, 0.15])
-    expect(LUZ_POR_MOMENTO.agora.horizonte.y).toBe(-26)
-    expect(LUZ_POR_MOMENTO.agora.coral.escala).toBe(1.12)
-    expect(LUZ_POR_MOMENTO.fim.poente.opacidade).toBe(0.95)
-    expect(LUZ_POR_MOMENTO.longe.poente.opacidade).toBe(0)
+    // O sol do céu (D119) sobe até "agora" e desce no "fim".
+    expect(MOMENTOS_EM_ORDEM.map((m) => SOL_POR_MOMENTO[m])).toEqual([0.12, 0.74, 0.88, 1, 0.12])
   })
 })
 
-describe('contraste dos pares da fundação (D65), nos dois temas', () => {
+describe('contraste do céu e do vidro (D119), nos dois temas', () => {
   for (const tema of TEMAS_TODOS) {
-    it(`${tema}: todos os pares "D65" passam (4,5:1 texto, 3:1 componente)`, () => {
-      const pares = paresObrigatorios(tema).filter((p) => p.nome.startsWith('D65'))
+    it(`${tema}: todos os pares "D119" passam (4,5:1 texto, 3:1 componente)`, () => {
+      const pares = paresObrigatorios(tema).filter((p) => p.nome.startsWith('D119'))
       expect(pares.length).toBeGreaterThanOrEqual(40)
       const falhas = pares
         .map((p) => ({ ...p, razao: Number(contraste(p.frente, p.fundo).toFixed(2)) }))
@@ -243,49 +207,42 @@ describe('contraste dos pares da fundação (D65), nos dois temas', () => {
     })
   }
 
-  it('escuro: textoSuave nu sobre o brilho do horizonte no pico tem 4,5:1 ou mais (a margem curta)', () => {
-    const par = medir('escuro', 'D65: textoSuave nu sobre o horizonte no pico')
+  it('escuro: texto no vidro sobre o disco do sol tem 4,5:1 ou mais (a margem curta)', () => {
+    const par = medir('escuro', 'D119: texto no vidro sobre o sol')
     expect(par.razao).toBeGreaterThanOrEqual(MINIMO.texto)
-    // Margem curta de propósito: se este número cair, baixe `brilhoHorizonte` de 0,40 para 0,34.
+    // Margem curta de propósito: se este número cair, escureça a tinta do vidro ou o meio do sol.
     expect(par.razao).toBeLessThan(4.8)
   })
 
-  it('escuro: texto no cartão sobre o pico do coral (a tinta mais o realce)', () => {
-    expect(medir('escuro', 'D65: texto no cartão sobre o pico coral').razao).toBeGreaterThan(8)
-    expect(medir('escuro', 'D65: textoSuave no cartão sobre o pico coral').razao).toBeGreaterThan(
-      5.2,
-    )
+  it('a saudação direto sobre a aurora passa nos dois temas', () => {
+    for (const tema of TEMAS_TODOS) {
+      expect(medir(tema, 'D119: saudação sobre a aurora').razao).toBeGreaterThanOrEqual(4.5)
+    }
   })
 
-  it('o momento: texto sobre momentoTopo passa com folga nos dois temas', () => {
-    expect(medir('escuro', 'D65: texto sobre momentoTopo').razao).toBeGreaterThan(11)
-    expect(medir('claro', 'D65: textoSuave sobre momentoBase').razao).toBeGreaterThan(7)
-  })
-
-  it('"Desfazer" no toast: 7,3:1 no escuro e 9,0:1 no claro', () => {
-    expect(medir('escuro', 'D65: Desfazer no toast').razao).toBeCloseTo(7.32, 1)
-    expect(medir('claro', 'D65: Desfazer no toast').razao).toBeCloseTo(9.07, 1)
+  it('"Desfazer" no toast: 7,9:1 no escuro e 8,1:1 no claro', () => {
+    expect(medir('escuro', 'Desfazer no toast').razao).toBeCloseTo(7.9, 1)
+    expect(medir('claro', 'Desfazer no toast').razao).toBeCloseTo(8.13, 1)
   })
 
   it('o preenchimento da barra de progresso contra o trilho passa 3:1', () => {
-    expect(
-      medir('escuro', 'D65: interface: progresso: primaria contra o trilho').razao,
-    ).toBeGreaterThan(3)
-    expect(
-      medir('claro', 'D65: interface: progresso: primaria contra o trilho').razao,
-    ).toBeGreaterThan(3)
+    for (const tema of TEMAS_TODOS) {
+      expect(medir(tema, 'progresso: primaria contra o trilho').razao).toBeGreaterThan(3)
+    }
   })
 
   it('o fundo do deslizar leva texto legível sobre o aceitar e o recusar', () => {
     for (const tema of TEMAS_TODOS) {
-      expect(medir(tema, 'D65: texto sobre aceitarFundo').razao).toBeGreaterThanOrEqual(4.5)
-      expect(medir(tema, 'D65: erro sobre recusarFundo').razao).toBeGreaterThanOrEqual(4.5)
+      expect(medir(tema, 'texto sobre aceitarFundo').razao).toBeGreaterThanOrEqual(4.5)
+      expect(medir(tema, 'erro sobre recusarFundo').razao).toBeGreaterThanOrEqual(4.5)
     }
   })
 
-  it('a aba no escuro sobre o cartão do momento (o mais claro que passa por baixo da barra)', () => {
-    const embaixo = compor(ESCURO.momentoTopo, ESCURO.fundo)
-    const barra = comporCamadas([embaixo, VIDRO.barra.escuro.fundo])
-    expect(contraste(ESCURO.textoSuave, barra)).toBeGreaterThanOrEqual(MINIMO.texto)
+  it('a aba sobre o botão coral que passa por baixo da barra ainda se lê', () => {
+    for (const tema of TEMAS_TODOS) {
+      expect(
+        medir(tema, 'D119: textoSuave na barra sobre o botão coral').razao,
+      ).toBeGreaterThanOrEqual(MINIMO.texto)
+    }
   })
 })

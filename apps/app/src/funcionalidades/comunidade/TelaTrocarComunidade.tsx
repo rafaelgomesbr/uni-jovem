@@ -11,7 +11,7 @@ import { useIdioma } from '@/i18n'
 import type { ComunidadeDoVinculo } from '@/servicos/contrato'
 import { Avatar } from '@/ui/Avatar'
 import { Botao } from '@/ui/Botao'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { Chip } from '@/ui/Chip'
 import { EstadoVazio } from '@/ui/EstadoVazio'
 import { AvisoDeFalha } from '@/ui/Falha'
@@ -80,7 +80,7 @@ export function TelaTrocarComunidade() {
         />
       ) : (
         // Cartão com o padding de 18 dele: o texto das linhas fica na coluna do cartão (x=38).
-        <CartaoDeVidro opaco intervalo={0} style={{ paddingVertical: ESPACO.e4 }}>
+        <Cartao intervalo={0} style={{ paddingVertical: ESPACO.e4 }}>
           <View accessibilityRole="radiogroup" aria-label={t('Suas comunidades')}>
             {comunidades.map((c, i) => (
               <Fragment key={c.id}>
@@ -93,9 +93,9 @@ export function TelaTrocarComunidade() {
               </Fragment>
             ))}
           </View>
-        </CartaoDeVidro>
+        </Cartao>
       )}
-      <CartaoDeVidro lista opaco>
+      <Cartao lista>
         <Lista>
           <LinhaDeLista
             icone="link"
@@ -127,13 +127,13 @@ export function TelaTrocarComunidade() {
             />
           )}
         </Lista>
-      </CartaoDeVidro>
+      </Cartao>
       {sair.erro ? (
         <AvisoDeFalha erro={sair.erro} titulo={t('Você continua na comunidade')} />
       ) : null}
       <ComunidadesEmExclusao />
       {comunidadeAtiva ? (
-        <CartaoDeVidro lista opaco>
+        <Cartao lista>
           <LinhaDeLista
             icone="sair"
             titulo={t('Sair de {{nome}}', { nome: comunidadeAtiva.nome })}
@@ -142,7 +142,7 @@ export function TelaTrocarComunidade() {
             dica={t('Apaga só o seu vínculo com esta comunidade. Sua conta continua existindo.')}
             {...(sair.saindo ? {} : { aoPressionar: () => void sair.pedirParaSair() })}
           />
-        </CartaoDeVidro>
+        </Cartao>
       ) : null}
     </Folha>
   )
@@ -163,7 +163,7 @@ function ComunidadesEmExclusao() {
   return (
     <View style={{ gap: ESPACO.e8 }}>
       <Texto variante="sobrancelha">{t('Em exclusão')}</Texto>
-      <CartaoDeVidro opaco intervalo={ESPACO.e16}>
+      <Cartao intervalo={ESPACO.e16}>
         {comunidades.map((c) => (
           <View key={c.id} style={{ gap: ESPACO.e8 }}>
             <Texto variante="tituloItem">{c.nome}</Texto>
@@ -194,7 +194,7 @@ function ComunidadesEmExclusao() {
         {desfazer.error ? (
           <AvisoDeFalha erro={desfazer.error} titulo={t('A exclusão não foi desfeita')} />
         ) : null}
-      </CartaoDeVidro>
+      </Cartao>
     </View>
   )
 }

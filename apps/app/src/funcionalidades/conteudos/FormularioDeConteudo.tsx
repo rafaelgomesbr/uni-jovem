@@ -5,7 +5,7 @@ import { View } from 'react-native'
 import { traduzirAgora, useIdioma, type Traduzir } from '@/i18n'
 import { mensagemDoErro } from '@/servicos/erros'
 import { Aviso } from '@/ui/Aviso'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { Campo } from '@/ui/Campo'
 
 import { conferirPdfEscolhido, seletorDePdf, type PdfConferido } from '../pdf/seletorDePdf'
@@ -271,9 +271,9 @@ export function CamposDaMusicaNova({
           />
         </View>
       ) : (
-        <CartaoDeVidro opaco intervalo={ESPACO.e16}>
+        <Cartao intervalo={ESPACO.e16}>
           <Formulario def={def} valores={valores} aoMudar={setValores} erros={erros} />
-        </CartaoDeVidro>
+        </Cartao>
       )}
       <CampoDePdf
         atual={null}

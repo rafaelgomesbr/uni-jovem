@@ -116,7 +116,9 @@ describe('barra de abas com fonte grande (U-09, D75)', () => {
   test('tela larga: o rótulo acompanha a fonte do sistema até onde a barra comporta (1,5)', () => {
     expect(escalaDoRotuloDaBarra(rotulos, 4, 1024, 1)).toBe(1)
     expect(escalaDoRotuloDaBarra(rotulos, 4, 1024, 1.3)).toBeCloseTo(1.3)
-    expect(escalaDoRotuloDaBarra(rotulos, 4, 1024, 2)).toBe(1.5)
+    // A barra larga tem largura máxima: o rótulo cresce até onde a palavra cabe, nunca além de 1,5.
+    expect(escalaDoRotuloDaBarra(rotulos, 4, 1024, 2)).toBeGreaterThanOrEqual(1.3)
+    expect(escalaDoRotuloDaBarra(rotulos, 4, 1024, 2)).toBeLessThanOrEqual(1.5)
   })
 
   test('celular com fonte a 200%: "Comunidade" não cabe maior, então o rótulo fica em 1, nunca some', () => {
@@ -128,12 +130,7 @@ describe('barra de abas com fonte grande (U-09, D75)', () => {
   test('o rótulo escrito aparece com o nome para o leitor de tela e se ajusta ao item', async () => {
     await render(
       <>
-        <ItemDaBarraDeAbas
-          rotulo="Comunidade"
-          icone="abaComunidade"
-          ativo={false}
-          escalaDoRotulo={1}
-        />
+        <ItemDaBarraDeAbas rotulo="Comunidade" icone="pessoas" ativo={false} escalaDoRotulo={1} />
         <Text>fim</Text>
       </>,
     )
@@ -142,16 +139,5 @@ describe('barra de abas com fonte grande (U-09, D75)', () => {
     expect(rotulo).toHaveProp('adjustsFontSizeToFit', true)
     expect(rotulo).toHaveProp('maxFontSizeMultiplier', 1)
     expect(screen.getByLabelText('Comunidade')).toBeOnTheScreen()
-  })
-
-  test('sem rótulo (barra sem espaço), o item mantém o nome para o leitor de tela', async () => {
-    await render(
-      <>
-        <ItemDaBarraDeAbas rotulo="Escalas" icone="abaEscalas" ativo={false} semRotulo />
-        <Text>fim</Text>
-      </>,
-    )
-    expect(screen.queryByText('Escalas')).toBeNull()
-    expect(screen.getByLabelText('Escalas')).toBeOnTheScreen()
   })
 })

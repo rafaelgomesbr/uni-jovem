@@ -9,7 +9,7 @@ import { confirmar } from '@/utilidades/confirmar'
 import { formatarDataEHora } from '@/utilidades/formatos'
 import { Aviso } from '@/ui/Aviso'
 import { Botao } from '@/ui/Botao'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { Chip } from '@/ui/Chip'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { EstadoVazio } from '@/ui/EstadoVazio'
@@ -96,7 +96,7 @@ export function TelaAparelhos() {
               {mensagemDoErro(revogar.error)}
             </Aviso>
           ) : null}
-          <CartaoDeVidro lista opaco>
+          <Cartao lista>
             <Lista>
               {aparelhos.data.map((aparelho) => (
                 <LinhaDeLista
@@ -108,7 +108,7 @@ export function TelaAparelhos() {
                   })}
                   extra={
                     aparelho.atual ? (
-                      <Chip texto={t('Este aparelho')} tom="quente" />
+                      <Chip texto={t('Este aparelho')} tom="neutro" />
                     ) : (
                       <Botao
                         titulo={t('Desconectar')}
@@ -124,7 +124,7 @@ export function TelaAparelhos() {
                 />
               ))}
             </Lista>
-          </CartaoDeVidro>
+          </Cartao>
         </>
       )}
     </Tela>

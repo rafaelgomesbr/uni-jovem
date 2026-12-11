@@ -281,7 +281,7 @@ function Formulario({ comunidadeId }: { comunidadeId: string }) {
           {`${mensagemDoErro(criar.error)} ${t('Seu texto continua aqui. Tente de novo.')}`}
         </Aviso>
       ) : null}
-      <Cartao variante="plano" style={{ gap: ESPACO.e16 }}>
+      <Cartao style={{ gap: ESPACO.e16 }}>
         <CamposDoAviso
           valores={valores}
           aoMudar={setValores}

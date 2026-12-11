@@ -1,26 +1,25 @@
 import { BARRA_DE_ABAS, RAIO } from '@uj/tokens'
+import { useSegments } from 'expo-router'
 import { TabTrigger, type TabTriggerSlotProps } from 'expo-router/ui'
-import { useEffect } from 'react'
+import { useState } from 'react'
 import { Platform, StyleSheet, useWindowDimensions } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
 import { useIdioma, type Traduzir } from '@/i18n'
-import { definirAbaAtiva } from '@/ui/abaAtiva'
+import { Gota } from '@/ui/Gota'
 import type { NomeDoTraco } from '@/ui/IconeDeTraco'
 import { escalaDoRotuloDaBarra, ItemDaBarraDeAbas } from '@/ui/ItemDaBarraDeAbas'
-import { PilulaDaAba, RECUO_DA_BARRA } from '@/ui/PilulaDaAba'
 import { useTecladoAberto } from '@/ui/teclado'
-import { sombra, useTema } from '@/ui/tema'
 import { Vidro } from '@/ui/Vidro'
 import { soNaWeb } from '@/ui/web'
 
-import { fotoDaConta } from '../perfil/imagens'
 import { ABAS, type DefinicaoDaAba } from './abas'
+import { abaDosSegmentos } from './rotasDaBarra'
 
-/** Altura da barra: a cápsula de 68 da direção A (D65); o item ocupa o que sobra do recuo. */
+/** Altura da cápsula. */
 export const ALTURA_DA_BARRA = BARRA_DE_ABAS.altura
 
-/** Distância do fim: o maior entre (área segura de baixo - 10) e 12; 24 no iPhone com Face ID (M). */
+/** Distância do fim: o maior entre (área segura de baixo menos 10) e 16; 24 no iPhone com Face ID. */
 export function distanciaDaBarra(margemDeBaixo: number): number {
   return Math.max(margemDeBaixo - BARRA_DE_ABAS.descontoDaAreaSegura, BARRA_DE_ABAS.distanciaMinima)
 }
@@ -30,13 +29,18 @@ export function espacoDaBarra(margemDeBaixo: number): number {
   return distanciaDaBarra(margemDeBaixo) + ALTURA_DA_BARRA
 }
 
+/** Largura da cápsula: a tela menos 16 de cada lado, até 480 (na web estreita não vira uma faixa). */
+export function larguraDaBarra(larguraDaTela: number): number {
+  return Math.min(larguraDaTela - 2 * BARRA_DE_ABAS.margemLateral, BARRA_DE_ABAS.larguraMaxima)
+}
+
 /** Reexportado daqui porque a barra e quem a monta leem o teclado juntos. */
 export { useTecladoAberto }
 
 interface PropsDoItem extends Omit<TabTriggerSlotProps, 'ref'> {
   /** O rótulo em português (a chave): a posição da aba é achada por ele, e o texto, traduzido. */
   rotulo: string
-  icone: NomeDoTraco | 'avatar'
+  icone: NomeDoTraco
 }
 
 /**
@@ -48,11 +52,6 @@ function ItemDaBarra({ rotulo, icone, isFocused, onPress, onLongPress }: PropsDo
   const { conta } = useSessao()
   const { t } = useIdioma()
   const { width, fontScale } = useWindowDimensions()
-  // O item marcado diz à pílula luminosa onde ela deve estar (um só fundo para as abas e a pilha).
-  const posicao = ABAS.findIndex((a) => a.rotulo === rotulo)
-  useEffect(() => {
-    if (isFocused && posicao >= 0) definirAbaAtiva(posicao)
-  }, [isFocused, posicao])
   const texto = t(rotulo)
   // A escala vale para os rótulos escritos de todas as abas, no idioma da tela ("Comunidad" é
   // maior que "Comunidade"): todas encolhem juntas, como antes.
@@ -61,15 +60,10 @@ function ItemDaBarra({ rotulo, icone, isFocused, onPress, onLongPress }: PropsDo
     <ItemDaBarraDeAbas
       rotulo={texto}
       escalaDoRotulo={escalaDoRotuloDaBarra(escritos, ABAS.length, width, fontScale)}
-      icone={icone === 'avatar' ? null : icone}
-      avatar={
-        icone === 'avatar' && conta
-          ? { nome: conta.nome, dados: { ...conta.avatar, foto: fotoDaConta(conta) } }
-          : null
-      }
+      icone={icone}
       ativo={!!isFocused}
       nomeAcessivel={
-        icone === 'avatar' && conta
+        rotulo === 'Perfil' && conta
           ? t('{{aba}} de {{nome}}', { aba: texto, nome: conta.nome })
           : texto
       }
@@ -80,14 +74,18 @@ function ItemDaBarra({ rotulo, icone, isFocused, onPress, onLongPress }: PropsDo
 }
 
 /**
- * Barra de abas flutuante (seção 2.12.17 e 8.1 da direção A): cápsula de 68 com vidro de 24,
- * raio 34, 16 das laterais e `distanciaDaBarra` do fim, itens de largura igual, a pílula
- * luminosa que desliza e a sombra flutuante. Com
- * "Reduzir transparência", o `Vidro` vira superfície opaca. O `Tabs` do
- * expo-router só acha os gatilhos em `<TabList>` filha direta dele: por isso
- * aqui saem as props da lista e os filhos, e quem monta a lista é o `AbasDoApp`.
+ * Barra de abas (D119): cápsula de vidro que flutua a 16 das bordas, com a gota que escorre de uma
+ * aba a outra. Sem desfoque (Android, "Reduzir transparência"), é opaca. O `Tabs` do expo-router
+ * só acha os gatilhos em `<TabList>` filha direta dele: por isso aqui saem as props da lista e os
+ * filhos, e quem monta a lista é o `AbasDoApp`.
  */
-export function propsDaBarraFlutuante(margemDeBaixo: number, t: Traduzir, escondida = false) {
+export function propsDaBarra(
+  margemDeBaixo: number,
+  larguraDaTela: number,
+  t: Traduzir,
+  escondida = false,
+) {
+  const largura = larguraDaBarra(larguraDaTela)
   return {
     ...(Platform.OS === 'web'
       ? soNaWeb({ role: 'navigation' })
@@ -95,22 +93,22 @@ export function propsDaBarraFlutuante(margemDeBaixo: number, t: Traduzir, escond
     'aria-label': t('Navegação principal'),
     style: {
       position: 'absolute' as const,
-      left: BARRA_DE_ABAS.margemLateral,
-      right: BARRA_DE_ABAS.margemLateral,
+      left: (larguraDaTela - largura) / 2,
+      width: largura,
       bottom: distanciaDaBarra(margemDeBaixo),
       flexDirection: 'row' as const,
-      height: BARRA_DE_ABAS.altura,
-      padding: RECUO_DA_BARRA,
-      borderRadius: RAIO.barraFlutuante,
+      alignItems: 'center' as const,
+      height: ALTURA_DA_BARRA,
+      padding: BARRA_DE_ABAS.preenchimento,
       ...(escondida ? { display: 'none' as const } : {}),
     },
   }
 }
 
-/** Fundo de vidro e os quatro gatilhos (filhos diretos da `TabList`). */
-export function itensDaBarraFlutuante() {
+/** O fundo e os quatro gatilhos (filhos diretos da `TabList`). */
+export function itensDaBarra() {
   return [
-    <FundoDaBarra key="vidro" />,
+    <FundoDasAbas key="fundo" />,
     ...ABAS.map((aba) => (
       <TabTrigger key={aba.rota} name={aba.rota} href={aba.href} asChild>
         <ItemDaBarra rotulo={aba.rotulo} icone={aba.icone} />
@@ -129,7 +127,7 @@ export function itensDaBarraNaPilha(
   aoEscolher: (aba: DefinicaoDaAba) => void,
 ) {
   return [
-    <FundoDaBarra key="vidro" />,
+    <FundoDaBarra key="fundo" ativa={abaMarcada} />,
     ...ABAS.map((aba) => (
       <ItemDaBarra
         key={aba.rota}
@@ -142,18 +140,32 @@ export function itensDaBarraNaPilha(
   ]
 }
 
-function FundoDaBarra() {
-  const { elevacao } = useTema()
+/** Nas abas, quem está aberta sai da rota; com outra tela por cima, vale a última. */
+function FundoDasAbas() {
+  const aberta = abaDosSegmentos(useSegments())
+  const [ultima, setUltima] = useState<DefinicaoDaAba['rota']>(aberta ?? 'index')
+  if (aberta !== null && aberta !== ultima) setUltima(aberta)
+  return <FundoDaBarra ativa={aberta ?? ultima} />
+}
+
+/** O vidro da cápsula e a gota atrás da aba aberta. */
+function FundoDaBarra({ ativa }: { ativa: DefinicaoDaAba['rota'] }) {
+  const { width } = useWindowDimensions()
+  const { altura, preenchimento } = BARRA_DE_ABAS
+  const larguraDoItem = (larguraDaBarra(width) - 2 * preenchimento) / ABAS.length
+  const posicao = ABAS.findIndex((a) => a.rota === ativa)
   return (
     <>
-      <Vidro
-        style={[
-          StyleSheet.absoluteFill,
-          { borderRadius: RAIO.barraFlutuante },
-          sombra(elevacao.flutuante),
-        ]}
+      <Vidro tipo="barra" raio={RAIO.barra} style={StyleSheet.absoluteFill} />
+      <Gota
+        raio={RAIO.aba}
+        alvo={{
+          x: preenchimento + posicao * larguraDoItem,
+          y: preenchimento,
+          largura: larguraDoItem,
+          altura: altura - 2 * preenchimento,
+        }}
       />
-      <PilulaDaAba quantidade={ABAS.length} />
     </>
   )
 }

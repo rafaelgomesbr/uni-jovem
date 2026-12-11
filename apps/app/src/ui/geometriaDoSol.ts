@@ -2,7 +2,7 @@ import { GEOMETRIA_DO_SOL } from '@uj/tokens'
 
 /**
  * Geometria do sol da marca (D63), no quadro de 1024 do `icon.png` recortado
- * num quadrado de 712. Funções puras: o desenho (`MarcaDoSol`) só as usa.
+ * num quadrado de 712. Funções puras: o desenho (`Sol`) só as usa.
  */
 
 const { quadro, centro, raioDoCorpo, raios, barra1, barra2 } = GEOMETRIA_DO_SOL

@@ -17,6 +17,8 @@ export default tseslint.config(
       'apps/app/**',
       // Prévia local: web exportada e banco gerados (ignorada pelo git).
       '.previa/**',
+      // Protótipos de desenho (HTML e JS soltos para abrir no navegador), não código do produto.
+      'docs/design/**',
     ],
   },
   js.configs.recommended,

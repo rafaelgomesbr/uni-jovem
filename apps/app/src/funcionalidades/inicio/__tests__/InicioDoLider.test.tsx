@@ -108,8 +108,10 @@ describe('Início do líder do ministério', () => {
         lider: liderDoMomento(),
       }),
     )
-    expect(await screen.findByText('Faltam: Bruno e Camila')).toBeOnTheScreen()
-    expect(screen.getByRole('button', { name: /^Lembrar Bruno e Camila/ })).toBeOnTheScreen()
+    // D119: o cartão de quem organiza conta quem confirmou e lembra quem falta pelo nome.
+    expect(
+      await screen.findByRole('button', { name: 'Lembrar Bruno e Camila de responder' }),
+    ).toBeOnTheScreen()
     // O cartão já é o do ministério: o bloco "Próximo encontro de Música" não repete.
     expect(screen.queryByText('Noite de Louvor')).toBeNull()
   })
@@ -147,7 +149,9 @@ describe('Início do líder do ministério', () => {
         ],
       }),
     })
-    expect(await screen.findByText('Faltam: Bruno e Camila')).toBeOnTheScreen()
+    expect(
+      await screen.findByRole('button', { name: 'Lembrar Bruno e Camila de responder' }),
+    ).toBeOnTheScreen()
   })
 
   test('"N pessoas querem ajudar" das áreas dele leva à lista', async () => {

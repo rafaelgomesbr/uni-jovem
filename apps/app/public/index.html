@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="%LANG_ISO_CODE%">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    <title>%WEB_TITLE%</title>
+    <!-- O app começa no escuro (D121): a página já nasce nessa cor, sem clarão branco antes dele. -->
+    <meta name="theme-color" content="#0F0C26" />
+    <style id="expo-reset">
+      html,
+      body {
+        height: 100%;
+        background-color: #0f0c26;
+        color: #f4f1ff;
+      }
+      /* Quem rola é o conteúdo das telas, não a página. */
+      body {
+        overflow: hidden;
+      }
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+    </style>
+  </head>
+
+  <body>
+    <noscript>Para usar o app pelo navegador, ligue o JavaScript.</noscript>
+    <div id="root"></div>
+  </body>
+</html>

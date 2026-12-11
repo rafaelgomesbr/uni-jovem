@@ -97,8 +97,8 @@ describe('aceitar e "Não posso ir" com Desfazer', () => {
     })
     await userEvent.setup().press(await screen.findByText('aceitar'))
     expect(await screen.findByText('estado: confirmada')).toBeOnTheScreen()
-    // O texto do toast é o do documento: "Você está no Louvor, sábado 28." (aqui, o dia do teste).
-    expect(await screen.findByText(/^Você está no Louvor, sábado \d+\.$/)).toBeOnTheScreen()
+    // O toast diz onde a pessoa está (D119): "Que bom ter você no Louvor."
+    expect(await screen.findByText('Que bom ter você no Louvor.')).toBeOnTheScreen()
     expect(screen.getByRole('button', { name: 'Desfazer' })).toBeOnTheScreen()
     expect(pedidosPara(servidor, 'POST', `${BASE}/atribuicoes/a1/confirmar`)).toHaveLength(0)
     await act(async () => confirmarAgora())

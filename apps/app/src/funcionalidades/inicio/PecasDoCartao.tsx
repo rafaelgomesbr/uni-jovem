@@ -48,7 +48,7 @@ export function AvisoDeEspera({
   texto: string
   icone?: NomeDoIcone
 }) {
-  const { cores, solido } = useTema()
+  const { cores } = useTema()
   return (
     <View
       style={{
@@ -58,7 +58,7 @@ export function AvisoDeEspera({
         paddingHorizontal: ESPACO.e12,
         paddingVertical: ESPACO.e8,
         borderRadius: RAIO.celula,
-        backgroundColor: solido(cores.alertaFundo),
+        backgroundColor: cores.alertaFundo,
       }}
     >
       <Icone nome={icone} cor={cores.alerta} tamanho={16} />
@@ -67,15 +67,6 @@ export function AvisoDeEspera({
       </Texto>
     </View>
   )
-}
-
-/**
- * O selo de um alerta curto do cartão ("Sem músicas", "Falta: bateria"): ícone e palavras, num
- * fundo âmbar próprio. Substitui a frase solta "O repertório está vazio." (D79): o cartão fica com
- * UMA linha do que importa e o alerta vira um sinal pequeno, não mais uma linha de texto.
- */
-export function SeloDoCartao({ texto }: { texto: string }) {
-  return <Chip tom="alerta" icone="avisoAlerta" texto={texto} />
 }
 
 /** "1 de 3 encontros hoje": a posição do cartão entre os encontros do mesmo dia, para o leitor de tela. */
@@ -224,7 +215,7 @@ export type DestinosDoEncontro = ReturnType<typeof useDestinosDoEncontro>
 /**
  * Os botões que não guardam estado (só levam a uma tela). Devolve `null` para as ações que a
  * tela do cartão trata por conta própria (aceitar, publicar, lembrar...). O caminho secundário do
- * cartão (D79) é um botão de verdade (`secundario`, com ícone quando ajuda a reconhecer), nunca
+ * cartão (D79) é um botão de verdade (`secundario`, sem ícone: só o principal tem, D119), nunca
  * texto solto: o dono não via que "Ver a escala" era botão. `t` é o do idioma da tela.
  */
 export function botaoComum(
@@ -242,7 +233,7 @@ export function botaoComum(
           key={acao}
           titulo={t('Ver o encontro')}
           variante={variante}
-          icone="calendario"
+          {...(principal ? { icone: 'calendario' as const } : {})}
           aoPressionar={destinos.abrirEncontro}
         />
       )
@@ -252,7 +243,7 @@ export function botaoComum(
           key={acao}
           titulo={t('Ver o próximo encontro')}
           variante={variante}
-          icone="calendario"
+          {...(principal ? { icone: 'calendario' as const } : {})}
           aoPressionar={destinos.abrirEncontro}
         />
       )
@@ -272,7 +263,7 @@ export function botaoComum(
           key={acao}
           titulo={t('Como chegar')}
           variante={variante}
-          icone="local"
+          {...(principal ? { icone: 'local' as const } : {})}
           rotuloAcessivel={t('Como chegar a {{encontro}}', { encontro: evento.titulo })}
           aoPressionar={destinos.comoChegar}
         />
@@ -283,7 +274,7 @@ export function botaoComum(
           key={acao}
           titulo={destinos.rotuloDoRepertorio}
           variante={variante}
-          icone="musica"
+          {...(principal ? { icone: 'musica' as const } : {})}
           rotuloAcessivel={`${destinos.rotuloDoRepertorio}: ${evento.titulo}`}
           aoPressionar={destinos.repertorio}
         />
@@ -312,7 +303,7 @@ export function botaoComum(
           key={acao}
           titulo={t('Marcar quem chegou')}
           variante={variante}
-          icone="check"
+          {...(principal ? { icone: 'check' as const } : {})}
           aoPressionar={destinos.checkin}
         />
       )
@@ -322,7 +313,7 @@ export function botaoComum(
           key={acao}
           titulo={t('Ver a escala')}
           variante={variante}
-          icone="pessoas"
+          {...(principal ? { icone: 'pessoas' as const } : {})}
           aoPressionar={destinos.verConvocados}
         />
       )

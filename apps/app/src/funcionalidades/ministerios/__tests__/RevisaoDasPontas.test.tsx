@@ -62,7 +62,6 @@ import { criarDeposito } from '../../offline/deposito'
 import { ProvedorOffline } from '../../offline/ProvedorOffline'
 import { guardarPacote } from '../../offline/sincronizador'
 import { trocarSeletorDePdf } from '../../pdf/seletorDePdf'
-import { MeusMinisterios } from '../MeusMinisterios'
 import { TelaMinisterio } from '../TelaMinisterio'
 import { fraseDasDatasDaTroca, mensagemDeSairDoMinisterio } from '../textos'
 
@@ -757,42 +756,6 @@ describe('8. "Marcar um encontro" do líder já vem no ministério', () => {
   test('liderando dois: a pessoa escolhe no Novo encontro', async () => {
     await montar([...LIDER_DA_MUSICA, { id: RECEPCAO, nome: 'Recepção', funcao: 'lider' }])
     expect(router.push).toHaveBeenCalledWith('/evento/novo')
-  })
-})
-
-// ------------------------------------------------------------------ 9. igreja sem ministérios
-
-describe('9. "Meus ministérios" numa igreja sem ministérios', () => {
-  const vazia = { ministerios: [], euLidero: [], euParticipo: [] }
-
-  test('para o membro, a seção não aparece (não leva a uma lista vazia)', async () => {
-    await renderizarTela(<MeusMinisterios />, {
-      papel: 'membro',
-      rotas: { [`GET ${BASE}/ministerios`]: ok(vazia) },
-    })
-    await waitFor(() => expect(screen.queryByText('Meus ministérios')).toBeNull())
-    expect(screen.queryByRole('button', { name: /^Ver os ministérios da igreja/ })).toBeNull()
-  })
-
-  test('para a organização, "Criar o primeiro ministério"', async () => {
-    await renderizarTela(<MeusMinisterios />, {
-      papel: 'organizador',
-      rotas: { [`GET ${BASE}/ministerios`]: ok(vazia) },
-    })
-    await userEvent
-      .setup()
-      .press(await screen.findByRole('button', { name: /^Criar o primeiro ministério/ }))
-    expect(router.push).toHaveBeenCalledWith('/ministerios/novo')
-  })
-
-  test('com ministérios na igreja, o caminho para pedir para participar continua', async () => {
-    await renderizarTela(<MeusMinisterios />, {
-      papel: 'membro',
-      rotas: { [`GET ${BASE}/ministerios`]: ok(LISTA) },
-    })
-    expect(
-      await screen.findByRole('button', { name: /^Ver os ministérios da igreja/ }),
-    ).toBeOnTheScreen()
   })
 })
 

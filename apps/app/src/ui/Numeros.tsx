@@ -15,7 +15,7 @@ export interface NumeroDoGrupo {
 /**
  * Grupo de números de uma visão geral (3.4.2 e 3.6.3): lado a lado em
  * `numero` 28/32 com algarismos tabulares e a legenda abaixo, dentro de um
- * cartão de vidro. Cada número é lido de uma vez ("3 comunidades"). Os
+ * cartão. Cada número é lido de uma vez ("3 comunidades"). Os
  * relatórios usam a grade de cartões própria (3.7.5).
  */
 export function Numeros({ itens }: { itens: readonly NumeroDoGrupo[] }) {

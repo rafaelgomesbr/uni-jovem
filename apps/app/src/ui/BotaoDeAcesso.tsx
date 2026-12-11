@@ -53,7 +53,7 @@ export interface PropsDoBotaoDeAcesso {
 
 /**
  * Botão de acesso (D63), no lugar do `BotaoDeAcessoRapido`: 56 de altura (48 o
- * terciário), cápsula (D64), logotipo oficial à esquerda do texto, três níveis de
+ * terciário), canto de 12 (D119), logotipo oficial à esquerda do texto, três níveis de
  * peso e retorno ao toque (escala 0,98 com mola e camada de pressionado).
  * Carregando, o indicador troca o logotipo depois de 250 ms (resposta rápida
  * não pisca), no mesmo tamanho, e o rótulo continua o mesmo para o leitor de
@@ -73,7 +73,7 @@ export function BotaoDeAcesso({
   aoPressionar,
   ref,
 }: PropsDoBotaoDeAcesso) {
-  const { cores, escuro, elevacao } = useTema()
+  const { cores, escuro } = useTema()
   const { reduzirMovimento, aumentarContraste } = usePreferenciasDeAcessibilidade()
   const anel = useAnelDeFoco(cores.foco)
   const toque = useToqueComMola()
@@ -192,7 +192,7 @@ export function BotaoDeAcesso({
             onFocus={anel.onFocus}
             onBlur={anel.onBlur}
             {...soNaWeb({ 'data-acesso': marca })}
-            style={({ pressed }) => [
+            style={[
               {
                 minHeight: a.altura,
                 overflow: 'hidden',
@@ -202,17 +202,16 @@ export function BotaoDeAcesso({
                 gap: ESPACO.e12,
                 paddingHorizontal: ESPACO.e20,
                 paddingVertical: ESPACO.e8,
-                borderRadius: RAIO.pilula,
+                borderRadius: RAIO.botao,
                 backgroundColor: a.fundo,
-                // Degradê do primário com o sólido por baixo (onde o degradê não é desenhado, vale o sólido).
-                ...(a.degrade && !aumentarContraste ? { backgroundImage: a.degrade } : {}),
+                ...(a.degrade
+                  ? {
+                      backgroundImage: `linear-gradient(180deg, ${a.degrade[0]}, ${a.degrade[1]})`,
+                    }
+                  : null),
                 borderWidth: comBorda ? 2 : a.borda ? 1 : 0,
                 borderColor: comBorda ? a.texto : (a.borda ?? 'transparent'),
               },
-              a.sombra && elevacao.cartao !== 'none' ? { boxShadow: elevacao.cartao } : null,
-              a.brilho && !aumentarContraste && !pressed && !camadaDeVitrine
-                ? { boxShadow: a.brilho }
-                : null,
               anel.estilo,
             ]}
           >

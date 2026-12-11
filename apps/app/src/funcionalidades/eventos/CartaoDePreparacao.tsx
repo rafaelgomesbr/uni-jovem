@@ -4,9 +4,9 @@ import { View } from 'react-native'
 
 import { useIdioma } from '@/i18n'
 import { Botao, BotaoIcone } from '@/ui/Botao'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { AvisoDeFalha } from '@/ui/Falha'
-import { Lista, RECUO_DA_LISTA } from '@/ui/LinhaDeLista'
+import { Lista } from '@/ui/LinhaDeLista'
 import { Texto } from '@/ui/Texto'
 
 export interface ItemDaPreparacao {
@@ -91,7 +91,7 @@ export function CartaoDePreparacao({
       <Lista>{itens.map((i) => i.no(emEdicao))}</Lista>
     ) : (
       // Separador recuado até o texto: depois da caixa de 22 e do intervalo de 12 (quadro 03b).
-      <Lista recuo={tipo === 'marcar' ? RECUO_DA_LISTA.caixa : RECUO_DA_LISTA.texto}>
+      <Lista>
         {itens.map((i) => (
           <Fragment key={i.chave}>{i.no(emEdicao)}</Fragment>
         ))}
@@ -101,7 +101,7 @@ export function CartaoDePreparacao({
   return (
     <>
       {erro ? <AvisoDeFalha erro={erro} /> : null}
-      <CartaoDeVidro
+      <Cartao
         sobrancelha={sobrancelha}
         lista={tipo === 'lista' && itens.length > 0}
         intervalo={0}
@@ -113,7 +113,7 @@ export function CartaoDePreparacao({
           </Texto>
         ) : null}
         {conteudo}
-      </CartaoDeVidro>
+      </Cartao>
     </>
   )
 }

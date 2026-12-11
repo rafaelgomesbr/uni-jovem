@@ -7,7 +7,7 @@ import { paraTraduzir, useIdioma, type Traduzir } from '@/i18n'
 import type { EstadoDoPedidoDeEntrada, MeuPedidoDeEntrada } from '@/servicos/contrato'
 import { Avatar } from '@/ui/Avatar'
 import { Botao } from '@/ui/Botao'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { Chip, type TomDoChip } from '@/ui/Chip'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { AvisoDeFalha } from '@/ui/Falha'
@@ -114,8 +114,7 @@ function Pedido({ pedido }: { pedido: MeuPedidoDeEntrada }) {
   }
 
   return (
-    <CartaoDeVidro
-      opaco
+    <Cartao
       acoes={
         pedido.estado === 'pendente' ? (
           <View style={{ alignItems: 'flex-start' }}>
@@ -175,6 +174,6 @@ function Pedido({ pedido }: { pedido: MeuPedidoDeEntrada }) {
       {cancelar.error ? (
         <AvisoDeFalha erro={cancelar.error} titulo={t('O pedido não foi cancelado')} />
       ) : null}
-    </CartaoDeVidro>
+    </Cartao>
   )
 }

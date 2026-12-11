@@ -2,7 +2,7 @@ import { router } from 'expo-router'
 
 import { useIdioma } from '@/i18n'
 import type { AvisoDoInicio } from '@/servicos/contratoDosModulos'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { LinhaDeLista, Lista } from '@/ui/LinhaDeLista'
 import { formatarData } from '@/utilidades/formatos'
 
@@ -31,7 +31,7 @@ export function AvisosDoInicio({
     .filter(Boolean)
     .join(', ')
   return (
-    <CartaoDeVidro lista>
+    <Cartao lista>
       <Lista>
         <LinhaDeLista
           icone="fixar"
@@ -47,6 +47,6 @@ export function AvisosDoInicio({
           }
         />
       </Lista>
-    </CartaoDeVidro>
+    </Cartao>
   )
 }

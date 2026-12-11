@@ -14,7 +14,7 @@ import { Aviso } from '@/ui/Aviso'
 import { BarraDeAcao } from '@/ui/BarraDeAcao'
 import { Botao, BotaoIcone } from '@/ui/Botao'
 import { Campo } from '@/ui/Campo'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { EstadoVazio } from '@/ui/EstadoVazio'
 import { Interruptor } from '@/ui/Interruptor'
@@ -28,13 +28,7 @@ import { mostrarToast } from '@/ui/Toast'
 
 import { useTravaDeGravacao } from '../comunidade/permissoes'
 import { SemComunidade } from '../navegacao/SemComunidade'
-import {
-  CartaoDoPedido,
-  falaDoPedido,
-  MaisAcoesDoPedido,
-  podeDenunciar,
-  quantosOrando,
-} from './CartaoDoPedido'
+import { CartaoDoPedido, MaisAcoesDoPedido, podeDenunciar } from './CartaoDoPedido'
 import {
   useEditarPedido,
   useEstouOrando,
@@ -43,6 +37,7 @@ import {
   usePedidoDeOracao,
 } from './consultas'
 import { AVISO_DO_TEXTO, entenderComoEGuardado, estadoDoAnonimato } from './TelaNovoPedido'
+import { ehAgradecimento, falaDoPedido, quantosOrando, textoDeAcompanhar } from './textosDoTipo'
 import {
   ampliando,
   explicarVisibilidade,
@@ -121,14 +116,16 @@ function DetalheDoPedido({ comunidadeId, pedidoId }: PropsDoPedido) {
   return (
     <Tela
       pilha
-      titulo={t('Pedido de oração')}
+      titulo={p && ehAgradecimento(p) ? t('Agradecimento') : t('Pedido de oração')}
       {...(p
         ? {
             barraDeAcao: (
               <BarraDeAcao>
                 <Botao
-                  titulo={p.orando.euEstouOrando ? t('Orando') : t('Estou orando')}
-                  icone={p.orando.euEstouOrando ? 'confirmado' : 'oracao'}
+                  titulo={textoDeAcompanhar(p, t)}
+                  icone={
+                    p.orando.euEstouOrando ? 'check' : ehAgradecimento(p) ? 'oracao' : 'coracao'
+                  }
                   variante={p.orando.euEstouOrando ? 'secundario' : 'primario'}
                   tamanho="grande"
                   // O nome não muda ao marcar: quem ouve o botão ouve o estado ("pressionado").
@@ -142,7 +139,6 @@ function DetalheDoPedido({ comunidadeId, pedidoId }: PropsDoPedido) {
                 {p.minha || podeDenunciar(p) ? (
                   <BotaoIcone
                     icone="maisAcoes"
-                    texto={t('Mais')}
                     rotulo={fala?.maisAcoes ?? ''}
                     lado={ALTURA.controle}
                     aoPressionar={() => setFolhaAberta(true)}
@@ -186,22 +182,25 @@ function DetalheDoPedido({ comunidadeId, pedidoId }: PropsDoPedido) {
 function QuemEstaOrando({ pedido }: { pedido: PedidoDeOracao }) {
   const { t, idioma } = useIdioma()
   const { pessoas, total } = pedido.orando
+  const agradecimento = ehAgradecimento(pedido)
   return (
-    <Secao titulo={t('Quem está orando')}>
+    <Secao titulo={agradecimento ? t('Quem está agradecendo junto') : t('Quem está orando')}>
       {pessoas.length === 0 ? (
         <Texto variante="corpo" cor="textoSuave">
           {total === 0
-            ? t('Ninguém marcou que está orando ainda.')
+            ? agradecimento
+              ? t('Ninguém agradeceu junto ainda.')
+              : t('Ninguém marcou que está orando ainda.')
             : `${quantosOrando(pedido, idioma)}.`}
         </Texto>
       ) : (
-        <CartaoDeVidro lista>
+        <Cartao lista>
           <Lista>
             {pessoas.map((nome, i) => (
               <LinhaDeLista key={`${nome}-${i}`} avatar={{ nome }} titulo={nome} />
             ))}
           </Lista>
-        </CartaoDeVidro>
+        </Cartao>
       )}
     </Secao>
   )
@@ -213,7 +212,12 @@ function EditarPedido(props: PropsDoPedido) {
   const pedido = usePedidoDeOracao(props.comunidadeId, props.pedidoId)
   const contagem = useContagemDeLeitores(props.comunidadeId)
   return (
-    <Tela pilha titulo={t('Editar pedido')}>
+    <Tela
+      pilha
+      titulo={
+        pedido.data && ehAgradecimento(pedido.data) ? t('Editar agradecimento') : t('Editar pedido')
+      }
+    >
       {pedido.isPending ? (
         <Esqueleto rotulo={t('Carregando o pedido')}>
           <CartaoDeEsqueleto titulo />
@@ -227,7 +231,7 @@ function EditarPedido(props: PropsDoPedido) {
         />
       ) : !pedido.data.minha ? (
         <Aviso tipo="alerta" titulo={t('Só quem escreveu altera')}>
-          {t('Este pedido não é seu. Você pode marcar que está orando na lista de pedidos.')}
+          {t('Isto não foi escrito por você. Dá para acompanhar na lista.')}
         </Aviso>
       ) : (
         <>
@@ -274,13 +278,13 @@ function MudarAnonimato({
         ? {
             titulo: t('Esconder o seu nome?'),
             mensagem: t(
-              'O pedido passa a aparecer como "Anônimo" para todos. Quem já leu pode ter visto o seu nome antes desta mudança.',
+              'O seu nome deixa de aparecer para todos, e no lugar fica "Anônimo". Quem já leu pode ter visto o seu nome antes desta mudança.',
             ),
             confirmar: t('Esconder meu nome'),
           }
         : {
             titulo: t('Mostrar o seu nome?'),
-            mensagem: t('Quem pode ler este pedido vai saber que ele é seu.'),
+            mensagem: t('Quem pode ler vai saber que foi você quem escreveu.'),
             confirmar: t('Mostrar meu nome'),
           },
     )
@@ -290,14 +294,14 @@ function MudarAnonimato({
       {
         onSuccess: () =>
           mostrarToast({
-            texto: anonimo ? t('Agora o pedido é anônimo.') : t('Agora o seu nome aparece.'),
+            texto: anonimo ? t('Agora aparece como Anônimo.') : t('Agora o seu nome aparece.'),
           }),
       },
     )
   }
 
   return (
-    <CartaoDeVidro sobrancelha={t('Quem vê que foi você')} opaco comecaComTitulo>
+    <Cartao sobrancelha={t('Quem vê que foi você')} comecaComTitulo>
       <Interruptor
         rotulo={t('Publicar como anônimo')}
         ligado={pedido.anonimo}
@@ -306,11 +310,11 @@ function MudarAnonimato({
         desabilitado={mudar.isPending}
       />
       {ehErroDaApi(mudar.error, 'conflito') ? (
-        <AvisoDeFalha erro={mudar.error} titulo={t('O pedido mudou')} aoTentarDeNovo={recarregar} />
+        <AvisoDeFalha erro={mudar.error} titulo={t('O texto mudou')} aoTentarDeNovo={recarregar} />
       ) : mudar.error ? (
         <AvisoDeFalha erro={mudar.error} />
       ) : null}
-    </CartaoDeVidro>
+    </Cartao>
   )
 }
 
@@ -324,9 +328,8 @@ function EditarTexto({ comunidadeId, pedido }: { comunidadeId: string; pedido: P
   // Texto mudado e não salvo: sair pergunta antes (A5). Nada vai para o aparelho.
   useConfirmarDescarte(mudou)
   return (
-    <CartaoDeVidro
+    <Cartao
       sobrancelha={t('Texto')}
-      opaco
       intervalo={ESPACO.e16}
       acoes={
         <Botao
@@ -335,7 +338,7 @@ function EditarTexto({ comunidadeId, pedido }: { comunidadeId: string; pedido: P
           desabilitado={consulta.travado || !mudou || !texto.trim()}
           motivo={
             consulta.motivo ??
-            (texto.trim() ? t('Altere o texto para salvar.') : t('O pedido não pode ficar vazio.'))
+            (texto.trim() ? t('Altere o texto para salvar.') : t('O texto não pode ficar vazio.'))
           }
           carregando={editar.isPending}
           aoPressionar={() =>
@@ -348,7 +351,7 @@ function EditarTexto({ comunidadeId, pedido }: { comunidadeId: string; pedido: P
       }
     >
       <Campo
-        rotulo={t('Seu pedido')}
+        rotulo={ehAgradecimento(pedido) ? t('Seu agradecimento') : t('Seu pedido')}
         value={texto}
         onChangeText={setTexto}
         multiline
@@ -362,7 +365,7 @@ function EditarTexto({ comunidadeId, pedido }: { comunidadeId: string; pedido: P
         <Texto variante="legenda">{t(AVISO_DO_TEXTO)}</Texto>
       </Aviso>
       {editar.error ? <AvisoDeFalha erro={editar.error} /> : null}
-    </CartaoDeVidro>
+    </Cartao>
   )
 }
 
@@ -399,7 +402,7 @@ function MudarVisibilidade({
           explicacao: explicarVisibilidade(escolhida, nomeDaComunidade, contagem, idioma),
         }),
         ampliando(de, escolhida)
-          ? `${t('Mais pessoas vão poder ler este pedido.')} ${leitores(escolhida, contagem, idioma)}`
+          ? `${t('Mais pessoas vão poder ler.')} ${leitores(escolhida, contagem, idioma)}`
           : t('Quem já leu pode ter lido antes desta mudança.'),
       ].join('\n\n'),
       confirmar: t('Mudar'),
@@ -419,9 +422,8 @@ function MudarVisibilidade({
   }
 
   return (
-    <CartaoDeVidro
+    <Cartao
       sobrancelha={t('Quem vê')}
-      opaco
       intervalo={ESPACO.e16}
       acoes={
         <Botao
@@ -458,6 +460,6 @@ function MudarVisibilidade({
       ) : mudar.error ? (
         <AvisoDeFalha erro={mudar.error} />
       ) : null}
-    </CartaoDeVidro>
+    </Cartao>
   )
 }

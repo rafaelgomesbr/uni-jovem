@@ -1,17 +1,12 @@
 import type { Idioma } from '@uj/dominio'
-import { ESPACO, RITMO } from '@uj/tokens'
 import { useEffect, useRef, type ComponentRef } from 'react'
-import { AccessibilityInfo, Platform, View } from 'react-native'
+import { AccessibilityInfo, Platform, type View } from 'react-native'
 
 import { idiomaAtivo, traduzirPara, useIdioma } from '@/i18n'
 import type { DetalheDoEvento } from '@/servicos/contratoDosEventos'
 import { Acordeao } from '@/ui/Acordeao'
-import { Aparecer } from '@/ui/Aparecer'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
-import { Icone } from '@/ui/Icone'
 import { RECUO_DA_LISTA } from '@/ui/LinhaDeLista'
 import { Texto } from '@/ui/Texto'
-import { useTema } from '@/ui/tema'
 
 import { CabecalhoDeAcordeao } from '../comunidade/CabecalhoDeAcordeao'
 import { dataEHoraDoCartao } from '../inicio/quando'
@@ -69,58 +64,45 @@ export function SecaoDadosDoEncontro({
     }
   }, [aberta])
   return (
-    <View style={{ gap: RITMO.entreSecoes }}>
-      <CartaoDeVidro lista>
-        <Acordeao
-          recuo={RECUO_DA_LISTA.texto}
-          aberto={aberta}
-          aoAlternar={edicao.aoAlternar}
-          refDoBotao={cabecalho}
-          rotuloRecolhido={t('Dados do encontro: {{resumo}}. Recolhido, toque para editar.', {
-            resumo,
-          })}
-          rotuloAberto={t('Dados do encontro. Aberto, toque para recolher.')}
-          cabecalho={(aberto) => (
-            <CabecalhoDeAcordeao
-              icone="calendario"
-              // Só o nome da seção: dia, hora e local já aparecem no cartão "Quando e onde" logo
-              // abaixo (visto em tela real em 23/11/2026: o resumo repetia e quebrava em 3 linhas).
-              // O leitor de tela continua ouvindo o resumo, pelo rótulo do acordeão.
-              titulo={t('Dados do encontro')}
-              {...(aberto ? {} : { extra: <ChamadaEditar /> })}
-            />
-          )}
-        >
-          {null}
-        </Acordeao>
-      </CartaoDeVidro>
-      {/* O formulário fica fora do cartão-lista: um nível de cartão só, com a largura toda da tela. */}
-      {aberta ? (
-        <Aparecer>
-          <EditarDadosDoEncontro
-            comunidadeId={comunidadeId}
-            inicial={evento}
-            aoSalvar={edicao.aoSalvar}
-            aoMudarSujo={edicao.aoMudarSujo}
-            aoCancelar={() => edicao.aoAlternar(false)}
-            naSecao
-          />
-        </Aparecer>
-      ) : null}
-    </View>
+    // O formulário fica fora do cartão da linha: um nível de cartão só, com a largura toda da tela.
+    <Acordeao
+      emCartao
+      recuo={RECUO_DA_LISTA.texto}
+      aberto={aberta}
+      aoAlternar={edicao.aoAlternar}
+      refDoBotao={cabecalho}
+      rotuloRecolhido={t('Dados do encontro: {{resumo}}. Recolhido, toque para editar.', {
+        resumo,
+      })}
+      rotuloAberto={t('Dados do encontro. Aberto, toque para recolher.')}
+      cabecalho={(aberto) => (
+        <CabecalhoDeAcordeao
+          icone="editar"
+          // O que dá para mudar aqui, e não o dia e o lugar: eles já estão na lista logo acima.
+          titulo={t('Dados do encontro')}
+          {...(aberto ? {} : { apoio: t('Dia, hora, local e quem pode ver') })}
+          {...(aberto ? {} : { extra: <ChamadaEditar /> })}
+        />
+      )}
+    >
+      <EditarDadosDoEncontro
+        comunidadeId={comunidadeId}
+        inicial={evento}
+        aoSalvar={edicao.aoSalvar}
+        aoMudarSujo={edicao.aoMudarSujo}
+        aoCancelar={() => edicao.aoAlternar(false)}
+        naSecao
+      />
+    </Acordeao>
   )
 }
 
-/** "Editar" com o lápis: texto e ícone juntos (cor nunca é o único sinal), na cor de destaque. */
+/** "Editar" em palavras, na cor de destaque: para ninguém ter de adivinhar que ali se toca. */
 function ChamadaEditar() {
-  const { cores } = useTema()
   const { t } = useIdioma()
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e4 }}>
-      <Icone nome="editar" cor={cores.destaque} tamanho={16} />
-      <Texto variante="botao" cor="destaque">
-        {t('Editar')}
-      </Texto>
-    </View>
+    <Texto variante="botao" cor="destaque">
+      {t('Editar')}
+    </Texto>
   )
 }

@@ -14,7 +14,7 @@ import { Aviso } from '@/ui/Aviso'
 import { Botao } from '@/ui/Botao'
 import { CaixaDeMarcar } from '@/ui/CaixaDeMarcar'
 import { Campo } from '@/ui/Campo'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { Chip } from '@/ui/Chip'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { ListaDeOpcoes } from '@/ui/ListaDeOpcoes'
@@ -93,7 +93,7 @@ function Fila({ comunidadeId }: { comunidadeId: string }) {
         <AvisoDeFalha erro={lista.error} aoTentarDeNovo={() => void lista.refetch()} />
       ) : lista.data.length === 0 ? (
         <VazioComSol
-          pose={estado === 'aberta' ? 'pleno' : 'escondido'}
+          pose={estado === 'aberta' ? 'pleno' : 'nascendo'}
           titulo={estado === 'aberta' ? t('Nenhuma denúncia aberta') : t('Nada por aqui')}
           descricao={t(
             'Quando alguém denunciar um aviso, uma sugestão ou um pedido de oração público, aparece aqui.',
@@ -143,7 +143,7 @@ function ItemDaFila({ comunidadeId, denuncia: d }: { comunidadeId: string; denun
         : null
 
   return (
-    <CartaoDeVidro>
+    <Cartao>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: ESPACO.e8 }}>
         <Chip texto={t(NOME_DO_RECURSO[d.recursoTipo])} tom="neutro" />
         <Chip texto={t(NOME_DO_MOTIVO[d.motivo])} tom="alerta" />
@@ -214,6 +214,6 @@ function ItemDaFila({ comunidadeId, denuncia: d }: { comunidadeId: string; denun
           />
         </>
       ) : null}
-    </CartaoDeVidro>
+    </Cartao>
   )
 }

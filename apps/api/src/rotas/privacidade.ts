@@ -105,6 +105,12 @@ export function registrarRotasDePrivacidade(
           (await c.query<{ d: Record<string, unknown> }>('select uj.meus_dados_da_abertura() as d'))
             .rows[0]!.d,
         )
+        // Pedido ou agradecimento (D121): o tipo entra ao lado do que `uj.meus_dados` já traz.
+        tudo['tiposDosPedidos'] = (
+          await c.query<{ id: string; tipo: string }>(
+            'select id, tipo from uj.tipos_dos_meus_pedidos()',
+          )
+        ).rows
         // Bloqueios que a pessoa fez (D35): a decisão é dela; de quem foi
         // bloqueado, nada (nem nome nem id), como no resto do arquivo.
         tudo['bloqueios'] = (
@@ -129,6 +135,13 @@ export function registrarRotasDePrivacidade(
       )
     ).rows
     const pedidos = (dados['pedidosDeOracao'] as Record<string, unknown>[] | undefined) ?? []
+    const tipos = new Map(
+      ((dados['tiposDosPedidos'] as { id: string; tipo: string }[] | undefined) ?? []).map((l) => [
+        l.id,
+        l.tipo,
+      ]),
+    )
+    delete dados['tiposDosPedidos']
     dados['pedidosDeOracao'] = pedidos.map(({ textoCifrado, ...resto }) => {
       let texto: string | null
       try {
@@ -140,7 +153,7 @@ export function registrarRotasDePrivacidade(
       } catch {
         texto = null
       }
-      return { ...resto, texto }
+      return { ...resto, tipo: tipos.get(String(resto['id'])) ?? 'pedido', texto }
     })
     return resposta
       .header('Content-Disposition', 'attachment; filename="meus-dados-uni-jovem.json"')

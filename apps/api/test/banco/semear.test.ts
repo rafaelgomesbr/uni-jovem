@@ -120,8 +120,8 @@ const CRIADO_NUMA_BASE_VAZIA = {
   palestrantes: 2,
   dinamicas: 1,
   sugestões: 3,
-  'pedidos de oração': 6,
-  intercessões: 19,
+  'pedidos de oração': 8,
+  intercessões: 24,
 }
 
 describe('semente de demonstração: base vazia', () => {
@@ -190,8 +190,8 @@ describe('semente de demonstração: base vazia', () => {
       inscricoes: 10,
       presencas: 22,
       avisos: 3,
-      pedidos_oracao: 6,
-      intercessoes: 19,
+      pedidos_oracao: 8,
+      intercessoes: 24,
       sugestoes: 3,
       musicas: 5,
       palestrantes: 2,
@@ -346,7 +346,7 @@ describe('semente de demonstração: base vazia', () => {
       )
       expect(pedidos.filter((p) => p.visibilidade === 'somente_eu')).toHaveLength(1)
       expect(pedidos.some((p) => p.orando.euEstouOrando)).toBe(true)
-      expect(pedidos.reduce((t, p) => t + p.orando.total, 0)).toBe(19)
+      expect(pedidos.reduce((t, p) => t + p.orando.total, 0)).toBe(24)
       // Bruno não vê o "somente eu" da Carla.
       const deBruno = (await get('/oracao', organizador)).json().pedidos as unknown[]
       expect(deBruno).toHaveLength(plano.pedidosDeOracao.length - 1)
@@ -450,7 +450,7 @@ describe('semente de demonstração: base com a semente antiga', () => {
 
     // Com a chave, completa só a oração; depois, nada.
     const comChave = await semearDemonstracao(antigo.dono, { chaveDeOracao })
-    expect(comChave.contagem).toEqual({ 'pedidos de oração': 6, intercessões: 19 })
+    expect(comChave.contagem).toEqual({ 'pedidos de oração': 8, intercessões: 24 })
     expect(comChave.credenciais).toEqual([])
     const outra = await semearDemonstracao(antigo.dono, { chaveDeOracao })
     expect(outra.criadas).toEqual([])
@@ -577,7 +577,7 @@ describe('semente de demonstração: base com a semente antiga', () => {
       eventos: 7,
       escalas: 62,
       tarefas: 12,
-      'pedidos de oração': 6,
+      'pedidos de oração': 8,
     })
     // Nada duplicado: um sábado e uma noite de jogos por dia, um salão.
     const repetidos = await b.su.query(

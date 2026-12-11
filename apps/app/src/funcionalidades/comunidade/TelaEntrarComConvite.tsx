@@ -7,7 +7,7 @@ import { lerParametroDoFragmento } from '@/utilidades/fragmento'
 import { BarraDeAcao } from '@/ui/BarraDeAcao'
 import { Botao } from '@/ui/Botao'
 import { Campo } from '@/ui/Campo'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { Tela } from '@/ui/Tela'
 import { Texto } from '@/ui/Texto'
 
@@ -72,7 +72,7 @@ export function TelaEntrarComConvite() {
         </BarraDeAcao>
       }
     >
-      <CartaoDeVidro opaco intervalo={ESPACO.e8}>
+      <Cartao intervalo={ESPACO.e8}>
         <Campo
           rotulo={t('Link ou código do convite')}
           value={texto}
@@ -89,7 +89,7 @@ export function TelaEntrarComConvite() {
             'Na próxima tela aparecem a comunidade e o papel do convite. Nada muda antes de você confirmar.',
           )}
         </Texto>
-      </CartaoDeVidro>
+      </Cartao>
     </Tela>
   )
 }

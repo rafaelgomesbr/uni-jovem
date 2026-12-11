@@ -1,9 +1,8 @@
 /**
- * Catálogo da fundação da direção A "Aurora Viva" (D65 e D67): o sol nas cinco poses, os
- * cartões, a linha de lista, os chips por situação, o esqueleto, o toast com Desfazer, o
- * deslizar para responder, a folha, a barra de abas flutuante, as primitivas de movimento e
- * os ícones. Nos dois temas (o segmento do topo do catálogo troca) e com o momento escolhido
- * movendo a luz de fundo da própria tela. Só desenvolvimento.
+ * Catálogo da fundação, direção "tinta e sol" (D119): o sol nas cinco poses, os cartões, a linha de
+ * lista, os chips por situação, o esqueleto, o toast com Desfazer, o deslizar para responder, a
+ * folha, a barra de abas, as primitivas de movimento e os ícones. Nos dois temas (o segmento do
+ * topo do catálogo troca). Só desenvolvimento.
  */
 import {
   MOMENTOS_EM_ORDEM,
@@ -17,10 +16,9 @@ import {
   type PoseDoSol,
 } from '@uj/tokens'
 import { useState, type ReactNode } from 'react'
-import { Pressable, View } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
 import Animated from 'react-native-reanimated'
 
-import { definirAbaAtiva, useAbaAtiva } from '@/ui/abaAtiva'
 import { Avatar } from '@/ui/Avatar'
 import { Botao, ParDeBotoes } from '@/ui/Botao'
 import { Cartao } from '@/ui/Cartao'
@@ -28,17 +26,17 @@ import { CartaoDoMomento } from '@/ui/CartaoDoMomento'
 import { Chip, SITUACOES_DO_CHIP, type SituacaoDoChip } from '@/ui/Chip'
 import { DeslizarParaResponder } from '@/ui/DeslizarParaResponder'
 import { BlocoDeEsqueleto, EsqueletoDoMomento, Esqueleto, LinhaDeEsqueleto } from '@/ui/Esqueleto'
-import { AlcaDaFolha, FolhaNaTela } from '@/ui/FolhaNaTela'
+import { FolhaNaTela } from '@/ui/FolhaNaTela'
 import { Icone, type NomeDoIcone } from '@/ui/Icone'
 import { ItemDaBarraDeAbas } from '@/ui/ItemDaBarraDeAbas'
 import { LinhaDeLista, Lista } from '@/ui/LinhaDeLista'
-import { PilulaDaAba, RECUO_DA_BARRA } from '@/ui/PilulaDaAba'
 import { EntradaEmCascata, TransicaoDeAba, usePressionar } from '@/ui/primitivasDeMovimento'
+import { AlcaDaFolha } from '@/ui/MolduraDaFolha'
 import { Secao } from '@/ui/Secao'
 import { Segmentos } from '@/ui/Segmentos'
 import { Sol } from '@/ui/Sol'
 import { Texto } from '@/ui/Texto'
-import { sombra, useTema } from '@/ui/tema'
+import { useTema } from '@/ui/tema'
 import { mostrarDesfazer } from '@/ui/ToastComDesfazer'
 import { Vidro } from '@/ui/Vidro'
 
@@ -104,8 +102,8 @@ function PosesDoSol() {
         </Linha>
         <Linha>
           <Sol pose="pleno" lado={72} />
-          <Sol pose="pleno" lado={32} halo={false} />
-          <Sol pose="pleno" lado={30} halo={false} />
+          <Sol pose="pleno" lado={32} />
+          <Sol pose="pleno" lado={30} />
           <Sol pose="radiante" lado={48} alternativa="Sol radiante" />
           <Sol de="escondido" pose="pleno" lado={56} />
         </Linha>
@@ -124,7 +122,7 @@ function Cartoes({
 }) {
   return (
     <>
-      <Grupo titulo="Momento: o sol e a luz de fundo falam juntos">
+      <Grupo titulo="O destaque da tela em cada momento">
         <Segmentos
           rotulo="Momento do encontro"
           valor={momento}
@@ -132,7 +130,6 @@ function Cartoes({
           segmentos={MOMENTOS_EM_ORDEM.map((m) => ({ valor: m, rotulo: ROTULO_DO_MOMENTO[m] }))}
         />
         <CartaoDoMomento
-          momento={momento}
           etiqueta={momento === 'agora' ? 'Acontecendo agora' : 'Próximo encontro'}
           aoVivo={momento === 'agora'}
           titulo="Sábado Jovem"
@@ -152,9 +149,8 @@ function Cartoes({
           </View>
         </CartaoDoMomento>
       </Grupo>
-      <Grupo titulo="Cartão do momento: confirmado e sem sol (vazio)">
+      <Grupo titulo="Cartão do momento: confirmado e vazio">
         <CartaoDoMomento
-          pose="pleno"
           etiqueta="Próximo encontro"
           titulo="Sábado Jovem"
           meta="Hoje · 16:00"
@@ -166,22 +162,14 @@ function Cartoes({
           </Linha>
         </CartaoDoMomento>
         <CartaoDoMomento
-          semSol
-          pose="escondido"
           titulo="Ainda não há encontro marcado."
           meta="Quando a liderança marcar o próximo, ele aparece aqui."
         />
       </Grupo>
-      <Grupo titulo="Cartão: tinta, plano">
-        <Cartao sobrancelha="Tinta violeta" titulo="Cartão de conteúdo">
+      <Grupo titulo="Cartão de conteúdo">
+        <Cartao sobrancelha="Rótulo do grupo" titulo="Título do item">
           <Texto variante="corpo" cor="textoSuave">
-            Sem desfoque, com o fio de luz no topo. No claro, branco com sombra.
-          </Texto>
-        </Cartao>
-        <Cartao variante="plano">
-          <Texto variante="tituloItem">Cartão plano</Texto>
-          <Texto variante="corpo" cor="textoSuave">
-            Opaco, sem sombra nem realce. Para folha e formulário.
+            Superfície lisa, canto de 14, sem borda e sem sombra.
           </Texto>
         </Cartao>
       </Grupo>
@@ -194,7 +182,7 @@ function Linhas() {
   const nomes = ['Ana Ribeiro', 'Bruno Tavares', 'Camila Nunes']
   return (
     <>
-      <Grupo titulo="Linha de lista: 56 pt, ladrilho quente, estados">
+      <Grupo titulo="Linha de lista: 56 pt, ladrilho cinza, estados">
         <Cartao lista>
           <Lista>
             <LinhaDeLista
@@ -355,7 +343,7 @@ function Deslizar() {
 function Folhas() {
   const [aberta, setAberta] = useState(false)
   return (
-    <Grupo titulo="Folha: alça, cantos de 28, vidro de 30">
+    <Grupo titulo="Folha: alça e cantos de 20">
       <View style={{ position: 'relative' }}>
         <Cartao>
           <AlcaDaFolha />
@@ -391,10 +379,9 @@ function Folhas() {
   )
 }
 
-/** A cápsula da barra de abas, montada com as mesmas peças do app, e a aba que desliza. */
+/** A barra de abas, montada com as mesmas peças do app. */
 function BarraDeAbasDemo() {
-  const { elevacao } = useTema()
-  const ativa = useAbaAtiva()
+  const [ativa, setAtiva] = useState(0)
   const abas = [
     { rotulo: 'Início', icone: 'sol' as const },
     { rotulo: 'Agenda', icone: 'agenda' as const },
@@ -402,29 +389,16 @@ function BarraDeAbasDemo() {
     { rotulo: 'Perfil', icone: 'perfil' as const },
   ]
   return (
-    <Grupo titulo="Barra de abas flutuante: cápsula de 68, pílula que desliza">
-      <View style={{ height: BARRA_DE_ABAS.altura, flexDirection: 'row', padding: RECUO_DA_BARRA }}>
-        <Vidro
-          style={[
-            {
-              position: 'absolute',
-              left: 0,
-              right: 0,
-              top: 0,
-              bottom: 0,
-              borderRadius: RAIO.barraFlutuante,
-            },
-            sombra(elevacao.flutuante),
-          ]}
-        />
-        <PilulaDaAba quantidade={abas.length} />
+    <Grupo titulo="Barra de abas: cápsula de vidro">
+      <View style={{ height: BARRA_DE_ABAS.altura, flexDirection: 'row', alignItems: 'center' }}>
+        <Vidro tipo="barra" raio={RAIO.barra} style={StyleSheet.absoluteFill} />
         {abas.map((a, i) => (
           <ItemDaBarraDeAbas
             key={a.rotulo}
             rotulo={a.rotulo}
             icone={a.icone}
             ativo={ativa === i}
-            onPress={() => definirAbaAtiva(i)}
+            onPress={() => setAtiva(i)}
           />
         ))}
       </View>
@@ -447,7 +421,7 @@ function Cascata() {
       <View key={rodada} style={{ gap: ESPACO.e8 }}>
         {[0, 1, 2, 3, 4, 5].map((i) => (
           <EntradaEmCascata key={i} ordem={i}>
-            <Cartao variante="plano" style={{ padding: ESPACO.e12 }}>
+            <Cartao style={{ padding: ESPACO.e12 }}>
               <Texto variante="rotulo">Bloco {i + 1}</Texto>
             </Cartao>
           </EntradaEmCascata>
@@ -535,7 +509,7 @@ function Icones() {
             key={n}
             style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
           >
-            <Icone nome={n} cor={cores.destaque} tamanho={22} />
+            <Icone nome={n} cor={cores.texto} tamanho={22} />
           </View>
         ))}
       </Linha>
@@ -547,7 +521,7 @@ function Icones() {
   )
 }
 
-/** Tudo o que a fundação trouxe. O `momento` também move a luz da `Tela` que hospeda o catálogo. */
+/** Tudo o que a fundação traz. */
 export function Fundacao({
   momento,
   aoMudarMomento,

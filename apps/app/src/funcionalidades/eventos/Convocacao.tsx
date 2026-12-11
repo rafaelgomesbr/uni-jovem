@@ -32,7 +32,7 @@ import { Botao } from '@/ui/Botao'
 import { anunciar } from '@/ui/anunciar'
 import { Campo, CampoDeBusca } from '@/ui/Campo'
 import { CampoDeEscolha } from '@/ui/CampoDeEscolha'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { Esqueleto, LinhaDeEsqueleto } from '@/ui/Esqueleto'
 import { AvisoDeFalha } from '@/ui/Falha'
 import { FolhaNaTela } from '@/ui/FolhaNaTela'
@@ -643,9 +643,7 @@ export function FolhaDeConvocar({
         desabilitada={travada !== null}
         rotuloAcessivel={`${nome}${descricao ? `. ${descricao}` : ''}`}
         extra={
-          marcada ? (
-            <Icone nome="check" cor={cores.destaque} tamanho={18} peso="forte" />
-          ) : undefined
+          marcada ? <Icone nome="check" cor={cores.texto} tamanho={18} peso="forte" /> : undefined
         }
         aoPressionar={() => alternar(vinculoId)}
       />
@@ -893,9 +891,9 @@ function GrupoDePessoas({ titulo, children }: { titulo: string; children: ReactN
       <Texto variante="tituloItem" nivel={3} accessibilityRole="header">
         {titulo}
       </Texto>
-      <CartaoDeVidro lista opaco>
+      <Cartao lista>
         <Lista>{children}</Lista>
-      </CartaoDeVidro>
+      </Cartao>
     </View>
   )
 }

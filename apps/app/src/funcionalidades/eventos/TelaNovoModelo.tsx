@@ -15,7 +15,7 @@ import { BotaoDoCabecalho } from '@/ui/BotaoDoCabecalho'
 import { BotoesDeOrdem, mover } from '@/ui/BotoesDeOrdem'
 import { Campo } from '@/ui/Campo'
 import { CampoDeDuracao } from '@/ui/CampoDeDuracao'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { DURACOES_DA_ETAPA } from '@/ui/duracoes'
 import { AvisoDeFalha } from '@/ui/Falha'
 import { useConfirmarDescarte, useTravaDeEnvio, voltarOu } from '@/ui/navegacao'
@@ -142,7 +142,7 @@ function Formulario({ comunidadeId }: { comunidadeId: string }) {
       {salvar.error ? (
         <AvisoDeFalha erro={salvar.error} titulo={t('O modelo não foi criado')} />
       ) : null}
-      <CartaoDeVidro opaco>
+      <Cartao>
         <Campo
           rotulo={t('Nome do modelo')}
           value={nome}
@@ -151,12 +151,12 @@ function Formulario({ comunidadeId }: { comunidadeId: string }) {
           exemplo={t('Culto jovem')}
           maxLength={80}
         />
-      </CartaoDeVidro>
+      </Cartao>
       <Secao titulo={t('Etapas, na ordem')}>
         {etapas.map((e, i) => {
           const como = e.titulo.trim() || t('etapa {{n}}', { n: i + 1 })
           return (
-            <CartaoDeVidro key={e.chave} opaco intervalo={ESPACO.e12}>
+            <Cartao key={e.chave} intervalo={ESPACO.e12}>
               <Campo
                 rotulo={t('Nome da etapa {{n}}', { n: i + 1 })}
                 value={e.titulo}
@@ -193,7 +193,7 @@ function Formulario({ comunidadeId }: { comunidadeId: string }) {
                   </View>
                 </View>
               ) : null}
-            </CartaoDeVidro>
+            </Cartao>
           )
         })}
       </Secao>

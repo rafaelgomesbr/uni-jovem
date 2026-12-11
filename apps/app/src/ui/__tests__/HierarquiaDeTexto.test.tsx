@@ -48,51 +48,29 @@ describe('papéis de texto: o que a tela recebe (D83)', () => {
         <Texto variante="chip">Rascunho</Texto>
       </ProvedorDeTemaForcado>,
     )
-    expect(screen.getByText('Boa noite, Rafael')).toHaveStyle({
-      fontSize: 30,
-      lineHeight: 34,
-      fontFamily: FAMILIA.tituloForte,
-      color: C.texto,
-    })
-    expect(screen.getByText('Igual ao último encontro')).toHaveStyle({
-      fontSize: 28,
-      lineHeight: 32,
-      fontFamily: FAMILIA.tituloForte,
-    })
-    expect(screen.getByText('Hoje: 3 encontros')).toHaveStyle({
-      fontSize: 20,
-      lineHeight: 26,
-      fontFamily: FAMILIA.textoForte,
-      color: C.texto,
-    })
+    // Cada papel recebe o tamanho e a linha do token (D119); a cor padrão do apoio é a suave.
+    const papeis = [
+      ['Boa noite, Rafael', TIPO.display],
+      ['Igual ao último encontro', TIPO.tituloTela],
+      ['Hoje: 3 encontros', TIPO.secao],
+      ['Louvor', TIPO.tituloItem],
+      ['Marque o próximo.', TIPO.corpo],
+      ['15 min · Ninguém convocado', TIPO.apoio],
+      ['Seu resumo', TIPO.sobrancelha],
+      ['Rascunho', TIPO.chip],
+    ] as const
+    for (const [texto, papel] of papeis) {
+      expect(screen.getByText(texto)).toHaveStyle({
+        fontSize: papel.tamanho,
+        lineHeight: papel.altura,
+      })
+    }
     expect(screen.getByText('Louvor')).toHaveStyle({
-      fontSize: 17,
-      lineHeight: 22,
       fontFamily: FAMILIA.textoForte,
       color: C.texto,
     })
-    expect(screen.getByText('Marque o próximo.')).toHaveStyle({
-      fontSize: 16,
-      lineHeight: 24,
-      fontFamily: FAMILIA.texto,
-    })
-    // O apoio: 15 em 400 e, sem escolha de quem chama, a cor suave.
-    expect(screen.getByText('15 min · Ninguém convocado')).toHaveStyle({
-      fontSize: 15,
-      lineHeight: 20,
-      fontFamily: FAMILIA.texto,
-      color: C.textoSuave,
-    })
-    // O rótulo: caixa-alta com espaço entre letras, coral por padrão.
-    expect(screen.getByText('Seu resumo')).toHaveStyle({
-      fontSize: 14,
-      lineHeight: 18,
-      fontFamily: FAMILIA.textoForte,
-      textTransform: 'uppercase',
-      letterSpacing: 0.7,
-      color: C.destaque,
-    })
-    expect(screen.getByText('Rascunho')).toHaveStyle({ fontSize: 14, lineHeight: 18 })
+    expect(screen.getByText('Marque o próximo.')).toHaveStyle({ fontFamily: FAMILIA.texto })
+    expect(screen.getByText('15 min · Ninguém convocado')).toHaveStyle({ color: C.textoSuave })
   })
 
   test('os cinco níveis medem cada um menos que o de cima (a vista separa sem precisar de cor)', async () => {
@@ -108,7 +86,13 @@ describe('papéis de texto: o que a tela recebe (D83)', () => {
     const tamanhos = ['Título', 'Seção', 'Item', 'Corpo', 'Apoio'].map(
       (t) => estilo(screen.getByText(t)).fontSize as number,
     )
-    expect(tamanhos).toEqual([28, 20, 17, 16, 15])
+    expect(tamanhos).toEqual([
+      TIPO.tituloTela.tamanho,
+      TIPO.secao.tamanho,
+      TIPO.tituloItem.tamanho,
+      TIPO.corpo.tamanho,
+      TIPO.apoio.tamanho,
+    ])
     for (let i = 1; i < tamanhos.length; i += 1) {
       expect(tamanhos[i - 1] as number).toBeGreaterThan(tamanhos[i] as number)
     }
@@ -180,7 +164,7 @@ describe('coluna do horário e linha de lista em dois níveis (D83)', () => {
     expect(LARGURA_DA_HORA).toBe(48)
     const inicio = screen.getByText('19:05')
     const fim = screen.getByText('19:20')
-    expect(inicio).toHaveStyle({ fontSize: 15 })
+    expect(inicio).toHaveStyle({ fontSize: TIPO.botao.tamanho })
     expect(estilo(inicio).fontVariant).toEqual(['tabular-nums'])
     expect(fim).toHaveStyle({ fontSize: 15, color: C.textoSuave })
     expect(estilo(fim).fontVariant).toEqual(['tabular-nums'])
@@ -192,7 +176,7 @@ describe('coluna do horário e linha de lista em dois níveis (D83)', () => {
     expect(coluna.alignItems).toBe('flex-start')
   })
 
-  test('linha de lista: primária 17/600, secundária 15/400 suave e horário em 15 tabular', async () => {
+  test('linha de lista: primária 17/600, secundária 15/400 suave e horário tabular', async () => {
     await render(
       <ProvedorDeTemaForcado nome="claro">
         <LinhaDeLista
@@ -208,21 +192,21 @@ describe('coluna do horário e linha de lista em dois níveis (D83)', () => {
     const hora = screen.getByText('19:05')
     expect(titulo).toHaveStyle({ fontSize: 17, fontFamily: FAMILIA.textoForte, color: C.texto })
     expect(descricao).toHaveStyle({ fontSize: 15, fontFamily: FAMILIA.texto, color: C.textoSuave })
-    expect(hora).toHaveStyle({ fontSize: 15, color: C.texto })
+    expect(hora).toHaveStyle({ fontSize: TIPO.botao.tamanho, color: C.texto })
     expect(estilo(hora).fontVariant).toEqual(['tabular-nums'])
     // A primária pesa mais e mede mais; o horário não compete com ela.
     expect(estilo(titulo).fontSize as number).toBeGreaterThan(estilo(hora).fontSize as number)
   })
 
-  test('o espaço entre a linha primária e a secundária é de 4 (escala de 4)', async () => {
+  test('o espaço entre a linha primária e a secundária é de 2 (D119)', async () => {
     await render(<LinhaDeLista titulo="Louvor" descricao="15 min" aoPressionar={() => {}} />)
     const coluna = ancestralComEstilo(screen.getByText('Louvor') as never, 'gap')
-    expect(coluna.gap).toBe(4)
+    expect(coluna.gap).toBe(2)
   })
 })
 
 describe('Secao: rótulo pequeno ou título de seção (D83)', () => {
-  test('o padrão é o rótulo em caixa-alta de 14; `titulo` é a seção de 20 em 600', async () => {
+  test('o padrão é o rótulo de 15 em frase (D119); `titulo` é a seção de 20 em 600', async () => {
     await render(
       <>
         <Secao titulo="Pessoas">
@@ -234,8 +218,7 @@ describe('Secao: rótulo pequeno ou título de seção (D83)', () => {
       </>,
     )
     expect(screen.getByText('Pessoas')).toHaveStyle({
-      fontSize: 14,
-      textTransform: 'uppercase',
+      fontSize: TIPO.sobrancelha.tamanho,
       color: C.textoSuave,
     })
     expect(screen.getByText('Hoje: 3 encontros')).toHaveStyle({
@@ -275,7 +258,7 @@ describe('alvos de toque (D83 mantém a D75: 48, nunca menos que 44)', () => {
     for (const nome of ['Grande', 'Médio', 'Compacto', 'Voltar']) {
       const minimo = estilo(screen.getByRole('button', { name: nome })).minHeight as number
       expect(minimo).toBeGreaterThanOrEqual(44)
-      expect(minimo).toBeGreaterThanOrEqual(ALTURA.botao.medio)
+      expect(minimo).toBeGreaterThanOrEqual(ALTURA.botao.compacto)
     }
   })
 

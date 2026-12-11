@@ -5,7 +5,7 @@ import { Tela } from '@/ui/Tela'
 
 import { CabecalhoDaComunidade } from './CabecalhoDaComunidade'
 
-type PropsDaTelaDoApp = Omit<ComponentProps<typeof Tela>, 'topo' | 'topoCompacto' | 'pilha'> & {
+type PropsDaTelaDoApp = Omit<ComponentProps<typeof Tela>, 'topo' | 'pilha'> & {
   /**
    * Botão com texto ao lado do título ("Novo encontro"). Com fonte
    * grande ou tela estreita, o título de 34 não divide a linha: o botão desce para baixo dele.
@@ -23,7 +23,7 @@ export function acaoVaiParaBaixo(largura: number, escalaDaFonte: number): boolea
   return escalaDaFonte >= 1.35 || largura / escalaDaFonte < 360
 }
 
-/** Raiz de aba: a linha da pílula da comunidade e do status, e a versão compacta ao rolar. */
+/** Raiz de aba: a linha da comunidade e do sino fica presa no alto da tela. */
 export function TelaDoApp({ acaoComTexto, ...props }: PropsDaTelaDoApp) {
   const { fontScale, width } = useWindowDimensions()
   const embaixo = acaoVaiParaBaixo(width, fontScale)
@@ -36,7 +36,6 @@ export function TelaDoApp({ acaoComTexto, ...props }: PropsDaTelaDoApp) {
           : { acaoDoTitulo: acaoComTexto }
         : {})}
       topo={<CabecalhoDaComunidade />}
-      topoCompacto={<CabecalhoDaComunidade compacto />}
     />
   )
 }

@@ -7,7 +7,7 @@ import type { ResumoDoPdf } from '@/servicos/contratoDoPdf'
 import { Aviso } from '@/ui/Aviso'
 import { Botao } from '@/ui/Botao'
 import { CaixaDeMarcar } from '@/ui/CaixaDeMarcar'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { Texto } from '@/ui/Texto'
 
 import { SeloDePdf } from '../pdf/CartaoDoPdf'
@@ -120,8 +120,7 @@ export function CampoDePdf({
   }
 
   return (
-    <CartaoDeVidro
-      opaco
+    <Cartao
       sobrancelha={t('PDF da música')}
       intervalo={ESPACO.e12}
       extra={temAlgo ? <SeloDePdf /> : undefined}
@@ -216,6 +215,6 @@ export function CampoDePdf({
           />
         ) : null}
       </View>
-    </CartaoDeVidro>
+    </Cartao>
   )
 }

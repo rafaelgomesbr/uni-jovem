@@ -10,7 +10,7 @@ import { Aviso } from '@/ui/Aviso'
 import { BarraDeAcao } from '@/ui/BarraDeAcao'
 import { Botao } from '@/ui/Botao'
 import { Campo } from '@/ui/Campo'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { EstadoVazio } from '@/ui/EstadoVazio'
 import { AvisoDeFalha, ErroDaTela } from '@/ui/Falha'
@@ -235,7 +235,7 @@ export function TelaLimparProximos() {
         titulo={t('Confirme a limpeza')}
         descricao={comunidadeAtiva.nome}
         barraDeAcao={
-          <BarraDeAcao solta>
+          <BarraDeAcao>
             <Botao
               titulo={t('Mudar a escolha')}
               variante="secundario"
@@ -267,7 +267,7 @@ export function TelaLimparProximos() {
         <Aviso tipo="erro" titulo={t('Isto não se desfaz')} anunciar>
           {consequenciaDaLimpeza(r, modo, idioma)}
         </Aviso>
-        <CartaoDeVidro opaco intervalo={ESPACO.e8} sobrancelha={t('O que vai acontecer')}>
+        <Cartao intervalo={ESPACO.e8} sobrancelha={t('O que vai acontecer')}>
           <Texto variante="tituloItem">
             {apagando
               ? t('Apagar {{encontros}}, sem avisar ninguém', {
@@ -285,7 +285,7 @@ export function TelaLimparProximos() {
               {t('Motivo do aviso: {{motivo}}', { motivo: motivoLimpo })}
             </Texto>
           )}
-        </CartaoDeVidro>
+        </Cartao>
         {limpar.error && !ehErroDaApi(limpar.error, 'agenda_mudou') ? (
           <AvisoDeFalha erro={limpar.error} titulo={t('A agenda não foi limpa')} />
         ) : null}
@@ -299,7 +299,7 @@ export function TelaLimparProximos() {
       titulo={t(TITULO)}
       descricao={comunidadeAtiva.nome}
       barraDeAcao={
-        <BarraDeAcao solta>
+        <BarraDeAcao>
           <Botao
             titulo={t('Cancelar')}
             variante="secundario"
@@ -315,7 +315,7 @@ export function TelaLimparProximos() {
           {t('Os números abaixo são os de agora. Confira e confirme de novo.')}
         </Aviso>
       ) : null}
-      <CartaoDeVidro opaco intervalo={ESPACO.e8} sobrancelha={t('O que ainda não começou')}>
+      <Cartao intervalo={ESPACO.e8} sobrancelha={t('O que ainda não começou')}>
         <Texto variante="tituloItem">
           {t('{{n}} encontro na agenda', { n: r.total, plural: '{{n}} encontros na agenda' })}
         </Texto>
@@ -330,7 +330,7 @@ export function TelaLimparProximos() {
               })
             : t('Nenhuma pessoa precisaria ser avisada.')}
         </Texto>
-      </CartaoDeVidro>
+      </Cartao>
       <ListaDeOpcoes
         rotulo={t('O que fazer')}
         valor={modo}
@@ -341,7 +341,7 @@ export function TelaLimparProximos() {
         {consequenciaDaLimpeza(r, modo, idioma)}
       </Aviso>
       {modo === 'cancelar_e_avisar' ? (
-        <CartaoDeVidro opaco intervalo={ESPACO.e16}>
+        <Cartao intervalo={ESPACO.e16}>
           <Campo
             rotulo={t('Motivo do aviso')}
             value={motivo}
@@ -351,7 +351,7 @@ export function TelaLimparProximos() {
             multiline
             maxLength={500}
           />
-        </CartaoDeVidro>
+        </Cartao>
       ) : null}
       {r.repeticoesAtivas > 0 ? (
         <View>

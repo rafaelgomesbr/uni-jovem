@@ -79,13 +79,19 @@ describe('as contas do dia (puras)', () => {
     expect(grupos[1]!.itens.map((e) => e.id)).toEqual(['b', 'a'])
   })
 
-  test('o cabeçalho diz a data, "Hoje" ou "Amanhã" e, havendo vários, quantos', () => {
-    expect(cabecalhoDoDia('2026-11-29', '2026-11-22', 1)).toBe('Dom., 29 de nov.')
-    expect(cabecalhoDoDia('2026-11-29', '2026-11-22', 3)).toBe('Dom., 29 de nov. · 3 encontros')
-    expect(cabecalhoDoDia('2026-11-22', '2026-11-22', 2)).toBe(
-      'Dom., 22 de nov. · Hoje · 2 encontros',
-    )
-    expect(cabecalhoDoDia('2026-11-23', '2026-11-22', 1)).toBe('Seg., 23 de nov. · Amanhã')
+  test('o cabeçalho diz o dia como se fala e, ao lado, a data que tira a dúvida (D119)', () => {
+    expect(cabecalhoDoDia('2026-11-29', '2026-11-22', 'pt-BR')).toEqual({
+      titulo: 'Domingo',
+      data: '29 de novembro',
+    })
+    expect(cabecalhoDoDia('2026-11-22', '2026-11-22', 'pt-BR')).toEqual({
+      titulo: 'Hoje',
+      data: 'domingo, 22 de novembro',
+    })
+    expect(cabecalhoDoDia('2026-11-23', '2026-11-22', 'pt-BR')).toEqual({
+      titulo: 'Amanhã',
+      data: 'segunda-feira, 23 de novembro',
+    })
   })
 
   test('"Ao mesmo tempo que": horários que se sobrepõem, com a hora do outro', () => {
@@ -129,7 +135,7 @@ describe('a Agenda por dia', () => {
     await act(async () => usarFonte(2))
   })
 
-  test('três encontros no mesmo dia: um cabeçalho "3 encontros" e as linhas por horário, cada uma com a sua hora', async () => {
+  test('três encontros no mesmo dia: um cabeçalho só e as linhas por horário, cada uma com a sua hora', async () => {
     const eventos = [
       encontro({ id: 'c', titulo: 'Noite', inicio: em(DIA, '19:00') }),
       encontro({ id: 'a', titulo: 'Café', inicio: em(DIA, '09:00') }),
@@ -137,7 +143,9 @@ describe('a Agenda por dia', () => {
     ]
     await renderizarTela(<TelaAgenda />, { papel: 'membro', rotas: rotas(eventos) })
     const dia = await screen.findByTestId(`dia-${DIA}`)
-    expect(within(dia).getByRole('header', { name: /3 encontros$/ })).toBeOnTheScreen()
+    const { titulo, data } = cabecalhoDoDia(DIA, HOJE)
+    expect(within(dia).getByRole('header', { name: titulo })).toBeOnTheScreen()
+    expect(within(dia).getByText(data)).toBeOnTheScreen()
     const titulos = within(dia)
       .getAllByText(/^(Café|Culto|Noite)$/)
       .map((t) => t.props.children)

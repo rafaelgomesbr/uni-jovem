@@ -57,7 +57,9 @@ describe('relatórios', () => {
       papel: 'membro',
       rotas: { [`GET ${BASE}/mural`]: mural(null) },
     })
-    expect(await screen.findByRole('button', { name: /^Pedidos de oração/ })).toBeOnTheScreen()
+    expect(
+      await screen.findByRole('button', { name: /^Ver pedidos e agradecimentos/ }),
+    ).toBeOnTheScreen()
     expect(screen.queryByRole('button', { name: /^Organização/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /^Relatórios[.]/ })).toBeNull()
     await membro.unmount()

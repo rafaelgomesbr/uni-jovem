@@ -86,6 +86,7 @@ describe('novo pedido de oração', () => {
       texto: 'Pela prova de sábado',
       visibilidade: 'somente_eu',
       anonimo: false,
+      tipo: 'pedido',
     })
     // "Somente eu" não pede confirmação: ninguém além da pessoa vai ler.
     expect(dialogo).not.toHaveBeenCalled()
@@ -131,6 +132,7 @@ describe('novo pedido de oração', () => {
       texto: 'Pela minha família',
       visibilidade: 'comunidade',
       anonimo: false,
+      tipo: 'pedido',
     })
   })
 
@@ -202,20 +204,20 @@ describe('novo pedido de oração', () => {
     expect(quemVaiVer('comunidade', true, { equipe: null, comunidade: null })).toBe(
       'Vai aparecer como Anônimo para toda a comunidade.',
     )
-    expect(quemVaiVer('somente_eu', true, c)).toBe('Só você vai ver este pedido.')
+    expect(quemVaiVer('somente_eu', true, c)).toBe('Só você vai ver.')
   })
 })
 
 describe('lista e pedido', () => {
   afterEach(() => jest.restoreAllMocks())
 
-  test('vazio: o sol, o convite a ser o primeiro e a ação "Pedir oração"', async () => {
+  test('vazio: o sol, a frase do que aparece ali e a ação "Pedir oração"', async () => {
     await renderizarTela(<TelaOracao />, {
       papel: 'membro',
       rotas: { [`GET ${BASE}/oracao`]: () => ({ status: 200, corpo: { pedidos: [] } }) },
     })
-    expect(await screen.findByText('Nenhum pedido ainda.')).toBeOnTheScreen()
-    expect(screen.getByText(/Você pode ser o primeiro/)).toBeOnTheScreen()
+    expect(await screen.findByText('Nada por aqui ainda.')).toBeOnTheScreen()
+    expect(screen.getByText(/pedidos e agradecimentos da comunidade/)).toBeOnTheScreen()
     const pedir = screen.getAllByRole('button', { name: 'Pedir oração' })
     await userEvent.setup().press(pedir.at(-1)!)
     expect(router.push).toHaveBeenLastCalledWith('/oracao/novo')
@@ -280,9 +282,6 @@ describe('lista e pedido', () => {
     // Nada de botões largos no cartão: denunciar, editar e excluir ficam em "Mais ações".
     expect(screen.queryByRole('button', { name: 'Denunciar' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Editar ou mudar quem vê' })).toBeNull()
-
-    // "Mais" tem a palavra à vista: o botão de reticências sozinho não dizia nada (D62).
-    expect(screen.getAllByText('Mais').length).toBeGreaterThan(0)
 
     // Só o pedido da comunidade, de outra pessoa, pode ser denunciado.
     await usuario.press(screen.getByRole('button', { name: 'Mais ações do pedido de bruno lima' }))
@@ -365,7 +364,7 @@ describe('lista e pedido', () => {
     )
     expect(dialogo.mock.calls[0]![0]).toBe('Mudar a visibilidade para Equipe de oração?')
     expect(dialogo.mock.calls[0]![1]).toMatch(/^Antes: Só você vê/)
-    expect(dialogo.mock.calls[0]![1]).toMatch(/Mais pessoas vão poder ler este pedido/)
+    expect(dialogo.mock.calls[0]![1]).toMatch(/Mais pessoas vão poder ler\./)
     expect(
       pedidosPara(servidor, 'PUT', `${BASE}/oracao/${PEDIDO.id}/visibilidade`)[0]!.corpo,
     ).toEqual({ de: 'somente_eu', para: 'equipe_oracao' })

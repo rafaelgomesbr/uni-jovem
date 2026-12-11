@@ -16,4 +16,5 @@ docs/apresentacao/*.html
 # Protótipos e páginas de escolha geradas (HTML e CSS autônomos): docs/design/v3 e docs/marca.
 docs/design/v3/**/*.html
 docs/marca/**/*.html
+docs/design/amanhecer/*
 docs/marca/tokens/*.css

@@ -12,7 +12,7 @@ import {
 } from '@/funcionalidades/agenda/semanas'
 import { quandoFazAniversario, textoDoAniversario } from '@/funcionalidades/aniversario/aniversario'
 import { funcaoNoIdioma } from '@/funcionalidades/eventos/funcaoNoIdioma'
-import { descreverParte, textoDaFuncaoQueFalta } from '@/funcionalidades/inicio/momento'
+import { descreverParte } from '@/funcionalidades/inicio/momento'
 import { dataCompacta, dataCompleta, dataCurta, diaEMes } from '@/funcionalidades/inicio/quando'
 import { formatarDataPorExtenso, falarQuando } from '@/utilidades/datas'
 
@@ -83,7 +83,6 @@ describe('as funções da banda no idioma; a escrita à mão como foi escrita', 
       'Louvor · Projeção',
     )
     expect(descreverParte({ funcao: 'Vocal', etapaTitulo: 'Louvor' }, 'es')).toBe('Louvor · Voz')
-    expect(textoDaFuncaoQueFalta(['Bateria'], 'en')).toBe('Missing: drums')
   })
 })
 

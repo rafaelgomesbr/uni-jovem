@@ -71,10 +71,10 @@ describe('fim da tela (D56)', () => {
     )
   })
 
-  test('só a barra flutuante: 120, ou a barra mais 16; sem nada, a área segura mais 24', () => {
+  test('só a barra flutuante: a barra mais o fim das abas; sem nada, a área segura mais 24', () => {
     expect(
       fimDaTela({ margemDeBaixo: AREA_SEGURA, barraFlutuante: BARRA, barraDeAcao: null }),
-    ).toBe(Math.max(RITMO.fimDasAbas, BARRA + ESPACO.e16))
+    ).toBe(BARRA + RITMO.fimDasAbas)
     expect(fimDaTela({ margemDeBaixo: AREA_SEGURA, barraFlutuante: 0, barraDeAcao: null })).toBe(
       AREA_SEGURA + ESPACO.e24,
     )

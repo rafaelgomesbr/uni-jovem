@@ -149,7 +149,7 @@ function PreVisualizacao({ texto }: { texto: string }) {
   const { cores } = useTema()
   const pronta = prepararCifra(texto)
   return (
-    <ProvedorDeSuperficie superficie="opaca">
+    <ProvedorDeSuperficie superficie="cartao">
       <View
         accessibilityLabel={t('Pré-visualização da cifra')}
         style={{

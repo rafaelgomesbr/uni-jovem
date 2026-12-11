@@ -5,6 +5,7 @@
  * uma folha nunca depende de altura do pai (`flex: 1`, `100%`) nem nasce com opacidade zero.
  */
 import { render, screen } from '@testing-library/react-native'
+import { RAIO } from '@uj/tokens'
 import { StyleSheet, Text, View } from 'react-native'
 import type { ReactTestRendererJSON } from 'react-test-renderer'
 
@@ -87,12 +88,12 @@ function semAlturaDoPai(arvore: No | No[] | null) {
 describe('as rotas de folha nativa', () => {
   const cores = { superficieElevada: '#26234f' }
 
-  test('têm a altura do conteúdo, grabber, raio 28 e a superfície elevada', () => {
+  test('têm a altura do conteúdo, grabber, o raio da folha e a superfície elevada', () => {
     expect(opcoesDaFolhaNativa(cores)).toEqual({
       presentation: 'formSheet',
       sheetAllowedDetents: 'fitToContents',
       sheetGrabberVisible: true,
-      sheetCornerRadius: 28,
+      sheetCornerRadius: RAIO.folha,
       contentStyle: { backgroundColor: '#26234f' },
     })
   })

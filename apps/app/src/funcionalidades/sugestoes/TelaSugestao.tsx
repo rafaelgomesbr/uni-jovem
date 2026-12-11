@@ -18,7 +18,7 @@ import { Aviso } from '@/ui/Aviso'
 import { BotaoDoCabecalho } from '@/ui/BotaoDoCabecalho'
 import { voltar } from '@/ui/CabecalhoDeTela'
 import { Campo } from '@/ui/Campo'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { Chip } from '@/ui/Chip'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { EstadoVazio } from '@/ui/EstadoVazio'
@@ -122,12 +122,12 @@ function Leitura({ sugestao: s }: { sugestao: Sugestao }) {
               : t('De {{nome}} em {{data}}', { nome: s.autorNome ?? t('uma pessoa'), data })}
         </Texto>
       </View>
-      <CartaoDeVidro>
+      <Cartao>
         <Texto variante="leitura" selectable>
           {s.texto}
         </Texto>
-      </CartaoDeVidro>
-      <CartaoDeVidro sobrancelha={t('Resposta da organização')}>
+      </Cartao>
+      <Cartao sobrancelha={t('Resposta da organização')}>
         {s.resposta ? (
           <>
             <Texto variante="leitura" selectable>
@@ -144,7 +144,7 @@ function Leitura({ sugestao: s }: { sugestao: Sugestao }) {
             {t('Ainda sem resposta. Quando a organização responder, aparece aqui.')}
           </Texto>
         )}
-      </CartaoDeVidro>
+      </Cartao>
     </>
   )
 }
@@ -205,7 +205,7 @@ function Moderacao({ comunidadeId, sugestao }: { comunidadeId: string; sugestao:
           aoMudar={setStatus}
           segmentos={STATUS_DA_SUGESTAO.map((v) => ({ valor: v, rotulo: t(NOME_DO_STATUS[v]) }))}
         />
-        <CartaoDeVidro opaco>
+        <Cartao>
           <Campo
             rotulo={t('Resposta (quem sugeriu lê)')}
             value={resposta}
@@ -215,7 +215,7 @@ function Moderacao({ comunidadeId, sugestao }: { comunidadeId: string; sugestao:
             mostrarContador
             ajuda={t('Deixe em branco para não responder agora.')}
           />
-        </CartaoDeVidro>
+        </Cartao>
         {moderar.error ? (
           <Aviso tipo="erro" titulo={t('Não deu para salvar a moderação')} anunciar>
             {mensagemDoErro(moderar.error)}
@@ -227,7 +227,7 @@ function Moderacao({ comunidadeId, sugestao }: { comunidadeId: string; sugestao:
           {mensagemDoErro(excluir.error)}
         </Aviso>
       ) : null}
-      <CartaoDeVidro lista opaco>
+      <Cartao lista>
         <LinhaDeLista
           icone="excluir"
           titulo={t('Excluir sugestão')}
@@ -237,7 +237,7 @@ function Moderacao({ comunidadeId, sugestao }: { comunidadeId: string; sugestao:
           destrutivo
           aoPressionar={excluir.isPending ? undefined : () => void pedirExclusao()}
         />
-      </CartaoDeVidro>
+      </Cartao>
       {!sugestao.minha ? (
         <BotaoDenunciar
           comunidadeId={comunidadeId}

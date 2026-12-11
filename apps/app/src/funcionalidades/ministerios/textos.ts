@@ -16,6 +16,33 @@ import type { NomeDoIcone } from '@/ui/Icone'
 /** O valor da opção "Geral (toda a igreja)" nas listas de escolha (o encontro sem ministério). */
 export const GERAL = 'geral'
 
+/** O desenho de cada ministério, pela primeira área que ele cuida. Sem área conhecida, o geral. */
+const ICONE_DA_AREA: Readonly<Record<string, NomeDoIcone>> = {
+  musica_cantar: 'musica',
+  musica_tocar: 'musica',
+  sonoplastia: 'musica',
+  recepcao: 'coracao',
+  diaconato: 'coracao',
+  ministerio_da_crianca: 'criancas',
+  escola_sabatina_infantil: 'criancas',
+  aventureiros: 'criancas',
+  desbravadores: 'criancas',
+  adolescentes: 'jovens',
+  ministerio_jovem: 'jovens',
+  classe_jovem: 'jovens',
+  universitarios: 'jovens',
+  escola_sabatina: 'conteudo',
+  intercessao: 'oracao',
+}
+
+export function iconeDoMinisterio(areas: readonly string[]): NomeDoIcone {
+  for (const area of areas) {
+    const icone = ICONE_DA_AREA[area]
+    if (icone) return icone
+  }
+  return 'comunidade'
+}
+
 /** "Ninguém ainda", "1 pessoa", "5 pessoas". */
 export function textoDasPessoas(n: number, t: Traduzir = traduzirAgora): string {
   if (n === 0) return t('Ninguém ainda')
@@ -50,7 +77,7 @@ export function seloDaMinhaFuncao(
 ): { texto: string; tom: TomDoChip; icone: NomeDoIcone } | null {
   // D102: textos marcados; quem mostra traduz com `t(selo.texto)`.
   if (funcao === 'lider')
-    return { texto: paraTraduzir('Você lidera'), tom: 'quente', icone: 'missao' }
+    return { texto: paraTraduzir('Você lidera'), tom: 'neutro', icone: 'missao' }
   if (funcao === 'membro')
     return { texto: paraTraduzir('Você participa'), tom: 'sucesso', icone: 'check' }
   return null

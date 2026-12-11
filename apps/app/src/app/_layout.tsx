@@ -5,6 +5,7 @@ import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
 import { useEffect, useState } from 'react'
 
+import { carregarAparencia, useAparenciaPronta } from '@/estado/aparencia'
 import { criarClienteDeConsulta, ligarGerentesDoReactQuery } from '@/estado/clienteDeConsulta'
 import { ProvedorDeSessao, useSessao } from '@/estado/sessao'
 import { useIdioma } from '@/i18n'
@@ -19,11 +20,13 @@ import { ProvedorOffline } from '@/funcionalidades/offline/ProvedorOffline'
 import { AvisoDeFalha } from '@/ui/Falha'
 import { ARQUIVOS_DE_FONTE } from '@/ui/fontes'
 import { Tela } from '@/ui/Tela'
+import { AppQueRecua } from '@/ui/MolduraDaFolha'
 import { HospedeiroDeToast } from '@/ui/Toast'
 import { useTema } from '@/ui/tema'
 
 // A abertura fica na tela até as fontes carregarem e a sessão salva ser conferida.
 void SplashScreen.preventAutoHideAsync()
+void carregarAparencia()
 
 /**
  * Limite de erro em toda tela do app (as dos layouts de dentro herdam): um
@@ -61,8 +64,13 @@ function Navegacao({ fontesProntas }: { fontesProntas: boolean }) {
   const { cores, escuro } = useTema()
   const { t, pronto: idiomaPronto } = useIdioma()
   const opcoesDaPilha = useOpcoesDaPilha()
-  // A abertura espera o idioma escolhido neste aparelho: a primeira tela já nasce nele.
-  const pronto = fontesProntas && idiomaPronto && (sessao.pronto || sessao.falhaAoIniciar !== null)
+  const aparenciaPronta = useAparenciaPronta()
+  // A abertura espera o idioma e a aparência escolhidos neste aparelho: a primeira tela já nasce neles.
+  const pronto =
+    fontesProntas &&
+    idiomaPronto &&
+    aparenciaPronta &&
+    (sessao.pronto || sessao.falhaAoIniciar !== null)
   // A4: o endereço pedido sem sessão (web e link no celular) é o destino depois de entrar.
   useDestinoDepoisDeEntrar(sessao.estado)
 
@@ -76,7 +84,7 @@ function Navegacao({ fontesProntas }: { fontesProntas: boolean }) {
   const tema: Theme = {
     ...base,
     colors: {
-      primary: cores.destaque,
+      primary: cores.primaria,
       background: cores.fundo,
       card: cores.superficie,
       text: cores.texto,
@@ -100,15 +108,18 @@ function Navegacao({ fontesProntas }: { fontesProntas: boolean }) {
     <ThemeProvider value={tema}>
       <StatusBar style={escuro ? 'light' : 'dark'} />
       <EstilosDaWeb />
-      <Stack screenOptions={{ ...opcoesDaPilha, headerShown: false }}>
-        <Stack.Screen name="(autenticado)" />
-        <Stack.Screen name="(publico)" />
-        <Stack.Screen name="convite" options={{ title: t('Convite') }} />
-        <Stack.Screen name="redefinir-senha" options={{ title: t('Senha nova') }} />
-        <Stack.Screen name="primeiro-acesso" options={{ title: t('Primeiro acesso') }} />
-        <Stack.Screen name="+not-found" options={{ title: t('Não encontrado') }} />
-        <Stack.Screen name="_catalogo" options={{ title: t('Catálogo') }} />
-      </Stack>
+      {/* Com uma folha aberta, o app recua atrás dela (D119). */}
+      <AppQueRecua>
+        <Stack screenOptions={{ ...opcoesDaPilha, headerShown: false }}>
+          <Stack.Screen name="(autenticado)" />
+          <Stack.Screen name="(publico)" />
+          <Stack.Screen name="convite" options={{ title: t('Convite') }} />
+          <Stack.Screen name="redefinir-senha" options={{ title: t('Senha nova') }} />
+          <Stack.Screen name="primeiro-acesso" options={{ title: t('Primeiro acesso') }} />
+          <Stack.Screen name="+not-found" options={{ title: t('Não encontrado') }} />
+          <Stack.Screen name="_catalogo" options={{ title: t('Catálogo') }} />
+        </Stack>
+      </AppQueRecua>
       {/* ADR 0012: o convite guardado no aparelho e o da instalação pelo Google Play. */}
       <AberturaPorConvite estado={sessao.estado} />
       {/* Confirmações da web (no celular, o diálogo é o do sistema). */}

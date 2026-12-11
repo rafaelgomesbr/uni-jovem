@@ -50,15 +50,15 @@ afterEach(() => {
 })
 
 describe('Encontro em outro idioma', () => {
-  test('celular em inglês: abas, "Quando e onde" e inscrições em inglês; o título fica', async () => {
+  test('celular em inglês: abas, os dados do encontro e inscrições em inglês; o título fica', async () => {
     localizacao.__definirLocais([{ languageTag: 'en-US' }])
     await montar()
     expect(await screen.findByRole('radio', { name: 'Summary' })).toBeChecked()
     expect(screen.getByRole('radio', { name: 'Roster' })).toBeOnTheScreen()
-    expect(screen.getByText('When and where')).toBeOnTheScreen()
+    expect(await screen.findByText('Meeting details')).toBeOnTheScreen()
     expect(await screen.findByText('12 of 20 spots filled')).toBeOnTheScreen()
     expect(screen.getAllByText(eventoDeTeste().titulo).length).toBeGreaterThan(0)
-    expect(screen.queryByText('Quando e onde')).toBeNull()
+    expect(screen.queryByText('Dados do encontro')).toBeNull()
   })
 
   test('celular em espanhol: as mesmas partes em espanhol', async () => {
@@ -66,8 +66,8 @@ describe('Encontro em outro idioma', () => {
     await montar()
     expect(await screen.findByRole('radio', { name: 'Resumen' })).toBeChecked()
     expect(screen.getByRole('radio', { name: 'Turnos' })).toBeOnTheScreen()
-    expect(screen.getByText('Cuándo y dónde')).toBeOnTheScreen()
+    expect(await screen.findByText('Datos del encuentro')).toBeOnTheScreen()
     expect(await screen.findByText(/^12 de 20 /)).toBeOnTheScreen()
-    expect(screen.queryByText('Quando e onde')).toBeNull()
+    expect(screen.queryByText('Dados do encontro')).toBeNull()
   })
 })

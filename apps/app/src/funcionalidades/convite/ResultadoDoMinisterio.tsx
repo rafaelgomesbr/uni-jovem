@@ -64,7 +64,6 @@ export function PedidoDoMinisterio({ igreja, ministerio }: { igreja: string; min
     <Tela pilha semVoltar titulo={t('Pedido enviado')}>
       <Cartao
         variante="momento"
-        pose="nascendo"
         etiqueta={t('Aguardando a liderança')}
         titulo={t('Ministério {{ministerio}}', { ministerio })}
         acoes={
@@ -98,7 +97,7 @@ export function PrecisaAtualizar({ conectado }: { conectado: boolean }) {
   const { t } = useIdioma()
   const [titulo, descricao] = fimDoConviteTraduzido(ATUALIZE_O_APP, t)!
   return (
-    <Tela pilha semVoltar aurora={1}>
+    <Tela pilha semVoltar>
       <EstadoVazio
         icone="link"
         titulo={titulo}
@@ -201,7 +200,7 @@ export function NaoPossoIr({
   }
 
   return (
-    <Tela pilha semVoltar={!conectado} aurora={1}>
+    <Tela pilha semVoltar={!conectado}>
       <EstadoVazio
         icone="compartilhar"
         titulo={t('Avise quem convidou')}

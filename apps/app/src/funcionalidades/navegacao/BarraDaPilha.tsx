@@ -8,12 +8,7 @@ import { ContextoDaBarraDeAbas } from '@/ui/Tela'
 import { registrarRodape } from '@/ui/Toast'
 
 import type { DefinicaoDaAba } from './abas'
-import {
-  espacoDaBarra,
-  itensDaBarraNaPilha,
-  propsDaBarraFlutuante,
-  useTecladoAberto,
-} from './BarraDeAbas'
+import { espacoDaBarra, itensDaBarraNaPilha, propsDaBarra, useTecladoAberto } from './BarraDeAbas'
 import { abaDosSegmentos, barraFlutuanteNaJanela, barraFlutuanteNaRota } from './rotasDaBarra'
 
 /** Área segura de baixo que a barra considera (na web, 0, como no `AbasDoApp.web`). */
@@ -65,6 +60,7 @@ export function BarraDaPilha() {
   const segmentos = useSegments()
   const margem = useMargemDaBarra()
   const naJanela = useBarraNaJanela()
+  const { width } = useWindowDimensions()
   const teclado = useTecladoAberto()
   const { t } = useIdioma()
   const abaAberta = abaDosSegmentos(segmentos)
@@ -82,7 +78,7 @@ export function BarraDaPilha() {
 
   if (!visivel) return null
   return (
-    <View {...propsDaBarraFlutuante(margem, t, teclado)}>
+    <View {...propsDaBarra(margem, width, t, teclado)}>
       {itensDaBarraNaPilha(ultimaAba, (aba) => router.dismissTo(aba.href))}
     </View>
   )

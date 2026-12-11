@@ -28,13 +28,19 @@ const saida = () => Easing.bezier(...CURVAS.saida)
 const padrao = () => Easing.bezier(...CURVAS.padrao)
 
 /**
- * Entrada em cascata: o bloco `ordem` (0 a 5) sobe 12 pt e aparece em 200 ms, com 30 ms de
- * passo; o último termina em 350 ms. Roda uma vez, ao montar. Com Reduzir movimento, dissolve
+ * Entrada em cascata (D119): o bloco `ordem` (0 a 8) sobe 18 pt e aparece em 600 ms, com 55 ms de
+ * passo. Roda uma vez, ao montar. Com Reduzir movimento, dissolve
  * em 120 ms, sem passo. Devolve o estilo animado para um `Animated.View`.
  */
-export function useEntradaEmCascata(ordem: number, { ativa = true }: { ativa?: boolean } = {}) {
+export function useEntradaEmCascata(
+  ordem: number,
+  { ativa = true, curta = false }: { ativa?: boolean; curta?: boolean } = {},
+) {
   const { reduzirMovimento } = usePreferenciasDeAcessibilidade()
-  const { cascata, dissolver } = MOVIMENTO_DAS_TELAS
+  const { dissolver, trocaCurta } = MOVIMENTO_DAS_TELAS
+  const cascata = curta
+    ? { ...MOVIMENTO_DAS_TELAS.cascata, ...trocaCurta }
+    : MOVIMENTO_DAS_TELAS.cascata
   const progresso = useSharedValue(ativa ? 0 : 1)
   const posicao = Math.min(Math.max(ordem, 0), cascata.maximo)
 
@@ -62,15 +68,22 @@ export function useEntradaEmCascata(ordem: number, { ativa = true }: { ativa?: b
 }
 
 interface PropsDaEntradaEmCascata {
-  /** Posição na fila: 0 é o primeiro bloco; passa de 5, vale 5. */
+  /** Posição na fila: 0 é o primeiro bloco; passa de 8, vale 8. */
   ordem: number
   children: ReactNode
   style?: StyleProp<ViewStyle>
+  /** Conteúdo que troca dentro do mesmo cartão (o dia da semana): sobe 8 em 260 ms, sem fila. */
+  curta?: boolean
 }
 
 /** `useEntradaEmCascata` já embrulhado: um bloco da tela que entra na sua vez. */
-export function EntradaEmCascata({ ordem, children, style }: PropsDaEntradaEmCascata) {
-  const estilo = useEntradaEmCascata(ordem)
+export function EntradaEmCascata({
+  ordem,
+  children,
+  style,
+  curta = false,
+}: PropsDaEntradaEmCascata) {
+  const estilo = useEntradaEmCascata(ordem, { curta })
   return <Animated.View style={[style, estilo]}>{children}</Animated.View>
 }
 

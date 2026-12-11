@@ -18,7 +18,6 @@ import { Aviso } from '@/ui/Aviso'
 import { Avatar } from '@/ui/Avatar'
 import { Botao } from '@/ui/Botao'
 import { Cartao } from '@/ui/Cartao'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { Chip } from '@/ui/Chip'
 import { EstadoVazio } from '@/ui/EstadoVazio'
 import { Esqueleto, LinhaDeEsqueleto } from '@/ui/Esqueleto'
@@ -356,7 +355,7 @@ function ListaDeQuemQuerAjudar({ comunidadeId }: { comunidadeId: string }) {
   return (
     <Tela pilha titulo={t('Quem quer ajudar')}>
       {semAreas.length > 0 ? <AvisoDeMinisterioSemArea semAreas={semAreas} /> : null}
-      <CartaoDeVidro>
+      <Cartao>
         <Texto variante="tituloCartao">{textoDeQuantasPessoas(pessoas.length, idioma)}</Texto>
         {resumo ? (
           <Texto variante="corpo" peso="medio">
@@ -366,7 +365,7 @@ function ListaDeQuemQuerAjudar({ comunidadeId }: { comunidadeId: string }) {
         <Texto variante="corpo" cor="textoSuave">
           {t('Toque na pessoa para ver quem é, chamar no WhatsApp e marcar que vai falar com ela.')}
         </Texto>
-      </CartaoDeVidro>
+      </Cartao>
 
       <Segmentos
         rotulo={t('Como ver a lista')}
@@ -491,7 +490,7 @@ function PorArea({
       {porArea.map(({ area, pessoas: daArea }) => (
         <View key={area.id} style={{ gap: ESPACO.e8 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e8 }}>
-            <Icone nome={ICONE_DO_GRUPO[area.grupo]} cor={cores.destaque} tamanho={22} />
+            <Icone nome={ICONE_DO_GRUPO[area.grupo]} cor={cores.texto} tamanho={22} />
             <Texto variante="secao" accessibilityRole="header" style={{ flex: 1 }}>
               {t(area.nome)}
             </Texto>

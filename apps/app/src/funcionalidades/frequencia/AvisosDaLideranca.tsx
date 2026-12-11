@@ -8,7 +8,6 @@ import { useIdioma } from '@/i18n'
 import type { DataLocal } from '@/utilidades/datas'
 import { Botao, ParDeBotoes } from '@/ui/Botao'
 import { Cartao } from '@/ui/Cartao'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { Icone } from '@/ui/Icone'
 import { Texto } from '@/ui/Texto'
 import { useTema } from '@/ui/tema'
@@ -42,7 +41,7 @@ export function AvisoDeSumidos({ quantas }: { quantas: number }) {
       dica={t('Abre a lista de quem está sumido')}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e12 }}>
-        <Icone nome="pessoas" cor={cores.destaque} tamanho={24} />
+        <Icone nome="pessoas" cor={cores.texto} tamanho={24} />
         <Texto variante="corpo" peso="medio" style={{ flex: 1 }}>
           {texto}
         </Texto>
@@ -102,9 +101,9 @@ export function CartaoDoResumoPronto({ resumo }: { resumo: ResumoPronto }) {
   const nomeDoMes = nomeCurtoDoMes(mes, idioma)
   const titulo = t('O resumo de {{mes}} está pronto', { mes: nomeDoMes })
   return (
-    <CartaoDeVidro>
+    <Cartao>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e12 }}>
-        <Icone nome="relatorio" cor={cores.destaque} tamanho={24} />
+        <Icone nome="relatorio" cor={cores.texto} tamanho={24} />
         <View style={{ flex: 1, minWidth: 0, gap: ESPACO.e4 }}>
           <Texto variante="tituloItem" accessibilityRole="header">
             {titulo}
@@ -132,6 +131,6 @@ export function CartaoDoResumoPronto({ resumo }: { resumo: ResumoPronto }) {
           aoPressionar={dispensar}
         />
       </ParDeBotoes>
-    </CartaoDeVidro>
+    </Cartao>
   )
 }

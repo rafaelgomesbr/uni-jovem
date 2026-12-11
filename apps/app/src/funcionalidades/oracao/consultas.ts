@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { VisibilidadeDeOracao } from '@uj/dominio'
+import type { TipoDeOracao, VisibilidadeDeOracao } from '@uj/dominio'
 
 import { CHAVES } from '@/estado/clienteDeConsulta'
 import { api } from '@/servicos/api'
 import type {
   FiltroDeOracao,
   FiltroDeRespondidos,
+  FiltroDeTipoDeOracao,
   PedidoDeOracao,
 } from '@/servicos/contratoDosModulos'
 
@@ -28,14 +29,15 @@ export function usePedidosDeOracao(
   comunidadeId: string,
   filtro: FiltroDeOracao,
   respondidos: FiltroDeRespondidos,
+  tipo: FiltroDeTipoDeOracao = 'todos',
 ) {
   return useQuery({
-    queryKey: [...CHAVES.oracao(comunidadeId), 'lista', filtro, respondidos],
+    queryKey: [...CHAVES.oracao(comunidadeId), 'lista', filtro, respondidos, tipo],
     queryFn: () =>
       api
         .get<{
           pedidos: PedidoDeOracao[]
-        }>(`${base(comunidadeId)}${textoDeConsulta({ filtro, respondidos })}`)
+        }>(`${base(comunidadeId)}${textoDeConsulta({ filtro, respondidos, tipo })}`)
         .then((r) => r.pedidos),
     ...SEM_GUARDAR,
   })
@@ -67,8 +69,12 @@ function useMutacaoDeOracao<V, R>(comunidadeId: string, executar: (v: V) => Prom
 export function useCriarPedido(comunidadeId: string) {
   return useMutacaoDeOracao(
     comunidadeId,
-    (v: { texto: string; visibilidade: VisibilidadeDeOracao; anonimo: boolean }) =>
-      api.post<{ id: string }>(base(comunidadeId), v),
+    (v: {
+      tipo: TipoDeOracao
+      texto: string
+      visibilidade: VisibilidadeDeOracao
+      anonimo: boolean
+    }) => api.post<{ id: string }>(base(comunidadeId), v),
   )
 }
 

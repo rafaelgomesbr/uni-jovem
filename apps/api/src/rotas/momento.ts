@@ -484,6 +484,10 @@ async function montarLider(
   return {
     convocados: pessoas.size,
     confirmados: confirmados.size,
+    // Os rostos ao lado de "8 de 9 confirmaram" (D119): só a organização recebe.
+    nomesConfirmados: [...confirmados]
+      .slice(0, NOMES_NO_CARTAO)
+      .map((vinculoId) => nomes.get(vinculoId) ?? 'Pessoa removida'),
     recusaram: recusaram.size,
     pendentes: pendentes.size,
     // "9 de 11 responderam": quem não tem convocação pendente.

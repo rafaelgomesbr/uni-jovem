@@ -1,5 +1,5 @@
 import { DURACAO, ESPACO, RAIO } from '@uj/tokens'
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { AccessibilityInfo, Animated, Platform, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
@@ -8,8 +8,9 @@ import { anunciar } from './anunciar'
 import { Botao } from './Botao'
 import { Icone, type NomeDoIcone } from './Icone'
 import { Texto } from './Texto'
-import { ProvedorDeTemaInverso, sombra, useTema } from './tema'
+import { useTema } from './tema'
 import { CaixaDoDesfazer, conhecerOLeitorDeTela, useDesfazerPendente } from './ToastComDesfazer'
+import { Vidro } from './Vidro'
 
 export interface PedidoDeToast {
   texto: string
@@ -100,8 +101,8 @@ const ICONE: Record<NonNullable<PedidoDeToast['tipo']>, NomeDoIcone> = {
 }
 
 /**
- * Toast (seção 2.12.24 e 8.6 da direção A): escuro nos dois temas, raio 20, sombra flutuante, a 16 das
- * laterais e 12 acima do rodapé. Sobe 8 e aparece em 200 ms (só dissolve com
+ * Toast (seção 2.12.24, D119): cápsula de vidro nas cores do tema, a 24 das laterais e 12 acima do
+ * rodapé. Sobe 8 e aparece em 200 ms (só dissolve com
  * "Reduzir movimento"). Para confirmações transitórias; erro que pede ação
  * não vai em toast. Montado uma vez na raiz.
  */
@@ -118,33 +119,20 @@ export function HospedeiroDeToast() {
       pointerEvents="box-none"
       style={{
         position: 'absolute',
-        left: ESPACO.e16,
-        right: ESPACO.e16,
+        left: ESPACO.e24,
+        right: ESPACO.e24,
         bottom: (espaco || margens.bottom + ESPACO.e16) + ESPACO.e12,
         gap: ESPACO.e8,
       }}
     >
       {comDesfazer ? <CaixaDoDesfazer key={comDesfazer.id} pendente={comDesfazer} /> : null}
-      {atual ? (
-        <ProvedorDoToast>
-          <CaixaDoToast key={atual.id} toast={atual} />
-        </ProvedorDoToast>
-      ) : null}
+      {atual ? <CaixaDoToast key={atual.id} toast={atual} /> : null}
     </View>
   )
 }
 
-/**
- * O toast é sempre escuro (direção A, D65): no tema escuro vale a paleta base, no claro a
- * inversa (índigo). Nos dois, o texto é claro.
- */
-function ProvedorDoToast({ children }: { children: ReactNode }) {
-  const { nome } = useTema()
-  return nome === 'claro' ? <ProvedorDeTemaInverso>{children}</ProvedorDeTemaInverso> : children
-}
-
 function CaixaDoToast({ toast }: { toast: ToastNaFila }) {
-  const { cores, elevacao, inverso } = useTema()
+  const { cores } = useTema()
   const { reduzirMovimento } = usePreferenciasDeAcessibilidade()
   const [entrada] = useState(() => new Animated.Value(0))
   const tipo = toast.tipo ?? 'sucesso'
@@ -186,39 +174,36 @@ function CaixaDoToast({ toast }: { toast: ToastNaFila }) {
       : [{ translateY: entrada.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }],
   }
   return (
-    <Animated.View
-      accessibilityRole="alert"
-      style={[
-        {
+    <Animated.View accessibilityRole="alert" style={animacaoDeEntrada}>
+      <Vidro
+        tipo="folha"
+        raio={RAIO.medio}
+        style={{
           flexDirection: 'row',
           alignItems: 'center',
           gap: ESPACO.e12,
-          minHeight: 48,
+          minHeight: 54,
           paddingVertical: ESPACO.e12,
-          paddingHorizontal: ESPACO.e16,
-          borderRadius: RAIO.medio,
-          backgroundColor: inverso ? cores.fundo : cores.toastFundo,
-        },
-        animacaoDeEntrada,
-        sombra(elevacao.flutuante),
-      ]}
-    >
-      <Icone nome={ICONE[tipo]} cor={cores[tipo]} tamanho={18} />
-      <Texto variante="corpo" numberOfLines={2} style={{ flex: 1 }}>
-        {toast.texto}
-      </Texto>
-      {toast.acao ? (
-        <View style={{ marginVertical: -10, marginRight: -8 }}>
-          <Botao
-            titulo={toast.acao.titulo}
-            variante="terciario"
-            aoPressionar={() => {
-              toast.acao?.aoPressionar()
-              tirarDaFila(toast.id)
-            }}
-          />
-        </View>
-      ) : null}
+          paddingHorizontal: ESPACO.e20,
+        }}
+      >
+        <Icone nome={ICONE[tipo]} cor={cores[tipo]} tamanho={18} />
+        <Texto variante="corpo" numberOfLines={2} style={{ flex: 1 }}>
+          {toast.texto}
+        </Texto>
+        {toast.acao ? (
+          <View style={{ marginVertical: -10, marginRight: -8 }}>
+            <Botao
+              titulo={toast.acao.titulo}
+              variante="terciario"
+              aoPressionar={() => {
+                toast.acao?.aoPressionar()
+                tirarDaFila(toast.id)
+              }}
+            />
+          </View>
+        ) : null}
+      </Vidro>
     </Animated.View>
   )
 }

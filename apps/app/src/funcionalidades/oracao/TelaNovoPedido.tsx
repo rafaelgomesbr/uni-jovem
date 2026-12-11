@@ -1,5 +1,11 @@
-import { VISIBILIDADE_PADRAO_DE_ORACAO, type Idioma, type VisibilidadeDeOracao } from '@uj/dominio'
+import {
+  VISIBILIDADE_PADRAO_DE_ORACAO,
+  type Idioma,
+  type TipoDeOracao,
+  type VisibilidadeDeOracao,
+} from '@uj/dominio'
 import { ESPACO } from '@uj/tokens'
+import { useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 import { View } from 'react-native'
 
@@ -12,6 +18,7 @@ import { mensagemDoErro } from '@/servicos/erros'
 import { AvisoDeFalha } from '@/ui/Falha'
 import { FolhaNaTela } from '@/ui/FolhaNaTela'
 import { abrirLink } from '@/utilidades/compartilhar'
+import { parametro } from '@/utilidades/parametros'
 import { Aviso } from '@/ui/Aviso'
 import { Botao, ParDeBotoes } from '@/ui/Botao'
 import { BotaoDoCabecalho, MotivoDoCabecalho } from '@/ui/BotaoDoCabecalho'
@@ -19,6 +26,7 @@ import { Campo } from '@/ui/Campo'
 import { Cartao } from '@/ui/Cartao'
 import { Interruptor } from '@/ui/Interruptor'
 import { ListaDeOpcoes } from '@/ui/ListaDeOpcoes'
+import { Segmentos } from '@/ui/Segmentos'
 import { useConfirmarDescarte, useTravaDeEnvio, voltarOu } from '@/ui/navegacao'
 import { RolarAoTopoQuando, Tela } from '@/ui/Tela'
 import { Texto } from '@/ui/Texto'
@@ -43,7 +51,7 @@ import {
  * continua ao lado, com o detalhe completo.
  */
 export const AVISO_DO_TEXTO = paraTraduzir(
-  'Só quem você escolher vê o pedido. Ele é guardado em código, mas quem cuida do servidor consegue lê-lo, se precisar. Evite nomes e doenças de outras pessoas sem a permissão delas.',
+  'Só quem você escolher vê o que você escreveu. O texto é guardado em código, mas quem cuida do servidor consegue lê-lo, se precisar. Evite nomes e doenças de outras pessoas sem a permissão delas.',
 )
 
 const SEM_INTERNET_PARA_PUBLICAR = paraTraduzir(
@@ -59,9 +67,9 @@ export function estadoDoAnonimato(anonimo: boolean, idioma: Idioma = idiomaAtivo
   const t = tradutorPara(idioma)
   return anonimo
     ? t(
-        'Ligado: o pedido sai como "Anônimo". Seu nome não aparece para ninguém da comunidade, nem para a liderança; só você sabe que foi você.',
+        'Ligado: sai como "Anônimo". Seu nome não aparece para ninguém da comunidade, nem para a liderança; só você sabe que foi você.',
       )
-    : t('Desligado: seu nome aparece junto do pedido, para quem puder lê-lo.')
+    : t('Desligado: seu nome aparece junto, para quem puder ler.')
 }
 
 /** "Entenda como é guardado": a seção de oração da política de privacidade. */
@@ -69,9 +77,10 @@ export function entenderComoEGuardado() {
   void abrirLink(`${origemPublica()}/privacidade#oracao`)
 }
 
-/** Rota `/oracao/novo`. */
+/** Rota `/oracao/novo` (`?tipo=agradecimento` já abre em Agradecimento). */
 export function TelaNovoPedido() {
   const { comunidadeAtiva } = useSessao()
+  const tipo = parametro(useLocalSearchParams<{ tipo?: string }>().tipo)
   const { t } = useIdioma()
   if (!comunidadeAtiva) {
     return (
@@ -81,12 +90,16 @@ export function TelaNovoPedido() {
     )
   }
   return (
-    <FormularioDoPedido comunidadeId={comunidadeAtiva.id} nomeDaComunidade={comunidadeAtiva.nome} />
+    <FormularioDoPedido
+      comunidadeId={comunidadeAtiva.id}
+      nomeDaComunidade={comunidadeAtiva.nome}
+      tipoInicial={tipo === 'agradecimento' ? 'agradecimento' : 'pedido'}
+    />
   )
 }
 
 /**
- * Novo pedido (D70, fluxo h): o texto, "Quem vai ver" em lista de opções com a contagem de
+ * Novo pedido ou agradecimento (D70, fluxo h; D121): qual dos dois, o texto, "Quem vai ver" em lista de opções com a contagem de
  * leitores, o interruptor "Publicar como anônimo" (desligado por padrão, e só quando mais
  * alguém pode ler) e "Publicar pedido". Com "Somente eu" publica direto. Com mais leitores,
  * abre a folha de resumo ("Vai aparecer como Anônimo para 15 pessoas."), o único passo de
@@ -97,13 +110,17 @@ export function TelaNovoPedido() {
 function FormularioDoPedido({
   comunidadeId,
   nomeDaComunidade,
+  tipoInicial,
 }: {
   comunidadeId: string
   nomeDaComunidade: string
+  tipoInicial: TipoDeOracao
 }) {
   const { t, idioma } = useIdioma()
   // Texto só no estado da tela: sair dela descarta, nada vai para o aparelho.
   const [texto, setTexto] = useState('')
+  const [tipo, setTipo] = useState<TipoDeOracao>(tipoInicial)
+  const agradecimento = tipo === 'agradecimento'
   const [visibilidade, setVisibilidade] = useState<VisibilidadeDeOracao>(
     VISIBILIDADE_PADRAO_DE_ORACAO,
   )
@@ -123,7 +140,7 @@ function FormularioDoPedido({
 
   function publicar() {
     if (!texto.trim()) {
-      setErro(t('Escreva o seu pedido.'))
+      setErro(agradecimento ? t('Escreva o seu agradecimento.') : t('Escreva o seu pedido.'))
       return
     }
     setErro(null)
@@ -135,7 +152,7 @@ function FormularioDoPedido({
   function enviar() {
     if (!trava.pegar()) return
     criar.mutate(
-      { texto: texto.trim(), visibilidade, anonimo: anonimoDeFato },
+      { tipo, texto: texto.trim(), visibilidade, anonimo: anonimoDeFato },
       {
         onSuccess: () => {
           setTexto('')
@@ -150,11 +167,11 @@ function FormularioDoPedido({
   return (
     <Tela
       pilha
-      titulo={t('Pedir oração')}
+      titulo={agradecimento ? t('Agradecer') : t('Pedir oração')}
       acao={
         <BotaoDoCabecalho
           titulo={t('Publicar')}
-          rotuloAcessivel={t('Publicar pedido')}
+          rotuloAcessivel={agradecimento ? t('Publicar agradecimento') : t('Publicar pedido')}
           carregando={criar.isPending}
           desabilitado={travaDoEnvio.travado}
           {...(travaDoEnvio.motivo ? { motivo: travaDoEnvio.motivo } : {})}
@@ -171,9 +188,18 @@ function FormularioDoPedido({
           mensagem={`${mensagemDoErro(criar.error)} ${t('O texto está só nesta tela: não é guardado no aparelho, então tente de novo antes de sair.')}`}
         />
       ) : null}
-      <Cartao variante="plano">
+      <Segmentos
+        rotulo={t('O que você quer publicar')}
+        segmentos={[
+          { valor: 'pedido', rotulo: t('Pedido') },
+          { valor: 'agradecimento', rotulo: t('Agradecimento') },
+        ]}
+        valor={tipo}
+        aoMudar={setTipo}
+      />
+      <Cartao>
         <Campo
-          rotulo={t('Seu pedido')}
+          rotulo={agradecimento ? t('Pelo que você agradece') : t('Seu pedido')}
           value={texto}
           onChangeText={setTexto}
           erro={erro}
@@ -199,7 +225,7 @@ function FormularioDoPedido({
         {`${explicarVisibilidade(visibilidade, nomeDaComunidade, contagem, idioma)} ${t('Você pode mudar isso depois, sempre com confirmação.')}`}
       </TextoAnunciado>
       {anonimoPossivel ? (
-        <Cartao variante="plano">
+        <Cartao>
           <Interruptor
             rotulo={t('Publicar como anônimo')}
             ligado={anonimo}

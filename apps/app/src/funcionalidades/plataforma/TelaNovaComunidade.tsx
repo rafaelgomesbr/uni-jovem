@@ -15,7 +15,6 @@ import { Botao, ParDeBotoes } from '@/ui/Botao'
 import { BotaoDoCabecalho } from '@/ui/BotaoDoCabecalho'
 import { Campo } from '@/ui/Campo'
 import { Cartao } from '@/ui/Cartao'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { EstadoVazio } from '@/ui/EstadoVazio'
 import { AvisoDeFalha } from '@/ui/Falha'
 import { useFocoAoMudar, type NoDeTexto } from '@/ui/foco'
@@ -164,7 +163,7 @@ export function TelaNovaComunidade() {
       {criar.erro ? (
         <AvisoDeFalha erro={criar.erro} titulo={t('A comunidade não foi criada')} />
       ) : null}
-      <CartaoDeVidro opaco>
+      <Cartao>
         <Campo
           rotulo={t('Nome da comunidade')}
           exemplo="Jovens Central"
@@ -174,12 +173,12 @@ export function TelaNovaComunidade() {
           autoCapitalize="words"
           maxLength={80}
         />
-      </CartaoDeVidro>
+      </Cartao>
 
       <Secao titulo={t('Cor')}>
-        <CartaoDeVidro opaco>
+        <Cartao>
           <SeletorDeCor valor={cor} aoMudar={setCor} />
-        </CartaoDeVidro>
+        </Cartao>
       </Secao>
 
       <Secao titulo={t('Prévia')} rodape={t('Assim ela aparece no topo do app de quem participa.')}>
@@ -193,7 +192,7 @@ export function TelaNovaComunidade() {
       </Secao>
 
       <Secao titulo={t('Quem vai administrar')}>
-        <CartaoDeVidro opaco intervalo={ESPACO.e16}>
+        <Cartao intervalo={ESPACO.e16}>
           <Segmentos
             rotulo={t('Quem vai administrar')}
             valor={quem}
@@ -227,7 +226,7 @@ export function TelaNovaComunidade() {
               autoComplete="off"
             />
           )}
-        </CartaoDeVidro>
+        </Cartao>
       </Secao>
 
       {quem === 'eu' ? (
@@ -235,14 +234,14 @@ export function TelaNovaComunidade() {
           titulo={t('Fuso horário')}
           rodape={t('A agenda e os horários seguem o fuso do lugar dos encontros.')}
         >
-          <CartaoDeVidro opaco intervalo={ESPACO.e8}>
+          <Cartao intervalo={ESPACO.e8}>
             <ListaDeOpcoes
               rotulo={t('Fuso')}
               valor={fuso}
               aoMudar={setFuso}
               opcoes={opcoesDeFuso(undefined, t)}
             />
-          </CartaoDeVidro>
+          </Cartao>
         </Secao>
       ) : (
         <Texto variante="legenda" cor="textoSuave">
@@ -294,7 +293,7 @@ function ComunidadeCriadaAgora({
           { comunidade: pedido.nome, app: NOME_DO_APP },
         )}
       />
-      <CartaoDeVidro lista>
+      <Cartao lista>
         <LinhaDeLista
           avatar={{ nome: pedido.nome, cor: pedido.cor }}
           titulo={pedido.nome}
@@ -306,7 +305,7 @@ function ComunidadeCriadaAgora({
             })
           }
         />
-      </CartaoDeVidro>
+      </Cartao>
     </Tela>
   )
 }
@@ -357,7 +356,6 @@ function EntrarNaNova({
       >
         <Cartao
           variante="momento"
-          pose="pleno"
           etiqueta={t('Próximo passo')}
           titulo={t('Chame a sua equipe')}
           acoes={
@@ -405,7 +403,6 @@ function EntrarNaNova({
       cartaoDoConvite={
         <Cartao
           variante="momento"
-          pose="nascendo"
           etiqueta={t('Comunidade criada')}
           titulo={t('Agora, entre nela')}
           acoes={

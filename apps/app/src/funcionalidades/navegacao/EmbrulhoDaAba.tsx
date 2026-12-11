@@ -1,6 +1,7 @@
 import { useIsFocused } from 'expo-router'
 import type { ReactNode } from 'react'
 
+import { ContextoDaTelaEmFoco } from '@/ui/Ceu'
 import { TransicaoDeAba } from '@/ui/primitivasDeMovimento'
 
 /**
@@ -10,5 +11,10 @@ import { TransicaoDeAba } from '@/ui/primitivasDeMovimento'
  * que as telas das abas continuem testáveis sem navegador.
  */
 export function EmbrulhoDaAba({ children }: { children: ReactNode }) {
-  return <TransicaoDeAba ativa={useIsFocused()}>{children}</TransicaoDeAba>
+  const emFoco = useIsFocused()
+  return (
+    <ContextoDaTelaEmFoco.Provider value={emFoco}>
+      <TransicaoDeAba ativa={emFoco}>{children}</TransicaoDeAba>
+    </ContextoDaTelaEmFoco.Provider>
+  )
 }

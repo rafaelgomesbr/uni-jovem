@@ -18,7 +18,7 @@ import { ehErroDaApi, mensagemDoErro } from '@/servicos/erros'
 import { Aviso } from '@/ui/Aviso'
 import { BarraDeAcao } from '@/ui/BarraDeAcao'
 import { Botao } from '@/ui/Botao'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { EstadoVazio } from '@/ui/EstadoVazio'
 import { focar, type NoDeView } from '@/ui/foco'
@@ -162,7 +162,7 @@ export function AceitarComConta({
     }
     if (convocacao && resposta?.eventoId && ficouDentro(resposta)) {
       return (
-        <Tela pilha aurora={1}>
+        <Tela pilha>
           <Esqueleto rotulo={t('Abrindo {{titulo}}', { titulo: convocacao.titulo })}>
             <CartaoDeEsqueleto titulo />
           </Esqueleto>
@@ -172,7 +172,7 @@ export function AceitarComConta({
     if (ministerio && resposta?.ministerioId && ficouDentro(resposta)) {
       // A página do ministério já está abrindo.
       return (
-        <Tela pilha aurora={1}>
+        <Tela pilha>
           <Esqueleto rotulo={t('Abrindo o ministério {{nome}}', { nome: ministerio.nome })}>
             <CartaoDeEsqueleto titulo />
           </Esqueleto>
@@ -190,7 +190,7 @@ export function AceitarComConta({
   const fim = fimDoConvite(aceitar.error, t)
   if (fim) {
     return (
-      <Tela pilha aurora={1}>
+      <Tela pilha>
         <EstadoVazio
           icone="link"
           titulo={fim[0]}
@@ -233,7 +233,6 @@ export function AceitarComConta({
   return (
     <Tela
       pilha
-      aurora={1}
       titulo={convocacao ? t('Você foi convocado') : t('Você recebeu um convite')}
       {...(conta
         ? { descricao: t('Você está conectado como {{email}}.', { email: conta.email }) }
@@ -325,7 +324,7 @@ export function AceitarComConta({
               )}
         </Texto>
       ) : (
-        <CartaoDeVidro>
+        <Cartao>
           <ConsentimentoDeFe
             comunidade={comunidade}
             marcada={fe}
@@ -338,7 +337,7 @@ export function AceitarComConta({
             refDaConcordancia={refDaFe}
             refDoResponsavel={refDoResponsavel}
           />
-        </CartaoDeVidro>
+        </Cartao>
       )}
     </Tela>
   )
@@ -371,7 +370,7 @@ export function JaParticipa({
   }
 
   return (
-    <Tela pilha aurora={1}>
+    <Tela pilha>
       <EstadoVazio
         icone="confirmado"
         titulo={t('Você já faz parte de {{comunidade}}', { comunidade })}

@@ -28,7 +28,7 @@ import { mensagemDoErro } from '@/servicos/erros'
 import { Avatar, SIMBOLO_DO_AVATAR } from '@/ui/Avatar'
 import { Aviso } from '@/ui/Aviso'
 import { BotaoDoCabecalho } from '@/ui/BotaoDoCabecalho'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { ALFA_DESABILITADO, comOpacidade } from '@/ui/cor'
 import { ajusteDoSimbolo, Icone } from '@/ui/Icone'
 import { ALVO } from '@/ui/medidas'
@@ -117,7 +117,7 @@ function EscolhaDoAvatar({ conta }: { conta: Conta }) {
           {t('O ícone e a cor aparecem para as pessoas quando você remove a foto.')}
         </Aviso>
       ) : null}
-      <CartaoDeVidro>
+      <Cartao>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e16 }}>
           <Avatar nome={conta.nome} avatar={escolha} tamanho="perfil" />
           <View style={{ flex: 1, minWidth: 0, gap: ESPACO.e4 }}>
@@ -131,9 +131,9 @@ function EscolhaDoAvatar({ conta }: { conta: Conta }) {
             </Texto>
           </View>
         </View>
-      </CartaoDeVidro>
+      </Cartao>
 
-      <CartaoDeVidro sobrancelha={t('Ícone')}>
+      <Cartao sobrancelha={t('Ícone')}>
         <Grade rotulo={t('Ícone do avatar')}>
           <Opcao
             rotulo={t('Iniciais, sem ícone')}
@@ -160,9 +160,9 @@ function EscolhaDoAvatar({ conta }: { conta: Conta }) {
             </Opcao>
           ))}
         </Grade>
-      </CartaoDeVidro>
+      </Cartao>
 
-      <CartaoDeVidro sobrancelha={t('Cor')}>
+      <Cartao sobrancelha={t('Cor')}>
         {icone === null ? (
           <Texto variante="legenda" cor="textoSuave">
             {t('Com as iniciais, a cor vem do seu nome. Escolha um ícone para trocar.')}
@@ -182,7 +182,7 @@ function EscolhaDoAvatar({ conta }: { conta: Conta }) {
             </Opcao>
           ))}
         </Grade>
-      </CartaoDeVidro>
+      </Cartao>
     </Tela>
   )
 }
@@ -237,7 +237,7 @@ function Opcao({
         justifyContent: 'center',
         backgroundColor: desabilitada ? comOpacidade(fundo, ALFA_DESABILITADO) : fundo,
         borderWidth: BORDA.contraste,
-        borderColor: marcada ? cores.destaque : pressed ? cores.campoBorda : 'transparent',
+        borderColor: marcada ? cores.selecao : pressed ? cores.campoBorda : 'transparent',
       })}
     >
       {children}
@@ -250,14 +250,14 @@ function Opcao({
             width: ALTURA.chip,
             height: ALTURA.chip,
             borderRadius: ALTURA.chip / 2,
-            backgroundColor: cores.destaque,
+            backgroundColor: cores.selecao,
             borderWidth: BORDA.contraste,
             borderColor: cores.superficie,
             alignItems: 'center',
             justifyContent: 'center',
           }}
         >
-          <Icone nome="check" cor={cores.superficie} tamanho={14} peso="forte" />
+          <Icone nome="check" cor={cores.sobreSelecao} tamanho={14} peso="forte" />
         </View>
       ) : null}
     </Pressable>

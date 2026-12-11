@@ -127,6 +127,15 @@ async function buscar(usuario: ReturnType<typeof userEvent.setup>, texto: string
   await usuario.type(campo, texto)
 }
 
+/** O botão de lembrar diz quem (D119): "Lembrar Bruno Lima e Carla Dias de responder". */
+const LEMBRAR_OS_DOIS = { name: /^Lembrar Bruno Lima e Carla Dias/ }
+
+/** Tirar alguém da escala (D119): tocar na pessoa abre o que dá para fazer com ela. */
+async function tirar(usuario: ReturnType<typeof userEvent.setup>, nome: string, opcao: string) {
+  await usuario.press(await screen.findByRole('button', { name: new RegExp(`^${nome}\\.`) }))
+  await usuario.press(await screen.findByRole('button', { name: new RegExp(`^${opcao}`) }))
+}
+
 function limpar() {
   jest.clearAllMocks()
   reiniciarDesfazer()
@@ -190,12 +199,14 @@ describe('resumo do Quem vai e "Lembrar os N"', () => {
     convocacao(3, CARLA, 'Teclado', 'pendente'),
   ]
 
-  test('"0 de 3 responderam", quem falta e a aba se chama "Escala"', async () => {
+  test('"0 de 3 confirmaram", quem falta e a aba se chama "Escala"', async () => {
     await montar([...DOIS_PENDENTES, convocacao(4, ANA, 'Bateria', 'pendente')])
     // Ana aceitou o violão mas ainda não respondeu a bateria: não respondeu a tudo, conta uma vez.
-    expect(await screen.findByText('0 de 3 responderam')).toBeOnTheScreen()
-    expect(screen.getByText('Faltam: Bruno Lima, Carla Dias e Ana Souza')).toBeOnTheScreen()
-    expect(screen.getByRole('progressbar', { name: '0 de 3 responderam' })).toBeOnTheScreen()
+    expect(await screen.findByText('0 de 3 confirmaram')).toBeOnTheScreen()
+    expect(screen.getByText('Faltam responder: Bruno, Carla e Ana.')).toBeOnTheScreen()
+    expect(
+      screen.getByLabelText('Ana Souza. Violão (aceitou), Bateria (aguardando). Aguardando'),
+    ).toBeOnTheScreen()
     expect(screen.getByRole('radio', { name: 'Escala' })).toBeChecked()
     expect(screen.queryByRole('radio', { name: 'Convocados' })).toBeNull()
   })
@@ -208,12 +219,11 @@ describe('resumo do Quem vai e "Lembrar os N"', () => {
         corpo: { pendentes: 2, lembradas: 2, jaLembradas: 0 },
       }),
     })
-    await usuario.press(await screen.findByRole('button', { name: /^Lembrar os 2/ }))
+    await usuario.press(await screen.findByRole('button', LEMBRAR_OS_DOIS))
     expect(
       await screen.findByText('Lembrando 2 pessoas que ainda não responderam.'),
     ).toBeOnTheScreen()
-    // O número do botão é o que a faixa conta: nenhum "10" escrito à mão.
-    expect(screen.getByRole('button', { name: 'Enviando em 5 s' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Lembrando quem falta' })).toBeDisabled()
     expect(screen.getByText('5 s')).toBeOnTheScreen()
     expect(pedidosPara(servidor, 'POST', `${CAMINHO}/lembrar-pendentes`)).toHaveLength(0)
     await act(async () => confirmarAgora())
@@ -228,9 +238,9 @@ describe('resumo do Quem vai e "Lembrar os N"', () => {
   test('Desfazer cancela o lembrete: o botão volta e nada é enviado', async () => {
     const usuario = userEvent.setup()
     const { servidor } = await montar(DOIS_PENDENTES)
-    await usuario.press(await screen.findByRole('button', { name: /^Lembrar os 2/ }))
+    await usuario.press(await screen.findByRole('button', LEMBRAR_OS_DOIS))
     await usuario.press(await screen.findByRole('button', { name: 'Desfazer' }))
-    expect(await screen.findByRole('button', { name: /^Lembrar os 2/ })).toBeEnabled()
+    expect(await screen.findByRole('button', LEMBRAR_OS_DOIS)).toBeEnabled()
     expect(pedidosPara(servidor, 'POST', `${CAMINHO}/lembrar-pendentes`)).toHaveLength(0)
   })
 
@@ -242,7 +252,7 @@ describe('resumo do Quem vai e "Lembrar os N"', () => {
         corpo: { pendentes: 2, lembradas: 0, jaLembradas: 2 },
       }),
     })
-    await usuario.press(await screen.findByRole('button', { name: /^Lembrar os 2/ }))
+    await usuario.press(await screen.findByRole('button', LEMBRAR_OS_DOIS))
     await act(async () => confirmarAgora())
     expect(
       await screen.findByText(/^Ninguém para lembrar agora: quem falta já foi lembrado/),
@@ -257,7 +267,7 @@ describe('resumo do Quem vai e "Lembrar os N"', () => {
         corpo: { erro: 'encontro_fora_do_ar', mensagem: 'O encontro não está no ar.' },
       }),
     })
-    await usuario.press(await screen.findByRole('button', { name: /^Lembrar os 2/ }))
+    await usuario.press(await screen.findByRole('button', LEMBRAR_OS_DOIS))
     await act(async () => confirmarAgora())
     expect(
       await screen.findByText(
@@ -265,7 +275,7 @@ describe('resumo do Quem vai e "Lembrar os N"', () => {
       ),
     ).toBeOnTheScreen()
     expect(screen.getByRole('button', { name: 'Entendi' })).toBeOnTheScreen()
-    expect(await screen.findByRole('button', { name: /^Lembrar os 2/ })).toBeEnabled()
+    expect(await screen.findByRole('button', LEMBRAR_OS_DOIS)).toBeEnabled()
     expect(pedidosPara(servidor, 'POST', `${CAMINHO}/lembrar-pendentes`)).toHaveLength(1)
   })
 
@@ -283,27 +293,28 @@ describe('resumo do Quem vai e "Lembrar os N"', () => {
         },
       },
     )
-    expect(await screen.findByText('1 de 3 responderam')).toBeOnTheScreen()
+    expect(await screen.findByText('1 de 3 confirmou')).toBeOnTheScreen()
     expect(screen.queryByRole('button', { name: /^Lembrar/ })).toBeNull()
     expect(
       screen.getByText('Rascunho: ninguém recebe a convocação até você publicar.'),
     ).toBeOnTheScreen()
   })
 
-  test('com ninguém para lembrar e função faltando: "Convocar bateria" no lugar', async () => {
+  test('com ninguém para lembrar e função sem ninguém: "Convocar para Bateria" na função', async () => {
     const usuario = userEvent.setup()
     await montar([
       convocacao(1, ANA, 'Violão', 'confirmada'),
       convocacao(2, BRUNO, 'Bateria', 'recusada'),
     ])
-    expect(await screen.findByText('Falta: bateria')).toBeOnTheScreen()
-    await usuario.press(screen.getByRole('button', { name: 'Convocar bateria' }))
+    expect(await screen.findByText('Ninguém ainda')).toBeOnTheScreen()
+    expect(screen.queryByRole('button', { name: /^Lembrar/ })).toBeNull()
+    await usuario.press(screen.getByRole('button', { name: 'Convocar para Bateria' }))
     expect(await screen.findByText('Convocar para Bateria')).toBeOnTheScreen()
   })
 
   test('para o membro, a aba nem existe: só quem convoca vê o botão de lembrar', async () => {
     await montar(DOIS_PENDENTES, {}, 'membro')
-    await screen.findByText('Quando e onde')
+    await screen.findByRole('radio', { name: 'Escala' })
     expect(screen.queryByRole('button', { name: /^Lembrar/ })).toBeNull()
   })
 })
@@ -322,17 +333,15 @@ describe('Escala: uma lista, a mesma pessoa com vários papéis, "Tirar" na linh
     convocacao(4, CARLA, 'responsável', 'confirmada', null),
   ]
 
-  test('a banda é uma seção da mesma lista; a pessoa com dois papéis aparece UMA vez', async () => {
+  test('uma lista só; a pessoa com dois papéis aparece UMA vez', async () => {
     await montar(DUAS_NA_BANDA)
-    expect(await screen.findByText('Banda')).toBeOnTheScreen()
-    expect(screen.getByText('Equipe')).toBeOnTheScreen()
+    await screen.findByRole('button', { name: /^Ana Souza\./ })
     // Ana: uma linha só, com os dois papéis.
     expect(screen.getAllByText('Ana Souza')).toHaveLength(1)
     expect(screen.getByText('Violão, Vocal')).toBeOnTheScreen()
     // Bruno na bateria (aguardando); Carla conduz o encontro inteiro, na equipe.
-    expect(screen.getByText('Bateria')).toBeOnTheScreen()
+    expect(screen.getByLabelText('Bruno Lima. Bateria. Aguardando')).toBeOnTheScreen()
     expect(screen.getByText('Quem conduz')).toBeOnTheScreen()
-    expect(screen.getByText('Aguardando')).toBeOnTheScreen()
   })
 
   test('cada linha tem o botão "Tirar", com texto, e tirar um papel só não pede diálogo: some e dá Desfazer', async () => {
@@ -340,13 +349,11 @@ describe('Escala: uma lista, a mesma pessoa com vários papéis, "Tirar" na linh
     const { servidor } = await montar(DUAS_NA_BANDA, {
       [`DELETE ${CAMINHO}/atribuicoes/atr-3`]: () => ({ status: 200, corpo: { ok: true } }),
     })
-    await usuario.press(
-      await screen.findByRole('button', { name: 'Tirar Bruno Lima da convocação' }),
-    )
+    await tirar(usuario, 'Bruno Lima', 'Tirar da escala')
     expect(await screen.findByText('Bruno saiu da convocação: Bateria.')).toBeOnTheScreen()
     expect(screen.getByRole('button', { name: 'Desfazer' })).toBeOnTheScreen()
     // Some da lista na hora; o servidor só é chamado ao fim da contagem.
-    expect(screen.queryByRole('button', { name: 'Tirar Bruno Lima da convocação' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Bruno Lima\./ })).toBeNull()
     expect(pedidosPara(servidor, 'DELETE', `${CAMINHO}/atribuicoes/atr-3`)).toHaveLength(0)
     await act(async () => confirmarAgora())
     await waitFor(() =>
@@ -357,13 +364,9 @@ describe('Escala: uma lista, a mesma pessoa com vários papéis, "Tirar" na linh
   test('Desfazer devolve a pessoa à lista e nada é enviado', async () => {
     const usuario = userEvent.setup()
     const { servidor } = await montar(DUAS_NA_BANDA)
-    await usuario.press(
-      await screen.findByRole('button', { name: 'Tirar Bruno Lima da convocação' }),
-    )
+    await tirar(usuario, 'Bruno Lima', 'Tirar da escala')
     await usuario.press(await screen.findByRole('button', { name: 'Desfazer' }))
-    expect(
-      await screen.findByRole('button', { name: 'Tirar Bruno Lima da convocação' }),
-    ).toBeOnTheScreen()
+    expect(await screen.findByRole('button', { name: /^Bruno Lima\./ })).toBeOnTheScreen()
     expect(pedidosPara(servidor, 'DELETE', `${CAMINHO}/atribuicoes/atr-3`)).toHaveLength(0)
   })
 
@@ -372,10 +375,7 @@ describe('Escala: uma lista, a mesma pessoa com vários papéis, "Tirar" na linh
     const { servidor } = await montar(DUAS_NA_BANDA, {
       [`DELETE ${CAMINHO}/atribuicoes/atr-2`]: () => ({ status: 200, corpo: { ok: true } }),
     })
-    await usuario.press(
-      await screen.findByRole('button', { name: 'Tirar Ana Souza da convocação' }),
-    )
-    expect(await screen.findByText('Tirar Ana de quê?')).toBeOnTheScreen()
+    await usuario.press(await screen.findByRole('button', { name: /^Ana Souza\./ }))
     expect(screen.getByRole('button', { name: /^Tirar de Violão/ })).toBeOnTheScreen()
     expect(screen.getByRole('button', { name: /^Tirar de tudo \(2 papéis\)/ })).toBeOnTheScreen()
     await usuario.press(screen.getByRole('button', { name: /^Tirar de Vocal/ }))
@@ -408,7 +408,9 @@ describe('a folha "Convocar" em lote', () => {
   async function abrirParaBateria(rotas: object = {}, evento = {}) {
     const usuario = userEvent.setup()
     const montagem = await montar(NO_LOUVOR, { ...ROTA_DO_LOTE, ...rotas }, 'organizador', evento)
-    await usuario.press(await screen.findByRole('button', { name: 'Convocar para Bateria' }))
+    // D119: a Escala só lista as funções de quem já foi convocado; as outras vêm pela folha.
+    await usuario.press(await screen.findByRole('button', { name: 'Convocar pessoas' }))
+    await escolherNaBanda('Bateria')
     await screen.findByText('Convocar para Bateria')
     // Espera a lista de pessoas chegar: sob carga (suíte inteira) ela passa de 1 s e o primeiro
     // `findByRole` de uma pessoa desistia antes, dando falha intermitente.
@@ -493,7 +495,8 @@ describe('a folha "Convocar" em lote', () => {
         corpo: { ...SUGESTOES, sugeridas: [], indisponiveis: [] },
       }),
     })
-    await usuario.press(await screen.findByRole('button', { name: 'Convocar para Bateria' }))
+    await usuario.press(await screen.findByRole('button', { name: 'Convocar pessoas' }))
+    await escolherNaBanda('Bateria')
     await buscar(usuario, 'bruno')
     // Bruno já toca violão no Louvor: para a bateria ele pode ser convocado também.
     const bruno = await screen.findByLabelText(/^Bruno Lima\. Já está em: Louvor \(violão\)/)
@@ -512,7 +515,8 @@ describe('a folha "Convocar" em lote', () => {
         },
       }),
     })
-    await usuario.press(await screen.findByRole('button', { name: 'Convocar para Bateria' }))
+    await usuario.press(await screen.findByRole('button', { name: 'Convocar pessoas' }))
+    await escolherNaBanda('Bateria')
     // Sem sugeridas e sem busca, nenhuma lista: a frase diz para digitar e quantas pessoas há.
     await waitFor(() =>
       expect(screen.getByTestId('dica-da-busca')).toHaveTextContent(
@@ -644,7 +648,8 @@ describe('a folha "Convocar" em lote', () => {
         corpo: { ...SUGESTOES, indisponiveis: [] },
       }),
     })
-    await usuario.press(await screen.findByRole('button', { name: 'Convocar para Bateria' }))
+    await usuario.press(await screen.findByRole('button', { name: 'Convocar pessoas' }))
+    await escolherNaBanda('Bateria')
     await buscar(usuario, 'bruno')
     await usuario.press(await screen.findByRole('checkbox', { name: /^Bruno Lima/ }))
     await usuario.press(screen.getByRole('button', { name: 'Limpar a busca' }))
@@ -668,7 +673,8 @@ describe('a folha "Convocar" em lote', () => {
           : { status: 200, corpo: { criadas: [], jaConvocadas: [] } }
       },
     })
-    await usuario.press(await screen.findByRole('button', { name: 'Convocar para Bateria' }))
+    await usuario.press(await screen.findByRole('button', { name: 'Convocar pessoas' }))
+    await escolherNaBanda('Bateria')
     await usuario.press(await screen.findByRole('checkbox', { name: /^Carla Dias/ }))
     await usuario.press(
       await screen.findByRole('button', { name: 'Convocar 1 pessoa para o Louvor' }),
@@ -699,14 +705,13 @@ describe('a folha "Convocar" em lote', () => {
     expect(screen.getByLabelText(/^Nome da função/)).toBeOnTheScreen()
   })
 
-  test('"Convocar para a banda" abre sem papel escolhido e pede para escolher', async () => {
+  test('"Convocar pessoas" abre em "Quem ajuda"; a banda fica por escolher', async () => {
     const usuario = userEvent.setup()
     await montar(NO_LOUVOR)
-    await usuario.press(await screen.findByRole('button', { name: 'Convocar para a banda' }))
-    expect(
-      await screen.findByRole('button', { name: 'Escolha o que a pessoa vai fazer' }),
-    ).toBeDisabled()
-    expect(screen.getByRole('radio', { name: 'Quem ajuda' })).not.toBeChecked()
+    await usuario.press(await screen.findByRole('button', { name: 'Convocar pessoas' }))
+    expect(await screen.findByText('Convocar para ajudar')).toBeOnTheScreen()
+    expect(screen.getByRole('radio', { name: 'Quem ajuda' })).toBeChecked()
+    expect(screen.getByRole('button', { name: 'Marque quem convocar' })).toBeDisabled()
     expect(escolhidaEm('Na banda')).toBe('Escolha...')
   })
 })

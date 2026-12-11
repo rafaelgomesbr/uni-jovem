@@ -3,7 +3,7 @@ import { Stack } from 'expo-router'
 import { useIdioma } from '@/i18n'
 import { TelaPedidoDeAcesso } from '@/funcionalidades/plataforma/TelaPedidoDeAcesso'
 
-/** Cabeçalho próprio e transparente (linguagem Aurora): a pilha não desenha o dela. */
+/** Cabeçalho próprio da tela: a pilha não desenha o dela. */
 export default function Rota() {
   const { t } = useIdioma()
   return (

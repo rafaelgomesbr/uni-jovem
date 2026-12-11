@@ -18,7 +18,6 @@ export function PedidoEnviado({ comunidade }: { comunidade: string }) {
     <Tela pilha titulo={t('Pedido enviado')}>
       <Cartao
         variante="momento"
-        pose="nascendo"
         etiqueta={t('Aguardando a liderança')}
         titulo={comunidade}
         acoes={

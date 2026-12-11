@@ -1,13 +1,13 @@
-import { ALTURA, ESPACO, RITMO } from '@uj/tokens'
+import { ALTURA, ESPACO, RITMO, TIPO } from '@uj/tokens'
 import { router } from 'expo-router'
 import { Pressable, View } from 'react-native'
 
 import { useIdioma, type Traduzir } from '@/i18n'
 import type { EncontroDoDia } from '@/servicos/contratoV3'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { Chip } from '@/ui/Chip'
 import { Icone } from '@/ui/Icone'
-import { ColunaDeHora, Lista, RECUO_DA_LISTA } from '@/ui/LinhaDeLista'
+import { ColunaDeHora, Lista } from '@/ui/LinhaDeLista'
 import { Secao } from '@/ui/Secao'
 import { Texto } from '@/ui/Texto'
 import { useTema } from '@/ui/tema'
@@ -64,8 +64,8 @@ export function EncontrosDoDia({ titulo, encontros, idDoCartao }: Props) {
   const ativos = encontros.filter((e) => e.status !== 'cancelado')
   return (
     <Secao titulo={titulo} estilo="titulo">
-      <CartaoDeVidro lista>
-        <Lista recuo={RECUO_DA_LISTA.hora}>
+      <Cartao lista>
+        <Lista>
           {encontros.map((e) => (
             <LinhaDoDia
               key={e.id}
@@ -75,7 +75,7 @@ export function EncontrosDoDia({ titulo, encontros, idDoCartao }: Props) {
             />
           ))}
         </Lista>
-      </CartaoDeVidro>
+      </Cartao>
     </Secao>
   )
 }
@@ -89,7 +89,7 @@ function LinhaDoDia({
   doCartao: boolean
   aviso: string | null
 }) {
-  const { cores, solido } = useTema()
+  const { cores } = useTema()
   const { t, idioma } = useIdioma()
   const inicio = formatarHora(e.inicio, e.fuso)
   const fim = formatarHora(e.fim, e.fuso)
@@ -127,11 +127,7 @@ function LinhaDoDia({
         minHeight: ALTURA.linha,
         paddingHorizontal: RITMO.recuoDoCartao,
         paddingVertical: ESPACO.e12,
-        backgroundColor: pressed
-          ? cores.botaoTonal
-          : doCartao
-            ? solido(cores.quenteFundo)
-            : 'transparent',
+        backgroundColor: pressed ? cores.botaoTonal : doCartao ? cores.quenteFundo : 'transparent',
       })}
     >
       <ColunaDeHora inicio={inicio} fim={fim} />
@@ -155,7 +151,7 @@ function LinhaDoDia({
         ) : null}
         {aviso ? <AvisoDeHorario texto={aviso} /> : null}
       </View>
-      <View style={{ height: 22, justifyContent: 'center' }}>
+      <View style={{ height: TIPO.tituloItem.altura, justifyContent: 'center' }}>
         <Icone nome="avancar" cor={cores.textoSuave} tamanho={14} peso="semibold" />
       </View>
     </Pressable>

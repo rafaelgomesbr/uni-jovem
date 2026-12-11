@@ -12,7 +12,7 @@ import { Aviso } from '@/ui/Aviso'
 import { Botao, BotaoIcone } from '@/ui/Botao'
 import { Campo } from '@/ui/Campo'
 import { CampoDeData, CampoDeHora } from '@/ui/CampoDeMomento'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { EstadoVazio } from '@/ui/EstadoVazio'
 import { AvisoDeFalha, ErroDaTela } from '@/ui/Falha'
@@ -190,7 +190,6 @@ function Serie({ serie, comunidadeId }: { serie: DetalheDaSerie; comunidadeId: s
               <BotaoIcone
                 icone="maisAcoes"
                 rotulo={t('Mais ações')}
-                circular
                 aoPressionar={() => setMenu(true)}
               />
             ),
@@ -213,7 +212,7 @@ function Serie({ serie, comunidadeId }: { serie: DetalheDaSerie; comunidadeId: s
         </Aviso>
       ) : null}
 
-      <CartaoDeVidro
+      <Cartao
         sobrancelha={t('Regra')}
         comecaComTitulo
         titulo={descreverRegra(serie.regra, hora, idioma)}
@@ -241,7 +240,7 @@ function Serie({ serie, comunidadeId }: { serie: DetalheDaSerie; comunidadeId: s
                 { inicio: formatarDataLocal(serie.inicio_em) },
               )}
         </Texto>
-      </CartaoDeVidro>
+      </Cartao>
 
       {serie.ocorrencias.length === 0 ? (
         <EstadoVazio
@@ -261,7 +260,7 @@ function Serie({ serie, comunidadeId }: { serie: DetalheDaSerie; comunidadeId: s
           }
         />
       ) : (
-        <CartaoDeVidro sobrancelha={t('Próximas datas')} lista>
+        <Cartao sobrancelha={t('Próximas datas')} lista>
           <Lista>
             {serie.ocorrencias.slice(0, 12).map((o) => {
               const dia = dataDoInstante(o.inicio, serie.fuso)
@@ -290,7 +289,7 @@ function Serie({ serie, comunidadeId }: { serie: DetalheDaSerie; comunidadeId: s
               )
             })}
           </Lista>
-        </CartaoDeVidro>
+        </Cartao>
       )}
 
       {ativa ? (

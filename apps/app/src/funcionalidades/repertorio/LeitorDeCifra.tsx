@@ -138,7 +138,7 @@ export function LeitorDeCifra({
         </Aviso>
       ) : null}
 
-      <Cartao sobrancelha={t('Tom')} opaco intervalo={ESPACO.e12}>
+      <Cartao sobrancelha={t('Tom')} intervalo={ESPACO.e12}>
         <TextoAnunciado soMudancas variante="tituloCartao">
           {titulo}
         </TextoAnunciado>
@@ -167,7 +167,7 @@ export function LeitorDeCifra({
         ) : null}
       </Cartao>
 
-      <Cartao sobrancelha={t('Capotraste')} opaco intervalo={ESPACO.e12}>
+      <Cartao sobrancelha={t('Capotraste')} intervalo={ESPACO.e12}>
         <View accessible accessibilityLabel={resumoDoCapotraste} style={{ gap: ESPACO.e4 }}>
           <Texto variante="tituloItem">{fraseDoCapotraste(a.capotraste, t)}</Texto>
           {comoTocar ? (
@@ -186,7 +186,7 @@ export function LeitorDeCifra({
         />
       </Cartao>
 
-      <Cartao sobrancelha={t('Tamanho da letra')} opaco>
+      <Cartao sobrancelha={t('Tamanho da letra')}>
         <BotoesDaLetra
           noMinimo={a.leitura.noMinimo}
           noMaximo={a.leitura.noMaximo}
@@ -198,9 +198,9 @@ export function LeitorDeCifra({
       <CartaoRolarSozinho rolagem={rolagem} />
 
       {/* O cartão da cifra segue o tema do app (D100; antes era sempre escuro, D82): fundo do
-          cartão opaco, letra e acorde do tema em vigor, AA medido nos dois (acorde #7A4300 sobre
-          #FFFFFF: 7,98; #FFD166 sobre #1F1B44: 11,22). O Modo palco continua escuro. */}
-      <ProvedorDeSuperficie superficie="opaca">
+          cartão opaco, letra e acorde do tema em vigor, com AA medido nos dois
+          (`pares.ts`). O Modo palco continua escuro. */}
+      <ProvedorDeSuperficie superficie="cartao">
         <View
           accessibilityLabel={t('Cifra para tocar')}
           style={{

@@ -8,7 +8,6 @@ import type { NoDeView } from '@/ui/foco'
 import { LinkDeAcesso } from '@/ui/LinkDeAcesso'
 import { Revelar } from '@/ui/Revelar'
 import { Texto } from '@/ui/Texto'
-import { FaseDoPainel } from '@/ui/TrocaDePainel'
 
 import { ROTULO_DE_USAR_O_CONVITE } from './FolhaDeConvite'
 import type { ItemDoAcesso } from './ordemDosAcessos'
@@ -41,14 +40,10 @@ interface PropsDosAcessos {
   aoCancelarProvedor: () => void
   aoEscolherEmail: () => void
   aoUsarBiometria: () => void
-  aoCriarConta: () => void
-  aoAbrirConvite: () => void
-  /** Já há um convite guardado: o link "Usar o convite" some (o cartão o substitui). */
-  temConvite: boolean
   refDoEmail?: Ref<NoDeView>
 }
 
-/** Os acessos de `entrada.inicio` e o rodapé: de baixo para cima, na zona do polegar. */
+/** Os acessos de `entrada.inicio`, um embaixo do outro, dentro do vidro. */
 export function AcessosDaEntrada({
   itens,
   emAndamento,
@@ -62,113 +57,125 @@ export function AcessosDaEntrada({
   aoCancelarProvedor,
   aoEscolherEmail,
   aoUsarBiometria,
-  aoCriarConta,
-  aoAbrirConvite,
-  temConvite,
   refDoEmail,
 }: PropsDosAcessos) {
-  const c = CASCATA_DE_ABERTURA
   const { t } = useIdioma()
   const ocupado = emAndamento !== null
   const outroTrabalhando = (meu: AcessoEmAndamento) => ocupado && emAndamento !== meu
 
   return (
-    <FaseDoPainel tipo="sai" ate={0.4} dy={ESPACO.e12}>
-      <View style={{ gap: RITMO_DE_ACESSO.entreAcessos }}>
-        {itens.map((item, i) => {
-          const passo = CASCATA_DOS_BOTOES[Math.min(i, CASCATA_DOS_BOTOES.length - 1)]!
-          const selo = item.selo ? t('Usado da última vez') : undefined
-          return (
-            <Revelar key={item.marca} atraso={passo.atraso} duracao={passo.duracao} dy={ESPACO.e16}>
-              {item.marca === 'apple' ? (
-                <BotaoApple
-                  nivel={item.nivel}
-                  {...(selo ? { selo } : {})}
-                  carregando={emAndamento === 'apple' && !sucesso}
-                  sucesso={sucesso && emAndamento === 'apple'}
-                  desabilitado={outroTrabalhando('apple')}
-                  disparoDeErro={balancoDaApple}
-                  aoPressionar={aoPedirApple}
-                />
-              ) : item.marca === 'google' ? (
-                <BotaoGoogle
-                  nivel={item.nivel}
-                  {...(selo ? { selo } : {})}
-                  carregando={emAndamento === 'google' && !sucesso}
-                  sucesso={sucesso && emAndamento === 'google'}
-                  desabilitado={outroTrabalhando('google')}
-                  disparoDeErro={balancoDoGoogle}
-                  aoObterToken={aoObterTokenDoGoogle}
-                  aoFalhar={aoFalharGoogle}
-                  aoCancelar={aoCancelarProvedor}
-                />
-              ) : item.marca === 'biometria' ? (
-                <BotaoDeAcesso
-                  marca="biometria"
-                  nivel="primario"
-                  titulo={t('Entrar com {{biometria}}', { biometria: nomeDaBiometria })}
-                  carregando={emAndamento === 'biometria'}
-                  inativo={outroTrabalhando('biometria')}
-                  aoPressionar={aoUsarBiometria}
-                />
-              ) : (
-                <BotaoDeAcesso
-                  ref={refDoEmail}
-                  marca="email"
-                  nivel={item.nivel}
-                  titulo={t('Entrar com e-mail')}
-                  {...(selo ? { selo } : {})}
-                  inativo={ocupado}
-                  aoPressionar={aoEscolherEmail}
-                />
-              )}
-            </Revelar>
-          )
-        })}
-      </View>
+    <View style={{ gap: RITMO_DE_ACESSO.entreAcessos }}>
+      {itens.map((item, i) => {
+        const passo = CASCATA_DOS_BOTOES[Math.min(i, CASCATA_DOS_BOTOES.length - 1)]!
+        const selo = item.selo ? t('Usado da última vez') : undefined
+        return (
+          <Revelar key={item.marca} atraso={passo.atraso} duracao={passo.duracao} dy={ESPACO.e16}>
+            {item.marca === 'apple' ? (
+              <BotaoApple
+                nivel={item.nivel}
+                {...(selo ? { selo } : {})}
+                carregando={emAndamento === 'apple' && !sucesso}
+                sucesso={sucesso && emAndamento === 'apple'}
+                desabilitado={outroTrabalhando('apple')}
+                disparoDeErro={balancoDaApple}
+                aoPressionar={aoPedirApple}
+              />
+            ) : item.marca === 'google' ? (
+              <BotaoGoogle
+                nivel={item.nivel}
+                {...(selo ? { selo } : {})}
+                carregando={emAndamento === 'google' && !sucesso}
+                sucesso={sucesso && emAndamento === 'google'}
+                desabilitado={outroTrabalhando('google')}
+                disparoDeErro={balancoDoGoogle}
+                aoObterToken={aoObterTokenDoGoogle}
+                aoFalhar={aoFalharGoogle}
+                aoCancelar={aoCancelarProvedor}
+              />
+            ) : item.marca === 'biometria' ? (
+              <BotaoDeAcesso
+                marca="biometria"
+                nivel="primario"
+                titulo={t('Entrar com {{biometria}}', { biometria: nomeDaBiometria })}
+                carregando={emAndamento === 'biometria'}
+                inativo={outroTrabalhando('biometria')}
+                aoPressionar={aoUsarBiometria}
+              />
+            ) : (
+              <BotaoDeAcesso
+                ref={refDoEmail}
+                marca="email"
+                nivel={item.nivel}
+                titulo={t('Entrar com e-mail')}
+                {...(selo ? { selo } : {})}
+                inativo={ocupado}
+                aoPressionar={aoEscolherEmail}
+              />
+            )}
+          </Revelar>
+        )
+      })}
+    </View>
+  )
+}
 
-      <View style={{ marginTop: RITMO_DE_ACESSO.acessosParaRodape }}>
-        {/* ADR 0012: a página do convite manda tocar em "Usar o convite" depois de instalar. Quem
+/** Abaixo do vidro: quem ainda não tem conta e quem chegou com um convite. */
+export function LinksDaEntrada({
+  ocupado,
+  temConvite,
+  aoCriarConta,
+  aoAbrirConvite,
+}: {
+  ocupado: boolean
+  /** Já há um convite guardado: o link "Usar o convite" some (o recado no vidro o substitui). */
+  temConvite: boolean
+  aoCriarConta: () => void
+  aoAbrirConvite: () => void
+}) {
+  const c = CASCATA_DE_ABERTURA
+  const { t } = useIdioma()
+  return (
+    <>
+      {/* ADR 0012: a página do convite manda tocar em "Usar o convite" depois de instalar. Quem
             chega por ela é quem mais precisa achar o caminho: vem primeiro, com o mesmo peso do
             "Criar conta" (revisão de 01/12/2026), e some quando já há convite guardado. */}
-        {temConvite ? null : (
-          <Revelar atraso={c.rodape1.atraso} duracao={c.rodape1.duracao} dy={ESPACO.e8}>
-            <LinkDeAcesso
-              tamanho="rodape"
-              rotulo={t(ROTULO_DE_USAR_O_CONVITE)}
-              dica={t('Usa o link de convite ou o código que você copiou.')}
-              aoPressionar={aoAbrirConvite}
-              desabilitado={ocupado}
-            >
-              <Texto variante="meta" cor="textoSuave">
-                {t('Recebeu um convite?')}
-              </Texto>
-              <Texto variante="botao" cor="destaque">
-                {t('Usar o convite')}
-              </Texto>
-            </LinkDeAcesso>
-          </Revelar>
-        )}
-        <Revelar
-          atraso={(temConvite ? c.rodape1 : c.rodape2).atraso}
-          duracao={(temConvite ? c.rodape1 : c.rodape2).duracao}
-          dy={ESPACO.e8}
-        >
+      {temConvite ? null : (
+        <Revelar atraso={c.rodape1.atraso} duracao={c.rodape1.duracao} dy={ESPACO.e8}>
           <LinkDeAcesso
             tamanho="rodape"
-            rotulo={t('Primeira vez aqui? Criar conta')}
-            aoPressionar={aoCriarConta}
+            rotulo={t(ROTULO_DE_USAR_O_CONVITE)}
+            dica={t('Usa o link de convite ou o código que você copiou.')}
+            aoPressionar={aoAbrirConvite}
             desabilitado={ocupado}
           >
             <Texto variante="meta" cor="textoSuave">
-              {t('Primeira vez aqui?')}
+              {t('Recebeu um convite?')}
             </Texto>
             <Texto variante="botao" cor="destaque">
-              {t('Criar conta')}
+              {t('Usar o convite')}
             </Texto>
           </LinkDeAcesso>
         </Revelar>
-      </View>
-    </FaseDoPainel>
+      )}
+      <Revelar
+        atraso={(temConvite ? c.rodape1 : c.rodape2).atraso}
+        duracao={(temConvite ? c.rodape1 : c.rodape2).duracao}
+        dy={ESPACO.e8}
+      >
+        <LinkDeAcesso
+          tamanho="rodape"
+          rotulo={t('Primeira vez aqui? Criar conta')}
+          aoPressionar={aoCriarConta}
+          desabilitado={ocupado}
+        >
+          <Texto variante="meta" cor="textoSuave">
+            {t('Primeira vez aqui?')}
+          </Texto>
+          <Texto variante="botao" cor="destaque">
+            {t('Criar conta')}
+          </Texto>
+        </LinkDeAcesso>
+      </Revelar>
+    </>
   )
 }

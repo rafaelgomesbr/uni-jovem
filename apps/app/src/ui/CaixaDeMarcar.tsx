@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native'
 
 import { useIdioma } from '@/i18n'
 
-import { useNoCartaoLista } from './CartaoDeVidro'
+import { useNoCartaoLista } from './Cartao'
 import { ALFA_DESABILITADO, comOpacidade } from './cor'
 import { useAnelDeFoco, type NoDeView } from './foco'
 import { Icone } from './Icone'
@@ -46,11 +46,9 @@ export function CaixaDeMarcar({
   erro,
   ref,
 }: PropsDaCaixa) {
-  const { cores, semFundo, superficie } = useTema()
+  const { cores } = useTema()
   const { t } = useIdioma()
   const mostrarErro = !!erro && !desabilitada
-  // No cartão translúcido, o texto em `erro` não passa AA no pico da Aurora: ícone na cor, texto em `texto`.
-  const corDoErro = superficie === 'translucida' ? 'texto' : 'erro'
   useAnunciar(mostrarErro ? erro : null)
   const noCartaoLista = useNoCartaoLista()
   const anel = useAnelDeFoco(cores.foco)
@@ -92,7 +90,7 @@ export function CaixaDeMarcar({
             : mostrarErro
               ? cores.erro
               : cores.campoBorda,
-          backgroundColor: marcada && !desabilitada ? cores.primaria : semFundo,
+          backgroundColor: marcada && !desabilitada ? cores.selecao : 'transparent',
           alignItems: 'center',
           justifyContent: 'center',
         }}
@@ -100,7 +98,7 @@ export function CaixaDeMarcar({
         {marcada ? (
           <Icone
             nome="check"
-            cor={desabilitada ? corDoRotulo : cores.sobrePrimaria}
+            cor={desabilitada ? corDoRotulo : cores.sobreSelecao}
             tamanho={14}
             peso="forte"
           />
@@ -127,7 +125,7 @@ export function CaixaDeMarcar({
             <View style={{ height: TIPO.legenda.altura, justifyContent: 'center' }}>
               <Icone nome="erroDeCampo" cor={cores.erro} tamanho={16} />
             </View>
-            <Texto variante="meta" peso="forte" cor={corDoErro} style={{ flex: 1 }}>
+            <Texto variante="meta" peso="forte" cor="erro" style={{ flex: 1 }}>
               {erro}
             </Texto>
           </View>

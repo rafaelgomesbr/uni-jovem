@@ -1,5 +1,5 @@
 /**
- * Movimento, sol e luz de fundo da direção A "Aurora Viva" (D65 e D67). Valores
+ * Movimento e sol da marca (D65 e D67; o céu está em `ceu.ts`, D119). Valores
  * do protótipo `docs/design/v3/a/prototipo.html` e da especificação
  * `docs/design/v3/a/especificacao.md` (seções 7 e 9). Só `opacity` e
  * `transform`, com uma exceção declarada: a altura da linha que encolhe e do
@@ -17,6 +17,10 @@ export const CURVAS = {
   nasce: [0.16, 1, 0.3, 1],
   /** Pílula da aba ativa: passa um pouco do ponto e volta. */
   pilula: [0.34, 1.3, 0.5, 1],
+  /** A gota (a lente do escolhido): estica no caminho e assenta no destino. */
+  gota: [0.3, 0.7, 0.2, 1],
+  /** Entrada dos blocos da tela. */
+  entra: [0.2, 0.85, 0.25, 1],
   /** Mola em CSS (web), a mesma do botão. */
   mola: [0.34, 1.45, 0.5, 1],
 } as const
@@ -36,10 +40,18 @@ export const MOVIMENTO_DAS_TELAS = {
   /** Troca de aba: a tela nova dissolve (a que sai, em `abaDissolveSai`). */
   abaDissolve: 160,
   abaDissolveSai: 120,
-  /** A pílula luminosa da barra de abas e o ícone ativo. */
-  pilulaDaAba: 260,
-  /** Entrada da tela: até 5 blocos, 200 ms cada, passo de 30 ms (fim em 350). */
-  cascata: { duracao: 200, passo: 30, maximo: 5, deslocamento: 12 },
+  /** A gota da barra de abas, dos segmentos e da semana: estica até 38%, assenta em 78%. */
+  gota: { duracao: 480, estica: 0.38, assenta: 0.78, achata: 0.9, passa: 1.03 },
+  /** O check que se desenha ao dar certo ("Aceito", "Orando"). */
+  /** O sino do "Lembrar" balança uma vez (graus, um passo de cada vez). */
+  sinoBalanca: { passo: 175, angulos: [16, -13, 7, 0] },
+  /** "Aceito" fica à vista antes de o cartão recolher. */
+  respostaAVista: 900,
+  checkDesenhado: { espera: 80, duracao: 450 },
+  /** Entrada da tela: até 8 blocos, 600 ms cada, um a cada 55 ms. O toque vale desde o primeiro quadro. */
+  cascata: { duracao: 600, passo: 55, maximo: 8, deslocamento: 18 },
+  /** Conteúdo que troca dentro do mesmo cartão (o dia da semana, a aba do encontro). */
+  trocaCurta: { duracao: 260, deslocamento: 8 },
   /** Pilha: abrir (a de baixo recua 22% e esmaece até 0,5) e voltar. */
   pilhaIda: 350,
   pilhaVolta: 300,
@@ -67,8 +79,6 @@ export const MOVIMENTO_DAS_TELAS = {
   ponto: { ciclo: 1600, opacidadeMinima: 0.4 },
   /** Sol: troca de pose e atraso entre os raios (nascem do mais à esquerda). */
   sol: { pose: 600, passoDoRaio: 40, halo: 1000 },
-  /** Luz de fundo que sobe com o relógio. */
-  luz: 900,
 } as const
 
 /** As cinco poses do sol (seção 7 da especificação): uma por momento do encontro. */
@@ -172,55 +182,6 @@ export const POSE_DO_MOMENTO: Readonly<Record<MomentoDoDia, PoseDoSol>> = {
   agora: 'radiante',
   fim: 'poente',
 }
-
-export interface LuzDoMomento {
-  /** Brilho coral do canto: opacidade, escala e deslocamento. */
-  coral: { opacidade: number; escala: number; x: number; y: number }
-  /** Elipse do horizonte, na base: opacidade e deslocamento vertical (pt). */
-  horizonte: { opacidade: number; y: number }
-  /** Elipse do poente: só no "terminou". */
-  poente: { opacidade: number; y: number }
-}
-
-/** O relógio no fundo (seção 7 da especificação): cada momento reposiciona a luz em 900 ms. */
-export const LUZ_POR_MOMENTO: Readonly<Record<MomentoDoDia, LuzDoMomento>> = {
-  longe: {
-    coral: { opacidade: 0.85, escala: 1, x: 0, y: 0 },
-    horizonte: { opacidade: 0.3, y: 70 },
-    poente: { opacidade: 0, y: 70 },
-  },
-  vespera: {
-    coral: { opacidade: 0.92, escala: 1.03, x: 0, y: 0 },
-    horizonte: { opacidade: 0.45, y: 36 },
-    poente: { opacidade: 0, y: 36 },
-  },
-  dia: {
-    coral: { opacidade: 1, escala: 1.06, x: 0, y: 6 },
-    horizonte: { opacidade: 0.65, y: 6 },
-    poente: { opacidade: 0, y: 6 },
-  },
-  agora: {
-    coral: { opacidade: 1, escala: 1.12, x: -10, y: 10 },
-    horizonte: { opacidade: 0.95, y: -26 },
-    poente: { opacidade: 0, y: -26 },
-  },
-  fim: {
-    coral: { opacidade: 0.7, escala: 0.96, x: 0, y: 0 },
-    horizonte: { opacidade: 0.15, y: 44 },
-    poente: { opacidade: 0.95, y: 44 },
-  },
-}
-
-/** Geometria das duas elipses de base (iguais ao protótipo): a luz sai por baixo da tela. */
-export const LUZ_DE_BASE = {
-  /** Sangra 70 pt de cada lado, 190 abaixo da borda, 380 de altura. */
-  sangriaLateral: 70,
-  sangriaInferior: 190,
-  altura: 380,
-  /** `radial-gradient(ellipse at 50% 58%, cor 0%, transparente 68%)`. */
-  centroY: 0.58,
-  paradaFinal: 0.68,
-} as const
 
 /** Toast com Desfazer (WCAG 2.2.1): quanto tempo a pessoa tem e o que ela ouve. */
 export const DESFAZER = {

@@ -8,7 +8,7 @@ import { useIdioma } from '@/i18n'
 import { api } from '@/servicos/api'
 import type { Atribuicao, DetalheDoEvento } from '@/servicos/contratoDosEventos'
 import { Botao, ParDeBotoes } from '@/ui/Botao'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { Chip } from '@/ui/Chip'
 import { AvisoDeFalha } from '@/ui/Falha'
 import { Texto } from '@/ui/Texto'
@@ -172,12 +172,7 @@ function CartaoDaParte({
     ) : null
 
   return (
-    <CartaoDeVidro
-      sobrancelha={t('Sua parte')}
-      extra={chip}
-      comecaComTitulo
-      {...(acoes ? { acoes } : {})}
-    >
+    <Cartao sobrancelha={t('Sua parte')} extra={chip} comecaComTitulo {...(acoes ? { acoes } : {})}>
       <Texto variante="tituloItem">{nome}</Texto>
       {estado === 'pendente' && !respondivel ? (
         <Texto variante="meta" cor="textoSuave">
@@ -195,6 +190,6 @@ function CartaoDaParte({
         </Texto>
       ) : null}
       {cancelarPedido.error ? <AvisoDeFalha erro={cancelarPedido.error} /> : null}
-    </CartaoDeVidro>
+    </Cartao>
   )
 }

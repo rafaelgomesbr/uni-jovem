@@ -63,16 +63,11 @@ describe('sino de notificações', () => {
     expect(router.push).toHaveBeenCalledWith('/caixa-de-notificacoes')
   })
 
-  test('o sino traz a palavra "Notificações" ao lado do ícone, menos no cabeçalho compacto (D75)', async () => {
-    await renderizarTela(
-      <>
-        <SinoDeNotificacoes />
-        <SinoDeNotificacoes comTexto={false} />
-      </>,
-      { rotas: { [NAO_LIDAS]: () => ({ status: 200, corpo: { naoLidas: 0 } }) } },
-    )
-    await screen.findAllByRole('button', { name: 'Notificações' })
-    // Um só texto visível: o do sino com palavra (o compacto fica só com o ícone).
+  test('o sino traz a palavra "Notificações" ao lado do ícone quando a tela tem largura (D75)', async () => {
+    await renderizarTela(<SinoDeNotificacoes />, {
+      rotas: { [NAO_LIDAS]: () => ({ status: 200, corpo: { naoLidas: 0 } }) },
+    })
+    await screen.findByRole('button', { name: 'Notificações' })
     expect(screen.getAllByText('Notificações', { includeHiddenElements: true })).toHaveLength(1)
   })
 

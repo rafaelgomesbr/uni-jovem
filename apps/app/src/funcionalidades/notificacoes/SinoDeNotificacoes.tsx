@@ -1,7 +1,7 @@
 import type { Idioma } from '@uj/dominio'
 import { ALTURA, ESPACO, RAIO } from '@uj/tokens'
 import { router } from 'expo-router'
-import { Pressable, View } from 'react-native'
+import { Pressable, useWindowDimensions } from 'react-native'
 
 import { useIdioma } from '@/i18n'
 import { idiomaAtivo } from '@/i18n/idiomaAtivo'
@@ -20,17 +20,21 @@ export function rotuloDoSino(naoLidas: number | undefined, idioma: Idioma = idio
     : t('Notificações')
 }
 
+/** Abaixo disto a palavra encostaria no nome da comunidade: ficam o sino e o número. */
+const LARGURA_PARA_A_PALAVRA = 350
+
 /**
  * Sino da linha do topo das raízes de aba (D42): alvo de 48, o selo com o número de não lidas e, a
  * partir da D75 (passada do vovô), a palavra "Notificações" ao lado do ícone: um sino sozinho não
- * diz o que abre. No cabeçalho compacto (a rolagem já escondeu o título) volta a ser só o ícone, que
- * ali tem a mesma ação e economiza a linha. O rótulo falado diz o número inteiro ("Notificações, 3
+ * diz o que abre. O rótulo falado diz o número inteiro ("Notificações, 3
  * não lidas"). Abre a caixa de notificações.
  */
-export function SinoDeNotificacoes({ comTexto = true }: { comTexto?: boolean }) {
+export function SinoDeNotificacoes() {
   const { cores } = useTema()
   const { t, idioma } = useIdioma()
   const { data: naoLidas } = useNaoLidas()
+  const { width } = useWindowDimensions()
+  const comPalavra = width >= LARGURA_PARA_A_PALAVRA
   return (
     <Pressable
       accessibilityRole="button"
@@ -43,26 +47,26 @@ export function SinoDeNotificacoes({ comTexto = true }: { comTexto?: boolean }) 
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        gap: comTexto ? ESPACO.e6 : ESPACO.e2,
-        paddingLeft: comTexto ? ESPACO.e4 : 0,
-        paddingRight: comTexto ? ESPACO.e12 : 0,
-        borderRadius: comTexto ? RAIO.pilula : RAIO.controle,
+        gap: ESPACO.e8,
+        // Sem recuo: a palavra e o selo alinham com a margem direita da tela.
+        borderRadius: RAIO.botao,
         backgroundColor: pressed ? cores.pressionado : 'transparent',
       })}
     >
-      {/* Mesma caixa de 40 de antes: o selo continua no canto do ícone. */}
-      <View style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
-        <Icone nome="sino" cor={cores.texto} tamanho={22} />
-        {comTexto ? null : <SeloDeContagem valor={naoLidas ?? 0} />}
-      </View>
-      {comTexto ? (
-        // O nome falado já é o rótulo do botão: o texto é só para quem enxerga.
-        <Texto variante="botao" accessibilityElementsHidden importantForAccessibility="no">
+      <Icone nome="sino" cor={cores.texto} tamanho={22} />
+      {/* O nome falado já é o rótulo do botão: o texto é só para quem enxerga. */}
+      {comPalavra ? (
+        <Texto
+          variante="botao"
+          peso="medio"
+          accessibilityElementsHidden
+          importantForAccessibility="no"
+        >
           {t('Notificações')}
         </Texto>
       ) : null}
-      {/* Com a palavra, o número fica depois dela: sobre o ícone ele escondia o sino (D79). */}
-      {comTexto ? <SeloDeContagem valor={naoLidas ?? 0} emLinha /> : null}
+      {/* O número fica depois da palavra: sobre o ícone ele escondia o sino (D79). */}
+      <SeloDeContagem valor={naoLidas ?? 0} emLinha />
     </Pressable>
   )
 }

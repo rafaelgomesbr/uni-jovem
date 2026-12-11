@@ -1,7 +1,7 @@
 import { useIdioma } from '@/i18n'
 import { linkPublicoDoEvento } from '@/servicos/enderecos'
 import { Botao, ParDeBotoes } from '@/ui/Botao'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { Texto } from '@/ui/Texto'
 import { mostrarToast } from '@/ui/Toast'
 import { compartilharTexto, copiarTexto } from '@/utilidades/compartilhar'
@@ -19,7 +19,7 @@ export function LinkPublico({ idPublico, titulo }: Props) {
   const { t } = useIdioma()
   const link = linkPublicoDoEvento(idPublico)
   return (
-    <CartaoDeVidro
+    <Cartao
       sobrancelha={t('Página pública')}
       acoes={
         <ParDeBotoes>
@@ -66,6 +66,6 @@ export function LinkPublico({ idPublico, titulo }: Props) {
       <Texto variante="legenda" selectable numberOfLines={1} ellipsizeMode="middle">
         {link}
       </Texto>
-    </CartaoDeVidro>
+    </Cartao>
   )
 }

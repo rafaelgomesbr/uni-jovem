@@ -105,7 +105,7 @@ function Leitura({ aviso: a, publica }: { aviso: Aviso; publica: boolean }) {
       <View style={{ gap: ESPACO.e8 }}>
         {a.fixado || chipDoEstado ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: ESPACO.e8 }}>
-            {a.fixado ? <Chip texto={t('Fixado')} tom="quente" icone="fixar" /> : null}
+            {a.fixado ? <Chip texto={t('Fixado')} tom="neutro" icone="fixar" /> : null}
             {chipDoEstado ? (
               <Chip
                 texto={a.estado === 'rascunho' ? t('Rascunho') : t('Fora do ar')}
@@ -243,7 +243,7 @@ function Gestao({ comunidadeId, aviso }: { comunidadeId: string; aviso: Aviso })
       >
         <RolarAoTopoQuando pedido={editar.isError ? editar.submittedAt : 0} />
         {editar.error ? <ErroDaAcao erro={editar.error} /> : null}
-        <Cartao variante="plano" style={{ gap: ESPACO.e16 }}>
+        <Cartao style={{ gap: ESPACO.e16 }}>
           <CamposDoAviso valores={valores} aoMudar={setValores} erros={erros} fuso={fuso} />
         </Cartao>
         {/* Sair da edição sem salvar e continuar no aviso (o "Voltar" sai do aviso). */}

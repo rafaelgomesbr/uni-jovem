@@ -1,23 +1,16 @@
 /**
  * O movimento da tela de acesso (D63) e o Reduzir movimento: com a preferência
- * ligada nada desliza, nada escala, nada balança e a aurora não deriva; só
+ * ligada nada desliza, nada escala e nada balança; só
  * dissolve de até 120 ms. O dublê do Reanimated (jest.setup.ts) vai direto ao
  * valor final, então o teste confere o que foi PEDIDO (duração, atraso,
  * sequência) e o estado final.
  */
 import { act, render, renderHook, screen } from '@testing-library/react-native'
-import { AURORA, CASCATA_DE_ABERTURA, MOVIMENTO_DE_ACESSO } from '@uj/tokens'
+import { CASCATA_DE_ABERTURA, MOVIMENTO_DE_ACESSO } from '@uj/tokens'
 import { Text, View } from 'react-native'
-import {
-  withDelay,
-  withRepeat,
-  withSequence,
-  withSpring,
-  withTiming,
-} from 'react-native-reanimated'
+import { withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated'
 
 import { Abalar } from '../Abalar'
-import { FundoAurora } from '../FundoAurora'
 import { ProvedorDeRevelacao, Revelar } from '../Revelar'
 import { TrocaDePainel } from '../TrocaDePainel'
 import { useToqueComMola } from '../useToqueComMola'
@@ -233,54 +226,5 @@ describe('TrocaDePainel (revelar o e-mail)', () => {
     await rerender(troca('email'))
     expect(duracoesPedidas()).toContain(MOVIMENTO_DE_ACESSO.dissolver)
     expect(duracoesPedidas()).not.toContain(280)
-  })
-})
-
-describe('FundoAurora (a deriva lenta, só na tela de acesso)', () => {
-  beforeEach(() => {
-    jest.clearAllMocks()
-    definirPreferencias(false)
-  })
-
-  test('estático (o resto do app): nada se move', async () => {
-    await render(<FundoAurora intensidade={1} />)
-    expect(withRepeat).not.toHaveBeenCalled()
-    expect(withTiming).not.toHaveBeenCalled()
-  })
-
-  test('ambiente: o coral deriva 14 s por meia volta e o violeta 18 s, seis meias-voltas cada', async () => {
-    await render(<FundoAurora intensidade={1} movimento="ambiente" />)
-    const chamadas = (withRepeat as jest.Mock).mock.calls
-    expect(chamadas).toHaveLength(2)
-    expect(chamadas.map((c) => [c[1], c[2]])).toEqual([
-      [AURORA.deriva.coral.meiasVoltas, true],
-      [AURORA.deriva.violeta.meiasVoltas, true],
-    ])
-    expect(duracoesPedidas()).toEqual(
-      expect.arrayContaining([AURORA.deriva.coral.meioCiclo, AURORA.deriva.violeta.meioCiclo]),
-    )
-  })
-
-  test('pausada (painel de e-mail com teclado, tela fora de foco): não deriva, volta ao repouso', async () => {
-    await render(<FundoAurora intensidade={1} movimento="ambiente" pausada />)
-    expect(withRepeat).not.toHaveBeenCalled()
-  })
-
-  test('Reduzir movimento: sem deriva e sem abertura, a aurora fica parada no repouso', async () => {
-    definirPreferencias(true)
-    await render(<FundoAurora intensidade={1} movimento="ambiente" amanhecer />)
-    expect(withRepeat).not.toHaveBeenCalled()
-    // Nenhuma abertura de 800 ms.
-    expect(duracoesPedidas()).not.toContain(AURORA.deriva.abertura.duracao)
-  })
-
-  test('amanhecer: o coral esquenta em 800 ms (só o coral)', async () => {
-    await render(<FundoAurora intensidade={1} movimento="ambiente" amanhecer />)
-    expect(duracoesPedidas().filter((d) => d === AURORA.deriva.abertura.duracao)).toHaveLength(1)
-  })
-
-  test('um toque durante tudo isso nunca é bloqueado: a aurora é decorativa e não recebe toque', async () => {
-    const { toJSON } = await render(<FundoAurora intensidade={1} movimento="ambiente" />)
-    expect(JSON.stringify(toJSON())).toContain('"pointerEvents":"none"')
   })
 })

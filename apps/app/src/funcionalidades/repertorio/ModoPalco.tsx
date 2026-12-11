@@ -83,7 +83,7 @@ function ManterTelaAcesa() {
 export function ModoPalco(props: Props) {
   // O palco é escuro nos dois temas do sistema, de propósito (D100 manteve): no palco a luz é
   // baixa, e uma tela clara ofusca quem toca e brilha para a plateia. O leitor fora do palco segue
-  // o tema. AA medido: acorde #FFD166 sobre o palco #07061A 13,87; letra #F5F3FF 18,23.
+  // o tema. O contraste da letra e do acorde sobre o palco é medido em `pares.ts`.
   return (
     <ProvedorDeTemaForcado nome="escuro">
       <Palco {...props} />

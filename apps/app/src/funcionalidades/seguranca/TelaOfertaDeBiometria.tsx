@@ -8,7 +8,7 @@ import { useSessao } from '@/estado/sessao'
 import { useIdioma } from '@/i18n'
 import { Aviso } from '@/ui/Aviso'
 import { Botao, ParDeBotoes } from '@/ui/Botao'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { IconeDoApp } from '@/ui/IconeDoApp'
 import { Tela } from '@/ui/Tela'
 import { Texto } from '@/ui/Texto'
@@ -41,7 +41,7 @@ export function TelaOfertaDeBiometria() {
           {NOME_DO_APP}
         </Texto>
       </View>
-      <CartaoDeVidro
+      <Cartao
         sobrancelha={t('Entrar mais rápido')}
         comecaComTitulo
         acoes={
@@ -71,7 +71,7 @@ export function TelaOfertaDeBiometria() {
             'A sua sessão guardada aqui só abre com o seu rosto ou a sua digital. A senha continua valendo como alternativa.',
           )}
         </Texto>
-      </CartaoDeVidro>
+      </Cartao>
       {ligar.error ? (
         <Aviso tipo="erro" titulo={t('Não deu certo')} anunciar>
           {mensagemDaBiometria(ligar.error, nome, t)}

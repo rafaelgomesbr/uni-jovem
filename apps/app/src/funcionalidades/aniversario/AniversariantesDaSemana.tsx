@@ -8,7 +8,7 @@ import { useSessao } from '@/estado/sessao'
 import { useIdioma } from '@/i18n'
 import { hojeNoFuso, type DataLocal } from '@/utilidades/datas'
 import { Botao, ParDeBotoes } from '@/ui/Botao'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { Chip } from '@/ui/Chip'
 import { Icone } from '@/ui/Icone'
 import { LinhaDeLista, Lista } from '@/ui/LinhaDeLista'
@@ -76,7 +76,7 @@ export function AniversariantesDaSemana({ linhas }: { linhas: LinhaDoAniversaria
   const { t } = useIdioma()
   if (linhas.length === 0) return null
   return (
-    <CartaoDeVidro sobrancelha={t('Aniversariantes da semana')} lista>
+    <Cartao sobrancelha={t('Aniversariantes da semana')} lista>
       <Lista>
         {linhas.map((a) => {
           const ehHoje = a.ehHoje
@@ -98,7 +98,7 @@ export function AniversariantesDaSemana({ linhas }: { linhas: LinhaDoAniversaria
           )
         })}
       </Lista>
-    </CartaoDeVidro>
+    </Cartao>
   )
 }
 
@@ -160,9 +160,9 @@ export function LembreteDoAniversario({ lembrete }: { lembrete: Lembrete }) {
   const { cores } = useTema()
   if (!lembrete.visivel) return null
   return (
-    <CartaoDeVidro>
+    <Cartao>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e12 }}>
-        <Icone nome="celebrar" cor={cores.destaque} tamanho={22} />
+        <Icone nome="celebrar" cor={cores.texto} tamanho={22} />
         <View style={{ flex: 1, gap: ESPACO.e4 }}>
           <Texto variante="corpo">{t('Quer que a comunidade lembre do seu aniversário?')}</Texto>
           <Texto variante="apoio">{t('Se preferir, dá para pôr depois em Editar perfil.')}</Texto>
@@ -187,6 +187,6 @@ export function LembreteDoAniversario({ lembrete }: { lembrete: Lembrete }) {
           aoPressionar={lembrete.nuncaMais}
         />
       </ParDeBotoes>
-    </CartaoDeVidro>
+    </Cartao>
   )
 }

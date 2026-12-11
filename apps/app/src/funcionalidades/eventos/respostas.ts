@@ -5,7 +5,7 @@
 import type { Idioma } from '@uj/dominio'
 
 import { idiomaAtivo } from '@/i18n/idiomaAtivo'
-import { traduzirPara } from '@/i18n/traduzir'
+import { traduzirPara, type Traduzir } from '@/i18n/traduzir'
 import type { Atribuicao } from '@/servicos/contratoDosEventos'
 
 export function contarRespostas(
@@ -13,9 +13,14 @@ export function contarRespostas(
 ) {
   const convocados = new Set(atribuicoes.map((a) => a.vinculoId))
   const pendentes = new Map<string, string>()
+  const aceitaram = new Set(
+    atribuicoes.filter((a) => a.estado === 'confirmada').map((a) => a.vinculoId),
+  )
   for (const a of atribuicoes) if (a.estado === 'pendente') pendentes.set(a.vinculoId, a.nome)
   return {
     convocados: convocados.size,
+    /** Quem aceitou e não tem outra parte esperando resposta: "8 de 9 confirmaram". */
+    confirmados: [...aceitaram].filter((v) => !pendentes.has(v)).length,
     pendentes: pendentes.size,
     responderam: convocados.size - pendentes.size,
     nomesPendentes: [...pendentes.values()],
@@ -29,4 +34,14 @@ export function juntarNomes(nomes: readonly string[], idioma: Idioma = idiomaAti
     a: nomes.slice(0, -1).join(', '),
     b: nomes.at(-1)!,
   })
+}
+
+/**
+ * O botão depois do toque em "Lembrar": "Lembrando Davi" enquanto dá para desfazer e "Davi foi
+ * lembrado" quando saiu. Com mais de uma pessoa (`nome` nulo), a frase não lista ninguém.
+ */
+export function textoDoLembrete(nome: string | null, saiu: boolean, t: Traduzir): string {
+  if (nome)
+    return saiu ? t('Lembrete enviado a {{nome}}', { nome }) : t('Lembrando {{nome}}', { nome })
+  return saiu ? t('Lembrete enviado') : t('Lembrando quem falta')
 }

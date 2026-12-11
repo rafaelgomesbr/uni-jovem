@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native'
-import { TEMAS } from '@uj/tokens'
+import { RAIO, TEMAS } from '@uj/tokens'
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 
@@ -66,7 +66,7 @@ describe('CampoDeMomento: a mesma caixa do Campo (D64)', () => {
     const caixa = screen.getByRole('button', { name: /^Data:/ })
     expect(StyleSheet.flatten(caixa.props.style as never)).toMatchObject({
       minHeight: 56,
-      borderRadius: 16,
+      borderRadius: RAIO.campo,
       backgroundColor: TEMAS.claro.base.campoFundo,
     })
   })

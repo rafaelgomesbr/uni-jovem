@@ -5,7 +5,8 @@ import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
 import { traduzirAgora, useIdioma, type Traduzir } from '@/i18n'
-import type { ComunidadeDoVinculo } from '@/servicos/contrato'
+import type { ComunidadeDoVinculo, Membro } from '@/servicos/contrato'
+import type { ResumoDoMinisterio } from '@/servicos/contratoDosMinisterios'
 import type { MuralDaComunidade } from '@/servicos/contratoV3'
 import { Acordeao } from '@/ui/Acordeao'
 import { Avatar } from '@/ui/Avatar'
@@ -13,27 +14,31 @@ import { Aviso } from '@/ui/Aviso'
 import { Botao, ParDeBotoes } from '@/ui/Botao'
 import { Cartao } from '@/ui/Cartao'
 import { Chip } from '@/ui/Chip'
-import { Esqueleto, LinhaDeEsqueleto, BlocoDeEsqueleto } from '@/ui/Esqueleto'
+import { BlocoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { ErroDaTela } from '@/ui/Falha'
 import { Icone } from '@/ui/Icone'
 import { LinhaDeLista, Lista, RECUO_DA_LISTA } from '@/ui/LinhaDeLista'
 import { EntradaEmCascata } from '@/ui/primitivasDeMovimento'
+import { Secao } from '@/ui/Secao'
 import { Texto } from '@/ui/Texto'
 import { useTema } from '@/ui/tema'
 import { parametro } from '@/utilidades/parametros'
 
+import { useMinisterios } from '../ministerios/consultas'
+import { iconeDoMinisterio, textoDosLideres } from '../ministerios/textos'
 import { SemComunidade } from '../navegacao/SemComunidade'
 import { fotoDoMembro } from '../perfil/imagens'
 import { TelaDoApp } from '../navegacao/TelaDoApp'
 import { useEstaOnline } from '../offline/ProvedorOffline'
+import { CartaoDoPedido } from '../oracao/CartaoDoPedido'
+import { usePedidosDeOracao } from '../oracao/consultas'
 import { CabecalhoDeAcordeao } from './CabecalhoDeAcordeao'
 import { AvisoDeComunidadeNova } from './ComunidadeNova'
 import { useDetalheDaComunidade, useMembros, useMural } from './consultas'
 import { dataRelativa } from './datasRelativas'
-import { useAtalhosDoMural, type AcaoRapida, type AtalhoDoMural } from './atalhosDoMural'
+import { useAtalhosDoMural, type AtalhoDoMural } from './atalhosDoMural'
 import { CHIP_DO_ESTADO_DA_COMUNIDADE, NOME_CURTO_DO_ESTADO_DA_COMUNIDADE } from './nomes'
 import { usePode } from './permissoes'
-import { VazioComSol } from './VazioComSol'
 
 /** `/comunidade?segmento=pedidos` (toque na notificação de pedido) abre os pedidos de entrada. */
 function segmentoDosPedidos(valor: string | null): 'pedidos' | 'convites' | null {
@@ -44,12 +49,11 @@ const pessoas = (n: number, t: Traduzir = traduzirAgora) =>
   t('{{n}} pessoa', { n, plural: '{{n}} pessoas' })
 
 /**
- * Aba Comunidade (rota `/comunidade`, D70): um mural curto, não um menu de links (UX 3.6).
- * Do alto para baixo: as duas ações rápidas, o aviso à vista (título, não só atalho), os
- * pedidos de oração (só o número de novos: o texto nunca aparece aqui), as pessoas, "Mais"
- * (Biblioteca, Louvor para quem toca ou organiza, Sugestões) e, para quem organiza, a
- * "Organização" dobrada. Tudo vem de uma chamada (`GET /mural`). Cada bloco só aparece
- * para quem pode usá-lo; quem decide de verdade é a API.
+ * Aba Comunidade (rota `/comunidade`, D70, redesenhada na D119): o que está acontecendo, do alto
+ * para baixo. O aviso à vista no vidro, "Vamos orar" (um pedido que a pessoa já pode ler, com
+ * "Estou orando"), "Pessoas e grupos" (os ministérios e quem lidera cada um), "Mais" e, para quem
+ * organiza, a "Organização" dobrada. Cada bloco só aparece para quem pode usá-lo; quem decide de
+ * verdade é a API.
  */
 export function TelaComunidade() {
   const { t } = useIdioma()
@@ -67,11 +71,18 @@ export function TelaComunidade() {
 function Mural({ comunidade }: { comunidade: ComunidadeDoVinculo }) {
   const { t } = useIdioma()
   const ativa = comunidade.estado === 'ativa'
-  const pode = usePode()
   const online = useEstaOnline()
   const mural = useMural(comunidade.id)
   const detalhe = useDetalheDaComunidade(comunidade.id)
-  const { acoes, mais, organizacao, verPedidosEConvites, verPedidos } = useAtalhosDoMural(ativa)
+  const {
+    podeAvisar,
+    podeConvidar,
+    podePublicarOracao,
+    mais,
+    organizacao,
+    verPedidosEConvites,
+    verPedidos,
+  } = useAtalhosDoMural(ativa)
   const equipeDeOracao = comunidade.designacoes.includes('equipe_oracao')
 
   // Notificação de pedido de entrada: abre a tela dos pedidos uma vez por toque. Limpar o
@@ -94,7 +105,10 @@ function Mural({ comunidade }: { comunidade: ComunidadeDoVinculo }) {
 
   const dados = mural.data
   const total = dados?.pessoas.total
-  const descricao = total === undefined ? undefined : pessoas(total, t)
+  const descricao =
+    total === undefined
+      ? undefined
+      : t('{{n}} pessoa servindo', { n: total, plural: '{{n}} pessoas servindo juntas' })
 
   return (
     <TelaDoApp titulo={t('Comunidade')} {...(descricao ? { descricao } : {})}>
@@ -106,7 +120,7 @@ function Mural({ comunidade }: { comunidade: ComunidadeDoVinculo }) {
               tom={CHIP_DO_ESTADO_DA_COMUNIDADE[comunidade.estado].tom}
             />
           ) : null}
-          {equipeDeOracao ? <Chip texto={t('Equipe de oração')} tom="quente" /> : null}
+          {equipeDeOracao ? <Chip texto={t('Equipe de oração')} tom="neutro" /> : null}
         </View>
       ) : null}
 
@@ -128,12 +142,6 @@ function Mural({ comunidade }: { comunidade: ComunidadeDoVinculo }) {
         </Aviso>
       ) : null}
 
-      {acoes.length ? (
-        <EntradaEmCascata ordem={0}>
-          <AcoesRapidas acoes={acoes} online={online} />
-        </EntradaEmCascata>
-      ) : null}
-
       {mural.isPending ? (
         <EsqueletoDoMural />
       ) : mural.isError && !dados ? (
@@ -143,23 +151,26 @@ function Mural({ comunidade }: { comunidade: ComunidadeDoVinculo }) {
           aoTentarDeNovo={() => void mural.refetch()}
         />
       ) : dados ? (
-        <>
-          <EntradaEmCascata ordem={1}>
-            <BlocoDeAvisos
-              avisos={dados.avisos}
-              podePublicar={pode('aviso', 'publicar')}
-              acaoJaNoTopo={acoes.some((a) => a.id === 'novo_aviso')}
-            />
-          </EntradaEmCascata>
-          <EntradaEmCascata ordem={2}>
-            <PedidosEPessoas comunidadeId={comunidade.id} dados={dados} />
-          </EntradaEmCascata>
-        </>
+        <EntradaEmCascata ordem={0}>
+          <BlocoDeAvisos avisos={dados.avisos} podePublicar={podeAvisar} online={online} />
+        </EntradaEmCascata>
       ) : null}
 
+      <EntradaEmCascata ordem={1}>
+        <VamosOrar
+          comunidadeId={comunidade.id}
+          novos={dados?.oracao.novos ?? 0}
+          podePublicar={podePublicarOracao}
+          online={online}
+        />
+      </EntradaEmCascata>
+
+      <EntradaEmCascata ordem={2}>
+        <PessoasEGrupos comunidadeId={comunidade.id} total={total} podeConvidar={podeConvidar} />
+      </EntradaEmCascata>
+
       <EntradaEmCascata ordem={3}>
-        <View style={{ gap: ESPACO.e8 }}>
-          <TituloDaSecao>{t('Mais')}</TituloDaSecao>
+        <Secao estilo="titulo" titulo={t('Mais')}>
           <Cartao lista>
             <Lista>
               {mais.map((a) => (
@@ -174,7 +185,7 @@ function Mural({ comunidade }: { comunidade: ComunidadeDoVinculo }) {
               ))}
             </Lista>
           </Cartao>
-        </View>
+        </Secao>
       </EntradaEmCascata>
 
       {organizacao.length > 0 || verPedidosEConvites ? (
@@ -192,217 +203,310 @@ function Mural({ comunidade }: { comunidade: ComunidadeDoVinculo }) {
   )
 }
 
-/** Título de seção do mural (`secao`, 20 em 600, D83): a sobrancelha é só dos cartões. */
-function TituloDaSecao({ children }: { children: string }) {
-  return (
-    <Texto variante="secao" accessibilityRole="header">
-      {children}
-    </Texto>
-  )
-}
-
 /**
- * Duas ações rápidas lado a lado, secundárias de verdade (o que a pessoa vem fazer aqui).
- * Sem internet ficam desabilitadas e a linha de baixo diz por quê (o motivo nunca é só a
- * cor apagada).
+ * O aviso à vista (o fixado, ou o mais recente) no cartão de vidro do alto, com o começo do texto.
+ * Embaixo, o caminho para todos e, para quem organiza, o "Novo aviso".
  */
-function AcoesRapidas({ acoes, online }: { acoes: readonly AcaoRapida[]; online: boolean }) {
+function BlocoDeAvisos({
+  avisos,
+  podePublicar,
+  online,
+}: {
+  avisos: MuralDaComunidade['avisos']
+  podePublicar: boolean
+  online: boolean
+}) {
+  const { t, idioma } = useIdioma()
   const { cores } = useTema()
-  const motivo = online ? null : (acoes[0]?.motivoSemInternet ?? null)
+  const destaque = avisos.destaque
+  const novo = podePublicar ? (
+    <Botao
+      key="novo"
+      titulo={t('Novo aviso')}
+      variante="secundario"
+      desabilitado={!online}
+      {...(online ? {} : { motivo: t('Precisa de internet para avisar as pessoas.') })}
+      aoPressionar={() => router.push('/avisos/novo')}
+    />
+  ) : null
+  if (!destaque) {
+    return (
+      <Cartao titulo={t('Nenhum aviso por enquanto.')} {...(novo ? { acoes: novo } : {})}>
+        <Texto variante="corpo" cor="textoSuave">
+          {podePublicar
+            ? t('Escreva o primeiro aviso.')
+            : t('Os avisos da liderança aparecem aqui.')}
+        </Texto>
+      </Cartao>
+    )
+  }
+  const quando = dataRelativa(destaque.publicadoEm, undefined, t, idioma)
   return (
-    <View>
-      <ParDeBotoes larguraMinima={150}>
-        {acoes.map((a) => (
-          <Botao
-            key={a.id}
-            titulo={a.titulo}
-            icone={a.icone}
-            variante="secundario"
-            desabilitado={!online}
-            aoPressionar={() => router.push(a.href)}
-          />
-        ))}
-      </ParDeBotoes>
-      {motivo ? (
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: ESPACO.e8,
-            marginTop: ESPACO.e8,
-          }}
-        >
-          <Icone nome="cadeado" cor={cores.textoSuave} tamanho={14} />
-          <Texto variante="meta" cor="textoSuave" style={{ flex: 1 }}>
-            {motivo}
+    <View style={{ gap: ESPACO.e12 }}>
+      <Cartao
+        material="vidro"
+        intervalo={ESPACO.e8}
+        rotuloAcessivel={[
+          destaque.fixado
+            ? t('Aviso fixado: {{titulo}}, {{quando}}', { titulo: destaque.titulo, quando })
+            : t('Último aviso: {{titulo}}, {{quando}}', { titulo: destaque.titulo, quando }),
+          destaque.resumo,
+        ].join('. ')}
+        dica={t('Abre o aviso inteiro.')}
+        aoPressionar={() =>
+          router.push({ pathname: '/avisos/[avisoId]', params: { avisoId: destaque.id } })
+        }
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e8 }}>
+          <Icone nome={destaque.fixado ? 'fixar' : 'aviso'} cor={cores.destaque} tamanho={18} />
+          <Texto variante="corpo" peso="forte" cor="destaque">
+            {destaque.fixado ? t('Aviso fixado') : t('Último aviso')}
           </Texto>
         </View>
+        <Texto variante="tituloCartao" nivel={2}>
+          {destaque.titulo}
+        </Texto>
+        {destaque.resumo ? (
+          <Texto variante="corpo" cor="textoSuave">
+            {destaque.resumo}
+          </Texto>
+        ) : null}
+      </Cartao>
+      {/* Um aviso só já está inteiro no cartão: o caminho para "todos" levaria a ele mesmo. */}
+      {avisos.total > 1 || novo ? (
+        <ParDeBotoes larguraMinima={140}>
+          {avisos.total > 1 ? (
+            <Botao
+              key="todos"
+              titulo={t('Ver todos')}
+              variante="secundario"
+              rotuloAcessivel={t('Ver todos os avisos, {{total}}', { total: avisos.total })}
+              aoPressionar={() => router.push('/avisos')}
+            />
+          ) : null}
+          {novo}
+        </ParDeBotoes>
       ) : null}
     </View>
   )
 }
 
-/** O aviso mais importante com título (o fixado, ou o mais recente) e o caminho para todos. */
-function BlocoDeAvisos({
-  avisos,
+/**
+ * "Vamos orar": o pedido ou agradecimento mais recente que a pessoa já pode ler, com o botão de
+ * acompanhar e os três pontinhos, e o convite para escrever. Vem de `GET /oracao` (a mesma regra
+ * de quem lê da tela própria) e, como lá, nunca fica guardado no aparelho.
+ */
+function VamosOrar({
+  comunidadeId,
+  novos,
   podePublicar,
-  acaoJaNoTopo,
+  online,
 }: {
-  avisos: MuralDaComunidade['avisos']
+  comunidadeId: string
+  novos: number
   podePublicar: boolean
-  /** "Novo aviso" já é uma ação rápida do topo: o vazio não repete o botão (sem duplicação). */
-  acaoJaNoTopo: boolean
+  online: boolean
 }) {
-  const { t, idioma } = useIdioma()
-  const destaque = avisos.destaque
+  const { t } = useIdioma()
+  const pedidos = usePedidosDeOracao(comunidadeId, 'outros', 'ocultar')
+  const primeiro = pedidos.data?.[0]
+  const motivo = online
+    ? {}
+    : { motivo: t('Precisa de internet para publicar. O texto não é guardado no aparelho.') }
   return (
-    <View style={{ gap: ESPACO.e8 }}>
-      <TituloDaSecao>{t('Avisos')}</TituloDaSecao>
-      {destaque ? (
-        <>
-          <Cartao lista>
-            <Lista>
-              <LinhaDeLista
-                variante="checkin"
-                icone={destaque.fixado ? 'fixar' : 'aviso'}
-                titulo={
-                  destaque.fixado
-                    ? t('Fixado: {{titulo}}', { titulo: destaque.titulo })
-                    : destaque.titulo
-                }
-                descricao={dataRelativa(destaque.publicadoEm, undefined, t, idioma)}
-                rotuloAcessivel={
-                  destaque.fixado
-                    ? t('Aviso fixado: {{titulo}}, {{quando}}', {
-                        titulo: destaque.titulo,
-                        quando: dataRelativa(destaque.publicadoEm, undefined, t, idioma),
-                      })
-                    : t('Último aviso: {{titulo}}, {{quando}}', {
-                        titulo: destaque.titulo,
-                        quando: dataRelativa(destaque.publicadoEm, undefined, t, idioma),
-                      })
-                }
-                aoPressionar={() =>
-                  router.push({
-                    pathname: '/avisos/[avisoId]',
-                    params: { avisoId: destaque.id },
-                  })
-                }
-              />
-              {/* A última linha do cartão, alinhada ao texto das outras: link solto no meio da tela
-                  ficava fora do eixo (D79). */}
-              <LinhaDeLista
-                icone="mais"
-                titulo={t('Ver todos os avisos')}
-                valor={String(avisos.total)}
-                rotuloAcessivel={t('Ver todos os avisos, {{total}}', { total: avisos.total })}
-                aoPressionar={() => router.push('/avisos')}
-              />
-            </Lista>
-          </Cartao>
-        </>
-      ) : (
-        <VazioComSol
-          titulo={t('Nenhum aviso por enquanto.')}
-          descricao={
-            podePublicar
-              ? t('Escreva o primeiro aviso.')
-              : t('Os avisos da liderança aparecem aqui.')
+    <Secao
+      estilo="titulo"
+      titulo={t('Vamos orar')}
+      acao={
+        <Botao
+          titulo={t('Ver todos')}
+          variante="terciario"
+          alinhado
+          rotuloAcessivel={
+            novos > 0
+              ? t('Ver pedidos e agradecimentos. {{n}} novo', {
+                  n: novos,
+                  plural: 'Ver pedidos e agradecimentos. {{n}} novos',
+                })
+              : t('Ver pedidos e agradecimentos')
           }
-          {...(podePublicar && !acaoJaNoTopo
-            ? {
-                acao: {
-                  titulo: t('Novo aviso'),
-                  icone: 'aviso' as const,
-                  aoPressionar: () => router.push('/avisos/novo'),
-                },
-              }
-            : {})}
+          aoPressionar={() => router.push('/oracao')}
         />
+      }
+    >
+      {pedidos.isPending && online ? (
+        <Esqueleto rotulo={t('Carregando os pedidos')}>
+          <BlocoDeEsqueleto largura="100%" altura={120} />
+        </Esqueleto>
+      ) : primeiro ? (
+        <CartaoDoPedido key={primeiro.id} pedido={primeiro} comunidadeId={comunidadeId} />
+      ) : (
+        <Cartao>
+          <Texto variante="corpo" cor="textoSuave">
+            {pedidos.isError || !online
+              ? t('Com internet, os pedidos aparecem aqui.')
+              : t('Nenhum pedido por enquanto. Quer escrever o primeiro?')}
+          </Texto>
+        </Cartao>
       )}
-    </View>
+      {podePublicar ? (
+        <ParDeBotoes larguraMinima={140}>
+          <Botao
+            titulo={t('Pedir oração')}
+            variante="secundario"
+            desabilitado={!online}
+            {...motivo}
+            aoPressionar={() => router.push('/oracao/novo')}
+          />
+          <Botao
+            titulo={t('Agradecer')}
+            variante="secundario"
+            desabilitado={!online}
+            aoPressionar={() =>
+              router.push({ pathname: '/oracao/novo', params: { tipo: 'agradecimento' } })
+            }
+          />
+        </ParDeBotoes>
+      ) : null}
+    </Secao>
   )
 }
 
-/**
- * Pedidos de oração (só o número de novos, em texto: nunca o texto de um pedido) e Pessoas
- * (três avatares e o total). O número "novos" vem do servidor, que conta o que a pessoa já
- * pode ler e ainda não marcou.
- */
-function PedidosEPessoas({
+/** Quantos grupos a aba mostra antes do "Ver todos os ministérios". */
+const GRUPOS_A_VISTA = 4
+
+/** "Júlia Ramos lidera 4 pessoas"; sem líder, só quantas são. */
+function quemLidera(m: ResumoDoMinisterio, t: Traduzir): string {
+  const [primeiro, ...outros] = m.lideres
+  if (!primeiro) return pessoas(m.pessoas, t)
+  // A conta da API junta quem lidera e quem participa: ninguém lidera a si mesmo.
+  const n = m.pessoas - m.lideres.length
+  if (n <= 0) return textoDosLideres(m.lideres, t)
+  if (outros.length === 0) {
+    return t('{{nome}} lidera {{n}} pessoa', {
+      nome: primeiro.nome,
+      n,
+      plural: '{{nome}} lidera {{n}} pessoas',
+    })
+  }
+  return t('{{nome}} e mais {{outros}} lideram {{n}} pessoas', {
+    nome: primeiro.nome,
+    outros: outros.length,
+    n,
+  })
+}
+
+/** Pessoas (três rostos) e os ministérios, com quem lidera cada um. Os da pessoa vêm primeiro. */
+function PessoasEGrupos({
   comunidadeId,
-  dados,
+  total,
+  podeConvidar,
 }: {
   comunidadeId: string
-  dados: MuralDaComunidade
+  total: number | undefined
+  podeConvidar: boolean
 }) {
   const { t } = useIdioma()
-  const { cores } = useTema()
+  const pode = usePode()
   const membros = useMembros(comunidadeId)
-  const novos = dados.oracao.novos
+  const ministerios = useMinisterios(comunidadeId, { ativo: pode('ministerio', 'ler') })
+  const cria = pode('ministerio', 'gerenciar')
   const rostos = (membros.data ?? []).filter((m) => m.estado === 'ativo').slice(0, 3)
+  const grupos = [...(ministerios.data?.ministerios ?? [])].sort(
+    (a, b) =>
+      Number(b.minhaFuncao !== null) - Number(a.minhaFuncao !== null) || b.pessoas - a.pessoas,
+  )
+  const semGrupos = ministerios.data !== undefined && grupos.length === 0
   return (
-    <Cartao lista>
-      <Lista>
-        <LinhaDeLista
-          icone="coracao"
-          titulo={t('Pedidos de oração')}
-          rotuloAcessivel={
-            novos > 0
-              ? t('Pedidos de oração. {{n}} novo', {
-                  n: novos,
-                  plural: 'Pedidos de oração. {{n}} novos',
+    <Secao
+      estilo="titulo"
+      titulo={t('Pessoas e grupos')}
+      {...(podeConvidar
+        ? {
+            acao: (
+              <Botao
+                titulo={t('Convidar')}
+                variante="terciario"
+                alinhado
+                aoPressionar={() => router.push('/convidar')}
+              />
+            ),
+          }
+        : {})}
+    >
+      <Cartao lista>
+        <Lista>
+          <LinhaDeLista
+            icone="pessoas"
+            titulo={t('Pessoas')}
+            {...(total === undefined
+              ? {}
+              : {
+                  rotuloAcessivel: t('Pessoas. {{pessoas}}', { pessoas: pessoas(total, t) }),
+                })}
+            extra={<Rostos comunidadeId={comunidadeId} membros={rostos} />}
+            aoPressionar={() => router.push('/pessoas')}
+          />
+          {grupos.slice(0, GRUPOS_A_VISTA).map((m) => (
+            <LinhaDeLista
+              key={m.id}
+              icone={iconeDoMinisterio(m.areas)}
+              titulo={m.nome}
+              descricao={quemLidera(m, t)}
+              dica={t('Abre o ministério')}
+              aoPressionar={() =>
+                router.push({
+                  pathname: '/ministerios/[ministerioId]',
+                  params: { ministerioId: m.id },
                 })
-              : t('Pedidos de oração')
-          }
-          {...(novos > 0
-            ? {
-                extra: (
-                  <Chip
-                    situacao="novo"
-                    texto={t('{{n}} novo', { n: novos, plural: '{{n}} novos' })}
-                  />
-                ),
               }
-            : {})}
-          aoPressionar={() => router.push('/oracao')}
-        />
-        <LinhaDeLista
-          icone="pessoas"
-          titulo={t('Pessoas')}
-          rotuloAcessivel={t('Pessoas. {{pessoas}}', { pessoas: pessoas(dados.pessoas.total, t) })}
-          extra={
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e8 }}>
-              <View style={{ flexDirection: 'row' }}>
-                {rostos.map((m, i) => (
-                  <View
-                    key={m.vinculoId}
-                    style={{
-                      marginLeft: i === 0 ? 0 : -ESPACO.e8,
-                      borderRadius: RAIO.pilula,
-                      borderWidth: BORDA.anel,
-                      borderColor: cores.superficie,
-                    }}
-                  >
-                    <Avatar
-                      nome={m.nome}
-                      avatar={m.avatar ?? null}
-                      foto={fotoDoMembro(comunidadeId, m)}
-                      lado={28}
-                      decorativo
-                    />
-                  </View>
-                ))}
-              </View>
-              <Texto variante="corpo" cor="textoSuave" tabular>
-                {String(dados.pessoas.total)}
-              </Texto>
-            </View>
-          }
-          aoPressionar={() => router.push('/pessoas')}
-        />
-      </Lista>
-    </Cartao>
+            />
+          ))}
+          {semGrupos && cria ? (
+            <LinhaDeLista
+              icone="adicionar"
+              titulo={t('Criar o primeiro ministério')}
+              descricao={t('Grupos como Música e Recepção, cada um com quem lidera.')}
+              aoPressionar={() => router.push('/ministerios/novo')}
+            />
+          ) : grupos.length > GRUPOS_A_VISTA || (cria && grupos.length > 0) ? (
+            <LinhaDeLista
+              icone="comunidade"
+              titulo={t('Todos os ministérios')}
+              aoPressionar={() => router.push('/ministerios')}
+            />
+          ) : null}
+        </Lista>
+      </Cartao>
+    </Secao>
+  )
+}
+
+/** Três rostos de 30, um por cima do outro. Decorativos: o rótulo da linha diz quantas pessoas são. */
+function Rostos({ comunidadeId, membros }: { comunidadeId: string; membros: readonly Membro[] }) {
+  const { cores } = useTema()
+  return (
+    <View style={{ flexDirection: 'row' }}>
+      {membros.map((m, i) => (
+        <View
+          key={m.vinculoId}
+          style={{
+            marginLeft: i === 0 ? 0 : -ESPACO.e8,
+            borderRadius: RAIO.pilula,
+            borderWidth: BORDA.anel,
+            borderColor: cores.superficieElevada,
+          }}
+        >
+          <Avatar
+            nome={m.nome}
+            avatar={m.avatar ?? null}
+            foto={fotoDoMembro(comunidadeId, m)}
+            lado={30}
+            decorativo
+          />
+        </View>
+      ))}
+    </View>
   )
 }
 
@@ -487,15 +591,12 @@ function Organizacao({
   )
 }
 
-/** Três blocos de esqueleto com a altura do conteúdo final: avisos, pedidos e pessoas. */
+/** A altura do cartão do aviso, para o resto da tela não pular quando ele chega. */
 function EsqueletoDoMural() {
   const { t } = useIdioma()
   return (
     <Esqueleto rotulo={t('Carregando a comunidade')}>
-      <BlocoDeEsqueleto largura="24%" altura={18} />
-      <LinhaDeEsqueleto altura={72} />
-      <LinhaDeEsqueleto altura={64} />
-      <LinhaDeEsqueleto altura={64} />
+      <BlocoDeEsqueleto largura="100%" altura={150} />
     </Esqueleto>
   )
 }

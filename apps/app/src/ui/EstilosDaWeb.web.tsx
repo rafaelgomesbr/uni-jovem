@@ -30,7 +30,9 @@ export function EstilosDaWeb() {
       // Preenchimento do sistema: o amarelo do navegador não entra (sem o truque de `transition` longa:
       // a regra de Reduzir movimento abaixo a força a 0,01 ms).
       `[data-campo]:-webkit-autofill, [data-campo]:-webkit-autofill:hover, [data-campo]:-webkit-autofill:focus { -webkit-box-shadow: 0 0 0 1000px ${cores.campoFundo} inset !important; box-shadow: 0 0 0 1000px ${cores.campoFundo} inset !important; -webkit-text-fill-color: ${cores.texto} !important; caret-color: ${cores.primaria}; }`,
-      `body { background-color: ${cores.fundo}; }`,
+      `html, body { background-color: ${cores.fundo}; color-scheme: ${escuro ? 'dark' : 'light'}; }`,
+      // A barra de rolagem é do app, não do navegador: fina, sem trilho, na cor das bordas.
+      `* { scrollbar-width: thin; scrollbar-color: ${cores.campoBorda} transparent; }`,
       // "Pular para o conteúdo": fora da vista até receber o foco do teclado.
       '#uj-pular:not(:focus) { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }',
       '#uj-conteudo:focus { outline: none !important; }',
@@ -38,6 +40,8 @@ export function EstilosDaWeb() {
       '  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }',
       '}',
     ].join('\n')
+    // A barra de endereço do celular acompanha o tema do app, que pode não ser o do aparelho.
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', cores.fundo)
   }, [
     cores.foco,
     cores.fundo,

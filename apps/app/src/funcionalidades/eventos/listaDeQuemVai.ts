@@ -199,6 +199,38 @@ export function montarQuemVai(
   }
 }
 
+/**
+ * Todo mundo numa lista só (D119): cada pessoa uma vez, com os papéis da banda e da equipe juntos.
+ * Quem ainda não respondeu, pediu troca ou não pode vem antes; dentro de cada situação, a banda na
+ * ordem de sempre e depois a equipe.
+ */
+export function montarListaUnica(
+  atribuicoes: readonly (Atribuicao & { emEspera?: boolean })[],
+  etapas: readonly EtapaDaLista[],
+  idioma: Idioma = idiomaAtivo(),
+): PessoaNaLista[] {
+  const { banda, equipe } = montarQuemVai(atribuicoes, etapas, idioma)
+  const porPessoa = new Map<string, PessoaNaLista>()
+  for (const p of [...banda, ...equipe]) {
+    const atual = porPessoa.get(p.vinculoId)
+    if (!atual) {
+      porPessoa.set(p.vinculoId, p)
+      continue
+    }
+    const papeis = [...atual.papeis, ...p.papeis]
+    porPessoa.set(p.vinculoId, {
+      ...atual,
+      papeis,
+      estado: estadoCombinado(papeis.map((x) => x.estado)),
+      emEspera: papeis.every((x) => x.emEspera),
+    })
+  }
+  // `sort` é estável: dentro da mesma situação a ordem de cima continua.
+  return [...porPessoa.values()].sort(
+    (a, b) => PRIORIDADE.indexOf(a.estado) - PRIORIDADE.indexOf(b.estado),
+  )
+}
+
 /** Primeiro nome, para frases ("Bateria: já tem Bruno"). */
 export function primeiroNome(nome: string): string {
   return nome.split(' ')[0] ?? nome

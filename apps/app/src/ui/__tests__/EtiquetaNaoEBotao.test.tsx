@@ -25,7 +25,7 @@ function caixaDe(texto: string) {
 }
 
 describe('etiqueta de estado não parece botão (D79)', () => {
-  test('o chip tem raio 8 e nenhuma sombra; o botão e a pílula de filtro seguem em cápsula', async () => {
+  test('o chip tem o raio de etiqueta e nenhuma sombra; botão e pílula de filtro têm os raios deles', async () => {
     await render(
       <>
         <Chip situacao="rascunho" />
@@ -39,22 +39,22 @@ describe('etiqueta de estado não parece botão (D79)', () => {
         />
       </>,
     )
-    expect(RAIO.etiqueta).toBe(8)
     for (const texto of ['Rascunho', 'Sem músicas']) {
       const caixa = caixaDe(texto)
-      expect(caixa.borderRadius).toBe(8)
+      expect(caixa.borderRadius).toBe(RAIO.etiqueta)
       expect(caixa.boxShadow).toBeUndefined()
     }
-    expect(achatado(screen.getByRole('button', { name: 'Ver a escala' })).borderRadius).toBe(999)
+    expect(achatado(screen.getByRole('button', { name: 'Ver a escala' })).borderRadius).toBe(
+      RAIO.botao,
+    )
     expect(JSON.stringify(screen.getByRole('radio', { name: /Filtro A/ }).props.style)).toContain(
-      '999',
+      `"borderRadius":${RAIO.pilula}`,
     )
   })
 })
 
-describe('recuo interno de 16 em todo cartão (D79)', () => {
-  test('o token vale 16 e o Cartão e o Cartão do momento o usam', async () => {
-    expect(RITMO.recuoDoCartao).toBe(16)
+describe('recuo interno igual em todo cartão (D79, 20 no D119)', () => {
+  test('o Cartão e o Cartão do momento usam o recuo do token', async () => {
     await render(
       <>
         <Cartao>
@@ -65,7 +65,7 @@ describe('recuo interno de 16 em todo cartão (D79)', () => {
     )
     expect(
       JSON.stringify(screen.getByText('dentro do cartão').parent?.parent?.props.style),
-    ).toMatch(/"padding":16/)
+    ).toContain(`"padding":${RITMO.recuoDoCartao}`)
     const miolo = JSON.stringify(screen.getByTestId('cartao-do-momento').children[0])
     expect(miolo).toBeDefined()
   })

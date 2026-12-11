@@ -15,7 +15,7 @@ import { Aviso } from '@/ui/Aviso'
 import { ParDeBotoes } from '@/ui/Botao'
 import { BotaoComInfo } from '@/ui/BotaoDeInfo'
 import { BotaoDoCabecalho } from '@/ui/BotaoDoCabecalho'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { BlocoDeEsqueleto, CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { EstadoVazio } from '@/ui/EstadoVazio'
 import { ErroDaTela } from '@/ui/Falha'
@@ -272,7 +272,7 @@ function ConteudoDoResumo({ resumo: r, noMesAtual }: { resumo: ResumoDoMes; noMe
         ))}
       </GradeDeNumeros>
       <Secao titulo={t('Convocações')}>
-        <CartaoDeVidro lista>
+        <Cartao lista>
           <Lista>
             <LinhaDeLista icone="escalas" titulo={t('No total')} valor={String(c.total)} />
             {linhasDasConvocacoes(c, t).map((l) => (
@@ -284,11 +284,11 @@ function ConteudoDoResumo({ resumo: r, noMesAtual }: { resumo: ResumoDoMes; noMe
               />
             ))}
           </Lista>
-        </CartaoDeVidro>
+        </Cartao>
       </Secao>
       {ministerios.length > 0 ? (
         <Secao titulo={t('Por ministério')}>
-          <CartaoDeVidro lista>
+          <Cartao lista>
             <Lista>
               {ministerios.map((m) => (
                 <LinhaDeLista
@@ -299,7 +299,7 @@ function ConteudoDoResumo({ resumo: r, noMesAtual }: { resumo: ResumoDoMes; noMe
                 />
               ))}
             </Lista>
-          </CartaoDeVidro>
+          </Cartao>
         </Secao>
       ) : null}
       <Texto variante="legenda" cor="textoSuave">

@@ -35,7 +35,7 @@ export function ehTranslucida(cor: string): boolean {
 /**
  * Cor translúcida (`rgba(r,g,b,a)`) composta sobre um fundo opaco (hex): é o
  * que o olho vê. Cor opaca (hex) volta como está. Serve para medir texto
- * sobre o vidro, sobre a Aurora e sobre os fundos tonais.
+ * sobre a camada de toque e sobre os fundos tonais.
  */
 export function compor(cor: string, hexDeBaixo: string): string {
   const m = RGBA.exec(cor)
@@ -70,7 +70,7 @@ export function comAlfa(cor: string, fator: number): string {
 }
 
 const BRANCO = '#FFFFFF'
-const QUASE_PRETO = '#12102A'
+const QUASE_PRETO = '#14171F'
 
 /** Branco ou quase preto, o que contrastar mais sobre `fundo` (ícone sobre uma cor qualquer). */
 export function corSobre(fundo: string): string {

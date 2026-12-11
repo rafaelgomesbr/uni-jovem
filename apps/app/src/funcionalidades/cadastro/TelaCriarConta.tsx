@@ -15,6 +15,7 @@ import { anunciar } from '@/ui/anunciar'
 import { BarraDeAcao } from '@/ui/BarraDeAcao'
 import { Botao } from '@/ui/Botao'
 import { CampoDeAcesso } from '@/ui/CampoDeAcesso'
+import { Cartao } from '@/ui/Cartao'
 import { AvisoDeFalha } from '@/ui/Falha'
 import { focar, type NoDeTexto } from '@/ui/foco'
 import { LinkDeAcesso } from '@/ui/LinkDeAcesso'
@@ -137,7 +138,7 @@ export function TelaCriarConta() {
 
   if (travado) {
     return (
-      <Tela pilha aurora={1} titulo={t('Criar conta')}>
+      <Tela pilha titulo={t('Criar conta')}>
         <CadastroTravado aoVoltar={() => router.replace('/entrar')} />
       </Tela>
     )
@@ -181,7 +182,7 @@ export function TelaCriarConta() {
           </BarraDeAcao>
         }
       >
-        <View style={{ gap: ESPACO.e4 }}>
+        <Cartao>
           <CampoDeAcesso
             rotulo={t('E-mail')}
             value={email}
@@ -224,7 +225,7 @@ export function TelaCriarConta() {
             returnKeyType="go"
             onSubmitEditing={continuar}
           />
-        </View>
+        </Cartao>
         {jaTemConta ? (
           <View style={{ gap: ESPACO.e8 }}>
             <Texto variante="meta" peso="forte" accessibilityRole="alert">

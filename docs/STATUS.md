@@ -10,7 +10,27 @@ Atualizado em 11/12/2026.
 - **Evidência:** `npm run verificar` em 10/12/2026: API e domínio 1548 testes, app 2094 (inclui `RoteiroCompartilhado.test.tsx`, com o texto igual ao da doxologia real) e `fumaca:web`.
 - **Não verificado:** a folha de compartilhar no iPhone e no Android (aparelho).
 - **Plano da F26:** E02 acesso por pedido, demonstração no primeiro acesso e fila do Criador ([ADR 0013](adr/0013-acesso-por-pedido.md)); E03 cobrança real (Asaas, página de assinatura); E04 textos legais (contrato de assinatura, cookies, sobre); E05 segurança; E06 desempenho, acessibilidade e notificações; E07 escala do período; E08 verificação de entrega.
-- **Próximo passo:** o dono testa o build 1.0.2 (25) no iPhone pelo TestFlight enquanto a Apple revisa, autoriza o lançamento do AAB 26 no teste interno do Play e libera a 1.0.2 quando ela for aprovada (seção F26-E12 abaixo). As correções E14 a E17 (os 9 pedidos de 11/12/2026 e os nomes das listas) estão prontas e não publicadas: esperam o "sim" dele para homologação, produção e builds 1.0.3. No código, a E07 (escala do período), que ficou para depois da avaliação (D110).
+- **Próximo passo:** subir a E14 a E19 (com o "sim" do dono de 11/12/2026): commit, homologação e produção da API (migrações 0048 a 0052 antes da web) e o build 1.0.3 no TestFlight e no teste interno do Play, sem enviar à revisão. Depois, o nome novo do app.
+
+### F26-E19: cobrança ligada igreja por igreja, em 11/12/2026 (D120)
+
+- **Commit:** o mesmo da E18 (as duas etapas dividem catálogos de tradução e documentos; a verificação foi feita com as duas juntas).
+
+- **Pedido do dono:** controlar em quais igrejas a cobrança vale, quem ligou, quando, e o prazo para fechar a assinatura.
+- **Feito:** migração `0052` (`cobranca_ligada_em` e `cobranca_ligada_por` por comunidade); POST `/api/v1/plataforma/assinaturas/:comunidadeId/cobranca` (só o Criador; desligar só no ambiente de teste); o teste grátis só começa com o interruptor geral e o da igreja ligados; a tela Assinaturas do Criador mostra e liga por igreja. Runbook em `docs/runbooks/cobranca.md`.
+- **Evidência:** `cobranca-por-igreja.test.ts`, `assinatura.test.ts`, `checkout-da-assinatura.test.ts` e `Assinaturas.test.tsx` verdes; `npm run verificar` desta etapa.
+- **Não verificado:** em homologação e produção (sobe com esta entrega).
+
+### F26-E18: design system "Amanhecer" e passeio, em 11/12/2026 (D119)
+
+- **Pedido do dono:** um design system profissional com vidro, cor e movimento, e um passeio de primeiro acesso. Ele aprovou o protótipo `docs/design/amanhecer/index.html` e pediu para levar ao app e publicar.
+- **Feito:** tokens novos (alturas, raios, tipos, cor de seleção, foco), céu com o sol, vidro nas superfícies flutuantes, Figtree, telas mais enxutas (Início, Agenda, Encontro, Perfil, Entrar) e o passeio de 4 passos no lugar da tela "missão". Texto do lembrete sem gênero ("Lembrete enviado a Carla").
+- **Mudou de lugar (D119):** a banda e "Avisar a banda" ficam na tela do repertório; o repertório é uma linha do Resumo do encontro; o lembrete a quem não respondeu fica só na aba Escala; o filtro da Agenda é um botão que abre "Quais encontros?".
+- **Saiu nesta versão (para o dono decidir se volta):** "Primeiros passos" do líder no Início; "Falta: bateria" no cartão do líder; as funções da banda sem ninguém listadas na Escala (agora só as de quem foi convocado); o atalho do repertório no cartão do Início na véspera; "Ver a semana toda" e os encontros depois da semana na Sua semana; a faixa "Que bom ter você..." no Início ao aceitar (virou o pulso do sol; a frase continua no aviso de Desfazer); "Você lembrou Bruno e Camila, hoje às ...".
+- **Exceção de fonte escrita no teste (D119):** a faixa da semana tem 7 colunas em 320 de largura, então o nome do dia fica em 14 pt e o nome e o número param de crescer em 1,4 vez; o dia escolhido aparece por extenso logo abaixo, em letra que cresce até 2. O título "palco" (40 pt) para em 1,6.
+- **Agradecimentos (D121):** o mural de oração publica pedido ou agradecimento, na mesma tabela e com as mesmas garantias (migração `0051`).
+- **Evidência:** `npm run verificar` verde em 11/12/2026: 96 arquivos e 1630 testes da API e dos pacotes, 191 suítes e 2095 testes do app e a fumaça da web (testes do app e dos tokens atualizados para o visual novo; `passeio/__tests__/regras.test.ts` novo); traduções faltando: 0.
+- **Não verificado:** em aparelho real (build 1.0.3).
 
 ### F26-E17: Escala e Inscrições, em 11/12/2026 (D118)
 

@@ -81,7 +81,7 @@ export function CartaoRolarSozinho({ rolagem }: { rolagem: RolagemAutomatica }) 
   const { t } = useIdioma()
   useAnunciarARolagem(rolagem.rolando)
   return (
-    <Cartao sobrancelha={t(ROTULO_ROLAR_SOZINHO)} opaco intervalo={ESPACO.e12}>
+    <Cartao sobrancelha={t(ROTULO_ROLAR_SOZINHO)} intervalo={ESPACO.e12}>
       <View style={{ gap: ESPACO.e4 }}>
         <TextoAnunciado soMudancas variante="tituloItem">
           {fraseDoRitmo(rolagem.ritmo, t)}

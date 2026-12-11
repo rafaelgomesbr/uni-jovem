@@ -71,7 +71,6 @@ export function TelaConteudos() {
                 icone="adicionar"
                 texto={t('Adicionar')}
                 rotulo={t(def.frases.adicionar)}
-                circular
                 aoPressionar={novo}
               />
             ),

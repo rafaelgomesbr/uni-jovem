@@ -12,7 +12,6 @@ import { Botao } from '@/ui/Botao'
 import { BotaoDoCabecalho } from '@/ui/BotaoDoCabecalho'
 import { Campo } from '@/ui/Campo'
 import { Cartao } from '@/ui/Cartao'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { EstadoVazio } from '@/ui/EstadoVazio'
 import { AvisoDeFalha } from '@/ui/Falha'
 import { ListaDeOpcoes, type Opcao } from '@/ui/ListaDeOpcoes'
@@ -147,7 +146,7 @@ export function TelaDenunciarComunidade() {
         valor={motivo}
         aoMudar={setMotivo}
       />
-      <CartaoDeVidro opaco intervalo={ESPACO.e8}>
+      <Cartao intervalo={ESPACO.e8}>
         <Campo
           rotulo={t('Conte o que aconteceu')}
           opcional
@@ -158,7 +157,7 @@ export function TelaDenunciarComunidade() {
           maxLength={500}
           mostrarContador
         />
-      </CartaoDeVidro>
+      </Cartao>
       {/* Sem "Cancelar" embaixo: o "Voltar" do topo já sai
           (pedido do dono, 30/11/2026, sem redundância). */}
     </Tela>

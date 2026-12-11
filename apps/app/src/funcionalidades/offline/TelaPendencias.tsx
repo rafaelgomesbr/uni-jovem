@@ -11,8 +11,7 @@ import { copiarTexto } from '@/utilidades/compartilhar'
 import { confirmar } from '@/utilidades/confirmar'
 import { Aviso } from '@/ui/Aviso'
 import { Botao, ParDeBotoes } from '@/ui/Botao'
-import { CartaoDeDestaque } from '@/ui/CartaoDeDestaque'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { anunciar } from '@/ui/anunciar'
 import { Chip } from '@/ui/Chip'
 import { EstadoVazio } from '@/ui/EstadoVazio'
@@ -154,7 +153,7 @@ function Pendencias({
               : t('Ficam guardadas neste aparelho e vão sozinhas quando a internet voltar.')
           }
         >
-          <CartaoDeVidro lista>
+          <Cartao lista>
             <Lista>
               {aguardando.map((op) => (
                 <LinhaDeLista
@@ -173,7 +172,7 @@ function Pendencias({
                 />
               ))}
             </Lista>
-          </CartaoDeVidro>
+          </Cartao>
         </Secao>
       ) : null}
       <Preparados offline={offline} pedirFoco={pedirFoco} />
@@ -238,9 +237,11 @@ function Sincronizacao({
   ]
   return (
     <>
-      <CartaoDeDestaque
-        sobrancelha={t('Sincronização')}
+      <Cartao
+        variante="momento"
+        etiqueta={t('Sincronização')}
         titulo={titulo}
+        tituloComoFrase
         acoes={
           <Botao
             titulo={t('Sincronizar agora')}
@@ -262,7 +263,7 @@ function Sincronizacao({
             </Texto>
           ))}
         </View>
-      </CartaoDeDestaque>
+      </Cartao>
       {fase === 'falha' && erro ? (
         <Aviso
           tipo="erro"
@@ -290,7 +291,7 @@ function Sincronizacao({
  * borda (nada de caixa com borda dentro do cartão), lido como um item só.
  */
 function Versao({ titulo, linhas }: { titulo: string; linhas: string[] }) {
-  const { cores, solido } = useTema()
+  const { cores } = useTema()
   return (
     <View
       accessible
@@ -300,7 +301,7 @@ function Versao({ titulo, linhas }: { titulo: string; linhas: string[] }) {
         gap: ESPACO.e4,
         padding: ESPACO.e12,
         borderRadius: RAIO.controle,
-        backgroundColor: solido(cores.tonal),
+        backgroundColor: cores.tonal,
       }}
     >
       <Texto variante="rotulo" cor="textoSuave">
@@ -329,7 +330,7 @@ function Conflito({
   const acao = useAcaoLocal(pedirFoco)
   const ocupado = acao.isPending && acao.variables?.chave === op.chave
   return (
-    <CartaoDeVidro
+    <Cartao
       titulo={op.descricao}
       acoes={
         <ParDeBotoes>
@@ -374,7 +375,7 @@ function Conflito({
           {mensagemDoErro(acao.error)}
         </Aviso>
       ) : null}
-    </CartaoDeVidro>
+    </Cartao>
   )
 }
 
@@ -411,7 +412,7 @@ function Recusada({
   }
 
   return (
-    <CartaoDeVidro
+    <Cartao
       titulo={op.descricao}
       extra={<Chip texto={t('Recusada')} tom="erro" />}
       acoes={
@@ -463,7 +464,7 @@ function Recusada({
           {mensagemDoErro(acao.error)}
         </Aviso>
       ) : null}
-    </CartaoDeVidro>
+    </Cartao>
   )
 }
 
@@ -480,7 +481,7 @@ function Preparados({ offline, pedirFoco }: { offline: Offline; pedirFoco: Pedir
         plural: '{{n}} encontros guardados, cifrados, para usar sem internet.',
       })}
     >
-      <CartaoDeVidro lista opaco>
+      <Cartao lista>
         <Lista>
           {offline.pacotes.flatMap((p) => [
             <LinhaDeLista
@@ -511,7 +512,7 @@ function Preparados({ offline, pedirFoco }: { offline: Offline; pedirFoco: Pedir
             />,
           ])}
         </Lista>
-      </CartaoDeVidro>
+      </Cartao>
     </Secao>
   )
 }

@@ -6,8 +6,6 @@ import { Pressable, useWindowDimensions, View } from 'react-native'
 import { LARGURA_DA_BARRA_LATERAL, LARGURA_DA_LATERAL, NOME_DO_APP } from '@/constantes'
 import { useSessao } from '@/estado/sessao'
 import { useIdioma } from '@/i18n'
-import { Avatar } from '@/ui/Avatar'
-import { FundoAurora } from '@/ui/FundoAurora'
 import { Icone, type NomeDoIcone } from '@/ui/Icone'
 import { ALVO } from '@/ui/medidas'
 import { ContextoDaBarraDeAbas } from '@/ui/Tela'
@@ -15,19 +13,18 @@ import { Texto } from '@/ui/Texto'
 import { useTema } from '@/ui/tema'
 import { soNaWeb } from '@/ui/web'
 
-import { fotoDaConta } from '../perfil/imagens'
 import { ABAS } from './abas'
-import { espacoDaBarra, itensDaBarraFlutuante, propsDaBarraFlutuante } from './BarraDeAbas'
+import { espacoDaBarra, itensDaBarra, propsDaBarra } from './BarraDeAbas'
 import { useGruposDoMais } from './mais'
 
 interface PropsDoItemLateral extends Omit<TabTriggerSlotProps, 'ref'> {
   rotulo: string
-  icone: NomeDoIcone | 'avatar'
+  icone: NomeDoIcone
 }
 
 /**
- * Item da barra lateral (web larga). O aberto tem forma além da cor: pílula
- * coral translúcida, barra de 3 pt à esquerda e rótulo em 600; para o leitor
+ * Item da barra lateral (web larga). O aberto tem forma além da cor: fundo
+ * claro, traço do ícone mais grosso e rótulo em 600; para o leitor
  * de tela, `aria-current="page"`. O `ref` do TabTrigger é descartado: nada
  * aqui precisa do nó e o tipo dele não casa com o do Pressable.
  */
@@ -36,13 +33,13 @@ function ItemLateral({ rotulo, icone, isFocused, onPress, onLongPress }: PropsDo
   const { conta } = useSessao()
   const { t } = useIdioma()
   const ativo = !!isFocused
-  const cor = ativo ? cores.destaque : cores.textoSuave
+  const cor = ativo ? cores.texto : cores.textoSuave
   const texto = t(rotulo)
   return (
     <Pressable
       accessibilityRole="link"
       accessibilityLabel={
-        icone === 'avatar' && conta
+        rotulo === 'Perfil' && conta
           ? t('{{aba}} de {{nome}}', { aba: texto, nome: conta.nome })
           : texto
       }
@@ -57,27 +54,15 @@ function ItemLateral({ rotulo, icone, isFocused, onPress, onLongPress }: PropsDo
         paddingHorizontal: ESPACO.e12,
         paddingVertical: ESPACO.e8,
         borderRadius: RAIO.controle,
-        backgroundColor: ativo ? cores.abaAtivaFundo : pressed ? cores.pressionado : 'transparent',
+        backgroundColor: ativo ? cores.lente : pressed ? cores.pressionado : 'transparent',
       })}
     >
-      {icone === 'avatar' && conta ? (
-        <Avatar
-          nome={conta.nome}
-          avatar={conta.avatar ?? null}
-          foto={fotoDaConta(conta)}
-          proprio
-          tamanho="aba"
-          anel={ativo ? 'ativo' : 'inativo'}
-          decorativo
-        />
-      ) : (
-        <Icone
-          nome={icone === 'avatar' ? 'pessoa' : icone}
-          cor={cor}
-          tamanho={BARRA_DE_ABAS.tamanhoDoIcone}
-          peso={ativo ? 'forte' : 'medio'}
-        />
-      )}
+      <Icone
+        nome={icone}
+        cor={ativo ? cores.destaque : cor}
+        tamanho={BARRA_DE_ABAS.tamanhoDoIcone}
+        peso={ativo ? 'forte' : 'medio'}
+      />
       <Texto variante={ativo ? 'tituloItem' : 'corpo'} style={{ color: cor }}>
         {texto}
       </Texto>
@@ -98,7 +83,7 @@ function MaisNaLateral() {
         gap: ESPACO.e4,
         marginTop: ESPACO.e16,
         borderTopWidth: BORDA.fina,
-        borderTopColor: cores.superficieBorda,
+        borderTopColor: cores.separador,
       }}
     >
       {grupos.map((g) => (
@@ -174,7 +159,7 @@ function PularParaOConteudo() {
 
 /**
  * Web: barra lateral (os quatro itens e os módulos) em janela larga; a mesma
- * barra flutuante do celular em janela estreita. Os gatilhos ficam como
+ * barra do celular em janela estreita. Os gatilhos ficam como
  * filhos diretos da TabList, e ela, filha direta de `Tabs` (é só ali que o
  * `Tabs` os procura). O conteúdo fica sempre na mesma posição entre os
  * filhos, então a tela não remonta ao redimensionar.
@@ -202,8 +187,8 @@ export function AbasDoApp() {
         <Tabs style={{ flex: 1, backgroundColor: cores.fundo }}>
           <PularParaOConteudo key="pular" />
           {conteudo}
-          <TabList key="abas" {...propsDaBarraFlutuante(0, t)}>
-            {itensDaBarraFlutuante()}
+          <TabList key="abas" {...propsDaBarra(0, width, t)}>
+            {itensDaBarra()}
           </TabList>
         </Tabs>
       </ContextoDaBarraDeAbas.Provider>
@@ -224,12 +209,11 @@ export function AbasDoApp() {
           gap: ESPACO.e4,
           padding: ESPACO.e16,
           borderRightWidth: BORDA.fina,
-          borderRightColor: cores.superficieBorda,
-          backgroundColor: cores.fundo,
+          borderRightColor: cores.separador,
+          backgroundColor: cores.barraFundo,
           overflow: 'hidden',
         }}
       >
-        <FundoAurora />
         <View style={{ paddingVertical: ESPACO.e16, paddingHorizontal: ESPACO.e12 }}>
           <Texto variante="tituloTela" accessibilityRole="text">
             {NOME_DO_APP}

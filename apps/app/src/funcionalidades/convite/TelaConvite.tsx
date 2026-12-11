@@ -171,7 +171,6 @@ export function CartaoDaConvocacao({
   return (
     <Cartao
       variante="momento"
-      pose="nascendo"
       etiqueta={t('Você foi convocado para')}
       titulo={convocacao.titulo}
       rotuloAcessivel={rotulo}
@@ -206,7 +205,6 @@ function DecisaoDaConvocacao({
     <Tela
       pilha
       semVoltar
-      aurora={1}
       titulo={t('Você foi convocado')}
       descricao={t(
         'Toque em Aceitar para confirmar que vai. Se ainda não tiver conta, você cria uma agora.',
@@ -280,7 +278,7 @@ export function CartaoDoConvite({
       {doMinisterio.lider ? <Texto variante="corpo">{doMinisterio.lider}</Texto> : null}
     </>
   ) : null
-  const tomDoChip = papel === 'admin' || ministerio?.funcao === 'lider' ? 'quente' : 'neutro'
+
   if (compacto) {
     return (
       <Cartao>
@@ -295,7 +293,7 @@ export function CartaoDoConvite({
                 {comunidade.nome}
               </Texto>
             </View>
-            <Chip texto={nomeDoPapel} tom={tomDoChip} />
+            <Chip texto={nomeDoPapel} tom="neutro" />
           </View>
           {linhasDoMinisterio}
           {emailDestinoMascarado ? (
@@ -310,7 +308,6 @@ export function CartaoDoConvite({
   return (
     <Cartao
       variante="momento"
-      pose="nascendo"
       etiqueta={t('Você foi convidado para')}
       titulo={comunidade.nome}
       rotuloAcessivel={rotulo}
@@ -318,7 +315,7 @@ export function CartaoDoConvite({
       <View style={{ gap: ESPACO.e12 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e12 }}>
           <Avatar nome={comunidade.nome} cor={comunidade.cor} lado={44} decorativo />
-          <Chip texto={nomeDoPapel} tom={tomDoChip} />
+          <Chip texto={nomeDoPapel} tom="neutro" />
         </View>
         {linhasDoMinisterio}
         {emailDestinoMascarado ? (
@@ -332,7 +329,7 @@ export function CartaoDoConvite({
 }
 
 /**
- * Convite (3.1.2): Aurora total e cabeçalho de pilha sem voltar (o link é a
+ * Convite (3.1.2): cabeçalho de pilha sem voltar (o link é a
  * entrada; com sessão aberta, o voltar aparece). Convite inválido vira estado
  * vazio em tela inteira com o primário "Ir para entrar".
  */
@@ -379,7 +376,7 @@ export function TelaConvite() {
 
   if (!token) {
     return (
-      <Tela pilha semVoltar={!conectado} aurora={1}>
+      <Tela pilha semVoltar={!conectado}>
         <EstadoVazio
           icone="link"
           titulo={t('Link de convite incompleto')}
@@ -395,7 +392,7 @@ export function TelaConvite() {
 
   if (consulta.isPending) {
     return (
-      <Tela pilha semVoltar={!conectado} aurora={1}>
+      <Tela pilha semVoltar={!conectado}>
         <Esqueleto rotulo={t('Abrindo o convite')}>
           <CartaoDeEsqueleto titulo />
         </Esqueleto>
@@ -407,7 +404,7 @@ export function TelaConvite() {
 
   if (consulta.error) {
     return (
-      <Tela pilha semVoltar={!conectado} aurora={1}>
+      <Tela pilha semVoltar={!conectado}>
         <AvisoDeFalha erro={consulta.error} aoTentarDeNovo={() => void consulta.refetch()} />
       </Tela>
     )
@@ -442,7 +439,7 @@ export function TelaConvite() {
       t,
     )
     return (
-      <Tela pilha semVoltar={!conectado} aurora={1}>
+      <Tela pilha semVoltar={!conectado}>
         <EstadoVazio icone="link" titulo={titulo} descricao={descricao} telaInteira acao={sair} />
       </Tela>
     )

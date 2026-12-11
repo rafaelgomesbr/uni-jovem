@@ -75,7 +75,7 @@ export function linhaDoMembro({
           {membro.estado !== 'ativo' ? (
             <Chip texto={estado} tom={CHIP_DO_ESTADO_DO_VINCULO[membro.estado].tom} />
           ) : null}
-          {oracao ? <Chip texto={t('Oração')} tom="quente" /> : null}
+          {oracao ? <Chip texto={t('Oração')} tom="neutro" /> : null}
         </View>
       }
       rotuloAcessivel={

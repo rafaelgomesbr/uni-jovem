@@ -11,11 +11,10 @@ import { Chip } from '@/ui/Chip'
 import { EntradaEmCascata } from '@/ui/primitivasDeMovimento'
 import { Esqueleto, LinhaDeEsqueleto } from '@/ui/Esqueleto'
 import { ErroDaTela } from '@/ui/Falha'
-import { LARGURA_DA_HORA, LinhaDeLista, Lista, RECUO_DA_LISTA } from '@/ui/LinhaDeLista'
+import { LARGURA_DA_HORA, LinhaDeLista, Lista } from '@/ui/LinhaDeLista'
 import { Tela } from '@/ui/Tela'
 import { Texto } from '@/ui/Texto'
 import { formatarQuando } from '@/utilidades/datas'
-import { momentoDoEncontro } from '@/utilidades/momentoDoEncontro'
 
 import { useTravaDeGravacao } from '../comunidade/permissoes'
 import { estadoEfetivo, useRespostasOtimistas } from '../escalas/respostasOtimistas'
@@ -74,17 +73,11 @@ export function TelaMeuRepertorio() {
     return <RepertorioDoProximoEncontro comunidadeId={comunidadeAtiva.id} />
   }
 
-  const primeiro = situacao.tipo === 'pronto' ? situacao.encontros[0] : undefined
-  const momento = primeiro
-    ? momentoDoEncontro(primeiro.evento.inicio, primeiro.evento.fuso)
-    : 'longe'
-
   return (
     <Tela
       pilha
       titulo={t('Meu repertório')}
       descricao={t('As músicas que você toca, no tom do dia.')}
-      momento={momento}
     >
       {situacao.tipo === 'carregando' ? (
         <Esqueleto rotulo={t('Carregando o seu repertório')}>
@@ -214,7 +207,7 @@ function Encontro({
   const chips = (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: ESPACO.e8 }}>
       <Chip
-        tom="quente"
+        tom="neutro"
         texto={textoDaParte(funcoes.length ? funcoes : partes.map((p) => p.funcao), t)}
       />
       {pendente ? (
@@ -273,7 +266,7 @@ function Encontro({
       </Texto>
     ) : (
       <Cartao lista>
-        <Lista recuo={RECUO_DA_LISTA.hora}>
+        <Lista>
           {itens.map((item, i) => {
             const descricao = descricaoDaMusica({ ...item, temPdf: Boolean(item.pdf) }, {}, t)
             return (
@@ -282,7 +275,7 @@ function Encontro({
                 variante="checkin"
                 inicio={
                   <View style={{ width: LARGURA_DA_HORA, alignItems: 'center' }}>
-                    <Texto variante="codigo" cor="destaque" accessibilityRole="text">
+                    <Texto variante="codigo" cor="textoSuave" accessibilityRole="text">
                       {String(i + 1)}
                     </Texto>
                   </View>
@@ -311,7 +304,6 @@ function Encontro({
       {primeiro ? (
         <Cartao
           variante="momento"
-          momento={momentoDoEncontro(evento.inicio, evento.fuso)}
           etiqueta={t('Próximo encontro')}
           titulo={evento.titulo}
           meta={quando}

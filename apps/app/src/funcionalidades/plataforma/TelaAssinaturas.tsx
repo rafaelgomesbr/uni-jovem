@@ -16,11 +16,12 @@ import type {
   MudancaDaAssinatura,
   PlanoDaAssinatura,
   SituacaoDaAssinatura,
+  TipoDeEnvio,
   UltimaCobranca,
 } from '@/servicos/contratoDaAssinatura'
 import { Aviso } from '@/ui/Aviso'
 import { Botao } from '@/ui/Botao'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { Chip, type TomDoChip } from '@/ui/Chip'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { EstadoVazio } from '@/ui/EstadoVazio'
@@ -44,6 +45,7 @@ import {
   aplicarNaLista,
   assinaturasIndisponiveis,
   mudarAssinatura,
+  mudarCobrancaDaIgreja,
   simularPagamento,
   useAssinaturas,
 } from './assinaturas'
@@ -64,6 +66,106 @@ export const SITUACAO: Readonly<
   isenta: { nome: paraTraduzir('Isenta'), icone: 'coracao', tom: 'neutro' },
 }
 
+/** A igreja que o Criador ainda não pôs na cobrança (D120). */
+const FORA = {
+  nome: paraTraduzir('Fora da cobrança'),
+  icone: 'pausar' as NomeDoIcone,
+  tom: 'neutro' as TomDoChip,
+}
+
+/** Ainda no teste e sem a cobrança ligada pelo Criador: ninguém conta prazo nenhum. */
+export function foraDaCobranca(a: AssinaturaDaComunidade): boolean {
+  return a.controlePorIgreja && a.cobrancaLigadaEm === null && a.situacao === 'teste'
+}
+
+/** O chip da igreja: a situação ou "Fora da cobrança". */
+function aparencia(a: AssinaturaDaComunidade) {
+  return foraDaCobranca(a) ? FORA : SITUACAO[a.situacao]
+}
+
+const NOME_DO_ENVIO: Readonly<Record<TipoDeEnvio, string>> = {
+  criada: paraTraduzir('E-mail da cobrança'),
+  atraso_1: paraTraduzir('Lembrete de atraso do 1º dia'),
+  atraso_7: paraTraduzir('Lembrete de atraso do 7º dia'),
+  atraso_14: paraTraduzir('Lembrete de atraso do 14º dia'),
+  so_leitura: paraTraduzir('Aviso de só consulta'),
+}
+
+const DIA_MS = 24 * 60 * 60_000
+const dias = (iso: string, n: number) => new Date(Date.parse(iso) + n * DIA_MS).toISOString()
+
+/**
+ * A linha do tempo da cobrança de uma igreja ligada (D120), em frases curtas: quando e por quem foi
+ * ligada, o que já foi enviado e o que vem a seguir. Vazia para quem está fora da cobrança.
+ */
+export function linhaDoTempoDaCobranca(
+  a: AssinaturaDaComunidade,
+  idioma: Idioma = idiomaAtivo(),
+  agora: Date = new Date(),
+): string[] {
+  if (!a.controlePorIgreja || a.cobrancaLigadaEm === null) return []
+  const t = tradutorPara(idioma)
+  const data = (iso: string) => formatarData(iso, idioma)
+  const linhas = [
+    a.cobrancaLigadaPor
+      ? t('Ligada em {{data}} por {{nome}}', {
+          data: data(a.cobrancaLigadaEm),
+          nome: a.cobrancaLigadaPor,
+        })
+      : t('Ligada em {{data}}', { data: data(a.cobrancaLigadaEm) }),
+  ]
+  const aberta =
+    a.ultimaCobranca?.situacao === 'pendente' || a.ultimaCobranca?.situacao === 'vencida'
+      ? a.ultimaCobranca
+      : null
+  const jaSaiu = a.envios.some((e) => e.tipo === 'criada')
+
+  if (a.situacao === 'teste') {
+    if (!a.testeAte) {
+      linhas.push(t('O teste começa quando a cobrança geral for ligada.'))
+    } else {
+      if (!jaSaiu) {
+        const saida = dias(a.testeAte, -7)
+        linhas.push(
+          Date.parse(saida) > agora.getTime()
+            ? t('O e-mail da cobrança sai em {{data}}', { data: data(saida) })
+            : t('O e-mail da cobrança sai em até um dia'),
+        )
+      }
+      const vencimento = aberta?.vencimento ?? a.testeAte
+      linhas.push(t('Vence em {{data}}', { data: data(vencimento) }))
+      linhas.push(
+        t('Sem pagamento, fica só para consulta em {{data}}', { data: data(dias(vencimento, 15)) }),
+      )
+    }
+  } else if (a.situacao === 'ativa' && a.pagoAte && !aberta) {
+    linhas.push(
+      t('A próxima cobrança sai por e-mail em {{data}}', { data: data(dias(a.pagoAte, -7)) }),
+    )
+  } else if (a.situacao === 'em_atraso' && a.toleranciaAte) {
+    linhas.push(
+      t('Sem pagamento, fica só para consulta em {{data}}', { data: data(a.toleranciaAte) }),
+    )
+  }
+
+  for (const e of a.envios) {
+    const envio = t(NOME_DO_ENVIO[e.tipo])
+    linhas.push(
+      e.administradores === 1
+        ? t('{{envio}} enviado em {{data}} para 1 administrador', {
+            envio,
+            data: data(e.enviadoEm),
+          })
+        : t('{{envio}} enviado em {{data}} para {{n}} administradores', {
+            envio,
+            data: data(e.enviadoEm),
+            n: e.administradores,
+          }),
+    )
+  }
+  return linhas
+}
+
 const NOME_DO_PLANO: Readonly<Record<PlanoDaAssinatura, string>> = {
   congregacao: paraTraduzir('Congregação'),
   igreja: paraTraduzir('Igreja'),
@@ -74,10 +176,11 @@ const NOME_DO_CICLO: Readonly<Record<CicloDaAssinatura, string>> = {
   anual: paraTraduzir('Anual'),
 }
 
-type Filtro = 'todas' | SituacaoDaAssinatura
+type Filtro = 'todas' | 'fora' | SituacaoDaAssinatura
 
 const FILTROS: readonly { valor: Filtro; rotulo: string }[] = [
   { valor: 'todas', rotulo: paraTraduzir('Todas') },
+  { valor: 'fora', rotulo: FORA.nome },
   { valor: 'teste', rotulo: SITUACAO.teste.nome },
   { valor: 'ativa', rotulo: SITUACAO.ativa.nome },
   { valor: 'em_atraso', rotulo: SITUACAO.em_atraso.nome },
@@ -89,6 +192,7 @@ const FILTROS: readonly { valor: Filtro; rotulo: string }[] = [
 export function ateQuando(a: AssinaturaDaComunidade, idioma: Idioma = idiomaAtivo()): string {
   const t = tradutorPara(idioma)
   const data = (iso: string) => formatarData(iso, idioma)
+  if (foraDaCobranca(a)) return t('O teste só começa quando você ligar a cobrança')
   switch (a.situacao) {
     case 'teste':
       return a.testeAte ? t('Teste até {{data}}', { data: data(a.testeAte) }) : t('Em teste')
@@ -155,22 +259,38 @@ export const TEXTO_DA_COBRANCA_LIGADA = paraTraduzir(
   'A cobrança está ligada: as igrejas fora do teste e sem isenção recebem a cobrança por e-mail, e quem não paga fica só para consulta depois da tolerância.',
 )
 
+/** Com o controle por igreja (D120), as frases dizem que só vale para as igrejas ligadas. */
+export const TEXTO_DA_COBRANCA_DESLIGADA_POR_IGREJA = paraTraduzir(
+  'A cobrança geral está desligada: nenhuma igreja é cobrada, nem as que você ligou aqui. O teste delas começa quando a cobrança geral for ligada.',
+)
+
+export const TEXTO_DA_COBRANCA_LIGADA_POR_IGREJA = paraTraduzir(
+  'A cobrança geral está ligada: só as igrejas que você ligou aqui recebem a cobrança por e-mail, depois do teste. Quem não paga fica só para consulta depois da tolerância.',
+)
+
 /**
  * O interruptor geral, no alto da tela: ícone, título e frase dizem o estado (a cor só acompanha).
  * Sem o campo na resposta (API anterior), não diz nada em vez de adivinhar.
  */
-function SituacaoDaCobranca({ ativa }: { ativa: boolean | null }) {
+function SituacaoDaCobranca({ ativa, porIgreja }: { ativa: boolean | null; porIgreja: boolean }) {
   const { t } = useIdioma()
   if (ativa === null) return null
   return ativa ? (
     <Aviso tipo="alerta" titulo={t('Cobrança ligada')}>
-      {t(TEXTO_DA_COBRANCA_LIGADA)}
+      {t(porIgreja ? TEXTO_DA_COBRANCA_LIGADA_POR_IGREJA : TEXTO_DA_COBRANCA_LIGADA)}
     </Aviso>
   ) : (
     <Aviso tipo="info" titulo={t('Cobrança desligada')}>
-      {t(TEXTO_DA_COBRANCA_DESLIGADA)}
+      {t(porIgreja ? TEXTO_DA_COBRANCA_DESLIGADA_POR_IGREJA : TEXTO_DA_COBRANCA_DESLIGADA)}
     </Aviso>
   )
+}
+
+/** As igrejas do filtro: "Em teste" não inclui quem está fora da cobrança. */
+function noFiltro(a: AssinaturaDaComunidade, filtro: Filtro): boolean {
+  if (filtro === 'todas') return true
+  if (filtro === 'fora') return foraDaCobranca(a)
+  return a.situacao === filtro && !foraDaCobranca(a)
 }
 
 /**
@@ -200,9 +320,13 @@ export function TelaAssinaturas() {
   }
 
   const todas = lista.data?.assinaturas ?? []
-  const visiveis = filtro === 'todas' ? todas : todas.filter((a) => a.situacao === filtro)
+  const porIgreja = todas.some((a) => a.controlePorIgreja)
+  const visiveis = todas.filter((a) => noFiltro(a, filtro))
   const escolhida = todas.find((a) => a.comunidadeId === aberta) ?? null
-  const filtros = FILTROS.map((f) => ({ ...f, rotulo: t(f.rotulo) }))
+  const filtros = FILTROS.filter((f) => porIgreja || f.valor !== 'fora').map((f) => ({
+    ...f,
+    rotulo: t(f.rotulo),
+  }))
 
   return (
     <Tela
@@ -240,7 +364,7 @@ export function TelaAssinaturas() {
         />
       ) : (
         <>
-          <SituacaoDaCobranca ativa={lista.data?.cobrancaAtiva ?? null} />
+          <SituacaoDaCobranca ativa={lista.data?.cobrancaAtiva ?? null} porIgreja={porIgreja} />
           <PilulasDeFiltro
             rotulo={t('Mostrar assinaturas')}
             pilulas={filtros}
@@ -276,7 +400,7 @@ export function TelaAssinaturas() {
             />
           ) : (
             <Secao titulo={t('Igrejas')}>
-              <CartaoDeVidro lista>
+              <Cartao lista>
                 <Lista>
                   {visiveis.map((a) => (
                     <LinhaDaAssinatura
@@ -286,13 +410,17 @@ export function TelaAssinaturas() {
                     />
                   ))}
                 </Lista>
-              </CartaoDeVidro>
+              </Cartao>
             </Secao>
           )}
         </>
       )}
 
-      <FolhaDaAssinatura assinatura={escolhida} aoFechar={() => setAberta(null)} />
+      <FolhaDaAssinatura
+        assinatura={escolhida}
+        cobrancaAtiva={lista.data?.cobrancaAtiva === true}
+        aoFechar={() => setAberta(null)}
+      />
     </Tela>
   )
 }
@@ -305,7 +433,7 @@ function LinhaDaAssinatura({
   aoAbrir: () => void
 }) {
   const { t, idioma } = useIdioma()
-  const s = SITUACAO[a.situacao]
+  const s = aparencia(a)
   const nome = t(s.nome)
   const descricao = `${resumoDoPlano(a, t)}\n${ateQuando(a, idioma)}`
   return (
@@ -326,9 +454,11 @@ function LinhaDaAssinatura({
  */
 function FolhaDaAssinatura({
   assinatura,
+  cobrancaAtiva,
   aoFechar,
 }: {
   assinatura: AssinaturaDaComunidade | null
+  cobrancaAtiva: boolean
   aoFechar: () => void
 }) {
   const { t } = useIdioma()
@@ -366,13 +496,74 @@ function FolhaDaAssinatura({
     },
   })
 
+  // Ligar ou tirar a cobrança da igreja (D120): vale na hora, com confirmação, fora do rascunho.
+  const ligar = useAcaoDePlataforma<
+    unknown,
+    { comunidadeId: string; nome: string; ligada: boolean }
+  >({
+    mutationFn: ({ comunidadeId, ligada }) => mudarCobrancaDaIgreja(comunidadeId, ligada),
+    onSuccess: async (_r, p) => {
+      mostrarToast({
+        texto: p.ligada
+          ? t('Cobrança de {{nome}} ligada.', { nome: p.nome })
+          : t('{{nome}} saiu da cobrança.', { nome: p.nome }),
+      })
+      await reler()
+    },
+  })
+
+  const confirmarCobranca = (a: AssinaturaDaComunidade, ligada: boolean) => {
+    aoFechar()
+    depoisDeFechar(() => {
+      void (async () => {
+        const diasDeTeste = a.piloto ? 90 : 60
+        const ok = await confirmar(
+          ligada
+            ? {
+                titulo: t('Ligar a cobrança de {{nome}}?', { nome: a.nome }),
+                mensagem: cobrancaAtiva
+                  ? t(
+                      'O teste de {{dias}} dias começa hoje. Sete dias antes do fim, os administradores recebem o e-mail com a cobrança. Enquanto estiver no teste, dá para tirar.',
+                      { dias: diasDeTeste },
+                    )
+                  : t(
+                      'A igreja entra na lista da cobrança, mas nada acontece enquanto a cobrança geral estiver desligada. O teste de {{dias}} dias começa quando ela for ligada.',
+                      { dias: diasDeTeste },
+                    ),
+                confirmar: t('Ligar a cobrança'),
+              }
+            : {
+                titulo: t('Tirar {{nome}} da cobrança?', { nome: a.nome }),
+                mensagem: t(
+                  'O prazo do teste some e, se o e-mail da cobrança já saiu, a cobrança é cancelada. Dá para ligar de novo depois, e o teste recomeça do zero.',
+                ),
+                confirmar: t('Tirar da cobrança'),
+                destrutivo: true,
+              },
+        )
+        if (ok) ligar.executar({ comunidadeId: a.comunidadeId, nome: a.nome, ligada })
+      })()
+    })
+  }
+
   return (
     <>
       {mudar.erro ? <AvisoDeFalha erro={mudar.erro} titulo={t('A assinatura não mudou')} /> : null}
       {simular.erro ? (
         <AvisoDeFalha erro={simular.erro} titulo={t('A simulação não passou')} />
       ) : null}
+      {ligar.erro ? (
+        <AvisoDeFalha erro={ligar.erro} titulo={t('A cobrança da igreja não mudou')} />
+      ) : null}
       <FolhaNaTela aberta={assinatura !== null} titulo={assinatura?.nome ?? ''} aoFechar={aoFechar}>
+        {assinatura ? (
+          <CobrancaDaIgreja
+            assinatura={assinatura}
+            executando={ligar.executando}
+            aoLigar={() => confirmarCobranca(assinatura, true)}
+            aoTirar={() => confirmarCobranca(assinatura, false)}
+          />
+        ) : null}
         {assinatura ? (
           <Rascunho
             key={assinatura.comunidadeId}
@@ -423,8 +614,74 @@ function FolhaDaAssinatura({
           />
         ) : null}
       </FolhaNaTela>
-      <PedidoDeCodigo prova={mudar.prova ?? simular.prova} motivo={t('Para mudar a assinatura')} />
+      <PedidoDeCodigo
+        prova={mudar.prova ?? simular.prova ?? ligar.prova}
+        motivo={t('Para mudar a assinatura')}
+      />
     </>
+  )
+}
+
+/**
+ * A cobrança desta igreja (D120), no alto da folha: fora dela, o que acontece ao ligar e o botão;
+ * ligada, a linha do tempo (quando e por quem, o que já saiu, o que vem) e, só no teste, "Tirar".
+ * Isenta e fora da cobrança: nada a mostrar (o chip já diz "Isenta").
+ */
+function CobrancaDaIgreja({
+  assinatura: a,
+  executando,
+  aoLigar,
+  aoTirar,
+}: {
+  assinatura: AssinaturaDaComunidade
+  executando: boolean
+  aoLigar: () => void
+  aoTirar: () => void
+}) {
+  const { t, idioma } = useIdioma()
+  if (!a.controlePorIgreja) return null
+  if (a.cobrancaLigadaEm === null) {
+    if (a.situacao === 'isenta') return null
+    return (
+      <View style={{ gap: ESPACO.e8, marginBottom: ESPACO.e16 }}>
+        <Texto variante="corpo">
+          {t(
+            'Esta igreja ainda não é cobrada. Ao ligar, o teste de {{dias}} dias começa e, sete dias antes do fim, os administradores recebem o e-mail com a cobrança.',
+            { dias: a.piloto ? 90 : 60 },
+          )}
+        </Texto>
+        <Botao
+          titulo={t('Ligar a cobrança desta igreja')}
+          variante="secundario"
+          icone="iniciar"
+          larguraTotal
+          carregando={executando}
+          aoPressionar={aoLigar}
+        />
+      </View>
+    )
+  }
+  const linhas = linhaDoTempoDaCobranca(a, idioma)
+  return (
+    <View style={{ gap: ESPACO.e8, marginBottom: ESPACO.e16 }}>
+      <Texto variante="tituloItem">{t('Cobrança desta igreja')}</Texto>
+      {linhas.map((linha) => (
+        <Texto key={linha} variante="corpo" cor="textoSuave">
+          {linha}
+        </Texto>
+      ))}
+      {a.situacao === 'teste' ? (
+        <Botao
+          titulo={t('Tirar da cobrança')}
+          variante="terciario"
+          icone="pausar"
+          larguraTotal
+          carregando={executando}
+          dica={t('Só enquanto estiver no teste. Depois disso, marque como isenta.')}
+          aoPressionar={aoTirar}
+        />
+      ) : null}
+    </View>
   )
 }
 
@@ -508,7 +765,7 @@ function Rascunho({
   const [ciclo, setCiclo] = useState<CicloDaAssinatura | null>(a.ciclo)
   const { mudanca, anterior } = diferenca(a, { isenta, piloto, fundador, plano, ciclo })
   const mudou = Object.keys(mudanca).length > 0
-  const s = SITUACAO[a.situacao]
+  const s = aparencia(a)
   const cobranca = textoDaCobranca(a.ultimaCobranca, t, idioma)
 
   return (
@@ -527,7 +784,7 @@ function Rascunho({
         </Texto>
       ) : null}
 
-      <CartaoDeVidro intervalo={0}>
+      <Cartao intervalo={0}>
         <Lista>
           <Interruptor
             rotulo={t('Igreja isenta (sem cobrança)')}
@@ -552,7 +809,7 @@ function Rascunho({
             />
           ) : null}
         </Lista>
-      </CartaoDeVidro>
+      </Cartao>
 
       <Segmentos
         rotulo={t('Plano')}

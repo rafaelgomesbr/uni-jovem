@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query'
-import { ALTURA, ESPACO, TIPO, type PoseDoSol } from '@uj/tokens'
+import { ALTURA, ESPACO, RAIO, TIPO } from '@uj/tokens'
 import { useKeepAwake } from 'expo-keep-awake'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useEffect, useState, type ReactNode } from 'react'
@@ -26,7 +26,7 @@ import { Tela } from '@/ui/Tela'
 import { Texto } from '@/ui/Texto'
 import { registrarRodape } from '@/ui/Toast'
 import { frasePraDesfazer, mostrarDesfazer, useSegundosDoDesfazer } from '@/ui/ToastComDesfazer'
-import { sombra, useTema } from '@/ui/tema'
+import { useTema } from '@/ui/tema'
 import { useAnunciar } from '@/ui/useAnunciar'
 import { Vidro } from '@/ui/Vidro'
 import { confirmar } from '@/utilidades/confirmar'
@@ -67,7 +67,7 @@ export function TelaAoVivo() {
   const eventoId = parametro(useLocalSearchParams<{ eventoId: string }>().eventoId)
   if (!comunidadeAtiva || !eventoId) {
     return (
-      <Tela pilha aurora={0}>
+      <Tela pilha>
         <SemComunidade oQue="o ao vivo" />
       </Tela>
     )
@@ -116,7 +116,7 @@ function AoVivoDoEncontro({ comunidadeId, eventoId }: { comunidadeId: string; ev
   if (semRede) return <SemPacote eventoId={eventoId} />
   if (retrato.isPending) {
     return (
-      <Tela pilha aurora={0} titulo={t('Ao vivo')}>
+      <Tela pilha titulo={t('Ao vivo')}>
         <Esqueleto rotulo={t('Carregando o andamento')}>
           <EsqueletoDoMomento />
           <LinhaDeEsqueleto altura={56} />
@@ -127,7 +127,7 @@ function AoVivoDoEncontro({ comunidadeId, eventoId }: { comunidadeId: string; ev
   }
   if (retrato.error) {
     return (
-      <Tela pilha aurora={0} titulo={t('Ao vivo')}>
+      <Tela pilha titulo={t('Ao vivo')}>
         <ErroDaTela
           erro={retrato.error}
           titulo={t('Não deu para conectar.')}
@@ -163,7 +163,6 @@ function SemPacote({ eventoId }: { eventoId: string }) {
   return (
     <Tela
       pilha
-      aurora={0}
       titulo={t('Ao vivo')}
       acoes={<Chip situacao="aguardando" texto={t('Sem conexão')} icone="semConexao" />}
     >
@@ -223,16 +222,9 @@ const CHIP_DA_CONEXAO = {
   so_neste_aparelho: { texto: paraTraduzir('Sem conexão'), tom: 'alerta', icone: 'semConexao' },
 } as const
 
-const POSE_POR_SITUACAO: Readonly<Record<RetratoAoVivo['situacao'], PoseDoSol>> = {
-  nao_iniciado: 'escondido',
-  em_andamento: 'radiante',
-  pausado: 'pleno',
-  encerrado: 'poente',
-}
-
 /**
- * Ao vivo no visual A (D71): fundo chapado (sem Aurora, a tela é de condução), o cartão da etapa
- * de agora com o tempo que resta em número enorme e o sol radiante, o atraso acumulado, o que vem
+ * Ao vivo no visual A (D71): o cartão da etapa
+ * de agora com o tempo que resta em número enorme, o atraso acumulado, o que vem
  * depois e o roteiro. Quem conduz tem os botões com texto: "Voltar", o primário que NOMEIA a
  * próxima etapa ("Próxima etapa: Oração intercessora") e "Pausar". "Encerrar o ao vivo" não pede
  * confirmação: mostra o resultado e dá 10 s para desfazer, porque avisa quem acompanha. Quem só
@@ -380,7 +372,6 @@ function Painel({ r, conexao, comandar, enviando, erro, eventoId }: PropsDoPaine
           icone="maisAcoes"
           texto={t('Mais')}
           rotulo={t('Mais ações')}
-          circular
           aoPressionar={() => setMenu(true)}
         />
       ) : null}
@@ -463,7 +454,6 @@ function Painel({ r, conexao, comandar, enviando, erro, eventoId }: PropsDoPaine
   return (
     <Tela
       pilha
-      aurora={0}
       titulo={r.evento.titulo}
       acoes={cabecalho}
       {...(barra ? { barraDeAcao: barra } : {})}
@@ -585,9 +575,8 @@ function Painel({ r, conexao, comandar, enviando, erro, eventoId }: PropsDoPaine
 }
 
 /**
- * A etapa de agora no cartão do momento: a etiqueta ("AGORA", "AINDA NÃO COMEÇOU", "PAUSADO",
- * "ENCERRADO"), o nome da etapa, o tempo que resta em número enorme e o sol da pose certa. Passou
- * do previsto, o número leva "+" e o chip "Passou N min" (ícone e texto, nunca só cor).
+ * A etapa de agora no cartão do momento: a etiqueta ("Agora", "Ainda não começou", "Pausado",
+ * "Encerrado"), o nome da etapa e o tempo que resta em número enorme. Passou do previsto, o número leva "+" e o chip "Passou N min" (ícone e texto, nunca só cor).
  */
 function EtapaAtual({
   r,
@@ -605,7 +594,6 @@ function EtapaAtual({
     return (
       <Cartao
         variante="momento"
-        pose={POSE_POR_SITUACAO.encerrado}
         etiqueta={t('Encerrado')}
         titulo={t('Encontro encerrado.')}
         meta={t('{{concluidas}} de {{total}} etapas concluídas', {
@@ -619,7 +607,6 @@ function EtapaAtual({
     return (
       <Cartao
         variante="momento"
-        pose={POSE_POR_SITUACAO.nao_iniciado}
         etiqueta={t('Ainda não começou')}
         titulo={t('Previsto: {{hora}}', { hora: formatarHora(r.evento.inicio, fuso) })}
         {...(tempo.atrasoParaComecarMin > 0
@@ -661,7 +648,6 @@ function EtapaAtual({
   return (
     <Cartao
       variante="momento"
-      pose={POSE_POR_SITUACAO[r.situacao]}
       aoVivo={r.situacao === 'em_andamento'}
       etiqueta={r.situacao === 'pausado' ? t('Pausado') : t('Agora')}
       titulo={tempo.atual.titulo}
@@ -823,17 +809,19 @@ function LinhaDaEtapaAoVivo({
 }
 
 /**
- * Barra de controle fixa: o vidro da barra de ação, com botões de 56. Diz ao toast onde termina,
+ * Barra de controle fixa: a mesma da barra de ação, com botões de 56. Diz ao toast onde termina,
  * para ele aparecer acima dela (e acima do Desfazer do encerramento).
  */
 function BarraDeControle({ children }: { children: ReactNode }) {
-  const { elevacao } = useTema()
   const margens = useSafeAreaInsets()
   const altura = ESPACO.e12 + ALTURA_DO_CONTROLE + margens.bottom + ESPACO.e12
   // O toast é um sistema externo à tela: registra a altura ao montar e libera ao sair.
   useEffect(() => registrarRodape(altura), [altura])
   return (
-    <Vidro borda="cima" style={sombra(elevacao.flutuante)}>
+    <Vidro
+      tipo="barra"
+      cantos={{ borderTopLeftRadius: RAIO.vidro, borderTopRightRadius: RAIO.vidro }}
+    >
       <View
         style={{
           gap: ESPACO.e4,

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  AURORA,
   CASCATA_DE_ABERTURA,
   contraste,
   ENTRADA_CURTA,
@@ -11,6 +10,7 @@ import {
   MOVIMENTO_DE_ACESSO,
   paresObrigatorios,
   RITMO_DE_ACESSO,
+  TEMAS,
   type NomeDoTema,
 } from '../src/index.ts'
 
@@ -20,7 +20,8 @@ describe('contraste da tela de acesso (D63)', () => {
   for (const tema of TEMAS_TODOS) {
     it(`tema ${tema}: texto a 4,5:1 e componentes a 3:1 nos pares de acesso`, () => {
       const pares = paresObrigatorios(tema).filter((p) => p.nome.startsWith('acesso: '))
-      expect(pares.length).toBeGreaterThanOrEqual(9)
+      // O Google escuro e o fundo do Google claro só entram no tema escuro.
+      expect(pares.length).toBeGreaterThanOrEqual(tema === 'escuro' ? 9 : 6)
       const falhas = pares
         .map((p) => ({ ...p, razao: Number(contraste(p.frente, p.fundo).toFixed(2)) }))
         .filter((p) => p.razao < p.minimo)
@@ -39,7 +40,9 @@ describe('contraste da tela de acesso (D63)', () => {
     expect(contraste(MARCA_DO_GOOGLE_ESCURO.texto, MARCA_DO_GOOGLE_ESCURO.fundo)).toBeGreaterThan(
       MINIMO.texto,
     )
-    expect(contraste(MARCA_DO_GOOGLE_ESCURO.borda, '#12102A')).toBeGreaterThan(MINIMO.interface)
+    expect(contraste(MARCA_DO_GOOGLE_ESCURO.borda, TEMAS.escuro.base.fundo)).toBeGreaterThan(
+      MINIMO.interface,
+    )
   })
 })
 
@@ -68,22 +71,6 @@ describe('movimento da tela de acesso (D63)', () => {
     const soma = (e: readonly { duracao: number }[]) => e.reduce((t, x) => t + x.duracao, 0)
     expect(soma(MOVIMENTO_DE_ACESSO.balancoDoCampo.etapas)).toBe(260)
     expect(soma(MOVIMENTO_DE_ACESSO.balancoDoBotao.etapas)).toBe(240)
-  })
-
-  it('a deriva da aurora para sozinha: 84 s o coral e 108 s o violeta, no máximo', () => {
-    const { coral, violeta } = AURORA.deriva
-    expect(coral.meioCiclo * coral.meiasVoltas).toBe(84_000)
-    expect(violeta.meioCiclo * violeta.meiasVoltas).toBe(108_000)
-    // Os dois períodos não se alinham, então a composição quase nunca se repete.
-    expect(coral.meioCiclo).not.toBe(violeta.meioCiclo)
-  })
-
-  it('a deriva nunca passa do pico medido: a opacidade só desce e o coral se afasta do cabeçalho', () => {
-    expect(AURORA.deriva.coral.opacidade).toBeLessThanOrEqual(1)
-    expect(AURORA.deriva.violeta.opacidade).toBeLessThanOrEqual(1)
-    // Coral: para a esquerda e para baixo (longe do status no canto superior direito).
-    expect(AURORA.deriva.coral.x).toBeLessThan(0)
-    expect(AURORA.deriva.coral.y).toBeGreaterThan(0)
   })
 })
 

@@ -72,7 +72,7 @@ export function LinhaDaMusica({ item, posicao, total, ocupado, aoMover, aoAbrir 
           pressed ? { backgroundColor: cores.pressionado } : null,
         ]}
       >
-        <Texto variante="codigo" cor="destaque" style={{ minWidth: ESPACO.e24 }} centralizado>
+        <Texto variante="codigo" cor="textoSuave" style={{ minWidth: ESPACO.e24 }} centralizado>
           {String(posicao + 1)}
         </Texto>
         <View style={{ flex: 1, gap: ESPACO.e4 }}>

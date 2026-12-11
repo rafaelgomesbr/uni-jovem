@@ -24,9 +24,9 @@ import { formatarHora } from '@/utilidades/datas'
 import { dataCurtaDoEncontro } from '../agenda/semanas'
 import { useMeuVinculo } from '../comunidade/consultas'
 import { NoEncontro, usePode } from '../comunidade/permissoes'
+import { estadoEfetivo, useRespostasOtimistas } from '../escalas/respostasOtimistas'
 import { DetalheLocalDoEvento } from '../offline/DetalheLocalDoEvento'
 import { useEstaOnline, usePacoteDoEvento } from '../offline/ProvedorOffline'
-import { CartaoDoRepertorioNoEncontro } from '../repertorio/CartaoDoRepertorioNoEncontro'
 import {
   AcoesNoPainel,
   BarraDoEvento,
@@ -36,17 +36,6 @@ import {
 } from './BarraDoEvento'
 import { useEvento } from './consultas'
 import { MetaDoEvento } from './MetaDoEvento'
-import {
-  AvisoDeStatus,
-  InscricaoDoMembro,
-  Preparacao,
-  QuandoEOnde,
-  QuemServe,
-  RoteiroEnxuto,
-  SobreOEncontro,
-  temPreparacao,
-} from './PartesDaPagina'
-import { faseDoEncontro, momentoDaFase } from './regras'
 import { QuemVai, type PedidoDeConvocacao } from './QuemVai'
 import { ResumoDoEncontro } from './ResumoDoEncontro'
 import { SecaoEtapas } from './SecaoEtapas'
@@ -63,7 +52,7 @@ export function textoDoEncontroInterno(
   return `${linha}\n${linkDoEncontroNoApp(eventoId)}\n${lojas}`
 }
 
-/** As três abas da organização (D69). O membro não tem abas: a página é uma só. */
+/** As três partes do encontro (D69), as mesmas para quem organiza e para quem participa (D119). */
 export type Visao = 'resumo' | 'roteiro' | 'convocados'
 
 interface Props {
@@ -84,11 +73,11 @@ interface Props {
 }
 
 /**
- * O encontro (D69, seção 3.4), na tela própria (celular) e no painel da direita (web larga). Para
- * o membro, UMA página: "Sua parte" no alto, quando e onde, o roteiro enxuto, a escala, a
- * inscrição e o resto. Para a organização, a mesma abertura e três abas (Resumo, Roteiro,
- * Convocados), com "Mais" em grupos e o botão principal do momento na barra. Busca o encontro e
- * escolhe a moldura; separado da rota para ser testável sem navegação.
+ * O encontro (D119), na tela própria (celular) e no painel da direita (web larga): o nome, quando é e
+ * três partes (Resumo, Roteiro, Escala), iguais para quem organiza e para quem participa. Quem foi chamado
+ * e ainda não respondeu vê "Sua parte" antes delas; respondida, ela desce para o Resumo. Quem organiza
+ * tem o botão do momento na barra. Busca o encontro e escolhe a moldura; separado da rota para ser
+ * testável sem navegação.
  */
 export function DetalheDoEvento({
   comunidadeId,
@@ -266,6 +255,7 @@ function Conteudo({
   const { t, idioma } = useIdioma()
   const eu = useMeuVinculo()
   const pode = usePode()
+  const otimistas = useRespostasOtimistas()
   const [aba, setAba] = useState<Visao>(abaInicial ?? 'resumo')
   // O pedido de convocar vale uma vez: voltar à aba Quem vai depois não reabre a folha.
   const [pedidoDeConvocar, setPedidoDeConvocar] = useState(convocarInicial ?? null)
@@ -317,15 +307,21 @@ function Conteudo({
     evento: e,
     comunidadeId,
     aoSair,
-    lembrete,
-    // Na aba "Escala", o cartão já tem "Lembrar os N" (para quem convoca): a barra não repete.
-    lembreteNaTela: aba === 'convocados' && pode('escala', 'atribuir'),
     aoCompartilhar: () => void compartilhar(),
     edicaoSuja,
   })
   // A barra some com "Dados do encontro" aberto (na tela própria; no painel, as ações ficam no topo).
   const barraVisivel = painel || !editando
-  const temParte = e.atribuicoes.some((a) => a.vinculoId === eu && a.estado !== 'recusada')
+  const minhas = e.atribuicoes.filter((a) => a.vinculoId === eu)
+  const temParte = minhas.some((a) => a.estado !== 'recusada')
+  // Só o que espera resposta vem antes das três partes: respondido, o alto da tela é do encontro.
+  const minhaParte =
+    minhas.length === 0
+      ? 'nenhuma'
+      : e.status === 'publicado' &&
+          minhas.some((a) => estadoEfetivo(a.id, a.estado, otimistas) === 'pendente')
+        ? 'pendente'
+        : 'respondida'
   // O encontro vai ser usado por quem organiza, conduz ou serve: baixa sozinho quando faz sentido.
   useBaixarSozinho(e, acoes.organiza || pode('ao_vivo', 'conduzir') || temParte)
 
@@ -347,7 +343,6 @@ function Conteudo({
             texto={t('Compartilhar')}
             rotulo={t('Compartilhar')}
             dica={t('Manda o dia, a hora e o local do encontro.')}
-            circular
             aoPressionar={() => void compartilhar()}
           />
         ) : null}
@@ -356,7 +351,6 @@ function Conteudo({
             icone="maisAcoes"
             texto={t('Mais')}
             rotulo={t('Mais ações')}
-            circular
             aoPressionar={acoes.abrirMenu}
           />
         ) : null}
@@ -390,60 +384,44 @@ function Conteudo({
             : mensagemFinal}
         </Aviso>
       ) : null}
-      <SuaParte evento={e} comunidadeId={comunidadeId} />
-      {acoes.organiza ? (
-        <>
-          <Segmentos
-            rotulo={t('Partes do encontro')}
-            segmentos={abas}
-            valor={aba}
-            aoMudar={(v) => void irParaAba(v)}
-          />
-          {aba === 'resumo' ? (
-            <ResumoDoEncontro
-              evento={e}
-              comunidadeId={comunidadeId}
-              aoVerConvocados={() => void irParaAba('convocados')}
-              outrasCoisas={acoes.itens}
-              checkinNaBarra={acoes.checkinNaBarra && barraVisivel}
-              edicao={{
-                aberta: editando,
-                aoAlternar: (abrir) => void alternarEdicao(abrir),
-                aoSalvar: () => setEditando(false),
-                aoMudarSujo,
-              }}
-            />
-          ) : aba === 'roteiro' ? (
-            <>
-              <SecaoEtapas
-                evento={e}
-                comunidadeId={comunidadeId}
-                aoVerVisaoGeral={() => setAba('resumo')}
-              />
-              <CartaoDoRepertorioNoEncontro evento={e} comunidadeId={comunidadeId} />
-            </>
-          ) : (
-            <QuemVai
-              evento={e}
-              comunidadeId={comunidadeId}
-              lembrete={lembrete}
-              convocarInicial={pedidoDeConvocar}
-              aoUsarPedido={() => setPedidoDeConvocar(null)}
-            />
-          )}
-        </>
+      {minhaParte === 'pendente' ? <SuaParte evento={e} comunidadeId={comunidadeId} /> : null}
+      <Segmentos
+        rotulo={t('Partes do encontro')}
+        segmentos={abas}
+        valor={aba}
+        aoMudar={(v) => void irParaAba(v)}
+      />
+      {aba === 'resumo' ? (
+        <ResumoDoEncontro
+          evento={e}
+          comunidadeId={comunidadeId}
+          aoVerConvocados={() => void irParaAba('convocados')}
+          outrasCoisas={acoes.organiza ? acoes.itens : []}
+          checkinNaBarra={acoes.checkinNaBarra && barraVisivel}
+          suaParte={
+            minhaParte === 'respondida' ? <SuaParte evento={e} comunidadeId={comunidadeId} /> : null
+          }
+          edicao={{
+            aberta: editando,
+            aoAlternar: (abrir) => void alternarEdicao(abrir),
+            aoSalvar: () => setEditando(false),
+            aoMudarSujo,
+          }}
+        />
+      ) : aba === 'roteiro' ? (
+        <SecaoEtapas
+          evento={e}
+          comunidadeId={comunidadeId}
+          aoVerVisaoGeral={() => setAba('resumo')}
+        />
       ) : (
-        <>
-          <AvisoDeStatus evento={e} />
-          <QuandoEOnde evento={e} />
-          <RoteiroEnxuto evento={e} />
-          <QuemServe evento={e} />
-          {/* D73: o repertório do encontro é de toda a comunidade; o cartão só aparece havendo músicas. */}
-          <CartaoDoRepertorioNoEncontro evento={e} comunidadeId={comunidadeId} />
-          <InscricaoDoMembro evento={e} comunidadeId={comunidadeId} />
-          <SobreOEncontro evento={e} />
-          {temPreparacao(e) ? <Preparacao evento={e} comunidadeId={comunidadeId} /> : null}
-        </>
+        <QuemVai
+          evento={e}
+          comunidadeId={comunidadeId}
+          lembrete={lembrete}
+          convocarInicial={pedidoDeConvocar}
+          aoUsarPedido={() => setPedidoDeConvocar(null)}
+        />
       )}
       {acoes.menu}
     </>
@@ -469,7 +447,6 @@ function Conteudo({
       painel={false}
       titulo={e.titulo}
       abaixoDoTitulo={<MetaDoEvento evento={e} publicando={acoes.textoPublicando} />}
-      momento={momentoDaFase(faseDoEncontro(e))}
       {...(doTopo ? { acoes: doTopo } : {})}
       // Com "Dados do encontro" aberto a barra sai: era ela, mais o motivo do botão travado, que
       // cobria metade do formulário (emulador a 200% de fonte, 23/11/2026) e ainda deixava

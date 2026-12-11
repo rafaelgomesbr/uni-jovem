@@ -3,23 +3,25 @@ import { Children, createContext, useContext, useEffect, useId, type ReactNode }
 import { View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { ContextoDaBarraSolta, ContextoDoMotivoNaBarra, EmPar } from './Botao'
+import { LARGURA_MAXIMA_DO_CONTEUDO } from '@/constantes'
+
+import { ContextoDoMotivoNaBarra, EmPar } from './Botao'
 import { Icone } from './Icone'
 import { Texto } from './Texto'
-import { sombra, useTema } from './tema'
+import { ProvedorDeSuperficie, useTema } from './tema'
 import { registrarRodape } from './Toast'
 import { Vidro } from './Vidro'
 
 /**
- * Quanto a barra de abas flutuante ocupa embaixo da barra de ação (0 sem
- * ela, ou com o teclado aberto). A `Tela` fornece. Com a barra flutuante, o
- * fundo da barra de ação desce por trás dela até o fim da tela e os botões
- * ficam logo acima: esse espaço toma o lugar da área segura (a barra
- * flutuante já cuida dela), sem somar as duas.
+ * Quanto a barra de abas ocupa embaixo da barra de ação (0 sem ela, ou com o
+ * teclado aberto). A `Tela` fornece. Com a barra de abas, o fundo da barra de
+ * ação desce por trás dela até o fim da tela e os botões ficam logo acima:
+ * esse espaço toma o lugar da área segura (a barra de abas já cuida dela), sem
+ * somar as duas.
  */
 export const ContextoDaBarraFlutuanteEmbaixo = createContext(0)
 
-/** O que fica embaixo dos botões: a barra flutuante, se houver; senão, a área segura. */
+/** O que fica embaixo dos botões: a barra de abas, se houver; senão, a área segura. */
 export function baseDaBarraDeAcao(margemDeBaixo: number, barraFlutuante: number): number {
   return barraFlutuante > 0 ? barraFlutuante : margemDeBaixo
 }
@@ -43,30 +45,17 @@ export function fimComBarraDeAcao(margemDeBaixo: number): number {
  * leitor de cifra, ações do encontro), a confirmação destrutiva perto do texto
  * que a explica e o passo das telas de entrada e de fluxo em etapas.
  *
- * Vidro da barra com borda de cima, padding 12 por 20 e a área
- * segura (ou a barra de abas flutuante) mais 12 embaixo. Até 2 botões
- * grandes (56) lado a lado, intervalo de 12 (secundário à esquerda, primário à
- * direita) ou o primário com o botão de ícone "Mais".
- * Quem a posiciona (e a faz subir com o teclado) é a `Tela`.
- *
- * `solta` (D78): sem a faixa de vidro. Os botões flutuam sobre a tela, 12 acima da barra de abas
- * (ou da área segura), alinhados à margem do conteúdo, sem fundo nem borda de outra cor. A tela
- * reserva o espaço no fim da rolagem (a altura medida da barra), então nada fica coberto.
+ * De vidro, presa no fim da tela, com os cantos de cima em 28 (D119); opaca no Android e com
+ * "Reduzir transparência", para o texto que rola não aparecer entre os botões. Padding 12 por 20 e a área segura (ou a barra de abas) mais 12 embaixo. Até 2 botões
+ * grandes (56) lado a lado, intervalo de 12 (secundário à esquerda, primário à direita) ou o
+ * primário com o botão de ícone "Mais". Quem a posiciona (e a faz subir com o teclado) é a `Tela`.
  *
  * O motivo de um botão desabilitado fica numa linha própria, na largura toda,
  * embaixo dos botões (ao lado, na meia coluna, o texto ficava espremido). O
  * `aviso` (erro de envio, por exemplo) fica acima dos botões, sempre à vista.
  */
-export function BarraDeAcao({
-  children,
-  aviso,
-  solta = false,
-}: {
-  children: ReactNode
-  aviso?: ReactNode
-  solta?: boolean
-}) {
-  const { elevacao, cores } = useTema()
+export function BarraDeAcao({ children, aviso }: { children: ReactNode; aviso?: ReactNode }) {
+  const { cores } = useTema()
   const margens = useSafeAreaInsets()
   const barraFlutuante = useContext(ContextoDaBarraFlutuanteEmbaixo)
   const base = baseDaBarraDeAcao(margens.bottom, barraFlutuante)
@@ -76,59 +65,48 @@ export function BarraDeAcao({
   const idDoMotivo = `motivo-da-barra-${useId()}`
   const itens = Children.toArray(children).filter(Boolean)
   const motivos = itens.map(motivoDoFilho).filter((m): m is string => m !== null)
-  const conteudo = (
-    <View
-      // Solta, a área em volta dos botões deixa o toque passar para a rolagem por baixo.
-      pointerEvents={solta ? 'box-none' : 'auto'}
-      style={{
-        gap: ESPACO.e8,
-        paddingTop: ESPACO.e12,
-        paddingHorizontal: solta ? RITMO.margemDaTela : ESPACO.e20,
-        paddingBottom: base + ESPACO.e12,
-      }}
-    >
-      {aviso}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e12 }}>
-        <ContextoDoMotivoNaBarra.Provider value={idDoMotivo}>
-          <ContextoDaBarraSolta.Provider value={solta}>
-            <EmPar>
-              {itens.map((filho, i) => (
-                <View key={i} style={ehSoIcone(filho) ? null : { flex: 1 }}>
-                  {filho}
-                </View>
-              ))}
-            </EmPar>
-          </ContextoDaBarraSolta.Provider>
-        </ContextoDoMotivoNaBarra.Provider>
-      </View>
-      {motivos.length ? (
-        <View
-          style={[
-            { flexDirection: 'row', alignItems: 'flex-start', gap: ESPACO.e6 },
-            // Solta, o motivo fica sobre a rolagem: um fundo opaco evita o texto sobre texto.
-            solta
-              ? {
-                  backgroundColor: cores.fundo,
-                  borderRadius: RAIO.controle,
-                  padding: ESPACO.e8,
-                }
-              : null,
-          ]}
-        >
-          <View style={{ height: TIPO.legenda.altura, justifyContent: 'center' }}>
-            <Icone nome="cadeado" cor={cores.textoSuave} tamanho={14} />
-          </View>
-          <Texto variante="legenda" cor="textoSuave" nativeID={idDoMotivo} style={{ flex: 1 }}>
-            {motivos.join(' ')}
-          </Texto>
-        </View>
-      ) : null}
-    </View>
-  )
-  if (solta) return conteudo
   return (
-    <Vidro borda="cima" style={sombra(elevacao.flutuante)}>
-      {conteudo}
+    <Vidro
+      tipo="barra"
+      cantos={{ borderTopLeftRadius: RAIO.vidro, borderTopRightRadius: RAIO.vidro }}
+    >
+      <ProvedorDeSuperficie superficie="cartao">
+        <View
+          style={{
+            gap: ESPACO.e8,
+            paddingTop: ESPACO.e12,
+            paddingHorizontal: RITMO.margemDaTela,
+            paddingBottom: base + ESPACO.e12,
+            // A mesma coluna do conteúdo: na web larga o botão não atravessa a tela.
+            width: '100%',
+            maxWidth: LARGURA_MAXIMA_DO_CONTEUDO + RITMO.margemDaTela * 2,
+            alignSelf: 'center',
+          }}
+        >
+          {aviso}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e12 }}>
+            <ContextoDoMotivoNaBarra.Provider value={idDoMotivo}>
+              <EmPar>
+                {itens.map((filho, i) => (
+                  <View key={i} style={ehSoIcone(filho) ? null : { flex: 1 }}>
+                    {filho}
+                  </View>
+                ))}
+              </EmPar>
+            </ContextoDoMotivoNaBarra.Provider>
+          </View>
+          {motivos.length ? (
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: ESPACO.e6 }}>
+              <View style={{ height: TIPO.legenda.altura, justifyContent: 'center' }}>
+                <Icone nome="cadeado" cor={cores.textoSuave} tamanho={14} />
+              </View>
+              <Texto variante="legenda" cor="textoSuave" nativeID={idDoMotivo} style={{ flex: 1 }}>
+                {motivos.join(' ')}
+              </Texto>
+            </View>
+          ) : null}
+        </View>
+      </ProvedorDeSuperficie>
     </Vidro>
   )
 }

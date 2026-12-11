@@ -1,30 +1,53 @@
 /**
- * Cores do Uni Jovem, direção visual A "Aurora" (noite e nascer do sol).
- * Valores da seção 2.2 da especificação de design (`docs/design`): (M) copiado
- * do mockup aprovado, (D) derivado dele. As telas usam só os nomes semânticos.
+ * Cores do Uni Jovem, direção "Amanhecer" (D119, `docs/design/amanhecer`, aprovada pelo dono em
+ * 11/12/2026). As telas usam só os nomes semânticos.
  *
- * Regras: todo par texto/fundo declarado em `paresObrigatorios` passa AA
- * (teste `contraste.test.ts`); cor nunca é o único sinal (ícone ou texto junto).
+ * A ideia: o céu fica atrás de tudo e o sol nasce atrás do vidro do próximo encontro, subindo
+ * conforme o dia chega. **Vidro só onde há luz atrás** (cartão de destaque, barras, folhas,
+ * segmentos); lista de leitura usa o `quieto`, translúcido e sem brilho. **Coral é ação e agora**;
+ * lilás é ícone e escolha; texto é branco-lavanda à noite e índigo profundo de manhã.
+ *
+ * Todo par texto e fundo declarado em `paresObrigatorios` passa AA (teste `contraste.test.ts`); cor
+ * nunca é o único sinal (ícone, forma ou texto junto).
  */
 
 export interface Paleta {
-  /** Fundo da tela. */
+  /** Base do céu e cor lisa da tela (a única com "Reduzir transparência"). */
   fundo: string
-  /** Cartão de vidro opaco (escuro: branco a 7% composto sobre o fundo). */
+  /** Topo e meio do degradê do céu (`fundo` é a base). */
+  ceuTopo: string
+  ceuMeio: string
+  /** Luz violeta da noite, à esquerda. */
+  brilhoVioleta: string
+  /** Aurora: coral no miolo e rosa na borda. */
+  brilhoAurora: string
+  brilhoRosa: string
+  /** O disco do sol, de cima para baixo. */
+  solTopo: string
+  solMeio: string
+  solBase: string
+  /** Vidro: degradê claro (165 graus) sobre a tinta, por cima do desfoque. */
+  vidroTopo: string
+  vidroBase: string
+  vidroTinta: string
+  /** Fio de luz na borda do vidro: forte no canto de cima, quase nada no resto. */
+  vidroLuz: string
+  vidroLuzFraca: string
+  /** Cartão de leitura: translúcido, sem brilho e sem desfoque. */
+  quieto: string
+  /** `quieto` composto sobre o fundo: o cartão com "Reduzir transparência" ou "Aumentar contraste". */
   superficie: string
-  /**
-   * Cartão de vidro translúcido (D32: tinta do mockup, sem desfoque). Com
-   * "Reduzir transparência" ou "Aumentar contraste", o cartão usa `superficie`.
-   */
-  superficieTranslucida: string
-  /** Borda do cartão de vidro (decorativa). */
+  /** Contorno decorativo de quem não é cartão (célula, quadro). */
   superficieBorda: string
-  /** Folha, diálogo e menu (fallback opaco). */
+  /** Folha, diálogo e menu, opacos. */
   superficieElevada: string
-  /**
-   * Caixa do campo (D64): opaca e um degrau ACIMA do cartão (no escuro, mais clara que ele;
-   * antes era um poço mais escuro), igual dentro e fora do cartão.
-   */
+  /** Barra de abas, barra de ação e cabeçalho, opacos (Android e "Reduzir transparência"). */
+  barraFundo: string
+  /** A gota que marca o escolhido na barra, nos segmentos e na semana. */
+  lente: string
+  /** Quando é o encontro ("Amanhã, às 16:00"), dentro do vidro do destaque. */
+  quando: string
+  /** Caixa do campo: opaca, igual dentro e fora do cartão. Quem a desenha é a borda. */
   campoFundo: string
   /** Borda do campo (3:1 contra o cartão, a folha, o fundo e o próprio fundo do campo). */
   campoBorda: string
@@ -33,9 +56,9 @@ export interface Paleta {
   /** Fundo do campo desabilitado (sem borda). */
   campoDesabilitado: string
   texto: string
-  /** Meta, ajuda, rótulo de campo, aba inativa (sempre 4,5:1 ou mais). */
+  /** Meta, ajuda, rótulo de grupo, aba inativa. */
   textoSuave: string
-  /** Sobrancelha, link, aba ativa, botão terciário. */
+  /** O coral em forma de texto ou ícone: link, botão terciário, "hoje", "ao vivo". */
   destaque: string
   /**
    * Acorde na cifra (D82): outra cor que a da letra, âmbar no escuro e marrom-âmbar no claro.
@@ -44,249 +67,225 @@ export interface Paleta {
   acorde: string
   /** Acorde com "Aumentar contraste": mais claro no escuro, mais escuro no claro. */
   acordeContraste: string
-  /** Botão primário, check, interruptor ligado. */
+  /** Botão primário (cor lisa), check, interruptor ligado, hoje. */
   primaria: string
   primariaPressionada: string
-  /** Topo do degradê do botão primário (D64). */
+  /** Degradê do botão primário, de cima para baixo. */
   primariaTopo: string
-  /** Base do degradê do botão primário (igual à `primaria` no escuro). */
   primariaBase: string
   sobrePrimaria: string
-  /** Contorno de elementos de interface que ainda têm borda (3:1). O botão secundário não tem mais borda (D64). */
+  /** O escolhido que precisa de cor cheia (filtro, dia do calendário): lilás, nunca coral. */
+  selecao: string
+  sobreSelecao: string
+  /** Contorno de elementos de interface que ainda têm borda (3:1). */
   contorno: string
-  /** Fundo do botão secundário e do botão de ícone (D64): tom violeta, sem borda. */
+  /** Fundo do botão secundário e do botão de ícone: véu claro à noite, violeta de manhã. */
   botaoTonal: string
   /** Botão secundário pressionado ou com o ponteiro em cima. */
   botaoTonalPressionado: string
-  /** `botaoTonal` com "Reduzir transparência". */
+  /** `botaoTonal` quando o fundo precisa ser opaco (botão solto sobre a rolagem). */
   botaoTonalOpaco: string
-  /** Fundo da pílula da comunidade, do botão só ícone e do trilho de segmentos. */
+  /** Trilho de progresso e quadro dentro do cartão. */
   tonal: string
   /** Tonal com "Reduzir transparência". */
   tonalOpaco: string
-  /** Borda da pílula e da pílula de filtro inativa. */
+  /** Contorno de controle desabilitado e divisória entre grupos de filtro. */
   tonalBorda: string
-  /** Camada de toque em linhas e secundários. */
+  /** Camada de toque em linhas e cartões. */
   pressionado: string
-  /** Linha entre itens de lista (decorativa). */
+  /** Linha entre itens de lista e na borda das barras (decorativa). */
   separador: string
   esqueleto: string
-  /** Atrás de diálogos (web). */
+  /** Atrás de diálogos e folhas. */
   veu: string
+  /** Escurece a tela em volta do alvo no passeio do primeiro acesso. */
+  veuDoPasseio: string
   sucesso: string
   sucessoFundo: string
   alerta: string
   alertaFundo: string
+  /** Carmim, longe do coral: erro e ação principal nunca se confundem. */
   erro: string
   erroFundo: string
   /** Botão destrutivo cheio. */
   erroCheio: string
   sobreErro: string
+  /** Lilás: ícone das linhas, "Novo" e informação. */
   info: string
   infoFundo: string
-  /** Chip quente (local, "Ao vivo", "Fixado") e pílula de filtro ativa. */
+  /** Fundo do que é "agora" (chip "Ao vivo", etapa em curso) e do terciário pressionado. */
   quenteFundo: string
   /** Chip neutro ("Rascunho", "Anônima"). */
   neutroFundo: string
-  /** Anel de foco: coral em tudo (D64), nunca amarelo. */
+  /** Anel de foco: coral em tudo. */
   foco: string
   /** Halo de 4 pt ao redor do anel de foco do campo e do botão. */
   focoHalo: string
-  /** Pílula por trás do item ativo da barra de abas. */
-  abaAtivaFundo: string
-  /** Anel interno e luz de 22 pt da pílula da aba ativa (direção A, D65). */
-  abaAtivaBrilho: string
-  /** Base do degradê vertical do fundo (do meio da tela para baixo). */
-  fundoProfundo: string
-  /** Fio de luz no topo do cartão de tinta (degradê de 42% da altura); transparente no claro. */
-  realceDoCartao: string
-  /** Degradê de 160 graus do cartão do momento (sempre opaco). */
-  momentoTopo: string
-  momentoBase: string
-  /** Moldura de 1,5 pt do cartão do momento, 140 graus (decorativa). */
-  momentoBorda1: string
-  momentoBorda2: string
-  momentoBorda3: string
   /** Fundos revelados ao deslizar uma convocação (sempre com a palavra e o ícone). */
   aceitarFundo: string
   recusarFundo: string
-  /** Toast: mais claro que o fundo e o cartão no escuro; índigo no claro. */
+  /** Toast: índigo nos dois temas, com texto claro. */
   toastFundo: string
-  /** Cabeçalho depois de 6 pt de rolagem. */
-  vidroCabecalho: string
-  /** Luz de base que sobe com o relógio (elipse na base da tela). */
-  brilhoHorizonte: string
-  /** Luz de base do estado "terminou". */
-  brilhoPoente: string
   /** Fundo do Modo palco: escuro nos dois temas. */
   palco: string
 }
 
 export type NomeDoTema = 'escuro' | 'claro'
 
-/** Tema escuro (Aurora noite). */
+/** Noite. */
 export const ESCURO: Paleta = {
-  fundo: '#12102A',
-  superficie: '#1F1B44',
-  superficieTranslucida: 'rgba(38,33,82,0.64)',
-  superficieBorda: 'rgba(255,255,255,0.14)',
-  superficieElevada: '#262250',
-  campoFundo: '#322F4C',
-  campoBorda: '#7C77A8',
-  campoExemplo: '#A7A2D0',
+  fundo: '#0F0C26',
+  ceuTopo: '#1D1650',
+  ceuMeio: '#130F31',
+  brilhoVioleta: 'rgba(116,96,255,0.50)',
+  brilhoAurora: 'rgba(255,112,92,0.62)',
+  brilhoRosa: 'rgba(196,74,150,0.34)',
+  solTopo: '#FFE7B8',
+  solMeio: '#FFAE78',
+  solBase: '#FF7B5E',
+  vidroTopo: 'rgba(255,255,255,0.13)',
+  vidroBase: 'rgba(255,255,255,0.05)',
+  vidroTinta: 'rgba(30,24,78,0.62)',
+  vidroLuz: 'rgba(255,255,255,0.50)',
+  vidroLuzFraca: 'rgba(255,255,255,0.05)',
+  quieto: 'rgba(150,138,255,0.10)',
+  superficie: '#1D193C',
+  superficieBorda: 'rgba(255,255,255,0.12)',
+  superficieElevada: '#221B52',
+  barraFundo: '#221C4E',
+  lente: 'rgba(255,255,255,0.15)',
+  quando: '#FFD3C4',
+  campoFundo: '#2E2956',
+  campoBorda: '#A099CC',
+  campoExemplo: '#ABA4D3',
   campoDesabilitado: 'rgba(255,255,255,0.04)',
-  texto: '#F5F3FF',
-  textoSuave: '#C9C4EC',
-  destaque: '#FFB199',
-  acorde: '#FFD166',
+  texto: '#F7F4FF',
+  textoSuave: '#C8C2EA',
+  destaque: '#FFB59E',
+  acorde: '#FFD27A',
   acordeContraste: '#FFE08A',
-  primaria: '#FF8A65',
-  primariaPressionada: '#F0764F',
-  primariaTopo: '#FF9A78',
-  primariaBase: '#FF8A65',
-  sobrePrimaria: '#1A0F0A',
-  // Mockup: 30%; 36% para a borda do secundário passar 3:1 contra o cartão (1.11, item 4).
-  contorno: 'rgba(255,255,255,0.36)',
-  botaoTonal: 'rgba(179,168,255,0.16)',
-  botaoTonalPressionado: 'rgba(179,168,255,0.26)',
-  botaoTonalOpaco: '#373262',
+  primaria: '#FF8B6A',
+  primariaPressionada: '#F3724F',
+  primariaTopo: '#FF9272',
+  primariaBase: '#FF7F5F',
+  sobrePrimaria: '#2A0E08',
+  selecao: '#BDB2FF',
+  sobreSelecao: '#1D1650',
+  contorno: 'rgba(255,255,255,0.40)',
+  botaoTonal: 'rgba(255,255,255,0.11)',
+  botaoTonalPressionado: 'rgba(255,255,255,0.19)',
+  botaoTonalOpaco: '#37325F',
   tonal: 'rgba(255,255,255,0.08)',
-  tonalOpaco: '#312D53',
+  tonalOpaco: '#2E2956',
   tonalBorda: 'rgba(255,255,255,0.18)',
   pressionado: 'rgba(255,255,255,0.08)',
   separador: 'rgba(255,255,255,0.09)',
-  esqueleto: 'rgba(255,255,255,0.08)',
-  veu: 'rgba(8,6,24,0.62)',
-  sucesso: '#7FE0B0',
-  sucessoFundo: 'rgba(127,224,176,0.16)',
-  alerta: '#FFD166',
-  alertaFundo: 'rgba(255,209,102,0.16)',
-  erro: '#FF8A8A',
-  erroFundo: 'rgba(255,138,138,0.16)',
-  erroCheio: '#FF8A8A',
-  sobreErro: '#2A0A0A',
-  info: '#B3A8FF',
-  infoFundo: 'rgba(157,143,255,0.16)',
-  quenteFundo: 'rgba(255,177,153,0.16)',
-  neutroFundo: 'rgba(255,255,255,0.10)',
-  foco: '#FF8A65',
-  focoHalo: 'rgba(255,138,101,0.22)',
-  abaAtivaFundo: 'rgba(255,138,101,0.20)',
-  abaAtivaBrilho: 'rgba(255,138,101,0.45)',
-  fundoProfundo: '#0C0A20',
-  realceDoCartao: 'rgba(255,255,255,0.06)',
-  momentoTopo: '#342C6E',
-  momentoBase: '#221D4E',
-  momentoBorda1: '#FF8A65',
-  momentoBorda2: '#9D8FFF',
-  momentoBorda3: '#5B4BDB',
+  esqueleto: 'rgba(150,138,255,0.14)',
+  veu: 'rgba(8,5,28,0.45)',
+  veuDoPasseio: 'rgba(8,5,28,0.68)',
+  sucesso: '#86E5B8',
+  sucessoFundo: 'rgba(134,229,184,0.18)',
+  alerta: '#FFD27A',
+  alertaFundo: 'rgba(255,210,122,0.15)',
+  erro: '#FF9DAE',
+  erroFundo: 'rgba(255,157,174,0.16)',
+  erroCheio: '#FF9DAE',
+  sobreErro: '#2B0710',
+  info: '#BDB2FF',
+  infoFundo: 'rgba(189,178,255,0.16)',
+  quenteFundo: 'rgba(255,146,114,0.17)',
+  neutroFundo: 'rgba(255,255,255,0.11)',
+  foco: '#FF9272',
+  focoHalo: 'rgba(255,146,114,0.24)',
   aceitarFundo: '#17513B',
-  recusarFundo: '#432D4F',
-  toastFundo: '#2E2A66',
-  vidroCabecalho: 'rgba(18,16,42,0.78)',
-  brilhoHorizonte: 'rgba(255,160,110,0.40)',
-  brilhoPoente: 'rgba(214,80,150,0.38)',
+  recusarFundo: '#4A2B4B',
+  toastFundo: '#2C2566',
   palco: '#07061A',
 }
 
-/** Tema claro (Aurora manhã), derivado do escuro. */
+/** Manhã. */
 export const CLARO: Paleta = {
-  fundo: '#F7F5FF',
+  fundo: '#F7F4FF',
+  ceuTopo: '#DCD4FF',
+  ceuMeio: '#F1ECFF',
+  brilhoVioleta: 'rgba(140,120,255,0.50)',
+  brilhoAurora: 'rgba(255,146,112,0.62)',
+  brilhoRosa: 'rgba(255,160,190,0.34)',
+  solTopo: '#FFE2A6',
+  solMeio: '#FFB27C',
+  solBase: '#FF8A66',
+  vidroTopo: 'rgba(255,255,255,0.78)',
+  vidroBase: 'rgba(255,255,255,0.50)',
+  vidroTinta: 'rgba(255,255,255,0.30)',
+  vidroLuz: 'rgba(255,255,255,1)',
+  vidroLuzFraca: 'rgba(255,255,255,0.35)',
+  quieto: 'rgba(255,255,255,0.78)',
   superficie: '#FFFFFF',
-  // No claro o cartão é branco a 80% com sombra (direção A, D65); sem realce de topo.
-  superficieTranslucida: 'rgba(255,255,255,0.80)',
-  superficieBorda: 'rgba(27,24,56,0.09)',
-  superficieElevada: '#FFFFFF',
-  campoFundo: '#F3F1FA',
-  campoBorda: '#857FAF',
-  campoExemplo: '#6B6690',
-  campoDesabilitado: 'rgba(27,24,56,0.04)',
-  texto: '#1B1838',
-  textoSuave: '#4B4670',
-  destaque: '#8A2E12',
+  superficieBorda: 'rgba(60,46,130,0.12)',
+  superficieElevada: '#FAF8FF',
+  barraFundo: '#FCFBFF',
+  lente: 'rgba(255,255,255,0.95)',
+  quando: '#A93312',
+  campoFundo: '#F0EEFA',
+  campoBorda: '#7F7A9D',
+  campoExemplo: '#655F8A',
+  campoDesabilitado: 'rgba(60,46,130,0.05)',
+  texto: '#1C1740',
+  textoSuave: '#544D7C',
+  destaque: '#A93312',
   acorde: '#7A4300',
   acordeContraste: '#5A3000',
-  primaria: '#C2491F',
-  primariaPressionada: '#A93D18',
-  primariaTopo: '#C64B20',
-  primariaBase: '#B5431B',
+  primaria: '#C3401C',
+  primariaPressionada: '#A33213',
+  primariaTopo: '#C9431F',
+  primariaBase: '#BC3B18',
   sobrePrimaria: '#FFFFFF',
-  contorno: '#857FAF',
-  botaoTonal: 'rgba(75,63,196,0.12)',
-  botaoTonalPressionado: 'rgba(75,63,196,0.20)',
-  botaoTonalOpaco: '#E9E8F8',
-  tonal: 'rgba(27,24,56,0.05)',
-  tonalOpaco: '#ECEAF5',
-  tonalBorda: 'rgba(27,24,56,0.12)',
-  pressionado: 'rgba(27,24,56,0.06)',
-  separador: 'rgba(27,24,56,0.09)',
-  esqueleto: '#ECE9F8',
-  veu: 'rgba(27,24,56,0.42)',
-  sucesso: '#16794B',
-  sucessoFundo: '#E3F4EA',
-  alerta: '#8A5A00',
-  alertaFundo: '#FFF1D6',
-  erro: '#B42318',
-  erroFundo: '#FDE4E1',
-  erroCheio: '#B42318',
+  selecao: '#4B3DC0',
+  sobreSelecao: '#FFFFFF',
+  contorno: '#7F7A9D',
+  botaoTonal: 'rgba(92,74,190,0.09)',
+  botaoTonalPressionado: 'rgba(92,74,190,0.17)',
+  botaoTonalOpaco: '#ECE9F8',
+  tonal: 'rgba(92,74,190,0.08)',
+  tonalOpaco: '#ECE9F8',
+  tonalBorda: 'rgba(60,46,130,0.16)',
+  pressionado: 'rgba(92,74,190,0.08)',
+  separador: 'rgba(60,46,130,0.10)',
+  esqueleto: '#E7E2F9',
+  veu: 'rgba(50,36,110,0.26)',
+  veuDoPasseio: 'rgba(34,24,80,0.56)',
+  sucesso: '#116B42',
+  sucessoFundo: '#DFF3E8',
+  alerta: '#7A4C00',
+  alertaFundo: '#FFF0D2',
+  erro: '#B01238',
+  erroFundo: '#FCE4EA',
+  erroCheio: '#B01238',
   sobreErro: '#FFFFFF',
-  info: '#4B3FC4',
-  infoFundo: '#ECEAFD',
-  quenteFundo: '#FFE3D9',
+  info: '#4B3DC0',
+  infoFundo: '#ECE8FD',
+  quenteFundo: '#FFE6DD',
   neutroFundo: '#EEEBFA',
-  foco: '#C2491F',
-  focoHalo: 'rgba(194,73,31,0.18)',
-  abaAtivaFundo: 'rgba(194,73,31,0.12)',
-  abaAtivaBrilho: 'rgba(194,73,31,0.25)',
-  fundoProfundo: '#EFEBFF',
-  realceDoCartao: 'rgba(255,255,255,0)',
-  momentoTopo: '#FFFFFF',
-  momentoBase: '#F1ECFF',
-  momentoBorda1: '#C2491F',
-  momentoBorda2: '#7C6CFF',
-  momentoBorda3: '#4B3FC4',
-  aceitarFundo: '#E3F4EA',
-  recusarFundo: '#FDE4E1',
-  toastFundo: '#1F1B4D',
-  vidroCabecalho: 'rgba(247,245,255,0.82)',
-  brilhoHorizonte: 'rgba(255,170,120,0.30)',
-  brilhoPoente: 'rgba(214,80,150,0.20)',
+  foco: '#C9431F',
+  focoHalo: 'rgba(201,67,31,0.18)',
+  aceitarFundo: '#DFF3E8',
+  recusarFundo: '#FCE4EA',
+  toastFundo: '#2A2266',
   palco: '#07061A',
 }
 
-/**
- * Inverso do escuro: o cartão de destaque claro e o toast. Os valores são os do
- * mockup e, onde ele não define, os do tema claro.
- */
+/** Inverso do escuro: a manhã dentro da tela de noite. */
 export const INVERSO_DO_ESCURO: Paleta = {
   ...CLARO,
-  fundo: '#F5F3FF',
-  superficie: '#F5F3FF',
-  superficieTranslucida: '#F5F3FF',
-  texto: '#1B1838',
-  textoSuave: '#4B4670',
-  destaque: '#8A2E12',
-  quenteFundo: '#FFE3D9',
-  primaria: '#C2491F',
-  sobrePrimaria: '#FFFFFF',
-  contorno: '#857FAF',
-  separador: 'rgba(27,24,56,0.10)',
+  fundo: '#F7F4FF',
+  superficie: '#F7F4FF',
 }
 
-/** Inverso do claro: índigo profundo, "a noite dentro do dia". */
+/** Inverso do claro: a noite dentro da tela de manhã (toast). */
 export const INVERSO_DO_CLARO: Paleta = {
   ...ESCURO,
-  fundo: '#1F1B4D',
-  superficie: '#1F1B4D',
-  superficieTranslucida: '#1F1B4D',
-  texto: '#F5F3FF',
-  textoSuave: '#C9C4EC',
-  destaque: '#FFB199',
-  quenteFundo: 'rgba(255,177,153,0.18)',
-  primaria: '#FF8A65',
-  sobrePrimaria: '#1A0F0A',
-  contorno: 'rgba(255,255,255,0.36)',
-  separador: 'rgba(255,255,255,0.10)',
+  fundo: '#2A2266',
+  superficie: '#2A2266',
 }
 
 /** Paleta base e inversa de cada tema. O inverso se aplica por `ProvedorDeTemaInverso`. */
@@ -330,42 +329,31 @@ export const MARCA_DA_APPLE = {
 /** Iniciais sobre as cores de comunidade e de pessoa: sempre branco (todas passam 4,5:1). */
 export const INICIAIS_SOBRE_COR = '#FFFFFF'
 
-/**
- * Vidro: só no que flutua (barra de abas, cabeçalho compacto, barra de ação,
- * folha). Com "Reduzir transparência" vira `opaco` com a mesma borda; com
- * "Aumentar contraste", opaco com borda de 2 na cor do texto.
- */
-export const VIDRO = {
-  barra: {
-    escuro: { fundo: 'rgba(24,21,58,0.78)', borda: 'rgba(255,255,255,0.16)', opaco: '#1B1840' },
-    claro: { fundo: 'rgba(255,255,255,0.82)', borda: 'rgba(27,24,56,0.10)', opaco: '#FFFFFF' },
-    desfoque: 24,
-  },
-  /** Cabeçalho depois de 6 pt de rolagem (a borda de baixo é o separador). */
-  cabecalho: {
-    escuro: { fundo: 'rgba(18,16,42,0.78)', borda: 'rgba(255,255,255,0.09)', opaco: '#12102A' },
-    claro: { fundo: 'rgba(247,245,255,0.82)', borda: 'rgba(27,24,56,0.09)', opaco: '#F7F5FF' },
-    desfoque: 20,
-  },
-  folha: {
-    escuro: { fundo: 'rgba(38,34,80,0.92)', borda: 'rgba(255,255,255,0.16)', opaco: '#262250' },
-    claro: { fundo: 'rgba(255,255,255,0.94)', borda: 'rgba(27,24,56,0.10)', opaco: '#FFFFFF' },
-    desfoque: 30,
-  },
-  /**
-   * Cartões de conteúdo: tinta translúcida do mockup (D32). O que tem fundo
-   * próprio dentro dele (chip, aviso, botão secundário) é composto sobre a
-   * superfície opaca, para o contraste não depender do ponto da Aurora.
-   */
-  conteudo: 'translucido',
+/** Toast: índigo com texto claro nos dois temas. O fundo vem de `Paleta.toastFundo`. */
+export const TOAST = {
+  texto: '#F7F4FF',
+  textoSuave: '#C8C2EA',
+  acao: '#FFB59E',
 } as const
 
 /**
- * Toast (direção A): sempre escuro, nos dois temas, com texto claro. O fundo vem
- * de `Paleta.toastFundo`; o texto e o "Desfazer" são fixos.
+ * Tinta do vidro das peças que flutuam, por cima do desfoque. `opaco` é o que se vê sem desfoque
+ * (Android, navegador antigo) e com "Reduzir transparência" ou "Aumentar contraste".
  */
-export const TOAST = {
-  texto: '#F5F3FF',
-  textoSuave: '#C9C4EC',
-  acao: '#FFB199',
+export const VIDRO = {
+  /** Cartão de destaque, segmentos, semana e botões de navegação: só o céu passa por baixo. */
+  cartao: { desfoque: 26, saturacao: 1.5 },
+  /** Barra de abas, barra de ação e cabeçalho depois de rolar: o conteúdo passa por baixo. */
+  barra: {
+    desfoque: 22,
+    saturacao: 1.8,
+    escuro: 'rgba(38,31,88,0.66)',
+    claro: 'rgba(255,255,255,0.72)',
+  },
+  folha: {
+    desfoque: 26,
+    saturacao: 1.5,
+    escuro: 'rgba(34,27,82,0.80)',
+    claro: 'rgba(250,248,255,0.90)',
+  },
 } as const

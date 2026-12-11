@@ -17,7 +17,7 @@ interface PropsDaFolha {
 
 /**
  * Conteúdo de uma folha (seção 2.12.19): a rota abre como `formSheet` nativo
- * (grabber do sistema, raio 28); aqui ficam o cabeçalho de folha (título
+ * (grabber do sistema, canto de 40); aqui ficam o cabeçalho de folha (título
  * 24/28 e "Fechar" de 44) e o padding de 20 nas laterais, 8 em cima e a área
  * segura mais 16 embaixo.
  *
@@ -31,7 +31,7 @@ export function Folha({ titulo, children, aoFechar = voltar }: PropsDaFolha) {
   useFecharComEsc(true, aoFechar)
   const { height: alturaDaJanela } = useWindowDimensions()
   return (
-    <ProvedorDeSuperficie superficie="opaca">
+    <ProvedorDeSuperficie superficie="cartao">
       <ScrollView
         keyboardShouldPersistTaps="handled"
         style={{ maxHeight: alturaMaximaDaFolha(alturaDaJanela, margens.top) }}

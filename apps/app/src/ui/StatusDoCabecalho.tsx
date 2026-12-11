@@ -18,7 +18,7 @@ interface PropsDoStatus {
 /**
  * Status à direita da pílula (seção 2.12.15): ícone de 14, 6, texto 13/18
  * suave, sem borda nem fundo, com área de toque de 44 de altura. O texto
- * fica suave sobre a Aurora: o par foi medido no pior ponto da coral.
+ * fica em `textoSuave`.
  */
 export function StatusDoCabecalho({ icone, cor, texto, rotulo, aoPressionar }: PropsDoStatus) {
   const { cores } = useTema()

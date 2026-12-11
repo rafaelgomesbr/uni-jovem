@@ -9,7 +9,7 @@ import type { FaixaEtaria } from '@/servicos/contratoDosModulos'
 import { ehErroDaApi } from '@/servicos/erros'
 import { Botao } from '@/ui/Botao'
 import { CaixaDeMarcar } from '@/ui/CaixaDeMarcar'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { Texto } from '@/ui/Texto'
 
 import { MenorDe16, PerguntaDeIdade } from '../convite/Consentimentos'
@@ -194,7 +194,7 @@ export function CamposDoConsentimento({
       {c.menor ? (
         <MenorDe16 />
       ) : (
-        <CartaoDeVidro opaco>
+        <Cartao>
           <ConsentimentoDaEntrada
             comunidade={comunidade}
             forma={forma}
@@ -204,7 +204,7 @@ export function CamposDoConsentimento({
             responsavel={c.responsavel}
             aoMudarResponsavel={c.setResponsavel}
           />
-        </CartaoDeVidro>
+        </Cartao>
       )}
     </>
   )

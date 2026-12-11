@@ -120,7 +120,7 @@ export function quemVaiVer(
   idioma: Idioma = idiomaAtivo(),
 ): string {
   const t = tradutorPara(idioma)
-  if (v === 'somente_eu') return t('Só você vai ver este pedido.')
+  if (v === 'somente_eu') return t('Só você vai ver.')
   if (v === 'equipe_oracao') {
     if (c.equipe === 0) {
       return t(
@@ -166,7 +166,11 @@ export function opcoesDeVisibilidade(
   return (Object.keys(NOME_DA_VISIBILIDADE) as VisibilidadeDeOracao[]).map((valor) => ({
     valor,
     rotulo: valor === 'somente_eu' ? t('Somente eu (padrão)') : t(NOME_DA_VISIBILIDADE[valor]),
-    descricao: contagemDaVisibilidade(valor, c, idioma),
+    // O anonimato só aparece depois desta escolha: sem a dica aqui, ninguém saberia que existe.
+    descricao:
+      valor === 'somente_eu'
+        ? contagemDaVisibilidade(valor, c, idioma)
+        : `${contagemDaVisibilidade(valor, c, idioma)} ${t('Pode ser sem o seu nome.')}`,
   }))
 }
 
@@ -177,14 +181,11 @@ export function leitores(
   idioma: Idioma = idiomaAtivo(),
 ): string {
   const t = tradutorPara(idioma)
-  if (v === 'somente_eu') return t('Só você vai poder ler este pedido.')
+  if (v === 'somente_eu') return t('Só você vai poder ler.')
   const n = v === 'equipe_oracao' ? c.equipe : c.comunidade
-  if (n === null) return t('Outras pessoas vão poder ler este pedido.')
-  if (n === 0) return t('Hoje ninguém além de você vai poder ler este pedido.')
-  return t('{{n}} pessoa vai poder ler este pedido.', {
-    n,
-    plural: '{{n}} pessoas vão poder ler este pedido.',
-  })
+  if (n === null) return t('Outras pessoas vão poder ler.')
+  if (n === 0) return t('Hoje ninguém além de você vai poder ler.')
+  return t('{{n}} pessoa vai poder ler.', { n, plural: '{{n}} pessoas vão poder ler.' })
 }
 
 export function ampliando(de: VisibilidadeDeOracao, para: VisibilidadeDeOracao): boolean {

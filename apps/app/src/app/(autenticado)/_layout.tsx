@@ -47,7 +47,7 @@ export default function LayoutAutenticado() {
       <VigiaDaFrequencia />
       {/* ADR 0011: com a comunidade só para consulta, toda tela mostra a faixa (sem ela, nada). */}
       <FaixaNasTelas />
-      {/* Sem cabeçalho nativo: cada tela tem o próprio cabeçalho (2.12.16) sobre a Aurora. */}
+      {/* Sem cabeçalho nativo: cada tela tem o próprio cabeçalho (2.12.16). */}
       {/* Cada tela recebe o espaço da barra flutuante (0 nas abas e nas exceções, D56). */}
       <Stack
         screenOptions={{ ...opcoesDaPilha, headerShown: false }}
@@ -150,7 +150,7 @@ export default function LayoutAutenticado() {
         />
         <Stack.Screen name="conta" options={{ title: t('Perfil') }} />
         <Stack.Screen name="conta/seguranca" options={{ title: t('Segurança') }} />
-        <Stack.Screen name="oracao/index" options={{ title: t('Pedidos de oração') }} />
+        <Stack.Screen name="oracao/index" options={{ title: t('Vamos orar') }} />
         <Stack.Screen name="oracao/novo" options={{ title: t('Pedir oração') }} />
         <Stack.Screen name="oracao/[pedidoId]" options={{ title: t('Pedido de oração') }} />
         <Stack.Screen name="sugestoes/index" options={{ title: t('Sugestões') }} />
@@ -192,7 +192,11 @@ export default function LayoutAutenticado() {
         <Stack.Screen name="caixa-de-notificacoes" options={{ title: t('Notificações') }} />
         <Stack.Screen name="versiculo/index" options={{ title: t('Versículo do dia') }} />
         <Stack.Screen name="versiculo/traducao" options={{ title: t('Sobre a tradução') }} />
-        <Stack.Screen name="missao" options={{ title: t('Primeiros passos') }} />
+        {/* D119: o passeio do primeiro acesso aparece no lugar, sem deslizar. */}
+        <Stack.Screen
+          name="passeio"
+          options={{ title: t('Passeio pelo app'), animation: 'fade' }}
+        />
         <Stack.Screen name="privacidade" options={{ title: t('Privacidade') }} />
         <Stack.Screen name="pendencias" options={{ title: t('Uso sem internet') }} />
         {/* Antiga aba Programas (D57): redireciona para a Agenda no modo Lista. */}

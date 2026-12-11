@@ -20,7 +20,6 @@ import { Aviso } from '@/ui/Aviso'
 import { Botao } from '@/ui/Botao'
 import { Campo } from '@/ui/Campo'
 import { Cartao } from '@/ui/Cartao'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { Chip } from '@/ui/Chip'
 import { Esqueleto, LinhasDeEsqueleto } from '@/ui/Esqueleto'
 import { Interruptor } from '@/ui/Interruptor'
@@ -83,7 +82,6 @@ export function TelaSeguranca() {
       {conta.doisFatores ? null : (
         <Cartao
           variante="momento"
-          semSol
           etiqueta={t('Recomendado')}
           titulo={t('Ligue o código extra ao entrar')}
           acoes={
@@ -106,7 +104,7 @@ export function TelaSeguranca() {
       <SecaoContasConectadas />
       {conta.doisFatores ? (
         <Secao titulo={t('Código extra ao entrar')}>
-          <CartaoDeVidro lista>
+          <Cartao lista>
             <LinhaDeLista
               icone="chave"
               titulo={t('App autenticador')}
@@ -119,18 +117,18 @@ export function TelaSeguranca() {
               }
               extra={<Chip texto={t('Ligado')} tom="sucesso" />}
             />
-          </CartaoDeVidro>
+          </Cartao>
         </Secao>
       ) : null}
       <Secao titulo={t('Aparelhos')}>
-        <CartaoDeVidro lista>
+        <Cartao lista>
           <LinhaDeLista
             icone="aparelho"
             titulo={t('Aparelhos conectados')}
             descricao={t('Veja onde sua conta está aberta e desconecte o que não reconhecer.')}
             aoPressionar={() => router.push('/aparelhos')}
           />
-        </CartaoDeVidro>
+        </Cartao>
       </Secao>
     </Tela>
   )
@@ -165,7 +163,7 @@ function SecaoBiometria() {
         : {})}
     >
       {biometria.disponivel ? (
-        <CartaoDeVidro opaco>
+        <Cartao>
           <Interruptor
             rotulo={t('Entrar com {{biometria}}', { biometria: nomeNaFrase })}
             ligado={biometria.ligada}
@@ -177,7 +175,7 @@ function SecaoBiometria() {
               {mensagemDaBiometria(mudar.error, nomeNaFrase, t)}
             </Aviso>
           ) : null}
-        </CartaoDeVidro>
+        </Cartao>
       ) : (
         <Aviso tipo="info" titulo={t('Sem {{biometria}} neste aparelho', { biometria: nome })}>
           {t(
@@ -319,7 +317,7 @@ function SecaoContasConectadas() {
       titulo={t('Contas conectadas')}
       rodape={t('Entre com a conta do Google ou da Apple em vez de digitar a senha.')}
     >
-      <CartaoDeVidro opaco>
+      <Cartao>
         {visiveis.length === 0 ? (
           <Texto variante="corpo" cor="textoSuave">
             {t('Nenhuma entrada com Google ou Apple está disponível neste aparelho.')}
@@ -408,7 +406,7 @@ function SecaoContasConectadas() {
             </View>
           )
         })}
-      </CartaoDeVidro>
+      </Cartao>
     </Secao>
   )
 }

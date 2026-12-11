@@ -14,7 +14,7 @@ import { normalizarWhatsApp } from '@/utilidades/formatos'
 import { Aviso } from '@/ui/Aviso'
 import { BotaoDoCabecalho } from '@/ui/BotaoDoCabecalho'
 import { Campo } from '@/ui/Campo'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { LinhaDeLista } from '@/ui/LinhaDeLista'
 import { Tela } from '@/ui/Tela'
 import { mostrarToast } from '@/ui/Toast'
@@ -180,7 +180,7 @@ export function DadosDaConta({ conta }: { conta: Conta }) {
           aoPressionar: () => router.push('/escolher-avatar'),
         }}
       />
-      <CartaoDeVidro sobrancelha={t('Seus dados')} opaco intervalo={ESPACO.e16}>
+      <Cartao sobrancelha={t('Seus dados')} intervalo={ESPACO.e16}>
         <Campo
           rotulo={t('Nome')}
           value={nome}
@@ -208,7 +208,7 @@ export function DadosDaConta({ conta }: { conta: Conta }) {
             {mensagemDoErro(salvar.error)}
           </Aviso>
         ) : null}
-      </CartaoDeVidro>
+      </Cartao>
       {comAniversario ? (
         <SecaoDoAniversario
           rascunho={aniversario}
@@ -221,7 +221,7 @@ export function DadosDaConta({ conta }: { conta: Conta }) {
           aoTirar={tirarAniversario}
         />
       ) : null}
-      <CartaoDeVidro lista>
+      <Cartao lista>
         <LinhaDeLista
           icone="email"
           titulo={t('E-mail')}
@@ -229,7 +229,7 @@ export function DadosDaConta({ conta }: { conta: Conta }) {
             email: conta.email,
           })}
         />
-      </CartaoDeVidro>
+      </Cartao>
     </Tela>
   )
 }

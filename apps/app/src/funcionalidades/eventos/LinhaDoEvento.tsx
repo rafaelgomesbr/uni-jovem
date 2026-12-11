@@ -1,5 +1,5 @@
 import type { Idioma, StatusDoEvento } from '@uj/dominio'
-import { ESPACO, RAIO } from '@uj/tokens'
+import { BORDA, ESPACO, RAIO } from '@uj/tokens'
 import { Pressable, View } from 'react-native'
 
 import { idiomaAtivo, traduzirPara, useIdioma } from '@/i18n'
@@ -130,7 +130,7 @@ export function linhaDoEventoNaLista({
 
 /**
  * Evento solto, fora de cartão lista (Agenda). As listas novas usam
- * `LinhaDoEventoNaLista` dentro de um `CartaoDeVidro lista`.
+ * `LinhaDoEventoNaLista` dentro de um `Cartao lista`.
  */
 export function LinhaDoEvento({ evento, fuso, aoPressionar, selecionado, soHora }: PropsDaLinha) {
   const { cores } = useTema()
@@ -165,13 +165,10 @@ export function LinhaDoEvento({ evento, fuso, aoPressionar, selecionado, soHora 
         gap: ESPACO.e12,
         padding: ESPACO.e16,
         borderRadius: RAIO.cartao,
-        borderWidth: selecionado || aumentarContraste ? 2 : 1,
-        borderColor: selecionado
-          ? cores.destaque
-          : aumentarContraste
-            ? cores.texto
-            : cores.superficieBorda,
-        backgroundColor: selecionado || pressed ? cores.pressionado : cores.superficieTranslucida,
+        ...(selecionado || aumentarContraste
+          ? { borderWidth: BORDA.contraste, borderColor: cores.texto }
+          : {}),
+        backgroundColor: selecionado || pressed ? cores.pressionado : cores.superficie,
       })}
     >
       <View style={{ flex: 1, gap: ESPACO.e4 }}>

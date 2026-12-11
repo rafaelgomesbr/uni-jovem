@@ -6,7 +6,7 @@ import { useIdioma } from '@/i18n'
 import type { DetalheDoEvento } from '@/servicos/contratoDosEventos'
 import { Aviso } from '@/ui/Aviso'
 import { Botao } from '@/ui/Botao'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { ErroDaTela } from '@/ui/Falha'
 import { Lista } from '@/ui/LinhaDeLista'
@@ -122,23 +122,23 @@ function Equipe({ evento, comunidadeId }: { evento: DetalheDoEvento; comunidadeI
         <Aviso tipo="info">{t(AVISO_DE_RASCUNHO)}</Aviso>
       ) : null}
       {pessoas.length ? (
-        <CartaoDeVidro sobrancelha={t('Escala')} lista {...(convocar ? { acoes: convocar } : {})}>
+        <Cartao sobrancelha={t('Escala')} lista {...(convocar ? { acoes: convocar } : {})}>
           <Lista>
             {pessoas.map((p) => (
               <LinhaDaPessoaNaEquipe
                 key={p.vinculoId}
                 pessoa={p}
-                aoTirar={atribuir ? () => tirar(p, p.papeis) : undefined}
+                aoTirar={atribuir ? (papeis) => tirar(p, papeis) : undefined}
               />
             ))}
           </Lista>
-        </CartaoDeVidro>
+        </Cartao>
       ) : (
-        <CartaoDeVidro sobrancelha={t('Escala')} {...(convocar ? { acoes: convocar } : {})}>
+        <Cartao sobrancelha={t('Escala')} {...(convocar ? { acoes: convocar } : {})}>
           <Texto variante="corpo" cor="textoSuave">
             {t('Ninguém na escala ainda.')}
           </Texto>
-        </CartaoDeVidro>
+        </Cartao>
       )}
       {atribuir ? (
         <FolhaDeConvocar

@@ -19,7 +19,7 @@ import {
 import { parametro } from '@/utilidades/parametros'
 import { Aviso } from '@/ui/Aviso'
 import { BotaoIcone } from '@/ui/Botao'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { BlocoDeEsqueleto, CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { ErroDaTela } from '@/ui/Falha'
 import { LinhaDeLista, Lista } from '@/ui/LinhaDeLista'
@@ -98,13 +98,12 @@ export function TelaRelatorios() {
           icone="baixar"
           rotulo={t('Baixar planilha')}
           texto={t('Exportar')}
-          circular
           aoPressionar={() => router.push('/relatorios/exportacoes')}
         />
       }
     >
       {verResumo || verSumidos ? (
-        <CartaoDeVidro lista>
+        <Cartao lista>
           <Lista>
             {verResumo ? (
               <LinhaDeLista
@@ -123,7 +122,7 @@ export function TelaRelatorios() {
               />
             ) : null}
           </Lista>
-        </CartaoDeVidro>
+        </Cartao>
       ) : null}
       <PilulasDeFiltro
         rotulo={t('Relatório')}

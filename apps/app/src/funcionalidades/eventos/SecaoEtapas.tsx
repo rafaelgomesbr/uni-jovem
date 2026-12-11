@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { duracaoTotal } from '@uj/dominio'
-import { ESPACO } from '@uj/tokens'
+import { ESPACO, RAIO } from '@uj/tokens'
 import { useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { View } from 'react-native'
 
 import { CHAVES } from '@/estado/clienteDeConsulta'
 import { useIdioma } from '@/i18n'
@@ -11,11 +11,12 @@ import type { DetalheDoEvento, Etapa } from '@/servicos/contratoDosEventos'
 import { Acordeao } from '@/ui/Acordeao'
 import { anunciar } from '@/ui/anunciar'
 import { Aviso } from '@/ui/Aviso'
-import { Botao } from '@/ui/Botao'
+import { Botao, ParDeBotoes } from '@/ui/Botao'
 import { mover } from '@/ui/BotoesDeOrdem'
 import { Campo } from '@/ui/Campo'
+import { comOpacidade } from '@/ui/cor'
 import { CampoDeDuracao } from '@/ui/CampoDeDuracao'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { DURACOES_DA_ETAPA } from '@/ui/duracoes'
 import { EstadoVazio } from '@/ui/EstadoVazio'
 import { AvisoDeFalha } from '@/ui/Falha'
@@ -23,7 +24,7 @@ import { FolhaNaTela } from '@/ui/FolhaNaTela'
 import { ColunaDeHora, Lista, RECUO_DA_LISTA } from '@/ui/LinhaDeLista'
 import { ListaParaOrdenar } from '@/ui/ListaParaOrdenar'
 import { Texto } from '@/ui/Texto'
-import { useTema } from '@/ui/tema'
+import { sombra, useTema } from '@/ui/tema'
 import { mostrarToast } from '@/ui/Toast'
 import type { ItemDoRepertorio } from '@/servicos/contratoDoRepertorio'
 import { compartilharTexto } from '@/utilidades/compartilhar'
@@ -35,9 +36,10 @@ import { naComunidade, useInvalidarEventos } from './consultas'
 import { FolhaDeConvocar, useTirarDaConvocacao } from './Convocacao'
 import { funcaoNoIdioma } from './funcaoNoIdioma'
 import { useConvocadosEmEspera, useRemovidasEmEspera } from './convocadosOtimistas'
-import { montarQuemVai, type PessoaNaLista } from './listaDeQuemVai'
+import { montarListaUnica, primeiroNome } from './listaDeQuemVai'
 import { LinhaDaPessoaNaEquipe } from './QuemVai'
 import { reordenarEtapas } from './regras'
+import { juntarNomes } from './respostas'
 import { textoDoRoteiro } from './textoDoRoteiro'
 import { useUsarModelo } from './UsarModelo'
 
@@ -49,8 +51,8 @@ interface Props {
 }
 
 /**
- * Roteiro (D78): cada etapa é um ACORDEÃO na própria aba, sem abrir outra tela. Fechada, mostra a
- * hora, o nome e "15 min · Com Ana, Bruno". Aberta, mostra a descrição e quem cuida; quem organiza
+ * Roteiro (D78, D119): uma linha do tempo em que cada etapa é um ACORDEÃO, sem abrir outra tela.
+ * Fechada, mostra a hora, o nome e "15 min, com Ana e Bruno"; a que está acontecendo ganha o ponto coral. Aberta, mostra a descrição e quem cuida; quem organiza
  * edita ali mesmo (nome, duração e descrição, "Salvar etapa"), chama e tira gente e tem o botão de
  * texto "Remover etapa". No fim, o total, "Adicionar etapa", "Mudar a ordem" (arrastar ou Subir e
  * Descer, com todas as etapas à vista) e "Apagar o roteiro inteiro" (D115). O encontro
@@ -119,13 +121,13 @@ export function SecaoEtapas({ evento, comunidadeId, aoVerVisaoGeral }: Props) {
 
   return (
     <>
-      <CartaoDeVidro lista>
+      <Cartao lista>
         <RoteiroDoEncontro
           evento={evento}
           comunidadeId={comunidadeId}
           aoAdicionar={() => setAdicionando(true)}
         />
-      </CartaoDeVidro>
+      </Cartao>
       {gerenciar ? <CompartilharORoteiro evento={evento} comunidadeId={comunidadeId} /> : null}
       {folha}
     </>
@@ -310,6 +312,7 @@ export function RoteiroDoEncontro({
   }
 
   const varias = evento.etapas.length > 1
+  const etapaDeAgora = etapaEmCurso(evento)
   if (ordenando && gerenciar && varias) {
     return (
       <View style={{ paddingBottom: ESPACO.e16 }}>
@@ -342,57 +345,45 @@ export function RoteiroDoEncontro({
       {apagar.error ? (
         <AvisoDeFalha erro={apagar.error} titulo={t('O roteiro não foi apagado')} />
       ) : null}
-      {evento.etapas.map((etapa, i) => (
-        <View key={etapa.id}>
-          {i > 0 ? <Divisor /> : null}
+      <View style={{ paddingVertical: ESPACO.e8 }}>
+        {evento.etapas.map((etapa, i) => (
           <EtapaEmAcordeao
+            key={etapa.id}
             etapa={etapa}
             evento={evento}
             comunidadeId={comunidadeId}
             posicao={i}
             gerenciar={gerenciar}
+            agora={etapa.id === etapaDeAgora}
           />
-        </View>
-      ))}
-      <View style={{ paddingHorizontal: RECUO_DA_LISTA.texto, paddingVertical: ESPACO.e12 }}>
-        <Texto variante="apoio" tabular>
-          {t('Total {{total}} de {{previsto}} previstos', {
-            total: formatarDuracao(total),
-            previsto: formatarDuracao(evento.duracaoMin),
-          })}
-        </Texto>
-        {gerenciar ? (
-          <View style={{ alignItems: 'flex-start' }}>
-            <Botao
-              titulo={t('Adicionar etapa')}
-              icone="adicionar"
-              variante="terciario"
-              alinhado
-              aoPressionar={adicionar}
-            />
-            {varias ? (
-              <>
-                <Botao
-                  titulo={t('Mudar a ordem')}
-                  icone="reordenar"
-                  variante="terciario"
-                  alinhado
-                  aoPressionar={() => setOrdenando(true)}
-                />
-                <View style={{ marginTop: ESPACO.e12 }}>
-                  <Botao
-                    titulo={t('Apagar o roteiro inteiro')}
-                    variante="destrutivo"
-                    tamanho="compacto"
-                    carregando={apagar.isPending}
-                    aoPressionar={() => void pedirParaApagar()}
-                  />
-                </View>
-              </>
-            ) : null}
-          </View>
-        ) : null}
+        ))}
       </View>
+      {gerenciar ? (
+        <View
+          style={{
+            paddingHorizontal: RECUO_DA_LISTA.texto,
+            paddingBottom: RECUO_DA_LISTA.texto,
+            gap: ESPACO.e12,
+          }}
+        >
+          <ParDeBotoes larguraMinima={LARGURA_DE_MUDAR_A_ORDEM}>
+            {varias ? (
+              <Botao
+                titulo={t('Mudar a ordem')}
+                variante="secundario"
+                aoPressionar={() => setOrdenando(true)}
+              />
+            ) : null}
+            <Botao titulo={t('Adicionar etapa')} variante="secundario" aoPressionar={adicionar} />
+          </ParDeBotoes>
+          <Texto variante="apoio" tabular>
+            {t('Total {{total}} de {{previsto}} previstos', {
+              total: formatarDuracao(total),
+              previsto: formatarDuracao(evento.duracaoMin),
+            })}
+          </Texto>
+        </View>
+      ) : null}
       {passou ? (
         <View style={{ paddingHorizontal: RECUO_DA_LISTA.texto, paddingBottom: ESPACO.e12 }}>
           <Aviso tipo="alerta" titulo={t('As etapas passam da duração')}>
@@ -401,6 +392,17 @@ export function RoteiroDoEncontro({
               { total: formatarDuracao(total), previsto: formatarDuracao(evento.duracaoMin) },
             )}
           </Aviso>
+        </View>
+      ) : null}
+      {gerenciar && varias ? (
+        <View style={{ paddingHorizontal: RECUO_DA_LISTA.texto, paddingBottom: ESPACO.e16 }}>
+          <Botao
+            titulo={t('Apagar o roteiro inteiro')}
+            variante="destrutivo"
+            tamanho="compacto"
+            carregando={apagar.isPending}
+            aoPressionar={() => void pedirParaApagar()}
+          />
         </View>
       ) : null}
       {gerenciar && !aoAdicionar ? (
@@ -415,17 +417,32 @@ export function RoteiroDoEncontro({
   )
 }
 
-function Divisor() {
-  const { cores } = useTema()
-  return (
-    <View
-      style={{
-        height: StyleSheet.hairlineWidth,
-        marginLeft: RECUO_DA_LISTA.texto,
-        backgroundColor: cores.separador,
-      }}
-    />
+/** Largura de "Adicionar etapa" na fonte padrão: abaixo dela os dois botões empilham. */
+const LARGURA_DE_MUDAR_A_ORDEM = 148
+
+/** Medidas da linha do tempo (D119): a coluna da hora, a do ponto e o fio que liga uma etapa à outra. */
+const LINHA_DO_TEMPO = {
+  altura: 66,
+  antesDoTexto: 13,
+  hora: 52,
+  trilho: 22,
+  ponto: 10,
+  antesDoPonto: 6,
+  halo: 5,
+  fio: 2,
+} as const
+
+/** A etapa que está acontecendo agora, pelo relógio; só em encontro publicado. */
+export function etapaEmCurso(
+  evento: Pick<DetalheDoEvento, 'status' | 'etapas'>,
+  agora: Date = new Date(),
+): string | null {
+  if (evento.status !== 'publicado') return null
+  const t = agora.getTime()
+  const atual = evento.etapas.find(
+    (e) => Date.parse(e.inicioPrevisto) <= t && t < Date.parse(e.fimPrevisto),
   )
+  return atual?.id ?? null
 }
 
 /** Uma etapa: o cabeçalho sempre à vista e, aberta, o que dá para ver e fazer ali mesmo. */
@@ -435,23 +452,30 @@ function EtapaEmAcordeao({
   comunidadeId,
   posicao,
   gerenciar,
+  agora,
 }: {
   etapa: Etapa
   evento: DetalheDoEvento
   comunidadeId: string
   posicao: number
   gerenciar: boolean
+  /** A etapa que está acontecendo: ponto coral com halo e "Agora." na linha de apoio. */
+  agora: boolean
 }) {
   const { t, idioma } = useIdioma()
+  const { cores } = useTema()
+  const [aberta, setAberta] = useState(false)
   const quantas = evento.etapas.length
   const pessoas = evento.atribuicoes.filter((a) => a.etapaId === etapa.id)
   const hora = formatarHora(etapa.inicioPrevisto, evento.fuso)
   const fim = formatarHora(etapa.fimPrevisto, evento.fuso)
-  const nomes = pessoas.map((p) => p.nome.split(' ')[0]).join(', ')
+  const nomes = juntarNomes([...new Set(pessoas.map((p) => primeiroNome(p.nome)))], idioma)
   // A função padrão ("Vocal", "integrante") sai no idioma; a escrita à mão, como foi escrita.
   const quem = pessoas.map((p) => `${p.nome} (${funcaoNoIdioma(p.funcao, idioma)})`).join(', ')
   const duracao = formatarDuracao(etapa.duracaoMin)
-  const resumo = `${duracao} · ${nomes ? t('Com {{nomes}}', { nomes }) : t('Ninguém convocado')}`
+  const resumo = nomes
+    ? t('{{duracao}}, com {{nomes}}', { duracao, nomes })
+    : t('{{duracao}}, ninguém ainda', { duracao })
   const partesDaFala = {
     n: posicao + 1,
     total: quantas,
@@ -473,23 +497,63 @@ function EtapaEmAcordeao({
   return (
     <Acordeao
       recuo={RECUO_DA_LISTA.texto}
-      rotuloRecolhido={t('{{fala}} Recolhida, toque para ver.', { fala: falado })}
+      aberto={aberta}
+      aoAlternar={setAberta}
+      rotuloRecolhido={t('{{fala}} Recolhida, toque para ver.', {
+        fala: agora ? `${t('Agora.')} ${falado}` : falado,
+      })}
       rotuloAberto={t('{{etapa}}. Aberta, toque para recolher.', { etapa: etapa.titulo })}
       cabecalho={() => (
-        // O respiro é o de uma lista de duas linhas de texto: sem ele, cada etapa colava no divisor.
         <View
           style={{
             flexDirection: 'row',
             alignItems: 'flex-start',
-            gap: ESPACO.e12,
-            paddingVertical: ESPACO.e16,
+            minHeight: LINHA_DO_TEMPO.altura,
+            paddingTop: LINHA_DO_TEMPO.antesDoTexto,
           }}
         >
-          {/* Horário em coluna fixa e tabular; linha primária 17/600 e secundária 15/400 suave (D83). */}
-          <ColunaDeHora inicio={hora} />
+          <View style={{ minWidth: LINHA_DO_TEMPO.hora }}>
+            <ColunaDeHora inicio={hora} />
+          </View>
+          <View style={{ width: LINHA_DO_TEMPO.trilho }}>
+            {/* A linha desce até a próxima etapa. Com esta aberta, o conteúdo fica no caminho. */}
+            {posicao < quantas - 1 && !aberta ? (
+              <View
+                pointerEvents="none"
+                style={{
+                  position: 'absolute',
+                  left: (LINHA_DO_TEMPO.ponto - LINHA_DO_TEMPO.fio) / 2,
+                  top: LINHA_DO_TEMPO.antesDoPonto + LINHA_DO_TEMPO.ponto + ESPACO.e4,
+                  height: LINHA_DO_TEMPO.altura - LINHA_DO_TEMPO.ponto - ESPACO.e8,
+                  width: LINHA_DO_TEMPO.fio,
+                  borderRadius: RAIO.pilula,
+                  backgroundColor: cores.separador,
+                }}
+              />
+            ) : null}
+            <View
+              style={{
+                width: LINHA_DO_TEMPO.ponto,
+                height: LINHA_DO_TEMPO.ponto,
+                marginTop: LINHA_DO_TEMPO.antesDoPonto,
+                borderRadius: RAIO.pilula,
+                backgroundColor: agora ? cores.primaria : cores.info,
+                ...(agora
+                  ? sombra(`0 0 0 ${LINHA_DO_TEMPO.halo}px ${comOpacidade(cores.primaria, 0.25)}`)
+                  : {}),
+              }}
+            />
+          </View>
           <View style={{ flex: 1, gap: ESPACO.e4 }}>
             <Texto variante="tituloItem">{etapa.titulo}</Texto>
-            <Texto variante="apoio">{resumo}</Texto>
+            <Texto variante="apoio">
+              {agora ? (
+                <Texto variante="apoio" peso="forte" cor="destaque">
+                  {`${t('Agora.')} `}
+                </Texto>
+              ) : null}
+              {resumo}
+            </Texto>
           </View>
         </View>
       )}
@@ -581,8 +645,7 @@ function CorpoDaEtapa({
       emEspera: true,
     })),
   ].filter((a) => a.etapaId === etapa.id)
-  const { banda, equipe } = montarQuemVai(daEtapa, evento.etapas, idioma)
-  const pessoas: PessoaNaLista[] = [...banda, ...equipe]
+  const pessoas = montarListaUnica(daEtapa, evento.etapas, idioma)
   const mudou =
     titulo.trim() !== etapa.titulo ||
     Number(duracao) !== etapa.duracaoMin ||
@@ -646,7 +709,7 @@ function CorpoDaEtapa({
             <LinhaDaPessoaNaEquipe
               key={p.vinculoId}
               pessoa={p}
-              aoTirar={atribuir ? () => tirar(p, p.papeis) : undefined}
+              aoTirar={atribuir ? (papeis) => tirar(p, papeis) : undefined}
             />
           ))}
         </Lista>

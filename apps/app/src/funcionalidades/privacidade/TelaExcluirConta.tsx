@@ -13,7 +13,7 @@ import { Aviso } from '@/ui/Aviso'
 import { BarraDeAcao } from '@/ui/BarraDeAcao'
 import { Botao } from '@/ui/Botao'
 import { Campo } from '@/ui/Campo'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { Icone } from '@/ui/Icone'
 import { Secao } from '@/ui/Secao'
 import { Tela } from '@/ui/Tela'
@@ -162,11 +162,11 @@ export function TelaExcluirConta() {
       }
     >
       <Secao titulo={t('O que acontece')}>
-        <CartaoDeVidro opaco>
+        <Cartao>
           {CONSEQUENCIAS_DA_EXCLUSAO.map((frase) => (
             <Consequencia key={frase} texto={t(frase)} />
           ))}
-        </CartaoDeVidro>
+        </Cartao>
       </Secao>
       <Botao
         titulo={t('Antes, baixe uma cópia dos seus dados')}
@@ -176,7 +176,7 @@ export function TelaExcluirConta() {
         aoPressionar={() => router.push('/privacidade')}
       />
 
-      <CartaoDeVidro sobrancelha={t('Confirme que é você')} opaco intervalo={ESPACO.e16}>
+      <Cartao sobrancelha={t('Confirme que é você')} intervalo={ESPACO.e16}>
         {semSenha ? (
           <Texto variante="corpo">
             {t(
@@ -234,7 +234,7 @@ export function TelaExcluirConta() {
             ) : null}
           </View>
         ) : null}
-      </CartaoDeVidro>
+      </Cartao>
 
       {unicoAdmin ? (
         <Aviso tipo="alerta" titulo={t('Antes, nomeie outra pessoa administradora')} anunciar>
@@ -268,7 +268,7 @@ export function TelaExcluirConta() {
  * o texto diz tudo).
  */
 function Consequencia({ texto }: { texto: string }) {
-  const { cores, solido } = useTema()
+  const { cores } = useTema()
   return (
     <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: ESPACO.e12 }}>
       <View
@@ -278,7 +278,7 @@ function Consequencia({ texto }: { texto: string }) {
           width: ALTURA.ladrilho,
           height: ALTURA.ladrilho,
           borderRadius: RAIO.celula,
-          backgroundColor: solido(cores.erroFundo),
+          backgroundColor: cores.erroFundo,
           alignItems: 'center',
           justifyContent: 'center',
         }}

@@ -21,7 +21,6 @@ import { EntradaEmCascata } from '@/ui/primitivasDeMovimento'
 import { Tela } from '@/ui/Tela'
 import { Texto } from '@/ui/Texto'
 import { frasePraDesfazer, mostrarDesfazer, useSegundosDoDesfazer } from '@/ui/ToastComDesfazer'
-import { momentoDoEncontro } from '@/utilidades/momentoDoEncontro'
 import { parametro } from '@/utilidades/parametros'
 
 import { NoEncontro, usePode } from '../comunidade/permissoes'
@@ -30,7 +29,7 @@ import { VazioComSol } from '../inscricoes/VazioComSol'
 import { SemComunidade } from '../navegacao/SemComunidade'
 import { BandaDoEncontro } from './BandaDoEncontro'
 import { BotaoAvisarABanda } from './BotaoAvisarABanda'
-import { textoDoResumoDoRepertorio } from './CartaoDoRepertorioNoEncontro'
+import { textoDoResumoDoRepertorio } from './linhaDoRepertorio'
 import {
   useMeuRepertorio,
   useRemoverDoRepertorio,
@@ -121,11 +120,10 @@ function Repertorio({ comunidadeId, evento }: { comunidadeId: string; evento: De
   const etapaDoLouvor = evento.etapas.find((e) => ehEtapaDeLouvor(e.titulo)) ?? null
   const euToco = (meu.data ?? []).some((e) => e.evento.id === evento.id)
   const publicado = evento.status === 'publicado'
-  const momento = momentoDoEncontro(evento.inicio, evento.fuso, { duracaoMin: evento.duracaoMin })
 
   if (itens.isPending) {
     return (
-      <Tela pilha titulo={t('Repertório')} descricao={evento.titulo} momento={momento}>
+      <Tela pilha titulo={t('Repertório')} descricao={evento.titulo}>
         <Esqueleto rotulo={t('Carregando o repertório')}>
           <LinhaDeEsqueleto altura={88} />
           <LinhaDeEsqueleto altura={72} />
@@ -136,7 +134,7 @@ function Repertorio({ comunidadeId, evento }: { comunidadeId: string; evento: De
   }
   if (itens.error) {
     return (
-      <Tela pilha titulo={t('Repertório')} descricao={evento.titulo} momento={momento}>
+      <Tela pilha titulo={t('Repertório')} descricao={evento.titulo}>
         <ErroDaTela
           erro={itens.error}
           titulo={t('Não deu para carregar o repertório.')}
@@ -207,7 +205,6 @@ function Repertorio({ comunidadeId, evento }: { comunidadeId: string; evento: De
       pilha
       titulo={t('Repertório')}
       descricao={lista.length > 0 ? `${evento.titulo} · ${textoDoResumo}` : evento.titulo}
-      momento={momento}
       {...(edita
         ? {
             barraDeAcao: (
@@ -280,7 +277,7 @@ function Repertorio({ comunidadeId, evento }: { comunidadeId: string; evento: De
       ) : edita ? (
         <EntradaEmCascata ordem={2}>
           <Cartao lista>
-            <Lista recuo={ESPACO.e16}>
+            <Lista>
               {lista.map((item, i) => (
                 <LinhaDaMusica
                   key={item.id}

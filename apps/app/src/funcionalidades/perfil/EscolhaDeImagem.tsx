@@ -7,7 +7,7 @@ import { confirmar } from '@/utilidades/confirmar'
 import { Avatar, type DadosDoAvatar, type FotoDoAvatar } from '@/ui/Avatar'
 import { Aviso } from '@/ui/Aviso'
 import { Botao, ParDeBotoes } from '@/ui/Botao'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { Texto } from '@/ui/Texto'
 import { mostrarToast } from '@/ui/Toast'
 
@@ -94,7 +94,7 @@ export function EscolhaDeImagem({
   }
 
   return (
-    <CartaoDeVidro
+    <Cartao
       sobrancelha={textos.titulo}
       acoes={
         // "Escolher da galeria" com o ícone pede uns 210 pt: em tela estreita, um embaixo do outro.
@@ -182,6 +182,6 @@ export function EscolhaDeImagem({
           {mensagemDoErro(erro)}
         </Aviso>
       ) : null}
-    </CartaoDeVidro>
+    </Cartao>
   )
 }

@@ -691,8 +691,9 @@ async function garantirPedidosDeOracao(s: Semeadura, plano: PlanoDaComunidadeA):
       // Mesmo caminho da rota POST /oracao: id gerado antes, cifra com `oracao:<id>`.
       await s.c.query(
         `insert into uj.pedidos_oracao (id, comunidade_id, texto_cifrado, visibilidade,
-           respondido_em, criado_em)
-         values ($1, $2, $3, $4, case when $5 then now() end, now() - make_interval(hours => $6))`,
+           respondido_em, criado_em, tipo, anonimo)
+         values ($1, $2, $3, $4, case when $5 then now() end, now() - make_interval(hours => $6),
+                 $7, $8)`,
         [
           id,
           s.comunidade,
@@ -700,10 +701,14 @@ async function garantirPedidosDeOracao(s: Semeadura, plano: PlanoDaComunidadeA):
           pedido.visibilidade,
           pedido.respondido === true,
           pedido.horasAtras,
+          pedido.tipo ?? 'pedido',
+          pedido.anonimo === true,
         ],
       )
       const recurso = { tipo: 'pedido_oracao', id }
       await auditar(s, autor.conta, 'oracao.criado', recurso, {
+        tipo: pedido.tipo ?? 'pedido',
+        anonimo: pedido.anonimo === true,
         visibilidade: pedido.visibilidade,
       })
       if (pedido.respondido) {

@@ -1,19 +1,8 @@
-/* eslint-disable no-restricted-syntax -- opacidade e escala aqui são a animação do halo, não estado (D65) */
-import { CURVAS, ESPACO, RAIO } from '@uj/tokens'
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { View } from 'react-native'
-import Animated, {
-  cancelAnimation,
-  Easing,
-  ReduceMotion,
-  useAnimatedStyle,
-  useSharedValue,
-  withSequence,
-  withTiming,
-} from 'react-native-reanimated'
+import { ALTURA, ESPACO } from '@uj/tokens'
+import { useCallback, useEffect, useState } from 'react'
+import Animated from 'react-native-reanimated'
 
 import { useSessao } from '@/estado/sessao'
-import { usePreferenciasDeAcessibilidade } from '@/ui/acessibilidade'
 import { Icone } from '@/ui/Icone'
 import { useRevelar } from '@/ui/primitivasDeMovimento'
 import { Texto } from '@/ui/Texto'
@@ -35,41 +24,23 @@ export interface EncantoEmCena {
  */
 export function useEncantoDoInicio() {
   const { conta } = useSessao()
-  const { reduzirMovimento } = usePreferenciasDeAcessibilidade()
   const contaId = conta?.id
   const [emCena, setEmCena] = useState<EncantoEmCena | null>(null)
-  // O sol e o halo se mexem por 1,5 s; com Reduzir movimento nunca (só a faixa de texto fica).
-  const [animando, setAnimando] = useState(false)
-  const relogio = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  // O relógio é externo à tela: some com ela.
-  useEffect(
-    () => () => {
-      if (relogio.current) clearTimeout(relogio.current)
-    },
-    [],
-  )
 
   const mostrar = useCallback(
     async (tipo: TipoDeEncanto, texto: string): Promise<boolean> => {
       if (!(await reivindicarEncanto(contaId, tipo))) return false
       setEmCena({ tipo, texto })
-      if (!reduzirMovimento) {
-        setAnimando(true)
-        if (relogio.current) clearTimeout(relogio.current)
-        relogio.current = setTimeout(() => setAnimando(false), 1_500)
-      }
       return true
     },
-    [contaId, reduzirMovimento],
+    [contaId],
   )
   const encerrar = useCallback(() => setEmCena(null), [])
-  return { emCena, animando, mostrar, encerrar }
+  return { emCena, mostrar, encerrar }
 }
 
 /**
- * A faixa de texto do encanto: o sol pequeno e a frase, 4 s, recolhe em 200 ms. É o encanto
- * inteiro para quem usa Reduzir movimento (a animação do halo e do sol não existe para eles).
+ * A faixa de texto do encanto: o sol pequeno e a frase, 4 s, recolhe em 200 ms.
  * Região `status`: o leitor de tela lê a frase uma vez, sem roubar o foco.
  */
 export function FaixaDoEncanto({ texto, aoTerminar }: { texto: string; aoTerminar: () => void }) {
@@ -99,7 +70,7 @@ export function FaixaDoEncanto({ texto, aoTerminar }: { texto: string; aoTermina
           flexDirection: 'row',
           alignItems: 'center',
           gap: ESPACO.e8,
-          minHeight: 44,
+          minHeight: ALTURA.controle,
           paddingHorizontal: ESPACO.e4,
         },
         estilo,
@@ -110,64 +81,5 @@ export function FaixaDoEncanto({ texto, aoTerminar }: { texto: string; aoTermina
         {texto}
       </Texto>
     </Animated.View>
-  )
-}
-
-/**
- * O halo do primeiro "Aceitar" (encanto 1): um brilho coral atrás do cartão que nasce em 600
- * ms (opacidade de 0 a 0,35, escala de 0,8 a 1) e some em 400 ms. Com Reduzir movimento não
- * existe: fica só a faixa de texto. Decorativo e sem toque.
- */
-export function HaloDoEncanto({ ativo }: { ativo: boolean }) {
-  const { cores } = useTema()
-  const { reduzirMovimento } = usePreferenciasDeAcessibilidade()
-  const progresso = useSharedValue(0)
-
-  // A animação é um sistema externo: roda quando o encanto liga.
-  useEffect(() => {
-    if (!ativo || reduzirMovimento) return
-    progresso.set(0)
-    progresso.set(
-      withSequence(
-        withTiming(1, {
-          duration: 600,
-          easing: Easing.bezier(...CURVAS.nasce),
-          reduceMotion: ReduceMotion.Never,
-        }),
-        withTiming(0, {
-          duration: 400,
-          easing: Easing.bezier(...CURVAS.padrao),
-          reduceMotion: ReduceMotion.Never,
-        }),
-      ),
-    )
-    return () => cancelAnimation(progresso)
-  }, [ativo, reduzirMovimento, progresso])
-
-  const estilo = useAnimatedStyle(() => ({
-    opacity: 0.35 * progresso.value,
-    transform: [{ scale: 0.8 + 0.2 * Math.min(1, progresso.value) }],
-  }))
-
-  if (!ativo || reduzirMovimento) return null
-  return (
-    <View
-      pointerEvents="none"
-      accessible={false}
-      importantForAccessibility="no-hide-descendants"
-      style={{ position: 'absolute', left: -24, right: -24, top: -24, bottom: -24 }}
-    >
-      <Animated.View
-        testID="halo-do-encanto"
-        style={[
-          {
-            flex: 1,
-            borderRadius: RAIO.barra,
-            backgroundImage: `radial-gradient(circle at 80% 20%, ${cores.brilhoHorizonte}, transparent 70%)`,
-          },
-          estilo,
-        ]}
-      />
-    </View>
   )
 }

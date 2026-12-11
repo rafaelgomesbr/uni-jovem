@@ -7,7 +7,7 @@ import { juntarFrases } from '@/utilidades/frases'
 
 import { usePreferenciasDeAcessibilidade } from './acessibilidade'
 import { Avatar, type DadosDoAvatar } from './Avatar'
-import { useNoCartaoLista } from './CartaoDeVidro'
+import { useNoCartaoLista } from './Cartao'
 import { palavraDoChip } from './Chip'
 import { Icone, type NomeDoIcone } from './Icone'
 import { Texto } from './Texto'
@@ -16,12 +16,15 @@ import { soNaWeb } from './web'
 
 /**
  * Coluna de hora (D83): largura mínima de 48 (múltiplo da grade), que cresce com a fonte. "19:05" em
- * 15 pt tabular mede cerca de 41: a coluna fixa mantém o título de todas as linhas no mesmo x.
+ * 16 pt tabular mede cerca de 42: a coluna fixa mantém o título de todas as linhas no mesmo x.
  */
 export const LARGURA_DA_HORA = 48
 
+/** O ícone à esquerda da linha, solto (sem quadrado atrás). */
+export const LADO_DO_ICONE = 24
+
 /**
- * A coluna do horário à esquerda de uma linha (D83): o começo em `apoio` 500 na cor do texto, o fim
+ * A coluna do horário à esquerda de uma linha (D83, D119): o começo em 16 de 600 na cor do texto, o fim
  * (quando há) em `apoio` suave embaixo, os dois à esquerda, em algarismos de largura fixa e numa
  * coluna de `LARGURA_DA_HORA`, para o título de toda linha começar no mesmo x. A linha de caixa do
  * começo tem a altura da linha primária (22), então os dois textos ficam na mesma base: o horário não
@@ -34,9 +37,7 @@ export function ColunaDeHora({ inicio, fim }: { inicio: string; fim?: string }) 
       style={{ minWidth: LARGURA_DA_HORA, alignItems: 'flex-start', gap: ESPACO.e4 }}
     >
       <Texto
-        variante="apoio"
-        cor="texto"
-        peso="medio"
+        variante="botao"
         tabular
         accessibilityRole="text"
         style={{ lineHeight: TIPO.tituloItem.altura }}
@@ -53,20 +54,19 @@ export function ColunaDeHora({ inicio, fim }: { inicio: string; fim?: string }) 
 }
 
 /**
- * Recuo do separador até o texto da linha de baixo (quadro 01c): 18 de
- * padding, o elemento da esquerda e 12. Dentro do cartão lista é o valor
- * cheio; fora dele, a `Lista` desconta os 18 do padding do cartão.
+ * Recuo da linha até o texto: o padding do cartão, o elemento da esquerda e 14. Serve a quem desenha
+ * a própria linha e quer o texto na mesma coluna.
  */
 export const RECUO_DA_LISTA = {
-  /** Ladrilho de 32. */
-  ladrilho: RITMO.recuoDoCartao + ALTURA.ladrilho + 12,
-  /** Avatar de 40. */
-  avatar: RITMO.recuoDoCartao + TAMANHO_DO_AVATAR.linha + 12,
+  /** Ícone de 24. */
+  ladrilho: RITMO.recuoDoCartao + LADO_DO_ICONE + ESPACO.e14,
+  /** Avatar de 42. */
+  avatar: RITMO.recuoDoCartao + TAMANHO_DO_AVATAR.linha + ESPACO.e14,
   /** Bloco de data ou coluna de hora, de 48. */
-  data: RITMO.recuoDoCartao + LARGURA_DA_HORA + 12,
-  hora: RITMO.recuoDoCartao + LARGURA_DA_HORA + 12,
+  data: RITMO.recuoDoCartao + LARGURA_DA_HORA + ESPACO.e14,
+  hora: RITMO.recuoDoCartao + LARGURA_DA_HORA + ESPACO.e14,
   /** Rádio ou caixa de marcar, de 24. */
-  caixa: RITMO.recuoDoCartao + 24 + 12,
+  caixa: RITMO.recuoDoCartao + 24 + ESPACO.e14,
   /** Sem elemento à esquerda (interruptor, texto). */
   texto: RITMO.recuoDoCartao,
 } as const
@@ -102,13 +102,13 @@ export interface PropsDaLinhaDeLista {
   titulo: string
   /** Até 2 linhas, em `apoio` (15, `textoSuave`). */
   descricao?: string
-  /** À esquerda: ladrilho de 32 com ícone de 18. */
+  /** À esquerda: ícone de 24 em lilás, sem quadrado atrás (D119). */
   icone?: NomeDoIcone
-  /** À esquerda: avatar de 40 (pessoa). */
+  /** À esquerda: avatar de 42 (pessoa). */
   avatar?: { nome: string; dados?: DadosDoAvatar | null; cor?: string }
   /** À esquerda: bloco de data de 48 de largura (evento). */
   data?: DataDaLinha
-  /** À esquerda: a hora em coluna fixa de 48 (`apoio` 500, `tabular-nums`), alinhada ao título ("16:05"). */
+  /** À esquerda: a hora em coluna fixa de 48 (16 em 600, `tabular-nums`), alinhada ao título ("16:05"). */
   hora?: string
   /** À esquerda, qualquer outro elemento (legado). */
   inicio?: ReactNode
@@ -123,7 +123,7 @@ export interface PropsDaLinhaDeLista {
   externo?: boolean
   /** Ação na própria tela (não navega): sem chevron. */
   semSeta?: boolean
-  /** Apaga ou encerra: título em `erro`, ladrilho `erroFundo`, sem chevron. */
+  /** Apaga ou encerra: título e ícone em `erro`, sem chevron. */
   destrutivo?: boolean
   /** Item escolhido numa lista de navegação (web larga). */
   selecionado?: boolean
@@ -133,7 +133,7 @@ export interface PropsDaLinhaDeLista {
   linhasDaDescricao?: number
   /**
    * `checkin`: linha de 72 pt com avatar de 44 (a fila na porta: o alvo é a linha inteira). A
-   * `normal` tem 56 pt (D65). Use `checkin` também para linhas de duas informações.
+   * `normal` tem 68 pt (D119). Use `checkin` também para linhas de duas informações.
    */
   variante?: 'normal' | 'checkin'
   /**
@@ -146,10 +146,10 @@ export interface PropsDaLinhaDeLista {
 }
 
 /**
- * Linha de lista (seção 2.12.11): altura mínima de 56, padding 10 por 18,
- * elemento à esquerda, 12, título e descrição, e à direita valor, chip ou
- * chevron de 14 (só em linha que navega). Dentro do cartão lista, encosta
- * nas bordas; fora dele, sangra 18 para o texto alinhar com a coluna.
+ * Linha de lista (seção 2.12.11, D119): altura mínima de 68, padding 12 por 20,
+ * elemento à esquerda, 14, título e descrição, e à direita valor, chip ou
+ * chevron de 18 (só em linha que navega). Dentro do cartão lista, encosta
+ * nas bordas; fora dele, sangra 20 para o texto alinhar com a coluna.
  */
 export function LinhaDeLista({
   titulo,
@@ -174,19 +174,10 @@ export function LinhaDeLista({
   desabilitada = false,
   marcada,
 }: PropsDaLinhaDeLista) {
-  const { cores, solido, superficie } = useTema()
+  const { cores } = useTema()
   const { t } = useIdioma()
   const noCartaoLista = useNoCartaoLista()
-  // No cartão translúcido, o título em `erro` não passa AA no pico da Aurora: o ladrilho carrega a cor.
-  const corDoTitulo = desabilitada
-    ? 'textoSuave'
-    : destrutivo
-      ? superficie === 'translucida'
-        ? 'texto'
-        : 'erro'
-      : selecionado
-        ? 'destaque'
-        : 'texto'
+  const corDoTitulo = desabilitada ? 'textoSuave' : destrutivo ? 'erro' : 'texto'
   const navega = !!aoPressionar && !semSeta && !destrutivo && !desabilitada
   // Com um chip ao lado a coluna do texto fica estreita: sem limite de linhas, para o fim da frase
   // nunca virar reticências (D79).
@@ -210,24 +201,9 @@ export function LinhaDeLista({
       </Texto>
     </View>
   ) : hora ? (
-    // Alinhada à primeira linha do título, não ao centro da linha toda.
-    <View style={{ alignSelf: 'flex-start' }}>
-      <ColunaDeHora inicio={hora} />
-    </View>
+    <ColunaDeHora inicio={hora} />
   ) : icone ? (
-    <View
-      style={{
-        width: ALTURA.ladrilho,
-        height: ALTURA.ladrilho,
-        borderRadius: RAIO.celula,
-        // Ladrilho quente (direção A): o ícone em `destaque` sobre `quenteFundo`.
-        backgroundColor: solido(destrutivo ? cores.erroFundo : cores.quenteFundo),
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
-    >
-      <Icone nome={icone} cor={destrutivo ? cores.erro : cores.destaque} tamanho={18} />
-    </View>
+    <Icone nome={icone} cor={destrutivo ? cores.erro : cores.info} tamanho={LADO_DO_ICONE} />
   ) : (
     (inicio ?? null)
   )
@@ -236,13 +212,13 @@ export function LinhaDeLista({
     minHeight: variante === 'checkin' ? ALTURA.linhaAlta : ALTURA.linha,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: ESPACO.e12,
+    gap: ESPACO.e14,
     paddingVertical: ESPACO.e12,
     paddingHorizontal: RITMO.recuoDoCartao,
     ...(noCartaoLista
       ? {}
       : { marginHorizontal: -RITMO.recuoDoCartao, borderRadius: RAIO.controle }),
-    ...(atual ? { backgroundColor: solido(cores.quenteFundo) } : {}),
+    ...(atual ? { backgroundColor: cores.quenteFundo } : {}),
   }
   const marcaDeAtual = atual ? soNaWeb({ 'aria-current': 'step' }) : {}
 
@@ -257,12 +233,12 @@ export function LinhaDeLista({
             bottom: ESPACO.e12,
             width: 3,
             borderRadius: 2,
-            backgroundColor: cores.destaque,
+            backgroundColor: cores.texto,
           }}
         />
       ) : null}
       {esquerda}
-      <View style={{ flex: 1, gap: ESPACO.e4 }}>
+      <View style={{ flex: 1, gap: ESPACO.e2 }}>
         {/* Linha primária 17/600 e secundária 15/400 suave (D83): dois níveis que a vista separa. */}
         <Texto variante="tituloItem" cor={corDoTitulo}>
           {titulo}
@@ -280,12 +256,7 @@ export function LinhaDeLista({
       ) : null}
       {extra ? <View style={{ alignSelf: 'center' }}>{extra}</View> : null}
       {navega ? (
-        <Icone
-          nome={externo ? 'externo' : 'avancar'}
-          cor={cores.textoSuave}
-          tamanho={14}
-          peso="semibold"
-        />
+        <Icone nome={externo ? 'externo' : 'avancar'} cor={cores.textoSuave} tamanho={18} />
       ) : null}
     </>
   )
@@ -317,8 +288,7 @@ export function LinhaDeLista({
       onPress={aoPressionar}
       style={({ pressed }) => [
         estilo,
-        // A camada de toque é a tonal do botão (direção A): o mesmo violeta em todo o app.
-        pressed || selecionado || marcada ? { backgroundColor: cores.botaoTonal } : null,
+        pressed || selecionado || marcada ? { backgroundColor: cores.pressionado } : null,
       ]}
     >
       {conteudo}
@@ -326,26 +296,15 @@ export function LinhaDeLista({
   )
 }
 
-/** Recuo do separador pelo elemento à esquerda da linha de cima (`RECUO_DA_LISTA`). */
-function recuoDoSeparador(props: Partial<PropsDaLinhaDeLista> | undefined): number {
-  if (props?.avatar) return RECUO_DA_LISTA.avatar
-  if (props?.data) return RECUO_DA_LISTA.data
-  if (props?.hora) return RECUO_DA_LISTA.hora
-  if (props?.icone || props?.inicio) return RECUO_DA_LISTA.ladrilho
-  return RECUO_DA_LISTA.texto
-}
-
 interface PropsDaLista {
   children: ReactNode
-  /** Recuo fixo do separador (padrão: segue o elemento à esquerda da linha de cima). */
-  recuo?: number
 }
 
 /**
- * Linhas com separador de 1 recuado entre elas (nunca antes da primeira nem
+ * Linhas com separador de 1 entre elas, na largura do texto do cartão (nunca antes da primeira nem
  * depois da última). Com "Aumentar contraste", o separador fica mais forte.
  */
-export function Lista({ children, recuo }: PropsDaLista) {
+export function Lista({ children }: PropsDaLista) {
   const { cores } = useTema()
   const { aumentarContraste } = usePreferenciasDeAcessibilidade()
   const noCartaoLista = useNoCartaoLista()
@@ -353,17 +312,13 @@ export function Lista({ children, recuo }: PropsDaLista) {
   return (
     <View>
       {itens.map((item, i) => {
-        const anterior = itens[i - 1]?.props as Partial<PropsDaLinhaDeLista> | undefined
-        // Fora do cartão lista a linha sangra 18: o separador começa no mesmo x do texto.
-        const margem =
-          (recuo ?? recuoDoSeparador(anterior)) - (noCartaoLista ? 0 : RITMO.recuoDoCartao)
         return (
           <Fragment key={item.key ?? i}>
             {i > 0 ? (
               <View
                 style={{
                   height: 1,
-                  marginLeft: Math.max(0, margem),
+                  marginHorizontal: noCartaoLista ? RITMO.recuoDoCartao : 0,
                   backgroundColor: aumentarContraste ? cores.campoBorda : cores.separador,
                 }}
               />

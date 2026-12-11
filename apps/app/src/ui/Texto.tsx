@@ -15,9 +15,9 @@ export type PesoDoTexto = 'regular' | 'medio' | 'forte'
 
 const PESO = { regular: '400', medio: '500', forte: '600' } as const
 
-/** A cor de um papel quando quem chama não escolhe (D83): o apoio é sempre mais suave que o corpo. */
+/** A cor de um papel quando quem chama não escolhe: o apoio e o rótulo de grupo são mais suaves que o corpo. */
 const COR_PADRAO: Readonly<Partial<Record<VarianteDeTexto, keyof Paleta>>> = {
-  sobrancelha: 'destaque',
+  sobrancelha: 'textoSuave',
   apoio: 'textoSuave',
 }
 
@@ -37,11 +37,10 @@ export interface PropsDoTexto extends TextProps {
 export function estiloDoPapel(variante: VarianteDeTexto, peso?: PesoDoTexto): TextStyle {
   const papel = TIPO[variante]
   return {
-    fontFamily: familiaDoPeso(papel.familia, peso ? PESO[peso] : papel.peso),
+    fontFamily: familiaDoPeso(peso ? PESO[peso] : papel.peso),
     fontSize: papel.tamanho,
     lineHeight: papel.altura,
     ...(papel.espacamento ? { letterSpacing: papel.espacamento } : {}),
-    ...(papel.maiusculas ? { textTransform: 'uppercase' as const } : {}),
     ...(papel.tabular ? { fontVariant: ['tabular-nums' as const] } : {}),
   }
 }
@@ -74,7 +73,7 @@ export function Texto({
       {...(funcao === 'header' ? soNaWeb({ 'aria-level': nivelFinal ?? 3 }) : {})}
       maxFontSizeMultiplier={maxFontSizeMultiplier ?? papel.teto ?? undefined}
       style={[
-        // Cor do papel (`COR_PADRAO`: sobrancelha coral, apoio suave); o resto, a cor do texto.
+        // Cor do papel (`COR_PADRAO`: rótulo de grupo e apoio suaves); o resto, a cor do texto.
         { color: cores[cor ?? COR_PADRAO[variante] ?? 'texto'] },
         estiloDoPapel(variante, peso),
         tabular ? { fontVariant: ['tabular-nums'] } : null,

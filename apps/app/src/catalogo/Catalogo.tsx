@@ -21,8 +21,7 @@ import { CaixaDeMarcar } from '@/ui/CaixaDeMarcar'
 import { Acordeao } from '@/ui/Acordeao'
 import { Campo, CampoDeBusca } from '@/ui/Campo'
 import { CampoDeData, CampoDeHora } from '@/ui/CampoDeMomento'
-import { CartaoDeDestaque, LinhaDeHorario, ListaDeHorarios } from '@/ui/CartaoDeDestaque'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { Chip } from '@/ui/Chip'
 import { BlocoDeEsqueleto, CartaoDeEsqueleto, LinhasDeEsqueleto } from '@/ui/Esqueleto'
 import { EstadoVazio } from '@/ui/EstadoVazio'
@@ -123,7 +122,7 @@ function Botoes() {
       ))}
       <Grupo titulo="Só ícone e par">
         <Linha>
-          <BotaoIcone icone="voltar" rotulo="Voltar" circular aoPressionar={nada} />
+          <BotaoIcone icone="voltar" rotulo="Voltar" aoPressionar={nada} />
           <BotaoIcone icone="maisAcoes" rotulo="Mais ações" aoPressionar={nada} />
           <BotaoIcone icone="adicionar" rotulo="Adicionar" aoPressionar={nada} />
           <BotaoIcone icone="descer" rotulo="Descer" desabilitado aoPressionar={nada} />
@@ -186,7 +185,7 @@ function Campos() {
   const [busca, setBusca] = useState('')
   return (
     <Grupo titulo="Campos">
-      <CartaoDeVidro intervalo={ESPACO.e16}>
+      <Cartao intervalo={ESPACO.e16}>
         <Campo rotulo="Título" exemplo="Sábado Jovem" ajuda="Aparece na agenda e no convite." />
         <Campo rotulo="Nome" value="Ana Lima" onChangeText={nada} limpavel />
         <Campo
@@ -263,7 +262,7 @@ function Campos() {
             <CampoDeHora rotulo="Hora" valor={hora} aoMudar={setHora} />
           </View>
         </View>
-      </CartaoDeVidro>
+      </Cartao>
     </Grupo>
   )
 }
@@ -277,7 +276,7 @@ function Selecao() {
   return (
     <>
       <Grupo titulo="Acordeão (D62)">
-        <CartaoDeVidro lista>
+        <Cartao lista>
           <Acordeao
             recuo={RECUO_DA_LISTA.texto}
             rotuloRecolhido="Seu resumo: 2 coisas esperando você. Recolhido, toque para ver."
@@ -294,15 +293,11 @@ function Selecao() {
             )}
           >
             <Lista>
-              <LinhaDeLista
-                icone="abaEscalas"
-                titulo="Responder 1 convocação"
-                aoPressionar={nada}
-              />
+              <LinhaDeLista icone="escalas" titulo="Responder 1 convocação" aoPressionar={nada} />
               <LinhaDeLista icone="tarefas" titulo="Concluir 1 tarefa" aoPressionar={nada} />
             </Lista>
           </Acordeao>
-        </CartaoDeVidro>
+        </Cartao>
       </Grupo>
       <Grupo titulo="Segmentos e pílulas de filtro">
         <Segmentos
@@ -371,7 +366,7 @@ function Selecao() {
         ]}
       />
       <Grupo titulo="Caixa de marcar e interruptor">
-        <CartaoDeVidro intervalo={0}>
+        <Cartao intervalo={0}>
           <CaixaDeMarcar
             rotulo="Comprar o brinde"
             descricao="Ana · até sexta, 27/11"
@@ -398,7 +393,7 @@ function Selecao() {
             aoMudar={nada}
             desabilitado
           />
-        </CartaoDeVidro>
+        </Cartao>
       </Grupo>
     </>
   )
@@ -408,7 +403,7 @@ function ListasECartoes() {
   return (
     <>
       <Grupo titulo="Linha de lista">
-        <CartaoDeVidro lista>
+        <Cartao lista>
           <Lista>
             <LinhaDeLista
               icone="sino"
@@ -442,8 +437,8 @@ function ListasECartoes() {
               aoPressionar={nada}
             />
           </Lista>
-        </CartaoDeVidro>
-        <CartaoDeVidro lista>
+        </Cartao>
+        <Cartao lista>
           <Lista>
             <LinhaDeLista hora="16:00" titulo="Boas-vindas" descricao="Concluída em 6 min" />
             <LinhaDeLista
@@ -455,9 +450,9 @@ function ListasECartoes() {
             />
             <LinhaDeLista hora="16:20" titulo="Oração intercessora" descricao="10 min" />
           </Lista>
-        </CartaoDeVidro>
-        <CartaoDeVidro lista sobrancelha="Tarefas">
-          <Lista recuo={RECUO_DA_LISTA.caixa}>
+        </Cartao>
+        <Cartao lista sobrancelha="Tarefas">
+          <Lista>
             <CaixaDeMarcar
               rotulo="Comprar o brinde"
               descricao="Ana · até sexta, 27/11"
@@ -471,14 +466,14 @@ function ListasECartoes() {
               aoMudar={nada}
             />
           </Lista>
-        </CartaoDeVidro>
+        </Cartao>
         <BarraDeProgresso
           fracao={2 / 7}
           rotulo="2 de 7 etapas concluídas"
           cor="primaria"
           trilho="tonal"
         />
-        <CartaoDeVidro sobrancelha="Visão geral">
+        <Cartao sobrancelha="Visão geral">
           <Numeros
             itens={[
               { numero: 3, rotulo: 'comunidades' },
@@ -486,10 +481,10 @@ function ListasECartoes() {
               { numero: 0, rotulo: 'sem administrador' },
             ]}
           />
-        </CartaoDeVidro>
+        </Cartao>
       </Grupo>
       <Grupo titulo="Cartões">
-        <CartaoDeVidro sobrancelha="Versículo do dia" intervalo={ESPACO.e8}>
+        <Cartao sobrancelha="Versículo do dia" intervalo={ESPACO.e8}>
           <Texto variante="leitura">
             É pelas bondades do SENHOR que não somos consumidos, porque suas misericórdias não têm
             fim.
@@ -497,21 +492,8 @@ function ListasECartoes() {
           <Texto variante="legenda" cor="textoSuave">
             Lamentações 3:22 · BLIVRE
           </Texto>
-        </CartaoDeVidro>
-        <CartaoDeDestaque
-          meta="Sábado · 16:00 · 60 min"
-          chip={<Chip texto="Na igreja" tom="quente" />}
-          titulo="Sábado Jovem"
-          aoPressionar={nada}
-        >
-          <ListaDeHorarios>
-            <LinhaDeHorario hora="16:00" titulo="Boas-vindas" />
-            <LinhaDeHorario hora="16:05" titulo="Louvor" marcador="Você" />
-            <LinhaDeHorario hora="16:20" titulo="Oração intercessora" />
-            <LinhaDeHorario hora="+4" titulo="etapas" suave />
-          </ListaDeHorarios>
-        </CartaoDeDestaque>
-        <CartaoDeVidro
+        </Cartao>
+        <Cartao
           sobrancelha="Você foi convocado"
           comecaComTitulo
           acoes={
@@ -527,7 +509,7 @@ function ListasECartoes() {
               Sábado, 21/11 · 16:05 às 16:20
             </Texto>
           </View>
-        </CartaoDeVidro>
+        </Cartao>
         <EstadoVazio
           icone="agenda"
           titulo="Nenhum encontro ainda"
@@ -597,41 +579,41 @@ function ListasECartoes() {
         </View>
       </Grupo>
       <Grupo titulo="Cabeçalhos">
-        <CartaoDeVidro>
+        <Cartao>
           <CabecalhoDeTela
             tipo="pilha"
             titulo="Sábado Jovem"
             subtitulo="Sábado, 28 de nov. · 16:00"
           />
-        </CartaoDeVidro>
-        <CartaoDeVidro>
+        </Cartao>
+        <Cartao>
           <CabecalhoDeTela
             tipo="pilha"
             semVoltar
             titulo="Seus dados"
             passos={{ atual: 2, total: 3 }}
           />
-        </CartaoDeVidro>
-        <CartaoDeVidro>
+        </Cartao>
+        <Cartao>
           <CabecalhoDeTela tipo="folha" titulo="Trocar de comunidade" aoFechar={nada} />
-        </CartaoDeVidro>
-        <CartaoDeVidro>
+        </Cartao>
+        <Cartao>
           <CabecalhoDeTela
             tipo="pilha"
             modal
             titulo="Novo encontro"
             abaixoDoTitulo={<Chip texto="Rascunho" tom="neutro" />}
           />
-        </CartaoDeVidro>
+        </Cartao>
         {/* A ação que conclui a tela, na linha do "Voltar": liberada, travada e salvando. */}
-        <CartaoDeVidro>
+        <Cartao>
           <CabecalhoDeTela
             tipo="pilha"
             titulo="Tenho interesse"
             acao={<BotaoDoCabecalho titulo="Salvar" aoPressionar={nada} />}
           />
-        </CartaoDeVidro>
-        <CartaoDeVidro>
+        </Cartao>
+        <Cartao>
           <CabecalhoDeTela
             tipo="pilha"
             titulo="Editar perfil"
@@ -644,14 +626,14 @@ function ListasECartoes() {
               />
             }
           />
-        </CartaoDeVidro>
-        <CartaoDeVidro>
+        </Cartao>
+        <Cartao>
           <CabecalhoDeTela
             tipo="pilha"
             titulo="Novo aviso"
             acao={<BotaoDoCabecalho titulo="Publicar" carregando aoPressionar={nada} />}
           />
-        </CartaoDeVidro>
+        </Cartao>
       </Grupo>
     </>
   )
@@ -664,7 +646,6 @@ function Conteudo({ tema, aoTrocar }: { tema: NomeDoTema; aoTrocar: (t: NomeDoTe
     <View style={{ flex: 1, backgroundColor: cores.fundo }}>
       <Tela
         pilha
-        momento={momento}
         titulo="Catálogo"
         descricao="Componentes do design system em todos os estados."
         barraDeAcao={

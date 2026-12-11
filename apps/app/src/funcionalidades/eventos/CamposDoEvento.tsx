@@ -11,7 +11,7 @@ import { Campo } from '@/ui/Campo'
 import { CampoDeDuracao } from '@/ui/CampoDeDuracao'
 import { CampoDeEscolha } from '@/ui/CampoDeEscolha'
 import { CampoDeData, CampoDeHora } from '@/ui/CampoDeMomento'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { DURACOES_DO_ENCONTRO } from '@/ui/duracoes'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { AvisoDeFalha } from '@/ui/Falha'
@@ -272,7 +272,7 @@ export function CamposDoEvento({
   const blocoDasInscricoes = visiveis.inscricoes ? (
     <>
       <Secao titulo={t('Inscrições')}>
-        <CartaoDeVidro opaco intervalo={ESPACO.e16}>
+        <Cartao intervalo={ESPACO.e16}>
           <Interruptor
             rotulo={t('As pessoas precisam se inscrever?')}
             descricao={
@@ -359,11 +359,11 @@ export function CamposDoEvento({
               ) : null}
             </>
           ) : null}
-        </CartaoDeVidro>
+        </Cartao>
       </Secao>
 
       <Secao titulo={t('Informações úteis')}>
-        <CartaoDeVidro opaco>
+        <Cartao>
           <Campo
             rotulo={t('Para quem vai')}
             opcional
@@ -374,7 +374,7 @@ export function CamposDoEvento({
             multiline
             maxLength={5000}
           />
-        </CartaoDeVidro>
+        </Cartao>
       </Secao>
     </>
   ) : null
@@ -394,27 +394,25 @@ export function CamposDoEvento({
         {quando ? (
           <>
             <Secao titulo={t('Quando?')}>
-              <CartaoDeVidro opaco intervalo={ESPACO.e16}>
-                {quando}
-              </CartaoDeVidro>
+              <Cartao intervalo={ESPACO.e16}>{quando}</Cartao>
             </Secao>
             <Secao titulo={t('Título')}>
-              <CartaoDeVidro opaco>{blocoDoTitulo}</CartaoDeVidro>
+              <Cartao>{blocoDoTitulo}</Cartao>
             </Secao>
           </>
         ) : naSecao ? (
           // Um cartão só, sem sobrancelhas: o que o encontro tem de essencial, em ordem.
-          <CartaoDeVidro opaco intervalo={RITMO.entreCampos}>
+          <Cartao intervalo={RITMO.entreCampos}>
             {blocoDoTitulo}
             {blocoDaData}
             {blocoDoLocal}
-          </CartaoDeVidro>
+          </Cartao>
         ) : (
           <Secao titulo={t('O essencial')}>
-            <CartaoDeVidro opaco intervalo={ESPACO.e16}>
+            <Cartao intervalo={ESPACO.e16}>
               {blocoDoTitulo}
               {blocoDaData}
-            </CartaoDeVidro>
+            </Cartao>
           </Secao>
         )}
         {naSecao ? null : <Secao titulo={t('Onde')}>{blocoDoLocal}</Secao>}
@@ -433,15 +431,13 @@ export function CamposDoEvento({
           {aberto ? (
             <Aparecer style={{ gap: RITMO.entreSecoes }}>
               <Secao titulo={t('O que é')}>
-                <CartaoDeVidro opaco intervalo={ESPACO.e16}>
+                <Cartao intervalo={ESPACO.e16}>
                   {blocoDaCategoria}
                   {blocoDaDescricao}
-                </CartaoDeVidro>
+                </Cartao>
               </Secao>
               <Secao titulo={t('Duração')}>
-                <CartaoDeVidro opaco intervalo={ESPACO.e16}>
-                  {blocoDaDuracao}
-                </CartaoDeVidro>
+                <Cartao intervalo={ESPACO.e16}>{blocoDaDuracao}</Cartao>
               </Secao>
               {blocoDasInscricoes}
               {extraNasOpcoes}
@@ -455,18 +451,18 @@ export function CamposDoEvento({
   return (
     <>
       <Secao titulo={t('O que é')}>
-        <CartaoDeVidro opaco intervalo={ESPACO.e16}>
+        <Cartao intervalo={ESPACO.e16}>
           {blocoDoTitulo}
           {blocoDaCategoria}
           {blocoDaDescricao}
-        </CartaoDeVidro>
+        </Cartao>
       </Secao>
 
       <Secao titulo={t('Quando')}>
-        <CartaoDeVidro opaco intervalo={ESPACO.e16}>
+        <Cartao intervalo={ESPACO.e16}>
           {blocoDaData}
           {blocoDaDuracao}
-        </CartaoDeVidro>
+        </Cartao>
       </Secao>
 
       <Secao titulo={t('Onde')}>{blocoDoLocal}</Secao>
@@ -568,9 +564,7 @@ function ListaDeLocais({
       {semCartao ? (
         <View style={{ gap: ESPACO.e8 }}>{lista}</View>
       ) : (
-        <CartaoDeVidro opaco intervalo={ESPACO.e8}>
-          {lista}
-        </CartaoDeVidro>
+        <Cartao intervalo={ESPACO.e8}>{lista}</Cartao>
       )}
       <FolhaDoLocalNovo
         aberta={cadastrando}

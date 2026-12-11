@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 
 import { CHAVES } from '@/estado/clienteDeConsulta'
-import { paraTraduzir, traduzirAgora, useIdioma, type Traduzir } from '@/i18n'
+import { paraTraduzir, traduzirAgora, useIdioma } from '@/i18n'
 import { api } from '@/servicos/api'
 import type {
   Disponibilidade,
@@ -15,9 +15,10 @@ import { mostrarDesfazer } from '@/ui/ToastComDesfazer'
 import { confirmar } from '@/utilidades/confirmar'
 import { dataDoInstante, type DataLocal } from '@/utilidades/datas'
 
-import { diaDoToast, diaEMesCurto } from '../agenda/semanas'
+import { diaEMesCurto } from '../agenda/semanas'
 import { useSoParaConsulta } from '../comunidade/permissoes'
 import { naComunidade, textoDeConsulta } from '../eventos/consultas'
+import { textoDoAceite } from '../inicio/momento'
 import { definirResposta, limparResposta } from './respostasOtimistas'
 
 export function useMinhasEscalas(comunidadeId: string | null) {
@@ -137,22 +138,6 @@ export interface ParteParaResponder {
   etapaTitulo: string | null
 }
 
-/**
- * "Você está no Louvor, sábado 28." ou "Você está em Recepção, ...": o lugar da pessoa, com a
- * preposição que fala melhor (frase inteira por idioma: a preposição muda com ele).
- */
-function textoDeQuemAceitou(
-  p: Pick<ParteParaResponder, 'funcao' | 'etapaTitulo'>,
-  dia: string,
-  t: Traduzir,
-): string {
-  const lugar = p.etapaTitulo ?? p.funcao
-  const onde = lugar.charAt(0).toLocaleUpperCase('pt-BR') + lugar.slice(1)
-  return onde === 'Louvor'
-    ? t('Você está no {{onde}}, {{dia}}.', { onde, dia })
-    : t('Você está em {{onde}}, {{dia}}.', { onde, dia })
-}
-
 export const TEXTO_DE_FALHA_AO_RESPONDER = paraTraduzir('Não deu para registrar sua resposta.')
 
 /**
@@ -185,9 +170,7 @@ export function useResponderComDesfazer(comunidadeId: string) {
     definirResposta(parte.atribuicaoId, resposta === 'confirmar' ? 'confirmada' : 'recusada')
     mostrarDesfazer({
       texto:
-        resposta === 'confirmar'
-          ? textoDeQuemAceitou(parte, diaDoToast(parte.eventoInicio, parte.fuso, idioma), t)
-          : t('Você avisou que não pode ir.'),
+        resposta === 'confirmar' ? textoDoAceite(parte, idioma) : t('Você avisou que não pode ir.'),
       textoDaFalha: t('Não deu para registrar sua resposta. Toque em Tentar de novo.'),
       aoDesfazer: () => limparResposta(parte.atribuicaoId),
       aoFalhar: () => limparResposta(parte.atribuicaoId),

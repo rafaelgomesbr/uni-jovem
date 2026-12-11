@@ -7,6 +7,7 @@ import type { FaixaEtaria } from '@/servicos/contratoDosModulos'
 import { BarraDeAcao } from '@/ui/BarraDeAcao'
 import { Botao } from '@/ui/Botao'
 import { CampoDeAcesso } from '@/ui/CampoDeAcesso'
+import { Cartao } from '@/ui/Cartao'
 import type { NoDeTexto } from '@/ui/foco'
 
 import { QuadroDeAcesso } from '../autenticacao/QuadroDeAcesso'
@@ -99,19 +100,21 @@ export function FaltaPouco({
           })}
     >
       {nome ? (
-        <CampoDeAcesso
-          rotulo={t('Como você se chama?')}
-          apoio={t('É como a sua comunidade vai ver você.')}
-          value={nome.valor}
-          onChangeText={nome.aoMudar}
-          erro={nome.erro}
-          disparoDeErro={nome.disparoDeErro}
-          autoComplete="name"
-          textContentType="name"
-          autoCapitalize="words"
-          maxLength={80}
-          returnKeyType="done"
-        />
+        <Cartao>
+          <CampoDeAcesso
+            rotulo={t('Como você se chama?')}
+            apoio={t('É como a sua comunidade vai ver você.')}
+            value={nome.valor}
+            onChangeText={nome.aoMudar}
+            erro={nome.erro}
+            disparoDeErro={nome.disparoDeErro}
+            autoComplete="name"
+            textContentType="name"
+            autoCapitalize="words"
+            maxLength={80}
+            returnKeyType="done"
+          />
+        </Cartao>
       ) : null}
       <PerguntaDeIdade valor={faixa} aoMudar={aoMudarFaixa} />
       {menor ? (

@@ -166,14 +166,14 @@ export function BlocoDeEsqueleto({
   raio = RAIO.controle,
   circulo,
 }: PropsDoBloco) {
-  const { cores, solido } = useTema()
+  const { cores } = useTema()
   return (
     <View
       style={{
         width: circulo ? altura : largura,
         height: altura,
         borderRadius: circulo ? altura / 2 : raio,
-        backgroundColor: solido(cores.esqueleto),
+        backgroundColor: cores.esqueleto,
       }}
     />
   )
@@ -223,19 +223,18 @@ export function LinhaDeEsqueleto({ altura = 72 }: { altura?: 56 | 64 | 72 | 88 }
 }
 
 /**
- * O esqueleto do cartão do momento: 262 pt, com a moldura apagada (a mesma forma do cartão
- * final: miolo de raio 28 e o sol de 72 no canto, sem texto). Pede o `Esqueleto` em volta.
+ * O esqueleto do cartão do momento: a mesma forma do cartão final (superfície, rótulo, título,
+ * data e dois botões), para a tela não pular quando ele chegar. Pede o `Esqueleto` em volta.
  */
 export function EsqueletoDoMomento() {
   const { cores } = useTema()
   return (
     <View
       style={{
-        height: 262,
-        borderRadius: RAIO.barra,
-        borderWidth: 1.5,
-        borderColor: cores.superficieBorda,
-        padding: ESPACO.e20,
+        height: 216,
+        borderRadius: RAIO.cartao,
+        backgroundColor: cores.superficie,
+        padding: ESPACO.e16,
         gap: ESPACO.e12,
       }}
     >
@@ -245,26 +244,25 @@ export function EsqueletoDoMomento() {
       <View style={{ flex: 1 }} />
       <View style={{ flexDirection: 'row', gap: ESPACO.e12 }}>
         <View style={{ flex: 1 }}>
-          <BlocoDeEsqueleto altura={48} raio={RAIO.pilula} />
+          <BlocoDeEsqueleto altura={48} raio={RAIO.botao} />
         </View>
         <View style={{ flex: 1 }}>
-          <BlocoDeEsqueleto altura={48} raio={RAIO.pilula} />
+          <BlocoDeEsqueleto altura={48} raio={RAIO.botao} />
         </View>
       </View>
     </View>
   )
 }
 
-/** Cartão completo: raio 22, padding 18, sobrancelha e 3 linhas. */
+/** Cartão completo: a superfície do cartão, o rótulo e 3 linhas. */
 export function CartaoDeEsqueleto({ titulo = false }: { titulo?: boolean }) {
   const { cores } = useTema()
   return (
     <View
       style={{
-        padding: ESPACO.e18,
+        padding: ESPACO.e16,
         borderRadius: RAIO.cartao,
-        borderWidth: 1,
-        borderColor: cores.superficieBorda,
+        backgroundColor: cores.superficie,
         gap: ESPACO.e12,
       }}
     >

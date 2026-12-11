@@ -26,7 +26,7 @@ describe('soltouSemInercia', () => {
 
 const FIM_DO_TITULO = 200
 /** Rolagem em que o título some por baixo do cabeçalho compacto (área segura 0 no teste). */
-const LIMIAR = FIM_DO_TITULO + RITMO.topoDaTela - 52
+const LIMIAR = FIM_DO_TITULO + RITMO.topoDaTela - 64
 
 async function telaMedida() {
   await render(

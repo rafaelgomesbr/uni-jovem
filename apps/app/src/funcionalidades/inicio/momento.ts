@@ -1,4 +1,4 @@
-import { ehConvocacaoDeLouvor, type Idioma } from '@uj/dominio'
+import { ehConvocacaoDeLouvor, funcaoExataDaBanda, type Idioma } from '@uj/dominio'
 import type { MomentoDoDia } from '@uj/tokens'
 
 import { idiomaAtivo } from '@/i18n/idiomaAtivo'
@@ -8,7 +8,7 @@ import { formatarHora } from '@/utilidades/datas'
 
 import { funcaoNoIdioma } from '../eventos/funcaoNoIdioma'
 
-import { dataCurta, diaEMes, diasAte } from './quando'
+import { dataCompleta, dataCurta, diaEMes, diasAte } from './quando'
 
 /**
  * A lógica do cartão do momento (seções 3.1 e 3.2 do UX, D68), sem tela: o que o relógio, o
@@ -74,6 +74,37 @@ export function textoDoAceite(
     : t('Que bom ter você em {{onde}}.', { onde })
 }
 
+/**
+ * A parte da pessoa dita como se fala (D119): "Você canta no louvor", "Você toca violão no louvor",
+ * "Você cuida da projeção". Função escrita à mão pela comunidade vira "Sua parte: Recepção".
+ */
+export function fraseDaMinhaParte(
+  p: Pick<ParteDoMomento, 'funcao' | 'etapaTitulo'>,
+  idioma: Idioma = idiomaAtivo(),
+): string {
+  const t = tradutorPara(idioma)
+  switch (funcaoExataDaBanda(p.funcao)) {
+    case 'Vocal':
+      return t('Você canta no louvor')
+    case 'Violão':
+      return t('Você toca violão no louvor')
+    case 'Guitarra':
+      return t('Você toca guitarra no louvor')
+    case 'Teclado':
+      return t('Você toca teclado no louvor')
+    case 'Baixo':
+      return t('Você toca baixo no louvor')
+    case 'Bateria':
+      return t('Você toca bateria no louvor')
+    case 'Projeção':
+      return t('Você cuida da projeção')
+    case 'Som':
+      return t('Você cuida do som')
+    default:
+      return t('Sua parte: {{partes}}', { partes: descreverParte(p, idioma) })
+  }
+}
+
 /** A pessoa toca no louvor neste encontro (convocação de louvor confirmada)? */
 export function tocaNoLouvor(
   partes: readonly Pick<ParteDoMomento, 'funcao' | 'etapaTitulo' | 'estado'>[],
@@ -99,42 +130,64 @@ export function estaNoLouvor(
   )
 }
 
-/** Tempo até o início em linguagem curta: "EM 3 H", "EM 40 MIN". */
+/** Tempo até o início em linguagem curta: "em 3 h", "em 40 min". */
 function tempoCurto(minutos: number, idioma: Idioma): string {
   const t = tradutorPara(idioma)
-  if (minutos < 60) return t('EM {{n}} MIN', { n: Math.max(1, Math.round(minutos)) })
-  return t('EM {{n}} H', { n: Math.round(minutos / 60) })
+  if (minutos < 60) return t('em {{n}} min', { n: Math.max(1, Math.round(minutos)) })
+  return t('em {{n}} h', { n: Math.round(minutos / 60) })
 }
 
 /**
- * A etiqueta do alto do cartão (a primeira coisa lida): `EM 5 DIAS`, `AMANHÃ · 16:00`,
- * `HOJE · EM 3 H`, `ACONTECENDO AGORA`, `TERMINOU`. O rascunho (só a organização) ganha o
- * prefixo `RASCUNHO · `.
+ * A etiqueta do alto do cartão (a primeira coisa lida, D119): `Em 5 dias, às 16:00`, `Amanhã, às
+ * 16:00`, `Hoje, às 16:00`, `Hoje, em 40 min` (na última hora), `Acontecendo agora`, `Terminou`. O
+ * rascunho (só a organização) ganha o prefixo `Rascunho: `.
  */
 export function etiquetaDoMomento(m: MomentoDoInicio, idioma: Idioma = idiomaAtivo()): string {
   const t = tradutorPara(idioma)
   const evento = m.evento
-  if (!evento) return m.recemTerminado ? t('TERMINOU') : t('NADA MARCADO')
+  if (!evento) return m.recemTerminado ? t('Terminou') : t('Nada marcado')
+  const hora = formatarHora(evento.inicio, evento.fuso)
   let texto: string
   switch (m.estado) {
     case 'acontecendo':
-      texto = t('ACONTECENDO AGORA')
+      texto = t('Acontecendo agora')
       break
     case 'terminou':
-      texto = t('TERMINOU')
+      texto = t('Terminou')
       break
     case 'vespera':
-      texto = t('AMANHÃ · {{hora}}', { hora: formatarHora(evento.inicio, evento.fuso) })
+      texto = t('Amanhã, às {{hora}}', { hora })
       break
-    case 'no_dia':
-      texto = t('HOJE · {{tempo}}', { tempo: tempoCurto(m.minutosParaInicio ?? 0, idioma) })
+    case 'no_dia': {
+      const minutos = m.minutosParaInicio ?? 0
+      texto =
+        minutos < 60
+          ? t('Hoje, {{tempo}}', { tempo: tempoCurto(minutos, idioma) })
+          : t('Hoje, às {{hora}}', { hora })
       break
+    }
     default: {
       const dias = diasAte(evento.inicio, evento.fuso, new Date(m.agora))
-      texto = dias <= 1 ? t('AMANHÃ') : t('EM {{n}} DIAS', { n: dias })
+      texto =
+        dias <= 1
+          ? t('Amanhã, às {{hora}}', { hora })
+          : t('Em {{n}} dias, às {{hora}}', { n: dias, hora })
     }
   }
-  return evento.status === 'rascunho' ? t('RASCUNHO · {{texto}}', { texto }) : texto
+  return evento.status === 'rascunho' ? t('Rascunho: {{texto}}', { texto }) : texto
+}
+
+/**
+ * A linha abaixo do nome do encontro: o lugar ("Salão da igreja"). De depois de amanhã em diante a
+ * data entra junto ("Sábado, 19 de dez. · Salão da igreja"): "Em 8 dias" sozinho pedia conta.
+ */
+export function lugarEDia(m: MomentoDoInicio, idioma: Idioma = idiomaAtivo()): string {
+  const evento = m.evento
+  if (!evento) return ''
+  const longe = diasAte(evento.inicio, evento.fuso, new Date(m.agora)) > 1
+  return [longe ? dataCompleta(evento.inicio, evento.fuso, idioma) : null, evento.local?.nome]
+    .filter(Boolean)
+    .join(' · ')
 }
 
 /**
@@ -349,81 +402,6 @@ export function acoesDoLider(s: SituacaoDoLider): AcoesDoCartao {
   return { primaria: 'ver', secundaria: s.pendentes > 0 ? 'verConvocados' : 'repertorio' }
 }
 
-/**
- * O cartão já tem a chamada visível "Ver o encontro" (o bloco do título é tocável): um botão "Ver o
- * encontro" ao lado dizia a mesma coisa duas vezes. Tira o botão de ver, promove o que sobrar a
- * principal e, só se não sobrar nenhum, mantém o botão e pede ao cartão que esconda a chamada.
- */
-export function semVerRepetido(a: AcoesDoCartao): AcoesDoCartao & { semChamada: boolean } {
-  const ehVer = (x: AcaoDoMomento | null) => x === 'ver' || x === 'verProximo'
-  const secundaria = ehVer(a.secundaria) ? null : a.secundaria
-  if (!ehVer(a.primaria)) return { primaria: a.primaria, secundaria, semChamada: false }
-  if (secundaria) return { primaria: secundaria, secundaria: null, semChamada: false }
-  return { primaria: a.primaria, secundaria: null, semChamada: true }
-}
-
-/** Uma frase do "o que falta" do cartão; `alerta` ganha o ícone de atenção (cor não é o único sinal). */
-export interface FraseDoQueFalta {
-  texto: string
-  alerta: boolean
-}
-
-export interface EntradaDoQueFalta {
-  /** Quantos foram convocados. */
-  convocados: number
-  /** Convocados sem resposta (inclui quem já foi lembrado). */
-  pendentes: number
-  /** "Faltam: Bruno e Camila", pronto; vazio se não há quem listar. */
-  quemFalta: string
-  /** "Você lembrou Bruno e Camila, hoje às 11:07.", pronto, logo depois de lembrar. */
-  lembrou: string | null
-  faltaFuncao: readonly string[]
-  /** O repertório do encontro está vazio. */
-  semMusicas: boolean
-}
-
-/** "Falta: bateria", "Falta: bateria, teclado": a banda que ainda não tem quem toque. */
-export function textoDaFuncaoQueFalta(
-  funcoes: readonly string[],
-  idioma: Idioma = idiomaAtivo(),
-): string {
-  const t = tradutorPara(idioma)
-  return t('Falta: {{funcoes}}', {
-    funcoes: funcoes.map((f) => funcaoNoIdioma(f, idioma).toLocaleLowerCase('pt-BR')).join(', '),
-  })
-}
-
-/**
- * O que falta resolver num encontro publicado, em no MÁXIMO 2 frases (D75): o resto do cartão fica
- * recolhido em "Ver detalhes". Ordem de importância: quem não respondeu, a função da banda sem
- * ninguém, o repertório vazio. Sem nada faltando, uma frase só de "tudo certo". "Todos responderam"
- * aparece uma vez (aqui), nunca de novo no resumo nem nos detalhes.
- */
-export function frasesDoQueFalta(
-  e: EntradaDoQueFalta,
-  idioma: Idioma = idiomaAtivo(),
-): FraseDoQueFalta[] {
-  const t = tradutorPara(idioma)
-  const frases: FraseDoQueFalta[] = []
-  if (e.convocados === 0) {
-    frases.push({ texto: t('Ninguém na escala ainda.'), alerta: false })
-  } else if (e.lembrou) {
-    frases.push({ texto: e.lembrou, alerta: false })
-  } else if (e.pendentes === 0) {
-    frases.push({ texto: t('Todos responderam ✓'), alerta: false })
-  } else {
-    frases.push({
-      texto: e.quemFalta || t('Quem falta já foi lembrado hoje.'),
-      alerta: false,
-    })
-  }
-  if (e.faltaFuncao.length > 0) {
-    frases.push({ texto: textoDaFuncaoQueFalta(e.faltaFuncao, idioma), alerta: true })
-  }
-  if (e.semMusicas) frases.push({ texto: t('O repertório está vazio.'), alerta: true })
-  return frases.slice(0, 2)
-}
-
 // ------------------------------------------------------------------ vários encontros no dia (D79)
 
 /**
@@ -454,25 +432,4 @@ export function tituloDoBlocoDoDia(
   if (dias === 1) return t('Amanhã: {{n}} encontros', { n })
   const dia = dataCurta(m.evento.inicio, m.evento.fuso, idioma)
   return t('{{dia}}: {{n}} encontros', { dia, n })
-}
-
-/**
- * O selo de alerta do cartão do líder (D79): no máximo UM, e só do que o botão principal NÃO diz.
- * "Montar o repertório" já diz que o repertório está vazio; "Convocar bateria" já diz que falta a
- * bateria: repetir em frase era texto demais. O que sobra, num selo pequeno.
- */
-export function seloDoCartaoDoLider(
-  e: {
-    primaria: AcaoDoMomento
-    faltaFuncao: readonly string[]
-    semMusicas: boolean
-  },
-  idioma: Idioma = idiomaAtivo(),
-): string | null {
-  if (e.faltaFuncao.length > 0 && e.primaria !== 'convocarFuncao') {
-    return textoDaFuncaoQueFalta(e.faltaFuncao, idioma)
-  }
-  const t = tradutorPara(idioma)
-  if (e.semMusicas && e.primaria !== 'repertorio') return t('Sem músicas')
-  return null
 }

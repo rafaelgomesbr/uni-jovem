@@ -183,7 +183,7 @@ export const MOVIMENTO_DOS_CONTROLES = {
   toqueDentro: 90,
   toqueFora: 160,
   toqueReduzido: 80,
-  escalaDoToque: 0.98,
+  escalaDoToque: 0.97,
   /** Anel e halo do campo entram e saem (0 com Reduzir movimento). */
   foco: 160,
   focoSaida: 120,

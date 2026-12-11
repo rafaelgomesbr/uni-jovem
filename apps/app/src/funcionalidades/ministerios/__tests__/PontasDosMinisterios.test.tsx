@@ -20,7 +20,6 @@ import { confirmar } from '@/utilidades/confirmar'
 
 import { acaoVaiParaBaixo } from '../../navegacao/TelaDoApp'
 import { EtiquetaDoMinisterio } from '../EtiquetaDoMinisterio'
-import { MeusMinisterios } from '../MeusMinisterios'
 import { TelaEditarMinisterio } from '../TelaFormularioDoMinisterio'
 import { TelaMinisterio } from '../TelaMinisterio'
 import {
@@ -311,14 +310,6 @@ describe('M3: sair e entrar', () => {
     await userEvent.setup().press(await screen.findByRole('button', { name: 'Sair do ministério' }))
     expect(screen.getByText('Ana Souza')).toBeOnTheScreen()
     expect(screen.queryByText('Saindo do ministério Música.')).toBeNull()
-  })
-
-  test('"Meus ministérios" vazio leva à lista e diz como pedir para participar', async () => {
-    await renderizarTela(<MeusMinisterios />, { papel: 'membro' })
-    const linha = await screen.findByRole('button', { name: /^Ver os ministérios da igreja/ })
-    expect(screen.getByText(/toque em Quero participar/)).toBeOnTheScreen()
-    await userEvent.setup().press(linha)
-    expect(router.push).toHaveBeenCalledWith('/ministerios')
   })
 })
 

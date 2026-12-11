@@ -362,6 +362,80 @@ describe('Assinaturas, no painel do Criador (ADR 0011)', () => {
     )
   })
 
+  test('cobrança por igreja (D120): fora dela, o chip e o filtro dizem; ligar pede confirmação e manda ligada', async () => {
+    confirmarTudo()
+    const { servidor } = await renderizarTela(<TelaAssinaturas />, {
+      rotas: {
+        'GET /api/v1/eu': euCriador(),
+        [`GET ${LISTA}`]: listaCom(
+          { cobrancaAtiva: true },
+          { cobrancaLigadaEm: null, cobrancaLigadaPor: null, envios: [] },
+        ),
+        [`POST ${LISTA}/${NORTE}/cobranca`]: () => ({ status: 200, corpo: { ok: true } }),
+      },
+    })
+    expect(
+      await screen.findByRole('button', { name: /^Jovens Norte\. Fora da cobrança\./ }),
+    ).toBeOnTheScreen()
+    expect(screen.getByText(/O teste só começa quando você ligar a cobrança/)).toBeOnTheScreen()
+    // Atrasada não está fora: já entrou na cobrança antes.
+    expect(screen.getByRole('button', { name: /^Jovens Sul\. Atrasada\./ })).toBeOnTheScreen()
+
+    await fireEvent.press(screen.getByRole('radio', { name: 'Fora da cobrança' }))
+    expect(screen.queryByText('Jovens Sul')).toBeNull()
+
+    await abrirFolha('Jovens Norte')
+    await fireEvent.press(screen.getByRole('button', { name: 'Ligar a cobrança desta igreja' }))
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 400))
+    })
+    expect(Alert.alert).toHaveBeenCalledWith(
+      'Ligar a cobrança de Jovens Norte?',
+      expect.stringContaining('O teste de 60 dias começa hoje.'),
+      expect.anything(),
+      expect.anything(),
+    )
+    await waitFor(() =>
+      expect(pedidosPara(servidor, 'POST', `${LISTA}/${NORTE}/cobranca`)).toHaveLength(1),
+    )
+    expect(pedidosPara(servidor, 'POST', `${LISTA}/${NORTE}/cobranca`)[0]?.corpo).toEqual({
+      ligada: true,
+    })
+    await waitFor(() =>
+      expect(mostrarToast).toHaveBeenCalledWith({ texto: 'Cobrança de Jovens Norte ligada.' }),
+    )
+  })
+
+  test('igreja ligada: quando e por quem, o que já saiu e o que vem; tirar só no teste', async () => {
+    await renderizarTela(<TelaAssinaturas />, {
+      rotas: {
+        'GET /api/v1/eu': euCriador(),
+        [`GET ${LISTA}`]: listaCom(
+          { cobrancaAtiva: true },
+          {
+            cobrancaLigadaEm: '2026-12-01T12:00:00.000Z',
+            cobrancaLigadaPor: 'Rafa',
+            envios: [
+              { tipo: 'criada', enviadoEm: '2026-11-03T12:00:00.000Z', administradores: 2 },
+              { tipo: 'atraso_1', enviadoEm: '2026-11-11T12:00:00.000Z', administradores: 1 },
+            ],
+          },
+        ),
+      },
+    })
+    await abrirFolha('Jovens Sul')
+    expect(screen.getByText('Ligada em 01/12/2026 por Rafa')).toBeOnTheScreen()
+    expect(
+      screen.getByText('E-mail da cobrança enviado em 03/11/2026 para 2 administradores'),
+    ).toBeOnTheScreen()
+    expect(
+      screen.getByText('Lembrete de atraso do 1º dia enviado em 11/11/2026 para 1 administrador'),
+    ).toBeOnTheScreen()
+    expect(screen.getByText('Sem pagamento, fica só para consulta em 10/12/2026')).toBeOnTheScreen()
+    // Atrasada: tirar não vale (o caminho é a isenção).
+    expect(screen.queryByRole('button', { name: 'Tirar da cobrança' })).toBeNull()
+  })
+
   test('nenhum valor nem link chega ao formato do app (nada é guardado)', () => {
     const lista = normalizarListaDeAssinaturas({
       cobrancaAtiva: true,

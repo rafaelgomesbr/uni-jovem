@@ -1,8 +1,9 @@
-import { ESPACO } from '@uj/tokens'
+import { ESPACO, RITMO } from '@uj/tokens'
 import { useState, type ComponentRef, type ReactNode, type Ref } from 'react'
 import { Pressable, View } from 'react-native'
 
 import { Aparecer } from './Aparecer'
+import { Cartao } from './Cartao'
 import { Icone } from './Icone'
 import { ALVO } from './medidas'
 import { useTema } from './tema'
@@ -42,6 +43,11 @@ interface PropsDoAcordeao {
   aoAlternar?: (aberto: boolean) => void
   /** O botão do cabeçalho, para quem precisa levar o foco do leitor de tela até ele. */
   refDoBotao?: Ref<ComponentRef<typeof View>>
+  /**
+   * A linha fica num cartão só dela e o conteúdo abre embaixo, fora dele (D119): para o que abre outros
+   * cartões ou um formulário, que dentro de um cartão ficariam espremidos.
+   */
+  emCartao?: boolean
   children: ReactNode
 }
 
@@ -61,6 +67,7 @@ export function Acordeao({
   aberto: abertoDeFora,
   aoAlternar,
   refDoBotao,
+  emCartao = false,
   children,
 }: PropsDoAcordeao) {
   const { cores } = useTema()
@@ -77,27 +84,30 @@ export function Acordeao({
     aoAlternar?.(novo)
   }
 
+  const linha = (
+    <Pressable
+      ref={refDoBotao}
+      accessibilityRole="button"
+      accessibilityLabel={aberto ? rotuloAberto : rotuloRecolhido}
+      aria-expanded={aberto}
+      onPress={alternar}
+      style={{
+        minHeight: ALVO,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: ESPACO.e8,
+        paddingHorizontal: recuo,
+      }}
+    >
+      <View style={{ flex: 1 }}>{cabecalho(aberto)}</View>
+      <View style={{ transform: [{ rotate: aberto ? '180deg' : '0deg' }] }}>
+        <Icone nome="abrirLista" cor={cores.textoSuave} tamanho={18} peso="semibold" />
+      </View>
+    </Pressable>
+  )
   return (
-    <View>
-      <Pressable
-        ref={refDoBotao}
-        accessibilityRole="button"
-        accessibilityLabel={aberto ? rotuloAberto : rotuloRecolhido}
-        aria-expanded={aberto}
-        onPress={alternar}
-        style={{
-          minHeight: ALVO,
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: ESPACO.e8,
-          paddingHorizontal: recuo,
-        }}
-      >
-        <View style={{ flex: 1 }}>{cabecalho(aberto)}</View>
-        <View style={{ transform: [{ rotate: aberto ? '180deg' : '0deg' }] }}>
-          <Icone nome="abrirLista" cor={cores.textoSuave} tamanho={18} peso="semibold" />
-        </View>
-      </Pressable>
+    <View style={emCartao ? { gap: RITMO.entreSecoes } : undefined}>
+      {emCartao ? <Cartao lista>{linha}</Cartao> : linha}
       {aberto ? <Aparecer>{children}</Aparecer> : null}
     </View>
   )

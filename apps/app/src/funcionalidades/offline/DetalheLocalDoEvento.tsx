@@ -7,7 +7,7 @@ import type { DetalheDoEvento } from '@/servicos/contratoDosEventos'
 import { falarQuando, formatarDuracao, formatarHora, formatarQuando } from '@/utilidades/datas'
 import { Aviso } from '@/ui/Aviso'
 import { Botao } from '@/ui/Botao'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { Chip } from '@/ui/Chip'
 import { LinhaDeLista, Lista } from '@/ui/LinhaDeLista'
 import { Secao } from '@/ui/Secao'
@@ -73,7 +73,7 @@ function ConteudoLocal({
           { hora: horaNoAparelho(guardado.baixadoEm) },
         )}
       </Aviso>
-      <CartaoDeVidro sobrancelha={t('No dia')}>
+      <Cartao sobrancelha={t('No dia')}>
         <View style={{ gap: ESPACO.e8 }}>
           <Botao
             titulo={
@@ -110,7 +110,7 @@ function ConteudoLocal({
         {pedeInscricao(evento) ? (
           <MinhaInscricao evento={evento} comunidadeId={comunidadeId} />
         ) : null}
-      </CartaoDeVidro>
+      </Cartao>
       <ProgramacaoLocal evento={evento} />
       <SecaoTarefas evento={evento} comunidadeId={comunidadeId} local={local} />
       <SecaoMateriais evento={evento} comunidadeId={comunidadeId} local={local} />
@@ -138,7 +138,7 @@ function CabecalhoLocal({ evento }: { evento: DetalheDoEvento }) {
           </Texto>
         ) : null}
       </View>
-      <CartaoDeVidro lista>
+      <Cartao lista>
         <Lista>
           <LinhaDeLista
             icone="relogio"
@@ -172,16 +172,16 @@ function CabecalhoLocal({ evento }: { evento: DetalheDoEvento }) {
               : {})}
           />
         </Lista>
-      </CartaoDeVidro>
+      </Cartao>
       {evento.descricao ? (
-        <CartaoDeVidro>
+        <Cartao>
           <Texto variante="leitura">{evento.descricao}</Texto>
-        </CartaoDeVidro>
+        </Cartao>
       ) : null}
       {evento.informacoesUteis ? (
-        <CartaoDeVidro sobrancelha={t('Informações úteis')}>
+        <Cartao sobrancelha={t('Informações úteis')}>
           <Texto variante="leitura">{evento.informacoesUteis}</Texto>
-        </CartaoDeVidro>
+        </Cartao>
       ) : null}
     </>
   )
@@ -198,7 +198,7 @@ function ProgramacaoLocal({ evento }: { evento: DetalheDoEvento }) {
             {t('Nenhuma etapa cadastrada.')}
           </Texto>
         ) : (
-          <CartaoDeVidro lista>
+          <Cartao lista>
             <Lista>
               {evento.etapas.map((e) => {
                 const equipe = evento.atribuicoes
@@ -221,12 +221,12 @@ function ProgramacaoLocal({ evento }: { evento: DetalheDoEvento }) {
                 )
               })}
             </Lista>
-          </CartaoDeVidro>
+          </Cartao>
         )}
       </Secao>
       {geral.length ? (
         <Secao titulo={t('Escala do encontro todo')}>
-          <CartaoDeVidro lista>
+          <Cartao lista>
             <Lista>
               {geral.map((a) => (
                 <LinhaDeLista
@@ -237,7 +237,7 @@ function ProgramacaoLocal({ evento }: { evento: DetalheDoEvento }) {
                 />
               ))}
             </Lista>
-          </CartaoDeVidro>
+          </Cartao>
         </Secao>
       ) : null}
     </>

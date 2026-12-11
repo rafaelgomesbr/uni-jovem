@@ -1,4 +1,4 @@
-import { ESPACO, LADO_DO_SOL, LARGURA_DA_COLUNA_DE_ACESSO, RITMO } from '@uj/tokens'
+import { ESPACO, LARGURA_DA_COLUNA_DE_ACESSO, RITMO } from '@uj/tokens'
 import { useState, type ReactNode, type Ref } from 'react'
 import {
   KeyboardAvoidingView,
@@ -12,15 +12,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useIdioma } from '@/i18n'
 import { BotaoIcone } from '@/ui/Botao'
 import { ContextoDaBarraFlutuanteEmbaixo } from '@/ui/BarraDeAcao'
+import { Ceu } from '@/ui/Ceu'
 import type { NoDeTexto } from '@/ui/foco'
-import { FundoAurora } from '@/ui/FundoAurora'
-import { Sol } from '@/ui/Sol'
-import { useTecladoAberto } from '@/ui/teclado'
 import { ProvedorDeRevelacao, Revelar } from '@/ui/Revelar'
 import { Texto } from '@/ui/Texto'
 import { useTema } from '@/ui/tema'
 import { soNaWeb } from '@/ui/web'
 import { voltarOu } from '@/ui/navegacao'
+
+import { MarcaDaEntrada } from './PalcoDaEntrada'
 
 interface PropsDoQuadroDeAcesso {
   titulo: string
@@ -31,7 +31,7 @@ interface PropsDoQuadroDeAcesso {
   aoVoltar?: () => void
   /**
    * Muda quando o passo muda: o conteúdo desliza de novo (16 pt em 260 ms) e a
-   * marca e a aurora ficam paradas. `direcao` é +1 ao avançar e -1 ao voltar.
+   * marca fica parada. `direcao` é +1 ao avançar e -1 ao voltar.
    */
   chaveDoPasso?: string
   direcao?: 1 | -1
@@ -42,11 +42,9 @@ interface PropsDoQuadroDeAcesso {
 }
 
 /**
- * A moldura das telas de acesso que não são a entrada (criar conta, "Falta
- * pouco", convite), no mesmo desenho da entrada (D63): aurora de fundo, coluna
- * única de até 400, o voltar de 44 à esquerda e o sol de 32 à direita, o
- * título em `tituloTela` e a ação principal presa embaixo, acima do teclado.
- * Sem cartão em volta dos campos: o espaço e o alinhamento agrupam.
+ * A moldura das telas de acesso que não são a entrada (criar conta, "Falta pouco", convite): a luz
+ * da aurora no alto, coluna única de até 400, o voltar, o título em `tituloTela` e a ação principal
+ * presa embaixo, acima do teclado (D63, D119).
  */
 export function QuadroDeAcesso({
   titulo,
@@ -63,13 +61,11 @@ export function QuadroDeAcesso({
   const { cores } = useTema()
   const margens = useSafeAreaInsets()
   const [alturaDaBarra, setAlturaDaBarra] = useState(0)
-  const tecladoAberto = useTecladoAberto()
 
   return (
     <ProvedorDeRevelacao value="curta">
       <View style={{ flex: 1, backgroundColor: cores.fundo }}>
-        {/* D67: a deriva lenta vale em toda tela com Aurora; para com o teclado dos formulários. */}
-        <FundoAurora intensidade={1} movimento="ambiente" pausada={tecladoAberto} />
+        <Ceu sol={null} />
         <KeyboardAvoidingView
           style={{ flex: 1 }}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -101,16 +97,15 @@ export function QuadroDeAcesso({
                 }}
               >
                 {semVoltar ? (
-                  <View />
+                  <MarcaDaEntrada />
                 ) : (
                   <BotaoIcone
                     icone="voltar"
+                    texto={t('Voltar')}
                     rotulo={t('Voltar')}
-                    circular
                     aoPressionar={aoVoltar ?? (() => voltarOu('/entrar'))}
                   />
                 )}
-                <Sol pose="pleno" lado={LADO_DO_SOL.mini} halo={false} />
               </View>
 
               <Revelar key={`${chaveDoPasso}-titulo`} ordem={0} direcao={direcao}>

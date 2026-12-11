@@ -446,7 +446,6 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
                 texto={t('Editar')}
                 rotulo={t('Editar o ministério')}
                 dica={t('Muda o nome, a descrição e as áreas ligadas.')}
-                circular
                 aoPressionar={() => editarMinisterio()}
               />
             ),

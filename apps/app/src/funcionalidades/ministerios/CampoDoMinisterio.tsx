@@ -5,7 +5,7 @@ import { useSessao } from '@/estado/sessao'
 import { useIdioma } from '@/i18n'
 import { participacoesAtivas } from '@/servicos/contratoDasPontas'
 import { CampoDeEscolha } from '@/ui/CampoDeEscolha'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { Esqueleto, LinhaDeEsqueleto } from '@/ui/Esqueleto'
 
 import { ministeriosQueLidera, useOrganizaAComunidade } from '../comunidade/permissoes'
@@ -101,16 +101,12 @@ export function CampoDoMinisterio({
 }) {
   const { t } = useIdioma()
   if (!escolha.mostrar) {
-    return children ? (
-      <CartaoDeVidro opaco intervalo={ESPACO.e16}>
-        {children}
-      </CartaoDeVidro>
-    ) : null
+    return children ? <Cartao intervalo={ESPACO.e16}>{children}</Cartao> : null
   }
   // "Geral" e o ministério arquivado têm a própria frase; os outros, a de quem cuida do encontro.
   const descricao = escolha.opcoes.find((o) => o.valor === escolha.valor)?.descricao
   return (
-    <CartaoDeVidro opaco intervalo={ESPACO.e16}>
+    <Cartao intervalo={ESPACO.e16}>
       {escolha.carregando ? (
         <Esqueleto rotulo={t('Carregando os ministérios')}>
           <LinhaDeEsqueleto altura={56} />
@@ -127,6 +123,6 @@ export function CampoDoMinisterio({
         />
       )}
       {children}
-    </CartaoDeVidro>
+    </Cartao>
   )
 }

@@ -3,14 +3,13 @@ import { router } from 'expo-router'
 import { paraTraduzir, useIdioma } from '@/i18n'
 import { BarraDeAcao } from '@/ui/BarraDeAcao'
 import { Botao } from '@/ui/Botao'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { Chip } from '@/ui/Chip'
 import { AvisoDeFalha } from '@/ui/Falha'
 import { Tela } from '@/ui/Tela'
 import { Texto } from '@/ui/Texto'
 
-import { DemonstracaoDaEtapa } from '../onboarding/Demonstracoes'
-import type { Demonstracao } from '../onboarding/missao'
+import { DemonstracaoDaEtapa, type Demonstracao } from '../onboarding/Demonstracoes'
 import { useMeuPedidoDeAcesso } from './consultas'
 import { MeuPedidoDeAcesso } from './MeuPedidoDeAcesso'
 
@@ -72,9 +71,8 @@ export function TelaLevarParaAIgreja() {
       ) : null}
       {atual ? <MeuPedidoDeAcesso pedido={atual} /> : null}
       {EXEMPLOS.map((e) => (
-        <CartaoDeVidro
+        <Cartao
           key={e.demo}
-          opaco
           sobrancelha={t(e.titulo)}
           extra={<Chip texto={t('Exemplo')} tom="neutro" />}
         >
@@ -82,7 +80,7 @@ export function TelaLevarParaAIgreja() {
             {t(e.texto)}
           </Texto>
           <DemonstracaoDaEtapa demo={e.demo} />
-        </CartaoDeVidro>
+        </Cartao>
       ))}
     </Tela>
   )

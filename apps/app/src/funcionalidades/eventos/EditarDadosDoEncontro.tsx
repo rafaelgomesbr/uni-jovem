@@ -12,7 +12,7 @@ import type { DetalheDaSerie, DetalheDoEvento } from '@/servicos/contratoDosEven
 import { ehErroDaApi } from '@/servicos/erros'
 import { Aviso } from '@/ui/Aviso'
 import { Botao } from '@/ui/Botao'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { AvisoDeFalha } from '@/ui/Falha'
 import { ListaDeOpcoes } from '@/ui/ListaDeOpcoes'
 import { useConfirmarDescarte, useTravaDeEnvio } from '@/ui/navegacao'
@@ -379,7 +379,7 @@ export function EditarDadosDoEncontro({
       ) : null}
       {escolheEscopo ? (
         <Secao titulo={t('O que você quer mudar?')}>
-          <CartaoDeVidro opaco intervalo={ESPACO.e16}>
+          <Cartao intervalo={ESPACO.e16}>
             <ListaDeOpcoes
               rotulo={t('Alcance da mudança')}
               valor={escopo}
@@ -397,7 +397,7 @@ export function EditarDadosDoEncontro({
                 )}
               </Texto>
             ) : null}
-          </CartaoDeVidro>
+          </Cartao>
         </Secao>
       ) : null}
 
@@ -530,9 +530,8 @@ function ConflitoDeEdicao({
       <Aviso tipo="alerta" anunciar titulo={t('Conflito de edição')}>
         {t('O encontro mudou enquanto você editava. Compare e escolha o que fica.')}
       </Aviso>
-      <CartaoDeVidro
+      <Cartao
         sobrancelha={t('Outra pessoa salvou antes de você')}
-        opaco
         acoes={
           <View style={{ gap: ESPACO.e8 }}>
             <Botao
@@ -566,7 +565,7 @@ function ConflitoDeEdicao({
             )}
           </Texto>
         )}
-      </CartaoDeVidro>
+      </Cartao>
     </>
   )
 }

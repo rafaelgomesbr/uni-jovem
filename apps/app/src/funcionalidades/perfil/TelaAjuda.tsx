@@ -2,32 +2,23 @@ import { router } from 'expo-router'
 
 import { NOME_DO_APP } from '@/constantes'
 import { useIdioma } from '@/i18n'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { LinhaDeLista, Lista } from '@/ui/LinhaDeLista'
-import { Secao } from '@/ui/Secao'
 import { Tela } from '@/ui/Tela'
 
-import { MissoesDeConfiguracao } from '../onboarding/MissoesDeConfiguracao'
 import { abrirDocumento } from '../privacidade/TelaPrivacidade'
 import { versaoDoApp } from './TelaPerfil'
 
 /**
- * "Ajuda" (quadro 04 e D70): o mapa da missão, a tradução da Bíblia, o
- * suporte e os documentos (abrem no navegador, com `arrow.up.right`), os
- * primeiros passos e a versão do app.
+ * "Ajuda" (quadro 04 e D70): a tradução da Bíblia, o suporte, os documentos (abrem no
+ * navegador) e a versão do app. O passeio pelo app fica no Perfil (D119).
  */
 export function TelaAjuda() {
   const { t } = useIdioma()
   return (
     <Tela pilha titulo={t('Ajuda')}>
-      <CartaoDeVidro lista>
+      <Cartao lista>
         <Lista>
-          <LinhaDeLista
-            icone="missao"
-            titulo={t('Primeiros passos')}
-            descricao={t('O passeio pelo app, com exemplos que não mudam nada de verdade.')}
-            aoPressionar={() => router.push({ pathname: '/missao', params: { rever: '1' } })}
-          />
           <LinhaDeLista
             icone="versiculo"
             titulo={t('Sobre a tradução da Bíblia')}
@@ -63,12 +54,7 @@ export function TelaAjuda() {
             })}
           />
         </Lista>
-      </CartaoDeVidro>
-      <Secao titulo={t('Deixe tudo pronto')}>
-        <CartaoDeVidro>
-          <MissoesDeConfiguracao />
-        </CartaoDeVidro>
-      </Secao>
+      </Cartao>
     </Tela>
   )
 }

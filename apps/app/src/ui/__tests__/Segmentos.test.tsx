@@ -1,5 +1,5 @@
 import { act, render, screen, userEvent } from '@testing-library/react-native'
-import { TEMAS } from '@uj/tokens'
+import { ALTURA, RAIO, TEMAS } from '@uj/tokens'
 import { useState } from 'react'
 import { Dimensions, StyleSheet } from 'react-native'
 
@@ -165,8 +165,8 @@ describe('Segmentos com fonte grande (D62, auditoria A1)', () => {
     comFonte(1)
     await render(<Dois />)
     const opcao = screen.getByRole('radio', { name: 'Lista' })
-    // O polegar tem 40; os 4 de cima e de baixo (hitSlop) completam os 48.
-    expect(opcao.props.hitSlop).toEqual({ top: 4, bottom: 4 })
+    // O polegar já tem o alvo inteiro, sem depender de folga.
+    expect(StyleSheet.flatten(opcao.props.style).minHeight).toBeGreaterThanOrEqual(44)
   })
 
   test('com a fonte normal, duas opções continuam em linha', async () => {
@@ -209,24 +209,24 @@ describe('Segmentos: trilho e polegar em cápsula (D64)', () => {
     )
   }
 
-  test('o trilho tem 48 e raio de cápsula; cada polegar tem o alvo mínimo de toque (48 no teste) e também é cápsula', async () => {
+  test('o trilho tem a altura e o raio dele; cada polegar tem o alvo mínimo de toque e os cantos da lente', async () => {
     await render(<Dois />)
     expect(plano(screen.getByLabelText('Escolha'))).toMatchObject({
-      minHeight: 48,
-      borderRadius: 999,
+      minHeight: ALTURA.trilho,
+      borderRadius: RAIO.trilho,
     })
     expect(plano(screen.getByRole('radio', { name: 'Lista' }))).toMatchObject({
       minHeight: 48,
-      borderRadius: 999,
+      borderRadius: RAIO.lente,
     })
   })
 
-  test('o escolhido tem o texto em `destaque` 600 e o inativo, `textoSuave` 500', async () => {
+  test('o escolhido tem o texto em `texto` e o inativo, `textoSuave`', async () => {
     await render(<Dois />)
-    expect(screen.getByText('Lista')).toHaveStyle({ color: C.destaque })
+    expect(screen.getByText('Lista')).toHaveStyle({ color: C.texto })
     expect(screen.getByText('Mês')).toHaveStyle({ color: C.textoSuave })
     await userEvent.setup().press(screen.getByRole('radio', { name: 'Mês' }))
-    expect(screen.getByText('Mês')).toHaveStyle({ color: C.destaque })
+    expect(screen.getByText('Mês')).toHaveStyle({ color: C.texto })
     expect(screen.getByText('Lista')).toHaveStyle({ color: C.textoSuave })
   })
 })

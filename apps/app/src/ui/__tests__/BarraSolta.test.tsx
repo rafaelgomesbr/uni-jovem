@@ -1,7 +1,6 @@
 /**
- * D78: a barra de ação "solta" flutua sobre a tela, sem a faixa de vidro (sem fundo, sem borda de
- * cima, sem sombra de faixa), 12 acima da barra de abas flutuante, alinhada à margem do conteúdo, e
- * a tela reserva o espaço no fim da rolagem. A barra comum (com faixa) segue como era.
+ * D119: a barra de ação é de vidro, presa no fim da tela. Com a barra de abas embaixo, os botões
+ * ficam 12 acima dela (sem somar a área segura), e a tela reserva o espaço no fim da rolagem.
  */
 import { ESPACO, RITMO } from '@uj/tokens'
 import { render, screen } from '@testing-library/react-native'
@@ -32,39 +31,11 @@ function estilosAcima(no: No): Record<string, unknown>[] {
   return lista
 }
 
-describe('barra de ação solta (D78)', () => {
-  test('sem faixa: nenhum fundo nem borda de cima em volta dos botões', async () => {
+describe('barra de ação (D119)', () => {
+  test('fica 12 acima da barra de abas, na margem do conteúdo', async () => {
     await render(
       <ContextoDaBarraFlutuanteEmbaixo.Provider value={BARRA}>
-        <BarraDeAcao solta>
-          <Botao titulo="Publicar" aoPressionar={() => undefined} />
-        </BarraDeAcao>
-      </ContextoDaBarraFlutuanteEmbaixo.Provider>,
-    )
-    const acima = estilosAcima(screen.getByText('Publicar'))
-    expect(acima.some((e) => e.borderTopWidth !== undefined)).toBe(false)
-    // O fundo do botão é do botão; em volta dele, nada pintado.
-    const emVolta = acima.slice(acima.findIndex((e) => e.paddingBottom !== undefined))
-    expect(emVolta.some((e) => e.backgroundColor !== undefined)).toBe(false)
-  })
-
-  test('a barra comum continua com a faixa (borda de cima)', async () => {
-    await render(
-      <ContextoDaBarraFlutuanteEmbaixo.Provider value={0}>
         <BarraDeAcao>
-          <Botao titulo="Salvar" aoPressionar={() => undefined} />
-        </BarraDeAcao>
-      </ContextoDaBarraFlutuanteEmbaixo.Provider>,
-    )
-    expect(
-      estilosAcima(screen.getByText('Salvar')).some((e) => e.borderTopWidth !== undefined),
-    ).toBe(true)
-  })
-
-  test('flutua 12 acima da barra de abas, na margem do conteúdo, deixando o toque passar em volta', async () => {
-    await render(
-      <ContextoDaBarraFlutuanteEmbaixo.Provider value={BARRA}>
-        <BarraDeAcao solta>
           <Botao titulo="Publicar" aoPressionar={() => undefined} />
         </BarraDeAcao>
       </ContextoDaBarraFlutuanteEmbaixo.Provider>,
@@ -73,13 +44,6 @@ describe('barra de ação solta (D78)', () => {
     const contenedor = estilosAcima(botao).find((e) => e.paddingBottom !== undefined)!
     expect(contenedor.paddingBottom).toBe(BARRA + ESPACO.e12)
     expect(contenedor.paddingHorizontal).toBe(RITMO.margemDaTela)
-    let atual: No | null = botao.parent
-    let comToqueLivre = false
-    while (atual) {
-      if (atual.props.pointerEvents === 'box-none') comToqueLivre = true
-      atual = atual.parent
-    }
-    expect(comToqueLivre).toBe(true)
   })
 
   test('na Tela, o fim da rolagem reserva a barra solta e o conteúdo nunca fica coberto', async () => {
@@ -89,7 +53,7 @@ describe('barra de ação solta (D78)', () => {
           pilha
           titulo="Encontro"
           barraDeAcao={
-            <BarraDeAcao solta>
+            <BarraDeAcao>
               <Botao titulo="Publicar" aoPressionar={() => undefined} />
             </BarraDeAcao>
           }

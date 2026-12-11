@@ -165,41 +165,25 @@ describe('versículo do dia no Início', () => {
   })
 })
 
-describe('Sua semana (D85)', () => {
-  test('cada dia com os encontros; a sua parte primeiro, com a situação em palavra; a escala resumida', async () => {
+describe('Sua semana (D85, D113, D119)', () => {
+  test('a faixa dos 7 dias começa em hoje, escolhido; o dia mostra a parte da pessoa com a situação em palavra', async () => {
     await renderizarTela(<TelaInicio />, { papel: 'membro', rotas: rotasDeBase(INICIO_DA_SEMANA) })
     expect(await screen.findByText('Sua semana')).toBeOnTheScreen()
-    expect(screen.getByText('Hoje')).toBeOnTheScreen()
-    expect(screen.getByText('Amanhã')).toBeOnTheScreen()
-    expect(screen.getByText('Você: Louvor · Violão')).toBeOnTheScreen()
-    expect(screen.getByText('Aguardando resposta')).toBeOnTheScreen()
-    expect(screen.getByText('Ana · Louvor · Vocal')).toBeOnTheScreen()
-    // Quatro pessoas à mostra; a quinta vira "e mais 1 pessoa".
-    expect(screen.queryByText(/^Eva/)).toBeNull()
-    expect(screen.getByText('e mais 1 pessoa')).toBeOnTheScreen()
-    expect(screen.getByText('Ninguém na escala ainda.')).toBeOnTheScreen()
     // Cada dia da faixa é um botão que diz o que há nele (D113).
-    expect(screen.getByRole('button', { name: 'Hoje, 1 encontro' })).toBeOnTheScreen()
-    expect(screen.getByRole('button', { name: 'Amanhã, 1 encontro' })).toBeOnTheScreen()
+    expect(screen.getByRole('button', { name: 'Hoje, 1 encontro' })).toBeSelected()
+    expect(screen.getByRole('button', { name: 'Amanhã, 1 encontro' })).not.toBeSelected()
     expect(
       screen.getByRole('button', { name: 'Sábado, 5 de dezembro, nenhum encontro' }),
     ).toBeOnTheScreen()
+    expect(screen.getByRole('button', { name: /^19:00, Culto Jovem\./ })).toBeOnTheScreen()
+    expect(screen.getByText(/Você: Louvor · Violão, aguardando resposta$/)).toBeOnTheScreen()
+    // O dia escolhido mostra só o dele.
+    expect(screen.queryByRole('button', { name: /^20:00, Ensaio do louvor/ })).toBeNull()
   })
 
-  describe('sem repetir o cartão do alto e com os dias tocáveis (D113)', () => {
-    const proximo = (id: string, titulo: string, inicio: string) => ({
-      id,
-      titulo,
-      inicio,
-      categoria: 'culto',
-      duracaoMin: 60,
-      status: 'publicado',
-      localNome: null,
-      localTipo: null,
-    })
-    const comDestaque = (semana: unknown[], proximos: unknown[] = []) => ({
+  describe('os dias tocáveis (D113)', () => {
+    const comDestaque = (semana: unknown[]) => ({
       ...INICIO_VAZIO,
-      proximosEventos: proximos,
       momento: momentoDeTeste({
         agora: AGORA,
         evento: {
@@ -212,68 +196,32 @@ describe('Sua semana (D85)', () => {
       semana,
     })
 
-    test('o encontro em destaque não aparece de novo na semana; os outros sim', async () => {
-      await renderizarTela(<TelaInicio />, {
-        papel: 'membro',
-        rotas: rotasDeBase(comDestaque(SEMANA)),
-      })
-      expect(
-        await screen.findByRole('button', { name: /^20:00, Ensaio do louvor\./ }),
-      ).toBeOnTheScreen()
-      expect(screen.queryByRole('button', { name: /^19:00, Culto Jovem\./ })).toBeNull()
-    })
-
-    test('tocar no dia mostra o que há nele, inclusive o do destaque; "Ver a semana toda" desfaz', async () => {
+    test('tocar em outro dia mostra o que há nele', async () => {
       await renderizarTela(<TelaInicio />, {
         papel: 'membro',
         rotas: rotasDeBase(comDestaque(SEMANA)),
       })
       const usuario = userEvent.setup()
-      const hoje = await screen.findByRole('button', { name: 'Hoje, 1 encontro' })
-      expect(hoje).not.toBeSelected()
-      await usuario.press(hoje)
-      expect(screen.getByRole('button', { name: 'Hoje, 1 encontro' })).toBeSelected()
-      expect(screen.getByRole('button', { name: /^19:00, Culto Jovem\./ })).toBeOnTheScreen()
-      expect(screen.queryByRole('button', { name: /^20:00, Ensaio do louvor\./ })).toBeNull()
-
-      await usuario.press(screen.getByRole('button', { name: 'Ver a semana toda' }))
-      expect(screen.getByRole('button', { name: /^20:00, Ensaio do louvor\./ })).toBeOnTheScreen()
+      await usuario.press(await screen.findByRole('button', { name: 'Amanhã, 1 encontro' }))
+      expect(screen.getByRole('button', { name: 'Amanhã, 1 encontro' })).toBeSelected()
+      expect(screen.getByRole('button', { name: /^20:00, Ensaio do louvor/ })).toBeOnTheScreen()
       expect(screen.queryByRole('button', { name: /^19:00, Culto Jovem\./ })).toBeNull()
     })
 
-    test('só o do destaque na semana: diz que não há outro e mostra os de depois', async () => {
-      await renderizarTela(<TelaInicio />, {
-        papel: 'membro',
-        rotas: rotasDeBase(
-          comDestaque(SEMANA.slice(0, 1), [
-            proximo('e1', 'Culto Jovem', '2026-12-01T22:00:00.000Z'),
-            proximo('e9', 'Vigília', '2026-12-12T22:00:00.000Z'),
-          ]),
-        ),
-      })
-      expect(
-        await screen.findByText('Nenhum outro encontro nos próximos 7 dias.'),
-      ).toBeOnTheScreen()
-      expect(screen.getByText('Sábado, 12 de dezembro · 19:00')).toBeOnTheScreen()
-      await userEvent.setup().press(screen.getByRole('button', { name: /^Vigília/ }))
-      expect(router.push).toHaveBeenCalledWith({
-        pathname: '/evento/[eventoId]',
-        params: { eventoId: 'e9' },
-      })
-    })
-
-    test('quem organiza marca um encontro no dia tocado; o membro não vê o botão', async () => {
+    test('quem organiza marca um encontro no dia tocado', async () => {
       await renderizarTela(<TelaInicio />, {
         papel: 'organizador',
         rotas: rotasDeBase(comDestaque(SEMANA)),
       })
       const usuario = userEvent.setup()
-      expect(await screen.findByRole('button', { name: 'Novo encontro' })).toBeOnTheScreen()
+      expect(await screen.findByRole('button', { name: 'Novo encontro: Hoje' })).toBeOnTheScreen()
       await usuario.press(
         screen.getByRole('button', { name: 'Sábado, 5 de dezembro, nenhum encontro' }),
       )
-      expect(screen.getByText('Nenhum encontro neste dia.')).toBeOnTheScreen()
-      await usuario.press(screen.getByRole('button', { name: 'Novo encontro neste dia' }))
+      expect(screen.getByText('Nada marcado para este dia.')).toBeOnTheScreen()
+      await usuario.press(
+        screen.getByRole('button', { name: 'Novo encontro: Sábado, 5 de dezembro' }),
+      )
       await usuario.press(await screen.findByRole('button', { name: /^Em branco/ }))
       // A folha fecha antes de navegar.
       await waitFor(() =>
@@ -293,10 +241,10 @@ describe('Sua semana (D85)', () => {
       expect(screen.queryByRole('button', { name: /^Novo encontro/ })).toBeNull()
     })
 
-    test('sem encontro marcado, o cartão do alto já diz "Marcar o próximo encontro": um botão só', async () => {
+    test('sem encontro marcado, o cartão do alto já diz "Marcar o próximo encontro": aqui, nada', async () => {
       await renderizarTela(<TelaInicio />, { papel: 'organizador', rotas: rotasDeBase() })
       await screen.findByText('Sua semana')
-      expect(screen.queryByRole('button', { name: 'Novo encontro' })).toBeNull()
+      expect(screen.queryByRole('button', { name: /^Novo encontro/ })).toBeNull()
     })
   })
 
@@ -312,7 +260,7 @@ describe('Sua semana (D85)', () => {
 
   test('semana vazia: uma frase, sem lista', async () => {
     await renderizarTela(<TelaInicio />, { papel: 'membro', rotas: rotasDeBase() })
-    expect(await screen.findByText(/^Nenhum encontro nos próximos 7 dias\./)).toBeOnTheScreen()
+    expect(await screen.findByText('Nada marcado para hoje.')).toBeOnTheScreen()
   })
 
   test('"Seu resumo" saiu do Início', async () => {

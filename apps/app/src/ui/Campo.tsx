@@ -70,7 +70,7 @@ export function useEstiloDaCaixa(
     alignItems: multilinha ? 'flex-start' : 'center',
     borderWidth: aumentarContraste ? BORDA.contraste : BORDA.fina,
   }
-  // O fundo é opaco e igual dentro e fora do cartão: sobre os brilhos da Aurora ele protege a leitura.
+  // O fundo é igual dentro e fora do cartão: quem desenha o campo é a borda.
   const opaco = cores.campoFundo
   switch (estado) {
     case 'foco':
@@ -311,7 +311,7 @@ export function BlocoDoCampo({
                   <View style={{ height: TIPO.meta.altura, justifyContent: 'center' }}>
                     <Icone nome="erroDeCampo" cor={cores.erro} tamanho={16} />
                   </View>
-                  {/* Frase em `texto`, ícone em `erro`: sobre o pico da Aurora o `erro` não passa AA. */}
+                  {/* Frase em `texto`, ícone em `erro`: a frase se lê melhor na cor do texto. */}
                   <Texto variante="meta" peso="forte" nativeID={idDoErro} style={{ flex: 1 }}>
                     {erro}
                   </Texto>
@@ -767,7 +767,7 @@ function BotaoDeSenha({ visivel, aoAlternar }: { visivel: boolean; aoAlternar: (
         alignItems: 'center',
         justifyContent: 'center',
         gap: ESPACO.e6,
-        borderRadius: RAIO.pilula,
+        borderRadius: RAIO.controle,
         backgroundColor: pressed ? cores.quenteFundo : 'transparent',
       })}
     >
@@ -812,7 +812,7 @@ function AcaoDoCampo({
           height: ALTURA.iconeSo,
           alignItems: 'center',
           justifyContent: 'center',
-          borderRadius: RAIO.pilula,
+          borderRadius: RAIO.controle,
           backgroundColor: pressed ? cores.botaoTonal : 'transparent',
         })}
       >

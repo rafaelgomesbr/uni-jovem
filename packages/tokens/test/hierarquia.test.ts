@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   ALTURA,
   contraste,
+  FONTE,
   MINIMO,
   paresObrigatorios,
   TEMAS,
@@ -16,25 +17,53 @@ import {
  * o contraste de peso e de tamanho entre eles e o contraste AA da cor do apoio nos dois temas.
  */
 
+/** O retrato aprovado no Amanhecer (D119): mudar um papel é decisão, não acidente. */
+const RETRATO: Readonly<Record<string, string>> = {
+  display: '33/37 600',
+  palco: '40/42 600',
+  tituloTela: '33/37 600',
+  tituloCartao: '23/28 600',
+  tituloMomento: '29/33 600',
+  secao: '20/24 600',
+  numero: '29/34 600',
+  contador: '40/48 600',
+  codigo: '20/24 600',
+  cronometro: '64/72 600',
+  leitura: '17/26 400',
+  tituloItem: '17/22 600',
+  corpo: '16/24 400',
+  botao: '16/20 600',
+  campo: '16/22 400',
+  lista: '16/22 400',
+  rotulo: '16/22 600',
+  meta: '16/22 400',
+  apoio: '15/20 400',
+  legenda: '16/22 400',
+  sobrancelha: '15/20 600',
+  chip: '15/20 600',
+  aba: '13/16 500',
+  diaDaFaixa: '14/18 400',
+  numeroDoDia: '18/22 600',
+}
+
 const TEMAS_TODOS: readonly NomeDoTema[] = ['escuro', 'claro']
 
-describe('escala de texto em cinco níveis (D83)', () => {
-  it('título de tela de 28 a 32, em Bricolage 800', () => {
+describe('escala de texto em cinco níveis (D83, revista no Amanhecer D119)', () => {
+  it('título de tela 33 em 600, uma só família (Figtree), nível 1', () => {
+    expect(FONTE).toBe('Figtree')
     for (const nome of ['display', 'tituloTela'] as const) {
-      expect(TIPO[nome].tamanho, nome).toBeGreaterThanOrEqual(28)
-      expect(TIPO[nome].tamanho, nome).toBeLessThanOrEqual(32)
-      expect(TIPO[nome], nome).toMatchObject({ familia: 'titulo', peso: '800', nivel: 1 })
+      expect(TIPO[nome], nome).toMatchObject({ tamanho: 33, peso: '600', nivel: 1 })
     }
   })
 
-  it('título de seção de 20 a 22, em Inter 600 (semibold, não negrito pesado)', () => {
+  it('título de seção de 20 a 22, em 600 (semibold, não negrito pesado)', () => {
     expect(TIPO.secao.tamanho).toBeGreaterThanOrEqual(20)
     expect(TIPO.secao.tamanho).toBeLessThanOrEqual(22)
-    expect(TIPO.secao).toMatchObject({ familia: 'texto', peso: '600', nivel: 2, maiusculas: false })
+    expect(TIPO.secao).toMatchObject({ peso: '600', nivel: 2 })
   })
 
   it('linha primária 17 em 600; corpo 16 a 17 em 400; apoio 14 a 15 em 400', () => {
-    expect(TIPO.tituloItem).toMatchObject({ tamanho: 17, peso: '600', familia: 'texto' })
+    expect(TIPO.tituloItem).toMatchObject({ tamanho: 17, peso: '600' })
     expect(TIPO.corpo.tamanho).toBeGreaterThanOrEqual(16)
     expect(TIPO.corpo.tamanho).toBeLessThanOrEqual(17)
     expect(TIPO.corpo.peso).toBe('400')
@@ -43,11 +72,10 @@ describe('escala de texto em cinco níveis (D83)', () => {
     expect(TIPO.apoio.peso).toBe('400')
   })
 
-  it('rótulo pequeno em caixa-alta com espaço entre letras (sobrancelha), abaixo do corpo', () => {
-    expect(TIPO.sobrancelha.maiusculas).toBe(true)
-    expect(TIPO.sobrancelha.espacamento).toBeGreaterThanOrEqual(0.5)
+  it('rótulo pequeno (sobrancelha) em frase normal, abaixo do corpo, em 600', () => {
     expect(TIPO.sobrancelha.tamanho).toBeLessThan(TIPO.corpo.tamanho)
     expect(TIPO.sobrancelha.peso).toBe('600')
+    expect(TIPO.sobrancelha.nivel).toBe(3)
   })
 
   it('o tamanho desce degrau a degrau: título, seção, linha primária, corpo, apoio', () => {
@@ -61,8 +89,8 @@ describe('escala de texto em cinco níveis (D83)', () => {
     expect(TIPO.tituloTela.tamanho / TIPO.corpo.tamanho).toBeGreaterThanOrEqual(1.6)
   })
 
-  it('o peso também separa os níveis: 800 nos títulos, 600 na seção e na linha primária, 400 no resto', () => {
-    expect(TIPO.display.peso).toBe('800')
+  it('o peso também separa os níveis: 600 nos títulos, na seção e na linha primária, 400 no resto', () => {
+    expect(TIPO.display.peso).toBe('600')
     expect(TIPO.secao.peso).toBe('600')
     expect(TIPO.tituloItem.peso).toBe('600')
     expect(TIPO.corpo.peso).toBe('400')
@@ -75,7 +103,7 @@ describe('escala de texto em cinco níveis (D83)', () => {
     expect(TIPO.tituloItem.tamanho - TIPO.apoio.tamanho).toBeGreaterThanOrEqual(2)
   })
 
-  it('o chip e o rótulo em caixa-alta não passam do apoio (a etiqueta nunca compete com o título)', () => {
+  it('o chip e o rótulo não passam do apoio (a etiqueta nunca compete com o título)', () => {
     expect(TIPO.chip.tamanho).toBeLessThanOrEqual(TIPO.apoio.tamanho)
     expect(TIPO.sobrancelha.tamanho).toBeLessThanOrEqual(TIPO.apoio.tamanho)
     expect(ALTURA.chip).toBeGreaterThanOrEqual(TIPO.chip.altura + 8)
@@ -104,34 +132,11 @@ describe('escala de texto em cinco níveis (D83)', () => {
     expect(TIPO.sobrancelha.teto).toBe(2)
   })
 
-  it('retrato dos papéis (D83): tamanho, entrelinha e peso de cada um', () => {
+  it('retrato dos papéis (D119): tamanho, entrelinha e peso de cada um', () => {
     const retrato = Object.fromEntries(
       Object.entries(TIPO).map(([nome, p]) => [nome, `${p.tamanho}/${p.altura} ${p.peso}`]),
     )
-    expect(retrato).toEqual({
-      display: '30/34 800',
-      tituloTela: '28/32 800',
-      tituloCartao: '22/26 800',
-      tituloMomento: '24/28 800',
-      secao: '20/26 600',
-      numero: '28/32 800',
-      contador: '40/40 800',
-      codigo: '20/24 800',
-      cronometro: '64/68 800',
-      leitura: '17/26 400',
-      tituloItem: '17/22 600',
-      corpo: '16/24 400',
-      botao: '16/20 600',
-      campo: '16/22 400',
-      lista: '16/22 400',
-      rotulo: '16/22 600',
-      meta: '16/22 400',
-      apoio: '15/20 400',
-      legenda: '16/22 400',
-      sobrancelha: '14/18 600',
-      chip: '14/18 600',
-      aba: '13/16 500',
-    })
+    expect(retrato).toEqual(RETRATO)
   })
 })
 

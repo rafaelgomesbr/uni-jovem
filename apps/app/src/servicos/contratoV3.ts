@@ -76,6 +76,8 @@ export interface InscricaoDoMomento {
 export interface LiderDoMomento {
   convocados: number
   confirmados: number
+  /** Até 4 nomes de quem confirmou (os rostos do cartão). Opcional: API antiga não manda. */
+  nomesConfirmados?: string[]
   recusaram: number
   pendentes: number
   /** "9 de 11 responderam". */
@@ -276,8 +278,14 @@ export interface RespostaDeLembrar {
 export interface MuralDaComunidade {
   avisos: {
     total: number
-    /** O fixado, ou o mais recente. Sem texto: ele fica em `GET /avisos/:id`. */
-    destaque: { id: string; titulo: string; fixado: boolean; publicadoEm: string } | null
+    /** O fixado, ou o mais recente, com o começo do texto (inteiro em `GET /avisos/:id`). */
+    destaque: {
+      id: string
+      titulo: string
+      resumo: string
+      fixado: boolean
+      publicadoEm: string
+    } | null
   }
   /** Pedidos de oração de outras pessoas, recentes (7 dias), que ela ainda não marcou. Só o número. */
   oracao: { novos: number }

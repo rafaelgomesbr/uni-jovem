@@ -36,6 +36,12 @@ import {
 import { cabecalhoDoDia } from '../dias'
 import { TelaAgenda } from '../TelaAgenda'
 
+/** O cabeçalho do dia dentro do bloco dele (o nome "Sábado" se repete entre as semanas). */
+async function cabecalhoNaTela(dia: Parameters<typeof cabecalhoDoDia>[0]) {
+  const bloco = await screen.findByTestId(`dia-${dia}`)
+  return within(bloco).getByRole('header', { name: cabecalhoDoDia(dia, HOJE).titulo })
+}
+
 jest.mock('expo-router', () => ({
   router: {
     push: jest.fn(),
@@ -142,7 +148,7 @@ describe('as contas da Agenda (puras)', () => {
     expect(diaDoToast(inicio, FUSO)).toBe('sábado 28')
     expect(
       horarioELocal({ inicio, fuso: FUSO, duracaoMin: 60, localNome: 'Salão da igreja' }),
-    ).toBe('SÁB 16:00 às 17:00 · Salão da igreja')
+    ).toBe('Sáb 16:00 às 17:00 · Salão da igreja')
   })
 })
 
@@ -185,15 +191,9 @@ describe('Agenda', () => {
 
   test('lista por dia: um cabeçalho por dia, com o horário à esquerda e o local (D79)', async () => {
     await renderizarTela(<TelaAgenda />, { papel: 'membro', rotas: rotas([E1, E2, E3]) })
-    expect(
-      await screen.findByRole('header', { name: cabecalhoDoDia(SABADO_DESTA, HOJE, 1) }),
-    ).toBeOnTheScreen()
-    expect(
-      screen.getByRole('header', { name: cabecalhoDoDia(SABADO_DA_PROXIMA, HOJE, 1) }),
-    ).toBeOnTheScreen()
-    expect(
-      screen.getByRole('header', { name: cabecalhoDoDia(SABADO_ADIANTE, HOJE, 1) }),
-    ).toBeOnTheScreen()
+    expect(await cabecalhoNaTela(SABADO_DESTA)).toBeOnTheScreen()
+    expect(await cabecalhoNaTela(SABADO_DA_PROXIMA)).toBeOnTheScreen()
+    expect(await cabecalhoNaTela(SABADO_ADIANTE)).toBeOnTheScreen()
     // O horário (começo e fim) vem na coluna da esquerda e o local abaixo do título; sem a data repetida.
     expect(screen.getAllByText('16:00')).toHaveLength(2)
     expect(screen.getByText('19:30')).toBeOnTheScreen()
@@ -355,7 +355,7 @@ describe('Agenda', () => {
       etapa: null,
     }
 
-    test('aparece no alto; "Assumir" é um toque, com Desfazer, e só avisa ao fim', async () => {
+    test('aparece no alto; "Eu posso ajudar" é um toque, com Desfazer, e só avisa ao fim', async () => {
       const usuario = userEvent.setup()
       const { servidor } = await renderizarTela(<TelaAgenda />, {
         papel: 'membro',
@@ -367,11 +367,13 @@ describe('Agenda', () => {
           [`POST ${BASE}/substituicoes/s1/assumir`]: () => ({ status: 200, corpo: {} }),
         }),
       })
-      expect(await screen.findByRole('header', { name: 'Pedem ajuda (1)' })).toBeOnTheScreen()
-      expect(screen.getByText('Motivo: Viagem')).toBeOnTheScreen()
-      await usuario.press(screen.getByRole('button', { name: /^Assumir Projeção/ }))
-      // A linha some na hora; a API só é chamada aos 5 s.
-      await waitFor(() => expect(screen.queryByRole('header', { name: /Pedem ajuda/ })).toBeNull())
+      expect(
+        await screen.findByRole('header', { name: 'Projeção, Sábado Jovem' }),
+      ).toBeOnTheScreen()
+      expect(screen.getByText(/Viagem$/)).toBeOnTheScreen()
+      await usuario.press(screen.getByRole('button', { name: /^Eu posso ajudar: Projeção/ }))
+      // O cartão diz na hora que a parte é da pessoa; a API só é chamada aos 5 s.
+      expect(await screen.findByText('Esta parte é sua')).toBeOnTheScreen()
       expect(pedidosPara(servidor, 'POST', `${BASE}/substituicoes/s1/assumir`)).toHaveLength(0)
       await act(async () => confirmarAgora())
       await waitFor(() =>
@@ -390,9 +392,11 @@ describe('Agenda', () => {
           }),
         }),
       })
-      await usuario.press(await screen.findByRole('button', { name: /^Assumir Projeção/ }))
+      await usuario.press(await screen.findByRole('button', { name: /^Eu posso ajudar: Projeção/ }))
       await act(async () => desfazerAgora())
-      expect(await screen.findByRole('header', { name: 'Pedem ajuda (1)' })).toBeOnTheScreen()
+      expect(
+        await screen.findByRole('button', { name: /^Eu posso ajudar: Projeção/ }),
+      ).toBeOnTheScreen()
       expect(pedidosPara(servidor, 'POST', `${BASE}/substituicoes/s1/assumir`)).toHaveLength(0)
     })
   })
@@ -413,11 +417,7 @@ describe('Agenda', () => {
       // A folha fecha e a lista fica só com o dia escolhido.
       expect(await screen.findByText(/^Só o dia /)).toBeOnTheScreen()
       await usuario.press(screen.getByRole('button', { name: 'Ver todos' }))
-      expect(
-        await screen.findByRole('header', {
-          name: cabecalhoDoDia(SABADO_DA_PROXIMA, HOJE, 1),
-        }),
-      ).toBeOnTheScreen()
+      expect(await cabecalhoNaTela(SABADO_DA_PROXIMA)).toBeOnTheScreen()
     })
 
     test('"Dias em que posso ajudar": tocar num dia marca com check e texto, e grava na hora', async () => {
@@ -671,9 +671,7 @@ describe('Agenda', () => {
       })
       expect(await screen.findByText('Não deu para carregar a agenda')).toBeOnTheScreen()
       await userEvent.setup().press(screen.getByRole('button', { name: 'Tentar de novo' }))
-      expect(
-        await screen.findByRole('header', { name: cabecalhoDoDia(SABADO_DESTA, HOJE, 1) }),
-      ).toBeOnTheScreen()
+      expect(await cabecalhoNaTela(SABADO_DESTA)).toBeOnTheScreen()
     })
 
     test('encontro cancelado e adiado aparecem com a palavra, não só a cor', async () => {

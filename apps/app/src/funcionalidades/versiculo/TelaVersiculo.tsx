@@ -9,7 +9,7 @@ import { NOTIFICACOES_DISPONIVEIS } from '@/servicos/notificacoesDoSistema'
 import { AvisoDeFalha } from '@/ui/Falha'
 import { abrirLink } from '@/utilidades/compartilhar'
 import { CampoDeHora } from '@/ui/CampoDeMomento'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { Interruptor } from '@/ui/Interruptor'
 import { LinhaDeLista, Lista } from '@/ui/LinhaDeLista'
@@ -59,7 +59,7 @@ export function TelaVersiculo() {
         <Preferencia ativo={prefs.data.versiculo.ativo} hora={prefs.data.versiculo.hora} />
       )}
       <Secao titulo={t('Sobre a tradução')}>
-        <CartaoDeVidro lista>
+        <Cartao lista>
           <LinhaDeLista
             icone="documento"
             titulo={ATRIBUICAO.traducao}
@@ -68,7 +68,7 @@ export function TelaVersiculo() {
             dica={t('Abre o crédito completo da tradução.')}
             aoPressionar={() => router.push('/versiculo/traducao')}
           />
-        </CartaoDeVidro>
+        </Cartao>
       </Secao>
     </Tela>
   )
@@ -111,7 +111,7 @@ function Preferencia({ ativo, hora }: { ativo: boolean; hora: string }) {
 
   return (
     <>
-      <CartaoDeVidro opaco intervalo={0}>
+      <Cartao intervalo={0}>
         <Lista>
           <Interruptor
             rotulo={t('Receber todo dia')}
@@ -146,7 +146,7 @@ function Preferencia({ ativo, hora }: { ativo: boolean; hora: string }) {
             />
           </View>
         </Lista>
-      </CartaoDeVidro>
+      </Cartao>
       {salvar.error ? <AvisoDeFalha erro={salvar.error} /> : null}
       <Secao titulo={t('Neste aparelho')}>
         {NOTIFICACOES_DISPONIVEIS ? (
@@ -165,19 +165,19 @@ function Preferencia({ ativo, hora }: { ativo: boolean; hora: string }) {
 
 /**
  * Rota `/versiculo/traducao`: o crédito completo exigido pela licença CC BY
- * 4.0, em `leitura` num cartão de vidro, e as linhas com os links externos.
+ * 4.0, em `leitura` num cartão, e as linhas com os links externos.
  */
 export function TelaSobreATraducao() {
   const { t } = useIdioma()
   const hoje = useHoje()
   return (
     <Tela pilha titulo={t('Sobre a tradução')}>
-      <CartaoDeVidro>
+      <Cartao>
         <Texto variante="leitura" selectable>
           {ATRIBUICAO.texto}
         </Texto>
-      </CartaoDeVidro>
-      <CartaoDeVidro lista>
+      </Cartao>
+      <Cartao lista>
         <Lista>
           <LinhaDeLista
             icone="documento"
@@ -194,7 +194,7 @@ export function TelaSobreATraducao() {
             aoPressionar={() => void abrirLink(ATRIBUICAO.linkDaTraducao)}
           />
         </Lista>
-      </CartaoDeVidro>
+      </Cartao>
       <Texto variante="legenda" cor="textoSuave">
         {t('Hoje: {{referencia}}. Os 366 versículos do plano são citados sem alteração.', {
           referencia: versiculoDoDia(hoje).referencia,

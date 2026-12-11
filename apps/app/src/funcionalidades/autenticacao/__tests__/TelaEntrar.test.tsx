@@ -132,14 +132,13 @@ describe('tela Entrar', () => {
   })
 
   describe('entrada.inicio', () => {
-    test('o topo traz o nome do app como título de nível 1 e a frase de apoio', async () => {
+    test('o topo traz a saudação como título de nível 1 e o nome do app na marca', async () => {
       process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID = ID_IOS
       globalThis.fetch = servidorFalso({}).fetch
       await renderizar()
-      expect(await screen.findByRole('header', { name: 'Uni Jovem' })).toBeOnTheScreen()
-      expect(
-        screen.getByText('Agenda, escalas e recados da sua comunidade, num lugar só.'),
-      ).toBeOnTheScreen()
+      // D119: o título é a saudação; o nome do app fica na marca, ao lado do idioma.
+      expect(await screen.findByRole('header', { name: 'Que bom ver você' })).toBeOnTheScreen()
+      expect(screen.getByText('Uni Jovem')).toBeOnTheScreen()
       expect(screen.queryByText('Bem-vindo de volta')).toBeNull()
     })
 
@@ -300,7 +299,8 @@ describe('tela Entrar', () => {
       globalThis.fetch = servidorFalso({}).fetch
       await renderizar()
       expect(await screen.findByLabelText('E-mail')).toBeOnTheScreen()
-      expect(screen.getByRole('header', { name: 'Entrar com e-mail' })).toBeOnTheScreen()
+      expect(screen.getByRole('header', { name: 'Que bom ver você' })).toBeOnTheScreen()
+      expect(screen.getByRole('button', { name: 'Voltar' })).toBeOnTheScreen()
       // Nada de botão invisível alcançável: a camada dos acessos fica fora do leitor de tela.
       expect(screen.queryByRole('button', { name: 'Continuar com o Google' })).toBeNull()
     })
@@ -320,15 +320,17 @@ describe('tela Entrar', () => {
       expect((await screen.findByLabelText('E-mail')).props.value).toBe('ana@exemplo.com')
     })
 
-    test('"Outras formas de entrar" volta (o histórico) ou, sem histórico, limpa o parâmetro', async () => {
+    test('"Voltar" volta (o histórico) ou, sem histórico, limpa o parâmetro', async () => {
+      // Com outro acesso disponível: sem nenhum, o e-mail é a entrada e não há para onde voltar.
+      process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID = ID_IOS
       abrirNoEmail()
       globalThis.fetch = servidorFalso({}).fetch
       const usuario = userEvent.setup()
       await renderizar()
-      await usuario.press(await screen.findByRole('button', { name: 'Outras formas de entrar' }))
+      await usuario.press(await screen.findByRole('button', { name: 'Voltar' }))
       expect(router.back).toHaveBeenCalled()
       ;(router.canGoBack as jest.Mock).mockReturnValue(false)
-      await usuario.press(screen.getByRole('button', { name: 'Outras formas de entrar' }))
+      await usuario.press(screen.getByRole('button', { name: 'Voltar' }))
       expect(router.setParams).toHaveBeenCalledWith({ modo: undefined })
     })
 
@@ -454,10 +456,8 @@ describe('tela Entrar', () => {
         plataforma: 'ios',
       })
       expect(router.push).not.toHaveBeenCalled()
-      // A primeira falha traz "Esqueci a senha" dentro do erro (além do link da linha do rótulo).
-      expect(
-        screen.getAllByRole('button', { name: 'Esqueci a senha' }).length,
-      ).toBeGreaterThanOrEqual(2)
+      // Na primeira falha, "Esqueci a senha" continua um link só, logo abaixo de "Entrar".
+      expect(screen.getAllByRole('button', { name: 'Esqueci a senha' })).toHaveLength(1)
       // O que a pessoa digitou fica.
       expect(screen.getByLabelText('E-mail').props.value).toBe('ana@exemplo.com')
     })
@@ -475,14 +475,12 @@ describe('tela Entrar', () => {
       await preencher('ana@exemplo.com', 'senha errada demais')
       await usuario.press(screen.getByRole('button', { name: 'Entrar' }))
       await screen.findByRole('alert')
-      const antes = screen.getAllByRole('button', { name: 'Esqueci a senha' }).length
+      // O link vira botão: o mesmo nome, outra cara (o texto deixa de ser o do link).
+      const estiloDoTexto = () => JSON.stringify(screen.getByText('Esqueci a senha').props.style)
+      const antes = estiloDoTexto()
       await usuario.press(screen.getByRole('button', { name: 'Entrar' }))
-      await waitFor(() =>
-        expect(
-          screen.getAllByRole('button', { name: 'Esqueci a senha' }).length,
-        ).toBeGreaterThanOrEqual(2),
-      )
-      expect(antes).toBeGreaterThanOrEqual(2)
+      await waitFor(() => expect(estiloDoTexto()).not.toBe(antes))
+      expect(screen.getAllByRole('button', { name: 'Esqueci a senha' })).toHaveLength(1)
     })
 
     test('sem internet ao entrar: diz o que fazer e oferece "Tentar de novo"', async () => {
@@ -745,7 +743,6 @@ describe('tela Entrar', () => {
       guardarConvitePendente({ tipo: 'convite', token: TOKEN_DE_CONVITE })
       await renderizar()
       expect(await screen.findByText('Você foi convidado')).toBeOnTheScreen()
-      expect(screen.getByText('Seu convite está guardado.')).toBeOnTheScreen()
       expect(screen.getByText('Entre ou crie sua conta para participar.')).toBeOnTheScreen()
       expect(
         screen.queryByRole('button', { name: 'Recebeu um convite? Usar o convite' }),

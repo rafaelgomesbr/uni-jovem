@@ -23,6 +23,7 @@ import { BarraDeAcao } from '@/ui/BarraDeAcao'
 import { BotaoDeAcesso } from '@/ui/BotaoDeAcesso'
 import { Botao } from '@/ui/Botao'
 import { CampoDeAcesso } from '@/ui/CampoDeAcesso'
+import { Cartao } from '@/ui/Cartao'
 import { AvisoDeFalha } from '@/ui/Falha'
 import { focar, type NoDeTexto } from '@/ui/foco'
 import { LinkDeAcesso } from '@/ui/LinkDeAcesso'
@@ -297,7 +298,7 @@ export function CadastroPorConvite({
           </BarraDeAcao>
         }
       >
-        <View style={{ gap: ESPACO.e4 }}>
+        <Cartao>
           <CampoDeAcesso
             rotulo={t('E-mail')}
             value={email}
@@ -340,7 +341,7 @@ export function CadastroPorConvite({
             returnKeyType="go"
             onSubmitEditing={continuar}
           />
-        </View>
+        </Cartao>
         {jaTemConta ? (
           <View style={{ gap: ESPACO.e8 }}>
             <Texto variante="meta" peso="forte" accessibilityRole="alert">

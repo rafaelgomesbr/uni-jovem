@@ -8,7 +8,6 @@ import { idiomaAtivo } from '@/i18n/idiomaAtivo'
 import { tradutorPara } from '@/i18n/traduzir'
 import { Botao } from '@/ui/Botao'
 import { Cartao } from '@/ui/Cartao'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { Icone } from '@/ui/Icone'
 import { Texto } from '@/ui/Texto'
 import { useTema } from '@/ui/tema'
@@ -98,7 +97,7 @@ export function ConviteDoInteresse({
           dica={t('Abre Tenho interesse para mudar')}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e12 }}>
-            <Icone nome="tenhoInteresse" cor={cores.destaque} tamanho={24} />
+            <Icone nome="tenhoInteresse" cor={cores.texto} tamanho={24} />
             <View style={{ flex: 1, minWidth: 0, gap: ESPACO.e4 }}>
               <Texto variante="apoio" cor="textoSuave">
                 {t('Você quer ajudar em')}
@@ -113,19 +112,19 @@ export function ConviteDoInteresse({
           </View>
         </Cartao>
       ) : (
-        <CartaoDeVidro>
+        <Cartao>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e12 }}>
             <View
               style={{
                 width: ALTURA.controle,
                 height: ALTURA.controle,
-                borderRadius: RAIO.pilula,
+                borderRadius: RAIO.controle,
                 alignItems: 'center',
                 justifyContent: 'center',
                 backgroundColor: cores.botaoTonal,
               }}
             >
-              <Icone nome="tenhoInteresse" cor={cores.destaque} tamanho={26} />
+              <Icone nome="tenhoInteresse" cor={cores.texto} tamanho={26} />
             </View>
             <View style={{ flex: 1, minWidth: 0, gap: ESPACO.e4 }}>
               <Texto variante="tituloItem" accessibilityRole="header">
@@ -144,7 +143,7 @@ export function ConviteDoInteresse({
             variante="secundario"
             aoPressionar={() => router.push('/tenho-interesse')}
           />
-        </CartaoDeVidro>
+        </Cartao>
       )}
 
       {organiza && quantos > 0 ? (
@@ -154,7 +153,7 @@ export function ConviteDoInteresse({
           dica={t('Abre a lista de quem quer ajudar')}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e12 }}>
-            <Icone nome="pessoas" cor={cores.destaque} tamanho={24} />
+            <Icone nome="pessoas" cor={cores.texto} tamanho={24} />
             <Texto variante="corpo" peso="medio" style={{ flex: 1 }}>
               {textoDaLista}
             </Texto>

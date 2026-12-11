@@ -19,7 +19,7 @@ import { Avatar } from '@/ui/Avatar'
 import { Aviso } from '@/ui/Aviso'
 import { Botao, BotaoIcone, ParDeBotoes } from '@/ui/Botao'
 import { Campo } from '@/ui/Campo'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { Chip } from '@/ui/Chip'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { EstadoVazio } from '@/ui/EstadoVazio'
@@ -155,12 +155,7 @@ function CicloDeVida({ comunidade }: { comunidade: ComunidadeNaPlataforma }) {
       titulo={nome}
       descricao={t('Plataforma')}
       acoes={
-        <BotaoIcone
-          icone="maisAcoes"
-          rotulo={t('Mais ações')}
-          circular
-          aoPressionar={() => setMenu(true)}
-        />
+        <BotaoIcone icone="maisAcoes" rotulo={t('Mais ações')} aoPressionar={() => setMenu(true)} />
       }
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e16 }}>
@@ -183,7 +178,7 @@ function CicloDeVida({ comunidade }: { comunidade: ComunidadeNaPlataforma }) {
 
       <Verificacao comunidade={comunidade} />
 
-      <CartaoDeVidro sobrancelha={t('Em números')} lista>
+      <Cartao sobrancelha={t('Em números')} lista>
         <Lista>
           <LinhaDeLista
             icone="pessoas"
@@ -220,7 +215,7 @@ function CicloDeVida({ comunidade }: { comunidade: ComunidadeNaPlataforma }) {
             />
           ) : null}
         </Lista>
-      </CartaoDeVidro>
+      </Cartao>
 
       <DenunciasDaComunidade comunidadeId={comunidade.id} />
 
@@ -534,7 +529,7 @@ function Verificacao({ comunidade }: { comunidade: ComunidadeNaPlataforma }) {
 
   if (comunidade.verificacao === undefined) return null
   return (
-    <CartaoDeVidro
+    <Cartao
       sobrancelha={t('Verificação')}
       extra={
         verificada ? (
@@ -572,7 +567,7 @@ function Verificacao({ comunidade }: { comunidade: ComunidadeNaPlataforma }) {
       </Texto>
       {mudar.erro ? <AvisoDeFalha erro={mudar.erro} titulo={t('A verificação não mudou')} /> : null}
       <PedidoDeCodigo prova={mudar.prova} motivo={t('Para mudar a verificação')} />
-    </CartaoDeVidro>
+    </Cartao>
   )
 }
 
@@ -629,9 +624,8 @@ function DenunciasDaComunidade({ comunidadeId }: { comunidadeId: string }) {
             <AvisoDeFalha erro={resolver.erro} titulo={t('A denúncia não foi resolvida')} />
           ) : null}
           {abertas.map((d: DenunciaDeComunidade) => (
-            <CartaoDeVidro
+            <Cartao
               key={d.id}
-              opaco
               titulo={
                 d.motivo in NOME_DO_MOTIVO_DA_DENUNCIA
                   ? t(NOME_DO_MOTIVO_DA_DENUNCIA[d.motivo as MotivoDaDenunciaDeComunidade])
@@ -679,7 +673,7 @@ function DenunciasDaComunidade({ comunidadeId }: { comunidadeId: string }) {
                 {t('Recebida em {{data}}', { data: formatarData(d.criadoEm, idioma) })}
               </Texto>
               {d.detalhe ? <Texto variante="corpo">{d.detalhe}</Texto> : null}
-            </CartaoDeVidro>
+            </Cartao>
           ))}
         </View>
       )}

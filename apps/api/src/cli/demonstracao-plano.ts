@@ -202,6 +202,10 @@ export interface AvisoDoPlano {
 
 export interface PedidoDeOracaoDoPlano {
   autor: ChaveEmA
+  /** Sem dizer, é pedido; `agradecimento` é a outra publicação do mural de oração (D121). */
+  tipo?: 'agradecimento'
+  /** Publicado sem o nome: só quem escreveu sabe. */
+  anonimo?: boolean
   visibilidade: 'comunidade' | 'somente_eu'
   texto: string
   /** Há quantas horas o pedido foi feito (a lista mostra o tempo relativo). */
@@ -745,6 +749,22 @@ export function planoDaComunidadeA(hoje: string): PlanoDaComunidadeA {
         texto: 'Por sabedoria para escolher o curso da faculdade.',
         horasAtras: 8,
         orando: ['organizador', 'camila'],
+      },
+      {
+        autor: 'gustavo',
+        tipo: 'agradecimento',
+        visibilidade: 'comunidade',
+        texto: 'Consegui o estágio! Obrigado a cada um que orou comigo nestas semanas.',
+        horasAtras: 60,
+        orando: ['membro', 'leticia', 'mateus'],
+      },
+      {
+        autor: 'camila',
+        anonimo: true,
+        visibilidade: 'comunidade',
+        texto: 'Pela minha família, que está passando por uma fase de mudanças.',
+        horasAtras: 26,
+        orando: ['membro', 'larissa'],
       },
       {
         autor: 'gustavo',

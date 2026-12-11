@@ -7,8 +7,7 @@ export interface DefinicaoDaAba {
   href: '/' | '/agenda' | '/comunidade' | '/perfil'
   /** Em português (a chave): quem mostra traduz com `t(aba.rotulo)` (D102). */
   rotulo: string
-  /** A aba Perfil mostra o avatar da pessoa no lugar do ícone. */
-  icone: NomeDoTraco | 'avatar'
+  icone: NomeDoTraco
 }
 
 /**
@@ -22,12 +21,12 @@ export interface DefinicaoDaAba {
  */
 export const ABAS: readonly DefinicaoDaAba[] = [
   { rota: 'index', href: '/', rotulo: paraTraduzir('Início'), icone: 'sol' },
-  { rota: 'agenda', href: '/agenda', rotulo: paraTraduzir('Agenda'), icone: 'abaAgenda' },
+  { rota: 'agenda', href: '/agenda', rotulo: paraTraduzir('Agenda'), icone: 'agenda' },
   {
     rota: 'comunidade',
     href: '/comunidade',
     rotulo: paraTraduzir('Comunidade'),
-    icone: 'abaComunidade',
+    icone: 'pessoas',
   },
-  { rota: 'perfil', href: '/perfil', rotulo: paraTraduzir('Perfil'), icone: 'avatar' },
+  { rota: 'perfil', href: '/perfil', rotulo: paraTraduzir('Perfil'), icone: 'perfil' },
 ]

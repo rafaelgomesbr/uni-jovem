@@ -13,7 +13,7 @@ import { BarraDeAcao } from '@/ui/BarraDeAcao'
 import { Botao } from '@/ui/Botao'
 import { Campo } from '@/ui/Campo'
 import { CampoDeData, CampoDeHora } from '@/ui/CampoDeMomento'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { AvisoDeFalha, ErroDaTela } from '@/ui/Falha'
 import { Segmentos } from '@/ui/Segmentos'
@@ -212,7 +212,7 @@ export function TelaMudarStatus() {
       titulo={titulo}
       descricao={e.titulo}
       barraDeAcao={
-        <BarraDeAcao solta>
+        <BarraDeAcao>
           <Botao
             titulo={
               acao === 'adiar'
@@ -288,7 +288,7 @@ export function TelaMudarStatus() {
         />
       ) : null}
       {acao === null ? null : (
-        <CartaoDeVidro opaco intervalo={ESPACO.e16}>
+        <Cartao intervalo={ESPACO.e16}>
           <Campo
             rotulo={t('Motivo')}
             value={motivo}
@@ -323,7 +323,7 @@ export function TelaMudarStatus() {
               </View>
             </View>
           ) : null}
-        </CartaoDeVidro>
+        </Cartao>
       )}
     </Tela>
   )

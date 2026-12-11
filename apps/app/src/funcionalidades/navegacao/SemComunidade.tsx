@@ -3,7 +3,7 @@ import { router } from 'expo-router'
 import { useSessao } from '@/estado/sessao'
 import { useIdioma } from '@/i18n'
 import { Botao } from '@/ui/Botao'
-import { CartaoDeDestaque } from '@/ui/CartaoDeDestaque'
+import { Cartao } from '@/ui/Cartao'
 import { EstadoVazio } from '@/ui/EstadoVazio'
 
 /**
@@ -13,10 +13,11 @@ import { EstadoVazio } from '@/ui/EstadoVazio'
 export function PrimeirosPassosDoCriador() {
   const { t } = useIdioma()
   return (
-    <CartaoDeDestaque
-      sobrancelha={t('Para começar')}
+    <Cartao
+      variante="momento"
+      etiqueta={t('Para começar')}
       titulo={t('Crie sua primeira comunidade')}
-      descricao={t(
+      meta={t(
         'Você é o Criador da plataforma. Crie uma comunidade e mande o convite para quem vai administrá-la.',
       )}
       acoes={

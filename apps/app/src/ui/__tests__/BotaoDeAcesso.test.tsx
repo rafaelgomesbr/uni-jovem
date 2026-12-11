@@ -11,6 +11,7 @@ import {
   MARCA_DA_APPLE,
   MARCA_DO_GOOGLE,
   MARCA_DO_GOOGLE_ESCURO,
+  RAIO,
 } from '@uj/tokens'
 import { StyleSheet } from 'react-native'
 import { withSequence } from 'react-native-reanimated'
@@ -75,12 +76,10 @@ describe('aparenciaDoAcesso: a tabela de botões (3.1 do desenho)', () => {
       texto: MARCA_DO_GOOGLE_ESCURO.texto,
       borda: MARCA_DO_GOOGLE_ESCURO.borda,
       camada: CAMADA_DE_TOQUE_DO_ACESSO.googleEscuro,
-      sombra: false,
     })
     expect(aparenciaDoAcesso({ marca: 'google', nivel: 'secundario', ...claro })).toMatchObject({
       fundo: MARCA_DO_GOOGLE.fundo,
       borda: MARCA_DO_GOOGLE.borda,
-      sombra: true,
     })
   })
 
@@ -90,12 +89,9 @@ describe('aparenciaDoAcesso: a tabela de botões (3.1 do desenho)', () => {
       fundo: ESCURO.primaria,
       texto: ESCURO.sobrePrimaria,
       altura: 56,
-      degrade: `linear-gradient(180deg, ${ESCURO.primariaTopo}, ${ESCURO.primariaBase})`,
+      degrade: [ESCURO.primariaTopo, ESCURO.primariaBase],
       camada: ESCURO.primariaPressionada,
     })
-    expect(aparenciaDoAcesso({ marca: 'email', nivel: 'primario', ...escuro }).brilho).toContain(
-      'rgba(255,138,101,0.28)',
-    )
     expect(aparenciaDoAcesso({ marca: 'email', nivel: 'secundario', ...escuro })).toMatchObject({
       fundo: ESCURO.botaoTonal,
       texto: ESCURO.texto,
@@ -151,7 +147,7 @@ describe('BotaoDeAcesso', () => {
     expect(botao).not.toBeBusy()
   })
 
-  test('o botão de acesso é uma cápsula (raio máximo), como todo botão', async () => {
+  test('o botão de acesso tem os cantos de todo botão (D119)', async () => {
     await render(
       <BotaoDeAcesso
         marca="apple"
@@ -161,11 +157,11 @@ describe('BotaoDeAcesso', () => {
       />,
     )
     expect(estilo(screen.getByRole('button', { name: 'Continuar com a Apple' })).borderRadius).toBe(
-      999,
+      RAIO.botao,
     )
   })
 
-  test('o primário de ação leva o degradê e o brilho; pressionado, sem o brilho', async () => {
+  test('o primário de ação leva o degradê', async () => {
     await render(
       <ProvedorDeTemaForcado nome="escuro">
         <BotaoDeAcesso marca="acao" nivel="primario" titulo="Entrar" aoPressionar={() => {}} />
@@ -176,7 +172,6 @@ describe('BotaoDeAcesso', () => {
       backgroundColor: ESCURO.primaria,
       backgroundImage: `linear-gradient(180deg, ${ESCURO.primariaTopo}, ${ESCURO.primariaBase})`,
     })
-    expect(String(estilo(botao).boxShadow)).toContain('inset 0px 1px 0px')
   })
 
   test('pressionado (vitrine): a camada cobre o degradê e o brilho some', async () => {

@@ -1,21 +1,22 @@
 import { useQuery } from '@tanstack/react-query'
 import { NOME_DO_PAPEL, podeCriarComunidade, POLITICAS } from '@uj/dominio'
-import { ESPACO } from '@uj/tokens'
+import { ESPACO, RAIO } from '@uj/tokens'
 import Constants from 'expo-constants'
 import { router, type Href } from 'expo-router'
 import { useEffect, useState } from 'react'
-import { View } from 'react-native'
+import { Pressable, View } from 'react-native'
 
 import { NOME_DO_APP } from '@/constantes'
 import { CHAVES } from '@/estado/clienteDeConsulta'
 import { useSessao } from '@/estado/sessao'
+import { useAparencia } from '@/estado/aparencia'
 import { useIdioma, type Traduzir } from '@/i18n'
 import { api } from '@/servicos/api'
+import { participacoesAtivas } from '@/servicos/contratoDasPontas'
 import type { Conta } from '@/servicos/contrato'
 import { confirmar } from '@/utilidades/confirmar'
 import { Acordeao } from '@/ui/Acordeao'
 import { Avatar } from '@/ui/Avatar'
-import { Botao } from '@/ui/Botao'
 import { Cartao } from '@/ui/Cartao'
 import { Chip } from '@/ui/Chip'
 import { Icone } from '@/ui/Icone'
@@ -27,9 +28,9 @@ import { mostrarToast } from '@/ui/Toast'
 
 import { CabecalhoDeAcordeao } from '../comunidade/CabecalhoDeAcordeao'
 import { useDetalheDaComunidade } from '../comunidade/consultas'
+import { FolhaDeAparencia, nomeDaAparencia } from '../aparencia/FolhaDeAparencia'
 import { FolhaDeIdioma, useNomeDaEscolha } from '../idioma/FolhaDeIdioma'
 import { useTrocarIdioma } from '../idioma/useTrocarIdioma'
-import { MeusMinisterios } from '../ministerios/MeusMinisterios'
 import { TelaDoApp } from '../navegacao/TelaDoApp'
 import { mensagemDePendencias } from '../offline/avisoAntesDeApagar'
 import { useOffline } from '../offline/ProvedorOffline'
@@ -102,14 +103,12 @@ function textosDaLinhaComunidades(
 }
 
 /**
- * Perfil (D70, UX 3.7 e protótipo da direção A): o cartão da pessoa (abre Editar perfil),
- * seis linhas (Ajustes de notificação, Idioma, Segurança, Privacidade e dados, Comunidades,
- * Ajuda),
- * a Plataforma só para o Criador, "Mais opções" dobrado com o resto (uso sem internet,
- * denunciar) e "Sair", que pede um segundo toque no próprio botão em vez de um diálogo. Nada
- * aparece duas vezes: entrar, criar e sair de comunidade moram na folha "Comunidades"; o
- * versículo, em Ajustes de notificação; as pessoas bloqueadas, em Privacidade e dados. Os
- * módulos da comunidade (avisos, oração, relatórios...) moram na aba Comunidade.
+ * Perfil (D70, redesenhado na D119): a pessoa no centro (a foto abre "Editar perfil"), os ajustes
+ * dela, a Plataforma só para o Criador, "Mais opções" dobrado com o que se usa pouco e, por fim,
+ * rever o passeio, a ajuda e "Sair da conta", que pede um segundo toque na própria linha em vez de
+ * um diálogo. Nada aparece duas vezes: entrar, criar e sair de comunidade moram na folha
+ * "Comunidades"; o versículo, em "Quando o app me avisa"; as pessoas bloqueadas, em Privacidade e
+ * dados; e os ministérios, na aba Comunidade.
  */
 export function TelaPerfil({ naPilha = false }: { naPilha?: boolean }) {
   const { conta, sair, comunidadeAtiva } = useSessao()
@@ -117,6 +116,8 @@ export function TelaPerfil({ naPilha = false }: { naPilha?: boolean }) {
   const trocarIdioma = useTrocarIdioma()
   const nomeDoIdioma = useNomeDaEscolha(escolha)
   const [escolhendoIdioma, setEscolhendoIdioma] = useState(false)
+  const aparencia = nomeDaAparencia(useAparencia(), t)
+  const [escolhendoAparencia, setEscolhendoAparencia] = useState(false)
   const offline = useOffline()
   const idPublico = useDetalheDaComunidade(comunidadeAtiva?.id ?? null).data?.idPublico ?? null
   const transferenciaPendente = useTransferenciaPendente(conta !== null)
@@ -157,20 +158,29 @@ export function TelaPerfil({ naPilha = false }: { naPilha?: boolean }) {
     mostrarToast({ texto: t('Você saiu. Seus dados neste aparelho foram apagados.') })
   }
 
-  const funcao = comunidadeAtiva
-    ? `${t(NOME_DO_PAPEL[comunidadeAtiva.papel])} · ${comunidadeAtiva.nome}`
-    : null
+  // O que a pessoa faz, em palavras: quem organiza pelo papel; os demais, por onde servem.
+  const ondeServe = participacoesAtivas(comunidadeAtiva?.ministerios)
+    .map((m) => m.nome)
+    .join(', ')
+  const funcao = !comunidadeAtiva
+    ? null
+    : comunidadeAtiva.papel === 'membro' && ondeServe
+      ? ondeServe
+      : // A área, e não "Administrador": o app não sabe o gênero de quem lê.
+        comunidadeAtiva.papel === 'admin'
+        ? t('Administração')
+        : comunidadeAtiva.papel === 'organizador'
+          ? t('Organização')
+          : t(NOME_DO_PAPEL.membro)
   const conteudo = (
     <>
       <Identidade conta={conta} funcao={funcao} />
-      <MeusMinisterios />
-
       <Cartao lista>
         <Lista>
           <LinhaDeLista
             icone="sino"
-            titulo={t('Ajustes de notificação')}
-            descricao={t('Encontros, convocações, avisos, versículo')}
+            titulo={t('Quando o app me avisa')}
+            descricao={t('Encontros, convocações e avisos')}
             aoPressionar={() => router.push('/notificacoes')}
           />
           {/* D102: o idioma é de cada pessoa e troca o app na hora. O nome escolhido aparece
@@ -184,9 +194,17 @@ export function TelaPerfil({ naPilha = false }: { naPilha?: boolean }) {
             aoPressionar={() => setEscolhendoIdioma(true)}
           />
           <LinhaDeLista
+            icone="aparencia"
+            titulo={t('Aparência')}
+            descricao={aparencia}
+            rotuloAcessivel={t('Aparência. {{aparencia}}', { aparencia })}
+            dica={t('Escolhe entre escura e clara')}
+            aoPressionar={() => setEscolhendoAparencia(true)}
+          />
+          <LinhaDeLista
             icone="seguranca"
             titulo={t('Segurança')}
-            descricao={t('Código extra, Face ID, aparelhos')}
+            descricao={t('Código extra e aparelhos')}
             {...(conta.doisFatores
               ? { extra: <Chip texto={t('Ligado')} tom="sucesso" /> }
               : administra
@@ -215,12 +233,6 @@ export function TelaPerfil({ naPilha = false }: { naPilha?: boolean }) {
               textosDaLinhaComunidades(t, comunidadeAtiva?.nome, criaComunidade).rotulo
             }
             aoPressionar={() => router.push('/trocar-comunidade')}
-          />
-          <LinhaDeLista
-            icone="ajuda"
-            titulo={t('Ajuda')}
-            descricao={t('Primeiros passos, termos, versão, falar com a gente')}
-            aoPressionar={() => router.push('/ajuda')}
           />
         </Lista>
       </Cartao>
@@ -259,25 +271,37 @@ export function TelaPerfil({ naPilha = false }: { naPilha?: boolean }) {
         denunciar={comunidadeAtiva && idPublico ? { idPublico, nome: comunidadeAtiva.nome } : null}
       />
 
-      <View style={{ alignItems: 'center' }}>
-        <Botao
-          titulo={armado ? t('Toque de novo para sair') : t('Sair')}
-          icone="sair"
-          variante="destrutivo"
-          carregando={saindo}
-          desabilitado={saindo}
-          {...(armado
-            ? {}
-            : { dica: t('Você vai precisar entrar de novo, do mesmo jeito que entrou.') })}
-          aoPressionar={() => {
-            if (!armado) {
-              setArmado(true)
-              return
-            }
-            void sairDeVez()
-          }}
-        />
-      </View>
+      <Cartao lista>
+        <Lista>
+          <LinhaDeLista
+            icone="sol"
+            titulo={t('Rever o passeio')}
+            descricao={t('Conheça o app em um minuto')}
+            aoPressionar={() => router.push({ pathname: '/passeio', params: { rever: '1' } })}
+          />
+          <LinhaDeLista
+            icone="ajuda"
+            titulo={t('Ajuda')}
+            descricao={t('Termos, versão, falar com a gente')}
+            aoPressionar={() => router.push('/ajuda')}
+          />
+          <LinhaDeLista
+            icone="sair"
+            titulo={armado ? t('Toque de novo para sair') : t('Sair da conta')}
+            semSeta
+            destrutivo={armado}
+            desabilitada={saindo}
+            dica={t('Você vai precisar entrar de novo, do mesmo jeito que entrou.')}
+            aoPressionar={() => {
+              if (!armado) {
+                setArmado(true)
+                return
+              }
+              void sairDeVez()
+            }}
+          />
+        </Lista>
+      </Cartao>
       <Texto variante="apoio" tabular selectable style={{ textAlign: 'center' }}>
         {NOME_DO_APP} {versaoDoApp()}
       </Texto>
@@ -287,6 +311,10 @@ export function TelaPerfil({ naPilha = false }: { naPilha?: boolean }) {
         escolha={escolha}
         aoEscolher={trocarIdioma}
       />
+      <FolhaDeAparencia
+        aberta={escolhendoAparencia}
+        aoFechar={() => setEscolhendoAparencia(false)}
+      />
     </>
   )
 
@@ -295,7 +323,8 @@ export function TelaPerfil({ naPilha = false }: { naPilha?: boolean }) {
       {conteudo}
     </Tela>
   ) : (
-    <TelaDoApp titulo={t('Perfil')}>{conteudo}</TelaDoApp>
+    // O título da tela é o nome da pessoa: "Perfil" em cima dele diria a mesma coisa duas vezes.
+    <TelaDoApp>{conteudo}</TelaDoApp>
   )
 }
 
@@ -364,44 +393,53 @@ function MaisOpcoes({
 }
 
 /**
- * O cartão da pessoa (protótipo): avatar, nome, função e comunidade, e e-mail. O cartão
- * inteiro abre "Editar perfil" (foto, nome, e-mail e WhatsApp), e dali se escolhe o avatar:
- * uma porta só para os dados (D62).
+ * A pessoa, no centro e sem cartão (D119): a foto grande, o nome e o que ela faz. Tudo junto é um
+ * botão que abre "Editar perfil", e o lápis no canto da foto diz isso sem precisar de texto.
  */
 function Identidade({ conta, funcao }: { conta: Conta; funcao: string | null }) {
   const { cores } = useTema()
   const { t } = useIdioma()
   return (
-    <Cartao
-      aoPressionar={() => router.push('/editar-perfil')}
-      rotuloAcessivel={
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={
         funcao
           ? t('Editar perfil. {{nome}}, {{funcao}}', { nome: conta.nome, funcao })
           : t('Editar perfil. {{nome}}', { nome: conta.nome })
       }
+      onPress={() => router.push('/editar-perfil')}
+      style={{ alignSelf: 'center', alignItems: 'center', paddingVertical: ESPACO.e12 }}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e12 }}>
+      <View>
         <Avatar
           nome={conta.nome}
           avatar={conta.avatar ?? null}
           foto={fotoDaConta(conta)}
           proprio
-          lado={52}
+          tamanho="perfil"
           decorativo
         />
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Texto variante="tituloCartao" accessibilityRole="header" nivel={2}>
-            {conta.nome}
-          </Texto>
-          {funcao ? <Texto variante="apoio">{funcao}</Texto> : null}
+        <View
+          style={{
+            position: 'absolute',
+            right: -ESPACO.e4,
+            bottom: -ESPACO.e4,
+            padding: ESPACO.e8,
+            borderRadius: RAIO.pilula,
+            backgroundColor: cores.superficieElevada,
+          }}
+        >
+          <Icone nome="editar" cor={cores.texto} tamanho={16} />
         </View>
-        <Icone nome="avancar" cor={cores.textoSuave} tamanho={18} />
       </View>
-      {/* O e-mail ganha a largura toda do cartão, numa linha só, sem corte (D79): na coluna ao lado
-          do avatar ele perdia o fim ("...unijovem.i..."). */}
-      <Texto variante="apoio" selectable style={{ marginTop: ESPACO.e8 }}>
-        {conta.email}
+      <Texto variante="tituloTela" nivel={1} style={{ marginTop: ESPACO.e16, textAlign: 'center' }}>
+        {conta.nome}
       </Texto>
-    </Cartao>
+      {funcao ? (
+        <Texto variante="corpo" cor="textoSuave" style={{ textAlign: 'center' }}>
+          {funcao}
+        </Texto>
+      ) : null}
+    </Pressable>
   )
 }

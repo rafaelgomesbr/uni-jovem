@@ -10,7 +10,7 @@ import type { ResultadoDoPedidoDeExclusao } from '@/servicos/contratoDaExclusao'
 import { Aviso } from '@/ui/Aviso'
 import { BarraDeAcao } from '@/ui/BarraDeAcao'
 import { Botao } from '@/ui/Botao'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { EstadoVazio } from '@/ui/EstadoVazio'
 import { AvisoDeFalha } from '@/ui/Falha'
 import { Icone } from '@/ui/Icone'
@@ -143,7 +143,7 @@ export function TelaExcluirComunidade() {
             n: DIAS_DE_CARENCIA_DA_EXCLUSAO_DA_COMUNIDADE,
           })}
         </Aviso>
-        <CartaoDeVidro opaco intervalo={ESPACO.e8} sobrancelha={t('Comunidade que será excluída')}>
+        <Cartao intervalo={ESPACO.e8} sobrancelha={t('Comunidade que será excluída')}>
           <Texto variante="tituloCartao">{nome}</Texto>
           <Texto variante="corpo" cor="textoSuave">
             {pessoas !== null
@@ -154,7 +154,7 @@ export function TelaExcluirComunidade() {
                 })
               : t('Todas as pessoas recebem um aviso e perdem o acesso agora.')}
           </Texto>
-        </CartaoDeVidro>
+        </Cartao>
         {excluir.error ? (
           <AvisoDeFalha erro={excluir.error} titulo={t('A comunidade não foi excluída')} />
         ) : null}
@@ -184,24 +184,24 @@ export function TelaExcluirComunidade() {
       }
     >
       <Secao titulo={t('O que some')}>
-        <CartaoDeVidro opaco>
+        <Cartao>
           {oQueSome(pessoas, t).map((texto) => (
             <Linha key={texto} texto={texto} tom="erro" />
           ))}
-        </CartaoDeVidro>
+        </Cartao>
       </Secao>
       <Secao titulo={t('O que continua')}>
-        <CartaoDeVidro opaco>
+        <Cartao>
           <Linha
             texto={t(
               'As contas das pessoas não são apagadas: só o vínculo com esta comunidade. Cada pessoa continua podendo usar as outras comunidades.',
             )}
             tom="sucesso"
           />
-        </CartaoDeVidro>
+        </Cartao>
       </Secao>
       <Secao titulo={t('Quanto tempo leva')}>
-        <CartaoDeVidro opaco intervalo={ESPACO.e8}>
+        <Cartao intervalo={ESPACO.e8}>
           <Texto variante="corpo">
             {t(
               'Por {{n}} dias a comunidade fica "em exclusão": some das listas e ninguém consegue usá-la. Neste prazo só a administração pode desfazer, em Perfil, Comunidades. Depois, ela é apagada de vez e não volta.',
@@ -211,7 +211,7 @@ export function TelaExcluirComunidade() {
           <Texto variante="corpo">
             {t('As outras pessoas recebem um aviso de que a comunidade foi marcada para exclusão.')}
           </Texto>
-        </CartaoDeVidro>
+        </Cartao>
       </Secao>
     </Tela>
   )
@@ -265,7 +265,7 @@ function Resultado({
 
 /** Uma linha com o ladrilho de 32 (forma e ícone, nunca só cor) e o texto em `corpo`. */
 function Linha({ texto, tom }: { texto: string; tom: 'erro' | 'sucesso' }) {
-  const { cores, solido } = useTema()
+  const { cores } = useTema()
   return (
     <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: ESPACO.e12 }}>
       <View
@@ -275,7 +275,7 @@ function Linha({ texto, tom }: { texto: string; tom: 'erro' | 'sucesso' }) {
           width: ALTURA.ladrilho,
           height: ALTURA.ladrilho,
           borderRadius: RAIO.celula,
-          backgroundColor: solido(tom === 'erro' ? cores.erroFundo : cores.sucessoFundo),
+          backgroundColor: tom === 'erro' ? cores.erroFundo : cores.sucessoFundo,
           alignItems: 'center',
           justifyContent: 'center',
         }}

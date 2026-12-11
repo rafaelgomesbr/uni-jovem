@@ -2,7 +2,7 @@ import { router } from 'expo-router'
 
 import { useIdioma } from '@/i18n'
 import { Botao } from '@/ui/Botao'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { Chip } from '@/ui/Chip'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { AvisoDeFalha } from '@/ui/Falha'
@@ -55,7 +55,7 @@ export function FrequenciaNaFicha({
   if (f.encontrosConsiderados === 0 || f.encontros.length === 0) {
     return (
       <Secao titulo={titulo}>
-        <CartaoDeVidro>
+        <Cartao>
           <Texto variante="corpo">
             {t('A frequência aparece aqui quando a presença é marcada nos encontros.')}
           </Texto>
@@ -66,19 +66,19 @@ export function FrequenciaNaFicha({
             tamanho="medio"
             aoPressionar={() => router.push('/agenda')}
           />
-        </CartaoDeVidro>
+        </Cartao>
       </Secao>
     )
   }
   const resumo = textoDaFrequencia(f, fuso, new Date(), t)
   return (
     <Secao titulo={titulo}>
-      <CartaoDeVidro>
+      <Cartao>
         <Texto variante="corpo" peso="medio">
           {resumo}
         </Texto>
-      </CartaoDeVidro>
-      <CartaoDeVidro lista>
+      </Cartao>
+      <Cartao lista>
         <Lista>
           {f.encontros.map((e) => {
             const quando = diaDoEncontro(e.inicio, fuso, idioma)
@@ -105,7 +105,7 @@ export function FrequenciaNaFicha({
             )
           })}
         </Lista>
-      </CartaoDeVidro>
+      </Cartao>
     </Secao>
   )
 }

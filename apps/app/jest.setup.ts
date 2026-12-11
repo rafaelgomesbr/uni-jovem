@@ -397,6 +397,7 @@ jest.mock('react-native-reanimated', () => {
     ...Animated,
     useSharedValue,
     useAnimatedStyle: (fabrica: () => unknown) => fabrica(),
+    useAnimatedProps: (fabrica: () => unknown) => fabrica(),
     useDerivedValue: (fabrica: () => unknown) => ({ value: fabrica(), get: () => fabrica() }),
     // jest.fn: o teste confere duração e atraso pedidos (por exemplo, só dissolve de 120 ms com Reduzir movimento).
     withTiming: jest.fn(imediata),
@@ -443,3 +444,13 @@ jest.mock('expo-router/build/testing-library/mocks', () => {
   }))
   return {}
 })
+
+// O app começa no escuro (D121); no teste, cada tela segue o esquema de cores que o próprio teste
+// declara. Quem confere o padrão é o teste da aparência.
+require('@/estado/aparencia').definirAparenciaParaTeste('sistema')
+
+// O passeio do primeiro acesso (D119) abre por cima do Início numa conta nova. Aqui, toda conta já o
+// viu: cada tela é testada como é. Quem confere a abertura é o teste do passeio, com o módulo real.
+jest.mock('@/funcionalidades/passeio/useAbrirNoPrimeiroAcesso', () => ({
+  useAbrirNoPrimeiroAcesso: () => undefined,
+}))

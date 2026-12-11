@@ -7,7 +7,7 @@ import { paraTraduzir, useIdioma } from '@/i18n'
 import { Aviso } from '@/ui/Aviso'
 import { Botao } from '@/ui/Botao'
 import { Campo } from '@/ui/Campo'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { Chip } from '@/ui/Chip'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { EstadoVazio } from '@/ui/EstadoVazio'
@@ -124,8 +124,7 @@ function Pedido({ pedido }: { pedido: PedidoDeAcessoNaPlataforma }) {
       {atender.error ? (
         <AvisoDeFalha erro={atender.error} titulo={t('A comunidade não foi criada')} />
       ) : null}
-      <CartaoDeVidro
-        opaco
+      <Cartao
         sobrancelha={t(ORIGEM[pedido.origem])}
         extra={<Chip texto={t(situacao.texto)} tom={situacao.tom} />}
       >
@@ -148,7 +147,7 @@ function Pedido({ pedido }: { pedido: PedidoDeAcessoNaPlataforma }) {
           </Texto>
         </View>
         {pedido.recado ? <Texto variante="corpo">{pedido.recado}</Texto> : null}
-      </CartaoDeVidro>
+      </Cartao>
 
       {convite ? (
         <Aviso tipo="sucesso" titulo={t('Comunidade criada.')} anunciar>
@@ -180,7 +179,7 @@ function Pedido({ pedido }: { pedido: PedidoDeAcessoNaPlataforma }) {
         />
       ) : null}
 
-      <CartaoDeVidro opaco intervalo={ESPACO.e8}>
+      <Cartao intervalo={ESPACO.e8}>
         <Campo
           rotulo={t('Anotação')}
           opcional
@@ -204,10 +203,10 @@ function Pedido({ pedido }: { pedido: PedidoDeAcessoNaPlataforma }) {
             }
           />
         ) : null}
-      </CartaoDeVidro>
+      </Cartao>
 
       {aberto ? (
-        <CartaoDeVidro opaco intervalo={ESPACO.e8} sobrancelha={t('Atender')}>
+        <Cartao intervalo={ESPACO.e8} sobrancelha={t('Atender')}>
           <Campo
             rotulo={t('Nome da comunidade')}
             value={nomeDaComunidade}
@@ -222,7 +221,7 @@ function Pedido({ pedido }: { pedido: PedidoDeAcessoNaPlataforma }) {
             motivo={t('Escreva o nome da comunidade.')}
             aoPressionar={() => atender.mutate({ nome: nomeDaComunidade.trim(), anotacao: nota })}
           />
-        </CartaoDeVidro>
+        </Cartao>
       ) : null}
       {pedido.estado === 'novo' ? (
         <Botao

@@ -11,9 +11,9 @@ import { FolhaNaTela } from '@/ui/FolhaNaTela'
 import { Icone } from '@/ui/Icone'
 import { Interruptor } from '@/ui/Interruptor'
 import { LinhaDeLista, Lista } from '@/ui/LinhaDeLista'
-import { TextoAnunciado } from '@/ui/TextoAnunciado'
 import { Texto } from '@/ui/Texto'
 import { useTema } from '@/ui/tema'
+import { useAnunciar } from '@/ui/useAnunciar'
 import {
   formatarDataPorExtenso,
   gradeDoMes,
@@ -116,29 +116,19 @@ export function CalendarioEmFolha({
     )
   }
 
+  // O mês está no título da folha: quem ouve a tela precisa saber que ele mudou.
+  useAnunciar(aberta ? nomeDoMesEAno(referencia, idioma) : null, { soMudancas: true })
+
   const emLista = fontScale >= ESCALA_DA_LISTA
   const dias = gradeDoMes(referencia)
   const mes = referencia.slice(0, 7)
 
   return (
     <FolhaNaTela aberta={aberta} titulo={nomeDoMesEAno(referencia, idioma)} aoFechar={aoFechar}>
-      <Interruptor
-        rotulo={t('Dias em que posso ajudar')}
-        descricao={
-          soConsulta
-            ? t(MOTIVO_SO_PARA_CONSULTA)
-            : modoDeAjuda
-              ? t('Ligado: toque nos dias em que você pode')
-              : t('Toque nos dias para marcar')
-        }
-        ligado={modoDeAjuda}
-        desabilitado={soConsulta}
-        aoMudar={setModoDeAjuda}
-      />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e8 }}>
-        <TextoAnunciado soMudancas variante="rotulo" cor="textoSuave" style={{ flex: 1 }}>
-          {nomeDoMesEAno(referencia, idioma)}
-        </TextoAnunciado>
+        <Texto variante="apoio" cor="textoSuave" style={{ flex: 1 }}>
+          {t('Os dias com um ponto têm encontro.')}
+        </Texto>
         <BotaoIcone
           icone="voltar"
           rotulo={t('Mês anterior')}
@@ -231,6 +221,19 @@ export function CalendarioEmFolha({
           ))}
         </View>
       )}
+      <Interruptor
+        rotulo={t('Dias em que posso ajudar')}
+        descricao={
+          soConsulta
+            ? t(MOTIVO_SO_PARA_CONSULTA)
+            : modoDeAjuda
+              ? t('Ligado: toque nos dias em que você pode')
+              : t('Toque nos dias para marcar')
+        }
+        ligado={modoDeAjuda}
+        desabilitado={soConsulta}
+        aoMudar={setModoDeAjuda}
+      />
       {informar.error ? <AvisoDeFalha erro={informar.error} /> : null}
       {modoDeAjuda ? (
         <Texto variante="meta" cor="textoSuave">
@@ -238,11 +241,7 @@ export function CalendarioEmFolha({
             ? t('Posso ajudar: {{dias}}.', { dias: marcados.join(', ') })
             : t('Nenhum dia marcado. A organização vê isso ao montar o encontro.')}
         </Texto>
-      ) : (
-        <Texto variante="meta" cor="textoSuave">
-          {t('Os dias com um ponto têm encontro.')}
-        </Texto>
-      )}
+      ) : null}
     </FolhaNaTela>
   )
 }
@@ -288,10 +287,9 @@ function CelulaDoCalendario({
       onPress={() => aoTocar(dia)}
       style={({ pressed }) => ({
         flex: 1,
-        minHeight: CALENDARIO.celula + ESPACO.e4,
+        minHeight: CALENDARIO.celula,
         alignItems: 'center',
         justifyContent: 'center',
-        gap: CALENDARIO.abaixoDoNumero,
         borderRadius: RAIO.celula,
         backgroundColor: pressed ? cores.pressionado : posso ? cores.sucessoFundo : 'transparent',
         borderWidth: posso ? 1 : 0,
@@ -311,27 +309,29 @@ function CelulaDoCalendario({
         <Texto
           variante="corpo"
           peso={ehHoje ? 'forte' : 'medio'}
-          cor={ehHoje ? 'sobrePrimaria' : doMes && !bloqueada ? 'texto' : 'textoSuave'}
+          cor={ehHoje ? 'sobrePrimaria' : doMes && !bloqueada && !passado ? 'texto' : 'textoSuave'}
           centralizado
           tabular
           maxFontSizeMultiplier={ESCALA_DA_LISTA}
         >
           {Number(dia.slice(8, 10))}
         </Texto>
-      </View>
-      <View
-        style={{ height: ESPACO.e12, flexDirection: 'row', alignItems: 'center', gap: ESPACO.e4 }}
-      >
-        {posso ? <Icone nome="check" cor={cores.sucesso} tamanho={12} peso="forte" /> : null}
         {encontros > 0 ? (
           <View
             style={{
-              width: CALENDARIO.ponto + 2,
-              height: CALENDARIO.ponto + 2,
+              position: 'absolute',
+              bottom: CALENDARIO.pontoAteABorda,
+              width: CALENDARIO.ponto,
+              height: CALENDARIO.ponto,
               borderRadius: RAIO.pilula,
-              backgroundColor: cores.destaque,
+              backgroundColor: ehHoje ? cores.sobrePrimaria : cores.primaria,
             }}
           />
+        ) : null}
+        {posso ? (
+          <View style={{ position: 'absolute', top: 0, right: 0 }}>
+            <Icone nome="check" cor={cores.sucesso} tamanho={14} peso="forte" />
+          </View>
         ) : null}
       </View>
     </Pressable>

@@ -9,7 +9,7 @@ import { useIdioma } from '@/i18n'
 import { BarraDeAcao } from '@/ui/BarraDeAcao'
 import { Botao } from '@/ui/Botao'
 import { Campo } from '@/ui/Campo'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { AvisoDeFalha } from '@/ui/Falha'
 import { Tela } from '@/ui/Tela'
 
@@ -46,7 +46,6 @@ export function TelaSegundoFator() {
   return (
     <Tela
       pilha
-      aurora={1}
       titulo={t('Código extra ao entrar')}
       descricao={
         recuperacao
@@ -66,7 +65,7 @@ export function TelaSegundoFator() {
         </BarraDeAcao>
       }
     >
-      <CartaoDeVidro intervalo={ESPACO.e8}>
+      <Cartao intervalo={ESPACO.e8}>
         <Campo
           key={recuperacao ? 'recuperacao' : 'autenticador'}
           rotulo={recuperacao ? t('Código de recuperação') : t('Código do autenticador')}
@@ -94,7 +93,7 @@ export function TelaSegundoFator() {
           }}
         />
         {confirmar.error ? <AvisoDeFalha erro={confirmar.error} /> : null}
-      </CartaoDeVidro>
+      </Cartao>
     </Tela>
   )
 }

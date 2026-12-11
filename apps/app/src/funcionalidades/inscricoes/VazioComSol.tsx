@@ -20,7 +20,7 @@ interface Props {
  * Estado vazio de tela inteira no visual A: o sol "ainda não" (decorativo, escondido do leitor
  * de tela), o título, uma frase e a ação. Serve ao Check-in, ao Ao vivo e ao Meu repertório.
  */
-export function VazioComSol({ titulo, descricao, acao, pose = 'escondido', lado = 88 }: Props) {
+export function VazioComSol({ titulo, descricao, acao, pose = 'nascendo', lado = 88 }: Props) {
   return (
     <Cartao>
       <View style={{ alignItems: 'center', gap: ESPACO.e12, paddingVertical: ESPACO.e8 }}>

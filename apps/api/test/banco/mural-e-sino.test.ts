@@ -121,9 +121,16 @@ describe('mural da Comunidade', () => {
       titulo: 'Ensaio do louvor às 15h',
       fixado: true,
     })
-    // Só id, título e data: o texto do aviso fica na leitura do aviso.
-    expect(Object.keys(m.avisos.destaque).sort()).toEqual(['fixado', 'id', 'publicadoEm', 'titulo'])
-    expect(JSON.stringify(m)).not.toMatch(/sigiloso|91234/)
+    // Id, título, data e o começo do texto (D119); o texto inteiro fica na leitura do aviso.
+    expect(Object.keys(m.avisos.destaque).sort()).toEqual([
+      'fixado',
+      'id',
+      'publicadoEm',
+      'resumo',
+      'titulo',
+    ])
+    // O começo do texto vem para o cartão do alto; o mural só sai para quem já pode ler o aviso.
+    expect(m.avisos.destaque.resumo).toMatch(/^Texto sigiloso do aviso/)
   })
 
   it('sem fixado, o mais recente é o destaque', async () => {
@@ -154,8 +161,8 @@ describe('mural da Comunidade', () => {
     expect((await mural(ana)).oracao.novos).toBe(0)
     expect((await mural(bruno)).oracao.novos).toBe(2)
 
-    // O texto de pedido nunca aparece no mural.
-    expect(JSON.stringify(await mural(bruno))).not.toMatch(/sigiloso|dela|Ana/)
+    // O texto de pedido nunca aparece no mural (o do aviso aparece no começo, D119).
+    expect(JSON.stringify(await mural(bruno))).not.toMatch(/Pedido sigiloso|só dela|própria Ana/)
   })
 
   it('quem a pessoa bloqueou não entra na contagem', async () => {

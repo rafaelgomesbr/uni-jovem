@@ -8,7 +8,6 @@ import { BarraDeAcao } from '@/ui/BarraDeAcao'
 import { Botao } from '@/ui/Botao'
 import { Campo } from '@/ui/Campo'
 import { Cartao } from '@/ui/Cartao'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
 import { AvisoDeFalha } from '@/ui/Falha'
 import { Tela } from '@/ui/Tela'
 import { Texto } from '@/ui/Texto'
@@ -46,10 +45,9 @@ export function TelaRecuperarSenha() {
 
   if (recuperar.data) {
     return (
-      <Tela pilha aurora={1} titulo={t('Recuperar a senha')}>
+      <Tela pilha titulo={t('Recuperar a senha')}>
         <Cartao
           variante="momento"
-          pose="nascendo"
           etiqueta={t('Link enviado')}
           titulo={t('Confira seu e-mail')}
           acoes={
@@ -71,7 +69,6 @@ export function TelaRecuperarSenha() {
   return (
     <Tela
       pilha
-      aurora={1}
       titulo={t('Recuperar a senha')}
       descricao={t(
         'Enviamos um link para o seu e-mail. Ele vale por 30 minutos e só pode ser usado uma vez.',
@@ -87,7 +84,7 @@ export function TelaRecuperarSenha() {
         </BarraDeAcao>
       }
     >
-      <CartaoDeVidro>
+      <Cartao>
         <Campo
           rotulo={t('E-mail da conta')}
           value={email}
@@ -102,7 +99,7 @@ export function TelaRecuperarSenha() {
           onSubmitEditing={enviar}
         />
         {recuperar.error ? <AvisoDeFalha erro={recuperar.error} /> : null}
-      </CartaoDeVidro>
+      </Cartao>
     </Tela>
   )
 }

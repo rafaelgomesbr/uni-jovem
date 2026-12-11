@@ -7,9 +7,17 @@ import type { Idioma } from '@uj/dominio'
 
 import { idiomaAtivo } from '@/i18n/idiomaAtivo'
 import { traduzirPara } from '@/i18n/traduzir'
-import { dataDoInstante, formatarHora, somarDias, type DataLocal } from '@/utilidades/datas'
+import {
+  dataDoInstante,
+  diaDaSemana,
+  formatarHora,
+  nomesDosDias,
+  nomesDosMeses,
+  somarDias,
+  type DataLocal,
+} from '@/utilidades/datas'
 
-import { dataCurtaDoDia } from './semanas'
+import { primeiraMaiuscula } from './semanas'
 
 /** Até quantos minutos entre o fim de um e o começo do outro para dizer "logo depois". */
 export const MINUTOS_DE_PROXIMIDADE = 30
@@ -46,26 +54,27 @@ export function agruparEncontrosPorDia<T extends ComHorario & { id?: string }>(
 }
 
 /**
- * O cabeçalho do dia: "Dom., 29 de nov." e, depois, o que ajuda a se achar: "Hoje", "Amanhã" e,
- * havendo mais de um, "3 encontros". Com um só encontro e um dia distante, só a data.
+ * O cabeçalho do dia (D119): o nome como se fala ("Hoje", "Amanhã", "Terça") e, do lado, a data que
+ * tira a dúvida: "sábado, 12 de dezembro" para hoje e amanhã, "15 de dezembro" para os outros.
  */
 export function cabecalhoDoDia(
   dia: DataLocal,
   hoje: DataLocal,
-  quantos: number,
   idioma: Idioma = idiomaAtivo(),
-): string {
+): { titulo: string; data: string } {
+  const numero = Number(dia.slice(8, 10))
+  const mes = nomesDosMeses(idioma)[Number(dia.slice(5, 7)) - 1] ?? ''
+  const diaEMes = idioma === 'en' ? `${numero} ${mes}` : `${numero} de ${mes}`
+  const semana = nomesDosDias(idioma)[diaDaSemana(dia)] ?? ''
   const proximidade =
     dia === hoje
       ? traduzirPara(idioma, 'Hoje')
       : dia === somarDias(hoje, 1)
         ? traduzirPara(idioma, 'Amanhã')
         : null
-  const quantidade =
-    quantos > 1
-      ? traduzirPara(idioma, '{{n}} encontro', { n: quantos, plural: '{{n}} encontros' })
-      : null
-  return [dataCurtaDoDia(dia, idioma), proximidade, quantidade].filter(Boolean).join(' · ')
+  if (proximidade) return { titulo: proximidade, data: `${semana}, ${diaEMes}` }
+  // "segunda-feira" vira "Segunda".
+  return { titulo: primeiraMaiuscula(semana.split('-')[0] ?? semana), data: diaEMes }
 }
 
 export interface EncontroNoTempo {

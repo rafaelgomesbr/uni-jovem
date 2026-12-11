@@ -1,6 +1,5 @@
 import { useMutation } from '@tanstack/react-query'
-import type { Idioma } from '@uj/dominio'
-import { ESPACO, type PoseDoSol } from '@uj/tokens'
+import { ESPACO } from '@uj/tokens'
 import { router } from 'expo-router'
 import { useState, type ReactNode } from 'react'
 import { View } from 'react-native'
@@ -9,27 +8,28 @@ import { paraTraduzir, useIdioma, type Traduzir } from '@/i18n'
 import { api } from '@/servicos/api'
 import type { RetratoAoVivo } from '@/servicos/contratoDosEventos'
 import { chamadasV3, type MomentoDoInicio, type ParteDoMomento } from '@/servicos/contratoV3'
+import { PilhaDeAvatares } from '@/ui/Avatar'
 import { Botao, ParDeBotoes } from '@/ui/Botao'
 import { CartaoDoMomento } from '@/ui/CartaoDoMomento'
 import { Texto } from '@/ui/Texto'
-import { mostrarDesfazer, useDesfazerPendente } from '@/ui/ToastComDesfazer'
+import { mostrarDesfazer } from '@/ui/ToastComDesfazer'
 import { mostrarToast } from '@/ui/Toast'
 import { formatarHora } from '@/utilidades/datas'
+import { primeiroNome } from '@/utilidades/formatos'
 
 import { useTravaDeGravacao } from '../comunidade/permissoes'
 import { naComunidade, useInvalidarEventos } from '../eventos/consultas'
 import { funcaoNoIdioma } from '../eventos/funcaoNoIdioma'
+import { textoDoLembrete } from '../eventos/respostas'
 import { falaDoMinisterio } from '../ministerios/EtiquetaDoMinisterio'
 import type { TipoDeEncanto } from './encantos'
 import {
   acoesDoLider,
   estaNoLouvor,
   etiquetaDoMomento,
-  frasesDoQueFalta,
+  lugarEDia,
   momentoDoDia,
   posicaoNoDia,
-  seloDoCartaoDoLider,
-  semVerRepetido,
   type AcaoDoMomento,
 } from './momento'
 import { dataEHoraDoCartao } from './quando'
@@ -39,7 +39,6 @@ import {
   LinhaDoMotivo,
   listarNomes,
   ordenarBotoes,
-  SeloDoCartao,
   textoDaPosicao,
   useDestinosDoEncontro,
 } from './PecasDoCartao'
@@ -60,7 +59,6 @@ interface Props {
   versaoSalva: string | null
   /** O andamento ao vivo, só quando o encontro está acontecendo. */
   andamento: RetratoAoVivo | undefined
-  poseDoEncanto?: PoseDoSol
   /** Pede um momento de encanto (a regra "uma vez por conta" mora em quem recebe). */
   aoEncanto: (tipo: TipoDeEncanto, texto: string) => void
   rodape?: ReactNode
@@ -68,35 +66,12 @@ interface Props {
   ministerio?: { id: string; nome: string } | null
 }
 
-/** "Faltam: Bruno e Camila", "Falta responder: Bruno". */
-function textoDeQuemFalta(
-  faltam: readonly { nome: string }[],
-  total: number,
-  t: Traduzir,
-  idioma: Idioma,
-): string {
-  const nomes = listarNomes(
-    faltam.map((f) => f.nome),
-    total,
-    idioma,
-  )
-  return total === 1
-    ? t('Falta responder: {{nomes}}', { nomes })
-    : t('Faltam: {{nomes}}', { nomes })
-}
-
-function confirmados(n: number, t: Traduzir): string {
-  return t('{{n}} confirmado.', { n, plural: '{{n}} confirmados.' })
-}
-
 /**
- * O cartão do momento do LÍDER (3.2 do UX, D68, D75 e D79): "o que falta resolver e qual é o
- * próximo passo do encontro", ENXUTO: a etiqueta de tempo, o título, a data e a hora numa linha,
- * UMA linha do que importa (o estado), o botão principal e UM botão secundário de verdade. O
- * alerta que o botão principal já diz ("Montar o repertório") não vira frase; o que sobra vira um
- * selo pequeno. Os botões mais caros da semana moram aqui: "Lembrar os N" (chama a API e espera
- * a janela do Desfazer, porque avisa pessoas) e "Publicar e avisar N pessoas" (na hora, D81). Sem internet,
- * o que avisa gente fica desabilitado com o motivo escrito.
+ * O cartão do momento do LÍDER (3.2 do UX, D68, D75, D79 e D119): quando, o nome do encontro, onde,
+ * quantos confirmaram (com os rostos), o que fazer agora e UM caminho de apoio. Os botões mais caros
+ * da semana moram aqui: "Lembrar Davi" (chama a API e espera a janela do Desfazer, porque avisa
+ * pessoas) e "Publicar e avisar N pessoas" (na hora, D81). Sem internet, o que avisa gente fica
+ * desabilitado com o motivo escrito.
  */
 export function CartaoDoLider({
   comunidadeId,
@@ -105,7 +80,6 @@ export function CartaoDoLider({
   semInternet,
   versaoSalva,
   andamento,
-  poseDoEncanto,
   aoEncanto,
   rodape,
   ministerio = null,
@@ -120,10 +94,10 @@ export function CartaoDoLider({
     organiza: true,
   })
   const invalidar = useInvalidarEventos(comunidadeId)
-  const esperaDoToast = useDesfazerPendente()
 
   const [lembrete, setLembrete] = useState<EstadoDoLembrete>('nao')
-  const [lembrados, setLembrados] = useState<{ nomes: string; hora: string } | null>(null)
+  // Quem foi lembrado, guardado no toque: a lista de quem falta muda assim que a API responde.
+  const [lembrados, setLembrados] = useState<{ nomes: string; total: number } | null>(null)
   const [publicacao, setPublicacao] = useState<EstadoDaPublicacao>('nao')
 
   const lembrar = useMutation({
@@ -186,13 +160,11 @@ export function CartaoDoLider({
       idioma,
     )
     setLembrete('espera')
+    setLembrados({ nomes, total: totalQueFalta })
     mostrarDesfazer({
       texto: nomes ? t('Lembrando {{nomes}}.', { nomes }) : t('Lembrando quem falta.'),
       aoDesfazer: () => setLembrete('nao'),
-      aoConfirmar: () => {
-        setLembrados({ nomes, hora: formatarHora(new Date().toISOString(), evento.fuso) })
-        lembrar.mutate()
-      },
+      aoConfirmar: () => lembrar.mutate(),
     })
   }
 
@@ -220,21 +192,11 @@ export function CartaoDoLider({
     proximoAMarcar: momento.proximoAMarcar !== false,
     semEncontro: !evento && !terminou,
   })
-  // Depois de lembrar, o botão fica em "Lembrete enviado" até a tela ser fechada.
-  const { primaria: primariaCalculada, secundaria: secundariaCalculada } =
+  // Depois de lembrar, o botão fica em "Davi foi lembrado" até a tela ser fechada.
+  const { primaria, secundaria } =
     lembrete !== 'nao' && evento?.status !== 'rascunho'
       ? { primaria: 'lembrar' as const, secundaria: 'verConvocados' as const }
       : calculadas
-  // Havendo músicas, o repertório à mão vence o "Ver o encontro" genérico (D73). E o cartão já tem
-  // a chamada "Ver o encontro": o botão igual a ela some (ou, se fosse o único, fica e a chamada
-  // se esconde).
-  const { primaria, secundaria, semChamada } = semVerRepetido({
-    primaria: primariaCalculada,
-    secundaria:
-      secundariaCalculada === 'ver' && musicas > 0 && primariaCalculada !== 'repertorio'
-        ? 'repertorio'
-        : secundariaCalculada,
-  })
 
   // Lembrar, publicar, convocar e marcar o próximo gravam: sem internet ou com a comunidade só para
   // consulta (ADR 0011) travam, com o motivo escrito embaixo e dito ao leitor de tela.
@@ -252,26 +214,16 @@ export function CartaoDoLider({
     const alvoDoEncontro = evento ?? { titulo: momento.recemTerminado?.titulo ?? '' }
     switch (acao) {
       case 'lembrar': {
-        if (lembrete === 'espera') {
+        // Enquanto dá para desfazer, o botão diz que está lembrando; só depois de sair, que lembrou.
+        if (lembrete !== 'nao') {
+          const saiu = lembrete === 'enviado'
           return (
             <Botao
               key={acao}
-              titulo={t('Enviando em {{n}} s', { n: esperaDoToast?.restante ?? 5 })}
-              variante={variante}
-              icone="relogio"
+              titulo={textoDoLembrete(lembrados?.total === 1 ? lembrados.nomes : null, saiu, t)}
+              variante="feito"
               desabilitado
-              aoPressionar={() => undefined}
-            />
-          )
-        }
-        if (lembrete === 'enviado') {
-          return (
-            <Botao
-              key={acao}
-              titulo={t('Lembrete enviado')}
-              variante={variante}
-              icone="check"
-              desabilitado
+              {...(saiu ? {} : { icone: 'sino' as const, balancar: true })}
               aoPressionar={() => undefined}
             />
           )
@@ -280,8 +232,13 @@ export function CartaoDoLider({
         return (
           <Botao
             key={acao}
-            titulo={t('Lembrar {{n}} pessoa', { n: lembraveis, plural: 'Lembrar {{n}} pessoas' })}
+            titulo={
+              lembraveis === 1 && faltam.length === 1
+                ? t('Lembrar {{nome}}', { nome: primeiroNome(faltam[0]?.nome) })
+                : t('Lembrar {{n}} pessoa', { n: lembraveis, plural: 'Lembrar {{n}} pessoas' })
+            }
             variante={variante}
+            icone="sino"
             desabilitado={trava.travado}
             {...dicaDaTrava}
             rotuloAcessivel={t('Lembrar {{nomes}} de responder', {
@@ -315,8 +272,7 @@ export function CartaoDoLider({
             <Botao
               key={acao}
               titulo={t('Publicado')}
-              variante={variante}
-              icone="check"
+              variante="feito"
               desabilitado
               aoPressionar={() => undefined}
             />
@@ -412,7 +368,6 @@ export function CartaoDoLider({
   )
 
   // ------------------------------------------------------------------ as linhas do cartão
-  // Enxuto (D79): a data e a hora numa linha, UMA linha do que importa e, no máximo, um selo.
   let titulo: string
   let meta: string
   let corpo: ReactNode = null
@@ -424,7 +379,7 @@ export function CartaoDoLider({
     titulo = r.titulo
     meta = dataEHoraDoCartao(r.inicio, r.fuso, idioma)
     corpo = (
-      <Texto variante="corpo" peso="medio">
+      <Texto variante="corpo">
         {r.presentes !== null
           ? `${t('O encontro terminou.')} ${t('{{n}} presente.', {
               n: r.presentes,
@@ -439,89 +394,43 @@ export function CartaoDoLider({
     meta = t('Marque o próximo para a comunidade ver e responder.')
   } else {
     titulo = evento.titulo
-    meta = dataEHoraDoCartao(evento.inicio, evento.fuso, idioma)
+    meta = lugarEDia(momento, idioma)
     // Sem andamento nem presentes não há o que dizer: a etiqueta do cartão já é "Acontecendo agora".
-    const linhaDoAndamento = textoDoAndamento(andamento, lider?.presentes ?? 0, evento.fuso, t)
-    const nomesQueFaltam =
-      faltam.length > 0 ? textoDeQuemFalta(faltam, totalQueFalta, t, idioma) : ''
-    const inscritos = lider?.inscritos ?? 0
-    const linhaDoEstado =
-      evento.status === 'rascunho'
-        ? t('Ainda não publicado. Ninguém foi avisado.')
-        : dia === 'agora'
-          ? linhaDoAndamento
-          : naHoraDoCheckin
-            ? `${confirmados(lider?.confirmados ?? 0, t)} ${t('{{n}} inscrito.', {
-                n: inscritos,
-                plural: '{{n}} inscritos.',
-              })}`
-            : (frasesDoQueFalta(
-                {
-                  convocados: lider?.convocados ?? 0,
-                  pendentes: lider?.pendentes ?? 0,
-                  quemFalta: nomesQueFaltam,
-                  lembrou: lembrados
-                    ? t('Você lembrou {{nomes}}, hoje às {{hora}}.', {
-                        nomes: lembrados.nomes,
-                        hora: lembrados.hora,
-                      })
-                    : null,
-                  faltaFuncao: [],
-                  semMusicas: false,
-                },
-                idioma,
-              )[0]?.texto ?? null)
-    const comSelo = evento.status !== 'rascunho' && dia !== 'agora' && !naHoraDoCheckin
-    const selo = comSelo
-      ? seloDoCartaoDoLider(
-          {
-            primaria,
-            faltaFuncao: lider?.faltaFuncao ?? [],
-            semMusicas: musicas === 0,
-          },
-          idioma,
-        )
-      : null
-    corpo =
-      linhaDoEstado || selo ? (
-        <View style={{ gap: ESPACO.e8, alignItems: 'flex-start' }}>
-          {linhaDoEstado ? (
-            <Texto variante="corpo" peso="medio">
-              {linhaDoEstado}
-            </Texto>
-          ) : null}
-          {selo ? <SeloDoCartao texto={selo} /> : null}
-        </View>
-      ) : null
+    const linhaDoAndamento =
+      dia === 'agora' ? textoDoAndamento(andamento, lider?.presentes ?? 0, evento.fuso, t) : null
+    if (evento.status === 'rascunho') {
+      corpo = <Texto variante="corpo">{t('Ainda não publicado. Ninguém foi avisado.')}</Texto>
+    } else if (linhaDoAndamento) {
+      corpo = <Texto variante="corpo">{linhaDoAndamento}</Texto>
+    } else if (lider && lider.convocados > 0) {
+      corpo = (
+        <QuemConfirmou
+          nomes={lider.nomesConfirmados ?? []}
+          confirmados={lider.confirmados}
+          total={lider.convocados}
+        />
+      )
+    } else if (lider) {
+      corpo = <Texto variante="corpo">{t('Ninguém na escala ainda.')}</Texto>
+    }
   }
 
   const etiqueta = etiquetaDoMomento(momento, idioma)
   const posicao = posicaoNoDia(momento)
+  const rascunho = evento?.status === 'rascunho'
   return (
     <CartaoDoMomento
-      momento={dia}
-      {...(poseDoEncanto ? { pose: poseDoEncanto } : {})}
       etiqueta={etiqueta}
       aoVivo={dia === 'agora'}
       chip={<ChipsDoTopo posicao={posicao} versaoSalva={versaoSalva} ministerio={ministerio} />}
       titulo={titulo}
       tituloComoFrase={tituloComoFrase}
-      meta={meta}
+      {...(meta ? { meta } : {})}
       {...(evento
-        ? evento.status === 'rascunho'
-          ? {
-              // Rascunho: a área do cartão É o "Editar" (um caminho só): abre o encontro com "Dados do
-              // encontro" já aberto. O lápis e o texto dizem isso antes do toque.
-              aoPressionar: destinos.editar,
-              rotuloDaChamada: t('Editar o encontro'),
-              iconeDaChamada: 'editar' as const,
-              dica: t('Abre o encontro com os dados para editar.'),
-            }
-          : {
-              aoPressionar: destinos.abrirEncontro,
-              dica: t('Abre o encontro.'),
-              ...(semChamada ? { semChamada: true } : {}),
-            }
+        ? {
+            aoPressionar: rascunho ? destinos.editar : destinos.abrirEncontro,
+            dica: rascunho ? t('Abre o encontro com os dados para editar.') : t('Abre o encontro.'),
+          }
         : {})}
       rotuloAcessivel={[
         etiqueta,
@@ -546,6 +455,30 @@ export function CartaoDoLider({
         </View>
       ) : null}
     </CartaoDoMomento>
+  )
+}
+
+/** Os rostos de quem confirmou e "8 de 9 confirmaram" (o número em 600). */
+export function QuemConfirmou({
+  nomes,
+  confirmados,
+  total,
+}: {
+  nomes: readonly string[]
+  confirmados: number
+  total: number
+}) {
+  const { t } = useIdioma()
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e12 }}>
+      <PilhaDeAvatares nomes={nomes} tamanho="pilula" semResto />
+      <Texto variante="corpo" style={{ flex: 1 }}>
+        <Texto variante="corpo" peso="forte">
+          {t('{{n}} de {{total}}', { n: confirmados, total })}
+        </Texto>{' '}
+        {confirmados === 1 ? t('confirmou') : t('confirmaram')}
+      </Texto>
+    </View>
   )
 }
 

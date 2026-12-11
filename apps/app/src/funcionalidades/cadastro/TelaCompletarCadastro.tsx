@@ -49,7 +49,7 @@ export function TelaCompletarCadastro() {
 
   if (travado) {
     return (
-      <Tela pilha aurora={1} titulo={t('Criar conta')}>
+      <Tela pilha titulo={t('Criar conta')}>
         <CadastroTravado
           aoVoltar={() => {
             sessao.descartarCadastroPendente()

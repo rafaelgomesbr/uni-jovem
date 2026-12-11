@@ -10,7 +10,7 @@ import { abrirLink } from '@/utilidades/compartilhar'
 import { salvarArquivo } from '@/utilidades/salvarArquivo'
 import { Aviso } from '@/ui/Aviso'
 import { Botao } from '@/ui/Botao'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { Chip } from '@/ui/Chip'
 import { LinhaDeLista } from '@/ui/LinhaDeLista'
 import { Secao } from '@/ui/Secao'
@@ -46,7 +46,7 @@ export function TelaPrivacidade() {
 
   return (
     <Tela pilha titulo={t('Privacidade e dados')}>
-      <CartaoDeVidro
+      <Cartao
         sobrancelha={t('Seus dados')}
         {...(exportar.isPending ? { extra: <Chip texto={t('Preparando')} tom="info" /> } : {})}
         acoes={
@@ -76,23 +76,23 @@ export function TelaPrivacidade() {
               : t('Arquivo pronto. Escolha onde guardar na folha de compartilhamento.')}
           </Aviso>
         ) : null}
-      </CartaoDeVidro>
+      </Cartao>
 
       <Secao titulo={t('Convivência')}>
-        <CartaoDeVidro lista>
+        <Cartao lista>
           <LinhaDeLista
             icone="pessoas"
             titulo={t('Pessoas bloqueadas')}
             descricao={t('Veja quem você bloqueou e desbloqueie quando quiser.')}
             aoPressionar={() => router.push('/bloqueados')}
           />
-        </CartaoDeVidro>
+        </Cartao>
       </Secao>
 
       {/* Termos e Suporte moram só em Ajuda (pedido do dono, 30/11/2026, sem redundância). A
           Política fica também aqui de propósito: é onde se procura por ela, e a LGPD e as lojas
           pedem acesso fácil. */}
-      <CartaoDeVidro lista>
+      <Cartao lista>
         <LinhaDeLista
           icone="seguranca"
           titulo={t('Política de Privacidade')}
@@ -100,9 +100,9 @@ export function TelaPrivacidade() {
           externo
           aoPressionar={() => void abrirDocumento('/privacidade')}
         />
-      </CartaoDeVidro>
+      </Cartao>
 
-      <CartaoDeVidro lista opaco>
+      <Cartao lista>
         <LinhaDeLista
           icone="excluir"
           titulo={t('Excluir minha conta')}
@@ -112,7 +112,7 @@ export function TelaPrivacidade() {
           destrutivo
           aoPressionar={() => router.push('/excluir-conta')}
         />
-      </CartaoDeVidro>
+      </Cartao>
     </Tela>
   )
 }

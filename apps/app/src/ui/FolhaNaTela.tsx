@@ -1,27 +1,15 @@
-import { ESPACO, RAIO, RITMO } from '@uj/tokens'
+import { ESPACO, RITMO } from '@uj/tokens'
 import { useEffect, useRef, type ReactNode } from 'react'
-import {
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  useWindowDimensions,
-  View,
-} from 'react-native'
+import { Platform, ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { usePreferenciasDeAcessibilidade } from './acessibilidade'
 import { CabecalhoDeTela } from './CabecalhoDeTela'
 import { Chip } from './Chip'
-import { useFecharComEsc } from './fecharComEsc'
 import { focar, type NoDeTexto } from './foco'
 import type { NomeDoIcone } from './Icone'
 import { LinhaDeLista, Lista } from './LinhaDeLista'
-import { ProvedorDeSuperficie, sombra, useTema } from './tema'
+import { MolduraDaFolha } from './MolduraDaFolha'
 import { Texto } from './Texto'
-import { Vidro } from './Vidro'
 
 /**
  * Tempo da folha sair da tela no iOS. A ação escolhida espera esse tempo:
@@ -32,29 +20,6 @@ const SAIDA_DA_FOLHA_MS = Platform.OS === 'ios' ? 350 : 0
 /** Executa depois que a folha terminou de sair (diálogo nativo ou outra folha logo em seguida). */
 export function depoisDeFechar(acao: () => void) {
   setTimeout(acao, SAIDA_DA_FOLHA_MS)
-}
-
-/**
- * A alça da folha (direção A): 40 por 5, cápsula em `neutroFundo`, a 8 do topo. É só um
- * indício de que a folha cede: nada depende dela (o "Fechar" de 44 e o véu fecham sempre).
- */
-export function AlcaDaFolha() {
-  const { cores } = useTema()
-  return (
-    <View
-      testID="alca-da-folha"
-      accessible={false}
-      importantForAccessibility="no-hide-descendants"
-      style={{
-        width: 40,
-        height: 5,
-        borderRadius: RAIO.pilula,
-        backgroundColor: cores.neutroFundo,
-        alignSelf: 'center',
-        marginTop: ESPACO.e8,
-      }}
-    />
-  )
 }
 
 interface PropsDaFolhaNaTela {
@@ -73,10 +38,8 @@ interface PropsDaFolhaNaTela {
 
 /**
  * Folha (seção 2.12.19) aberta pela própria tela, para o que não tem rota
- * própria: "Mais ações", ações de uma linha e formulários curtos. Superfície
- * de vidro (desfoque de 30, com fallback opaco `superficieElevada` com Reduzir transparência,
- * Aumentar contraste e no Android), alça no topo, topo com raio 28, padding de 20 nas
- * laterais e a área segura mais 16 embaixo. Fechar existe sempre (botão de 44, voltar do
+ * própria: "Mais ações", ações de uma linha e formulários curtos. É a folha de vidro
+ * (`MolduraDaFolha`, D119), com padding de 20 nas laterais. Fechar existe sempre (botão de 48, voltar do
  * Android, escape do leitor de tela, Esc na web e toque no véu): nada fica só em gesto. Com
  * `semFecharNoTopo`, o botão de 44 é o de saída da própria folha. Com "Reduzir movimento", a
  * folha só dissolve. Ao abrir, o leitor de tela vai para o título.
@@ -90,81 +53,34 @@ export function FolhaNaTela({
   semFecharNoTopo = false,
   children,
 }: PropsDaFolhaNaTela) {
-  const { cores, elevacao } = useTema()
   const margens = useSafeAreaInsets()
-  // 90% da janela, em número: '90%' mede o contêiner, que cresce com o conteúdo, e a folha ficava
-  // 10% menor que o conteúdo com uma fresta de página embaixo (capturas de 22/11/2026).
-  const { height: alturaDaJanela } = useWindowDimensions()
-  const { reduzirMovimento } = usePreferenciasDeAcessibilidade()
   const tituloRef = useRef<NoDeTexto>(null)
 
   // O foco do leitor de tela é um sistema externo: vai para o título quando a folha aparece.
   useEffect(() => {
     if (aberta) focar(tituloRef)
   }, [aberta])
-  useFecharComEsc(aberta, aoFechar)
 
   return (
-    <Modal
-      visible={aberta}
-      transparent
-      animationType={reduzirMovimento ? 'fade' : 'slide'}
-      // Na web, o Esc é do `useFecharComEsc` (só a folha de cima fecha); o do Modal fecharia de novo.
-      {...(Platform.OS === 'web' ? {} : { onRequestClose: aoFechar })}
-      statusBarTranslucent
-    >
-      <View style={{ flex: 1, justifyContent: 'flex-end' }}>
-        {/* O véu fecha ao toque, mas não é um alvo para o leitor de tela: o botão de saída é. */}
-        <Pressable
-          accessible={false}
-          importantForAccessibility="no"
-          onPress={aoFechar}
-          style={[StyleSheet.absoluteFill, { backgroundColor: cores.veu }]}
+    <MolduraDaFolha aberta={aberta} aoFechar={aoFechar}>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{
+          paddingHorizontal: RITMO.margemDaTela,
+          paddingTop: ESPACO.e8,
+          paddingBottom: Math.max(ESPACO.e24, margens.bottom),
+          gap: RITMO.entreSecoes,
+        }}
+      >
+        <CabecalhoDeTela
+          tipo="folha"
+          titulo={titulo}
+          {...(semFecharNoTopo ? {} : { aoFechar })}
+          refDoTitulo={tituloRef}
         />
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <Vidro
-            tipo="folha"
-            style={{
-              maxHeight: Math.round(alturaDaJanela * 0.9),
-              borderTopLeftRadius: RAIO.barra,
-              borderTopRightRadius: RAIO.barra,
-              borderBottomWidth: 0,
-              overflow: 'hidden',
-              ...sombra(elevacao.folha),
-            }}
-          >
-            <View
-              accessibilityViewIsModal
-              aria-modal
-              // O "esfregar com dois dedos" do VoiceOver fecha a folha como o "Fechar" fecharia.
-              onAccessibilityEscape={aoFechar}
-              style={{ flexShrink: 1 }}
-            >
-              <AlcaDaFolha />
-              <ProvedorDeSuperficie superficie="opaca">
-                <ScrollView
-                  keyboardShouldPersistTaps="handled"
-                  contentContainerStyle={{
-                    paddingHorizontal: RITMO.margemDaTela,
-                    paddingTop: ESPACO.e8,
-                    paddingBottom: margens.bottom + ESPACO.e16,
-                    gap: RITMO.entreSecoes,
-                  }}
-                >
-                  <CabecalhoDeTela
-                    tipo="folha"
-                    titulo={titulo}
-                    {...(semFecharNoTopo ? {} : { aoFechar })}
-                    refDoTitulo={tituloRef}
-                  />
-                  {children}
-                </ScrollView>
-              </ProvedorDeSuperficie>
-            </View>
-          </Vidro>
-        </KeyboardAvoidingView>
-      </View>
-    </Modal>
+        {children}
+      </ScrollView>
+    </MolduraDaFolha>
   )
 }
 
@@ -259,7 +175,7 @@ export function MenuDeAcoes({
                         {...(apoio ? { descricao: apoio } : {})}
                         destrutivo={!!a.destrutiva}
                         semSeta={!a.navega}
-                        {...(a.chip ? { extra: <Chip texto={a.chip} tom="quente" /> } : {})}
+                        {...(a.chip ? { extra: <Chip texto={a.chip} tom="neutro" /> } : {})}
                         {...(a.motivo ? {} : { aoPressionar: () => void escolher(a) })}
                       />
                     )

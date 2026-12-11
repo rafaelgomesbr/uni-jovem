@@ -3,7 +3,12 @@
  * relatórios, exportações, notificações, privacidade e denúncias (F14 a F18).
  * Só tipos: as regras moram na API e em `@uj/dominio`. Datas chegam como ISO.
  */
-import type { LinkDaMusica, TipoDeNotificacao, VisibilidadeDeOracao } from '@uj/dominio'
+import type {
+  LinkDaMusica,
+  TipoDeNotificacao,
+  TipoDeOracao,
+  VisibilidadeDeOracao,
+} from '@uj/dominio'
 
 import type { PermissoesDaMusica } from './contratoDasPontas'
 import type { ResumoDoPdf } from './contratoDoPdf'
@@ -12,9 +17,12 @@ import type { ResumoDoPdf } from './contratoDoPdf'
 
 export type FiltroDeOracao = 'todos' | 'meus' | 'outros'
 export type FiltroDeRespondidos = 'incluir' | 'ocultar' | 'somente'
+export type FiltroDeTipoDeOracao = 'todos' | TipoDeOracao
 
 export interface PedidoDeOracao {
   id: string
+  /** Pedido ou agradecimento (D121): as mesmas garantias, outras palavras. */
+  tipo: TipoDeOracao
   /** `null` quando o servidor não conseguiu decifrar (aparece sem o texto). */
   texto: string | null
   visibilidade: VisibilidadeDeOracao

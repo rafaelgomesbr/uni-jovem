@@ -8,7 +8,7 @@ import type { AniversarioDaConta } from '@/servicos/contratoDaFrequencia'
 import { nomesDosMeses } from '@/utilidades/datas'
 import { Botao } from '@/ui/Botao'
 import { CampoDeEscolha } from '@/ui/CampoDeEscolha'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { Interruptor } from '@/ui/Interruptor'
 import { Texto } from '@/ui/Texto'
 import { useAnunciar } from '@/ui/useAnunciar'
@@ -125,7 +125,7 @@ export function SecaoDoAniversario({
   }
 
   return (
-    <CartaoDeVidro sobrancelha={t('Seu aniversário')} opaco intervalo={ESPACO.e16}>
+    <Cartao sobrancelha={t('Seu aniversário')} intervalo={ESPACO.e16}>
       <Texto variante="apoio" cor="textoSuave">
         {t('Só o dia e o mês. Ninguém vê sua idade.')}
       </Texto>
@@ -182,6 +182,6 @@ export function SecaoDoAniversario({
           aoPressionar={aoTirar}
         />
       ) : null}
-    </CartaoDeVidro>
+    </Cartao>
   )
 }

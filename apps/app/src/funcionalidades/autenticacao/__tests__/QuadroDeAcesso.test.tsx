@@ -12,7 +12,7 @@ jest.mock('@/ui/navegacao', () => ({
 beforeEach(() => jest.clearAllMocks())
 
 describe('QuadroDeAcesso (criar conta, "Falta pouco" e convite) na direção A', () => {
-  test('o sol da fundação (pose plena, sem halo) no canto, o título e o apoio', async () => {
+  test('o céu do Amanhecer atrás, o título e o apoio', async () => {
     await render(
       <QuadroDeAcesso titulo="Criar conta" apoio="Use seu e-mail e uma senha.">
         <Text>Conteúdo do passo</Text>
@@ -21,9 +21,8 @@ describe('QuadroDeAcesso (criar conta, "Falta pouco" e convite) na direção A',
     expect(screen.getByText('Criar conta')).toBeOnTheScreen()
     expect(screen.getByText('Use seu e-mail e uma senha.')).toBeOnTheScreen()
     expect(screen.getByText('Conteúdo do passo')).toBeOnTheScreen()
-    // O mesmo `Sol` das telas (não um segundo desenho da marca): sem halo, decorativo.
-    expect(screen.getByTestId('sol-corpo', { includeHiddenElements: true })).toBeOnTheScreen()
-    expect(screen.queryByTestId('sol-halo', { includeHiddenElements: true })).toBeNull()
+    // O mesmo céu das telas (D119), decorativo e escondido do leitor de tela.
+    expect(screen.getByTestId('ceu', { includeHiddenElements: true })).toBeOnTheScreen()
   })
 
   test('o voltar tem 44 pt e rótulo; sem voltar (convite pelo link), não aparece', async () => {

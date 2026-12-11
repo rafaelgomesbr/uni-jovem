@@ -7,10 +7,9 @@ import type { ComunidadeDoVinculo } from '@/servicos/contrato'
 import { AvisoDeFalha } from '@/ui/Falha'
 import { formatarData } from '@/utilidades/formatos'
 import { Botao } from '@/ui/Botao'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
-import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { Cartao } from '@/ui/Cartao'
-import { LinhaDeLista, Lista, RECUO_DA_LISTA } from '@/ui/LinhaDeLista'
+import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
+import { LinhaDeLista, Lista } from '@/ui/LinhaDeLista'
 import { Tela } from '@/ui/Tela'
 import { Texto } from '@/ui/Texto'
 import { mostrarToast } from '@/ui/Toast'
@@ -76,14 +75,14 @@ function ListaDeBloqueios({ comunidade }: { comunidade: ComunidadeDoVinculo }) {
           )}
         </Texto>
       </Cartao>
-      <CartaoDeVidro lista>
+      <Cartao lista>
         {/* O separador começa no texto, depois do avatar de 40, como na aba Comunidade. */}
-        <Lista recuo={RECUO_DA_LISTA.avatar}>
+        <Lista>
           {lista.data.map((p) => (
             <LinhaDaPessoa key={p.id} comunidadeId={comunidade.id} pessoa={p} />
           ))}
         </Lista>
-      </CartaoDeVidro>
+      </Cartao>
     </>
   )
 }

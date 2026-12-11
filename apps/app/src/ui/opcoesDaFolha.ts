@@ -1,4 +1,4 @@
-import type { Paleta } from '@uj/tokens'
+import { RAIO, type Paleta } from '@uj/tokens'
 
 /**
  * Opções da pilha para uma folha NATIVA (`formSheet`): a única fonte, para o layout do app e o
@@ -17,9 +17,9 @@ export function opcoesDaFolhaNativa(cores: Pick<Paleta, 'superficieElevada'>) {
   return {
     presentation: 'formSheet',
     sheetAllowedDetents: 'fitToContents',
-    // Grabber do sistema, raio 28 e a superfície elevada nas outras plataformas (2.12.19).
+    // Grabber do sistema, canto de 40 e a superfície elevada nas outras plataformas (2.12.19).
     sheetGrabberVisible: true,
-    sheetCornerRadius: 28,
+    sheetCornerRadius: RAIO.folha,
     contentStyle: { backgroundColor: cores.superficieElevada },
   } as const
 }

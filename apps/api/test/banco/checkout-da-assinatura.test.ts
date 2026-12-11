@@ -164,7 +164,8 @@ async function cobrar(com: string): Promise<{ cobranca: Cobranca; token: string 
   await b.su.query(
     `update uj.assinaturas set situacao = 'teste', teste_desde = now() - interval '30 days',
             teste_ate = now() + interval '30 days', pago_ate = null, tolerancia_ate = null,
-            fundador = false, preco_travado_ate = null
+            fundador = false, preco_travado_ate = null,
+            cobranca_ligada_em = coalesce(cobranca_ligada_em, now())
       where comunidade_id = $1`,
     [com],
   )

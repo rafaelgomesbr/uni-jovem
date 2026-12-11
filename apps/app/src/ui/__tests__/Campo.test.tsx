@@ -1,5 +1,5 @@
 import { render, screen, userEvent } from '@testing-library/react-native'
-import { TEMAS } from '@uj/tokens'
+import { RAIO, TEMAS } from '@uj/tokens'
 import { useState } from 'react'
 
 import { Botao } from '../Botao'
@@ -211,7 +211,7 @@ describe('Campo', () => {
     expect(screen.getByLabelText('E-mail')).toHaveProp('textContentType', 'emailAddress')
   })
 
-  test('ao lado de um botão, o botão vira peça do campo: 56 e o raio do campo, não cápsula', async () => {
+  test('ao lado de um botão, o botão tem a altura do campo e os cantos de botão (D119)', async () => {
     await render(
       <Campo
         rotulo="Código"
@@ -222,7 +222,7 @@ describe('Campo', () => {
     )
     expect(screen.getByRole('button', { name: 'Colar' })).toHaveStyle({
       minHeight: 56,
-      borderRadius: 16,
+      borderRadius: RAIO.botao,
     })
   })
 

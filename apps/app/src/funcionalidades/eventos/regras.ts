@@ -8,7 +8,7 @@ import { calcularHorarios, podeMudarStatus, type Idioma, type StatusDoEvento } f
 import { idiomaAtivo } from '@/i18n/idiomaAtivo'
 import { paraTraduzir, traduzirPara } from '@/i18n/traduzir'
 import type { DetalheDoEvento } from '@/servicos/contratoDosEventos'
-import { dataDoInstante, hojeNoFuso } from '@/utilidades/datas'
+import { dataDoInstante, formatarHora, hojeNoFuso } from '@/utilidades/datas'
 
 export interface AcoesDeStatus {
   publicar: boolean
@@ -127,8 +127,11 @@ export function faseDoEncontro(
   return dias === 1 ? 'vespera' : 'longe'
 }
 
-/** "Em 5 dias", "Amanhã", "Hoje", "Acontecendo agora", "Terminou": a etiqueta ao lado do título. */
-export function etiquetaDoEncontro(
+/**
+ * "Em 5 dias, às 16:00", "Amanhã, às 16:00", "Hoje, às 16:00", "Acontecendo agora", "Terminou": a linha
+ * embaixo do nome do encontro, com as mesmas palavras do cartão do Início (D119).
+ */
+export function quandoEOEncontro(
   evento: Pick<DetalheDoEvento, 'inicio' | 'fuso' | 'duracaoMin'>,
   agora: Date = new Date(),
   idioma: Idioma = idiomaAtivo(),
@@ -136,15 +139,13 @@ export function etiquetaDoEncontro(
   const fase = faseDoEncontro(evento, agora)
   if (fase === 'terminou') return traduzirPara(idioma, 'Terminou')
   if (fase === 'acontecendo') return traduzirPara(idioma, 'Acontecendo agora')
-  if (fase === 'checkin' || fase === 'no_dia') return traduzirPara(idioma, 'Hoje')
-  if (fase === 'vespera') return traduzirPara(idioma, 'Amanhã')
-  return traduzirPara(idioma, 'Em {{n}} dias', { n: diasAteOEncontro(evento, agora) })
-}
-
-/** A luz de base e a pose do sol que acompanham a fase (os mesmos nomes da `Tela`). */
-export function momentoDaFase(fase: FaseDoEncontro): 'longe' | 'vespera' | 'dia' | 'agora' | 'fim' {
-  if (fase === 'terminou') return 'fim'
-  if (fase === 'acontecendo') return 'agora'
-  if (fase === 'checkin' || fase === 'no_dia') return 'dia'
-  return fase
+  const hora = formatarHora(evento.inicio, evento.fuso)
+  if (fase === 'checkin' || fase === 'no_dia') {
+    return traduzirPara(idioma, 'Hoje, às {{hora}}', { hora })
+  }
+  if (fase === 'vespera') return traduzirPara(idioma, 'Amanhã, às {{hora}}', { hora })
+  return traduzirPara(idioma, 'Em {{n}} dias, às {{hora}}', {
+    n: diasAteOEncontro(evento, agora),
+    hora,
+  })
 }

@@ -7,7 +7,7 @@ import { AppState, useWindowDimensions, View } from 'react-native'
 import { useIdioma } from '@/i18n'
 import { Acordeao, reiniciarAcordeoesDaSessao } from '@/ui/Acordeao'
 import { Botao } from '@/ui/Botao'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { Icone } from '@/ui/Icone'
 import { Texto } from '@/ui/Texto'
 import { useTema } from '@/ui/tema'
@@ -113,9 +113,9 @@ export function CartaoDoVersiculo({ fixoAberto = false }: Props) {
 
   if (fixoAberto) {
     return (
-      <CartaoDeVidro sobrancelha={t('Versículo do dia')} intervalo={ESPACO.e8}>
+      <Cartao sobrancelha={t('Versículo do dia')} intervalo={ESPACO.e8}>
         {conteudo}
-      </CartaoDeVidro>
+      </Cartao>
     )
   }
 
@@ -158,7 +158,7 @@ export function CartaoDoVersiculo({ fixoAberto = false }: Props) {
         </View>
       )}
     >
-      <CartaoDeVidro intervalo={ESPACO.e8}>{conteudo}</CartaoDeVidro>
+      <Cartao intervalo={ESPACO.e8}>{conteudo}</Cartao>
     </Acordeao>
   )
 }

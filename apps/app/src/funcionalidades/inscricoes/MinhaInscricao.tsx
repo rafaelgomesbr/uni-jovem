@@ -12,8 +12,7 @@ import { AvisoDeFalha } from '@/ui/Falha'
 import { confirmar } from '@/utilidades/confirmar'
 import { Aviso } from '@/ui/Aviso'
 import { Botao } from '@/ui/Botao'
-import { CartaoDeDestaque } from '@/ui/CartaoDeDestaque'
-import { CartaoDeVidro } from '@/ui/CartaoDeVidro'
+import { Cartao } from '@/ui/Cartao'
 import { Chip } from '@/ui/Chip'
 import { CodigoQR } from '@/ui/CodigoQR'
 import { useFocoAoMudar, type NoDeView } from '@/ui/foco'
@@ -170,9 +169,9 @@ export function MinhaInscricao({ evento, comunidadeId, secundario = false }: Pro
       )
     }
     return (
-      <CartaoDeDestaque sobrancelha={t('Sua entrada')} acoes={cancelarInscricao}>
+      <Cartao sobrancelha={t('Sua entrada')} acoes={cancelarInscricao}>
         {entrada}
-      </CartaoDeDestaque>
+      </Cartao>
     )
   }
 
@@ -299,7 +298,7 @@ function EntradaComQR({
 }
 
 /**
- * Fora de um cartão, o estado vem no próprio cartão de vidro (sobrancelha,
+ * Fora de um cartão, o estado vem no próprio cartão (sobrancelha,
  * conteúdo e ações); dentro de um, só a sobrancelha e o conteúdo.
  */
 function Bloco({
@@ -317,13 +316,9 @@ function Bloco({
 }) {
   if (!dentroDeCartao) {
     return (
-      <CartaoDeVidro
-        sobrancelha={sobrancelha}
-        {...(extra ? { extra } : {})}
-        {...(acoes ? { acoes } : {})}
-      >
+      <Cartao sobrancelha={sobrancelha} {...(extra ? { extra } : {})} {...(acoes ? { acoes } : {})}>
         {children}
-      </CartaoDeVidro>
+      </Cartao>
     )
   }
   return (

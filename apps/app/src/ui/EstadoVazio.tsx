@@ -2,7 +2,7 @@ import { ESPACO, RAIO } from '@uj/tokens'
 import { View } from 'react-native'
 
 import { Botao, type VarianteDoBotao } from './Botao'
-import { CartaoDeVidro } from './CartaoDeVidro'
+import { Cartao } from './Cartao'
 import { Icone, type NomeDoIcone } from './Icone'
 import { Texto } from './Texto'
 import { useTema } from './tema'
@@ -30,17 +30,16 @@ interface PropsDoEstadoVazio {
 }
 
 /**
- * Estado vazio (seção 2.12.21): dentro de um cartão de vidro, alinhado à
- * esquerda. Ladrilho de 48 (raio 14, fundo quente, ícone de 24), 12, título,
- * 4, descrição, 16, ação. Fora de um cartão, ele mesmo se põe num.
+ * Estado vazio (seção 2.12.21): dentro de um cartão, alinhado à esquerda.
+ * Ladrilho cinza de 48 com o ícone de 24, 12, título, 4, descrição, 16, ação. Fora de um cartão, ele mesmo se põe num.
  */
 export function EstadoVazio(props: PropsDoEstadoVazio) {
   const { superficie } = useTema()
   if (superficie === 'fundo') {
     return (
-      <CartaoDeVidro>
+      <Cartao>
         <Conteudo {...props} />
-      </CartaoDeVidro>
+      </Cartao>
     )
   }
   return <Conteudo {...props} />
@@ -54,7 +53,7 @@ function Conteudo({
   acaoSecundaria,
   telaInteira = false,
 }: PropsDoEstadoVazio) {
-  const { cores, solido } = useTema()
+  const { cores } = useTema()
   return (
     <View style={{ alignItems: 'flex-start' }}>
       <View
@@ -62,12 +61,12 @@ function Conteudo({
           width: 48,
           height: 48,
           borderRadius: RAIO.controle,
-          backgroundColor: solido(cores.quenteFundo),
+          backgroundColor: cores.botaoTonal,
           alignItems: 'center',
           justifyContent: 'center',
         }}
       >
-        <Icone nome={icone} cor={cores.destaque} tamanho={24} />
+        <Icone nome={icone} cor={cores.texto} tamanho={24} />
       </View>
       <Texto variante="tituloItem" accessibilityRole="header" style={{ marginTop: ESPACO.e12 }}>
         {titulo}

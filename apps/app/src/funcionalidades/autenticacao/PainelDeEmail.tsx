@@ -1,30 +1,23 @@
-import {
-  ESPACO,
-  LADO_DO_SOL,
-  LARGURA_DA_COLUNA_DE_ACESSO,
-  RITMO,
-  RITMO_DE_ACESSO,
-} from '@uj/tokens'
+import { ESPACO } from '@uj/tokens'
 import type { ComponentRef, Ref } from 'react'
 import type { TextInput } from 'react-native'
-import { ScrollView, View } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { View } from 'react-native'
 
 import { useIdioma } from '@/i18n'
+import { BotaoIcone } from '@/ui/Botao'
 import { BotaoDeAcesso } from '@/ui/BotaoDeAcesso'
 import { CampoDeAcesso } from '@/ui/CampoDeAcesso'
-import type { NoDeTexto, NoDeView } from '@/ui/foco'
+import type { NoDeTexto } from '@/ui/foco'
 import { Icone } from '@/ui/Icone'
 import { LinkDeAcesso } from '@/ui/LinkDeAcesso'
-import { Sol } from '@/ui/Sol'
+import type { MedidasDoAcesso } from '@/ui/medidasDoAcesso'
 import { Texto } from '@/ui/Texto'
 import { useTema } from '@/ui/tema'
-import { FaseDoPainel } from '@/ui/TrocaDePainel'
 import { useAnunciar } from '@/ui/useAnunciar'
-import { soNaWeb } from '@/ui/web'
 
 import { BotaoDeIdioma } from '../idioma/BotaoDeIdioma'
 import type { ErroDaEntrada } from './erroDaEntrada'
+import { MarcaDaEntrada, PalcoDaEntrada } from './PalcoDaEntrada'
 
 export interface ErrosDoPainel {
   email?: string
@@ -48,9 +41,8 @@ interface PropsDoPainelDeEmail {
   /** Demorou mais de 10 s: "Ainda entrando...". */
   demorando: boolean
   sucesso: boolean
-  /** Título visível (o teclado muito alto o tira) e ritmo do painel. */
-  tituloVisivel: boolean
-  ritmo: 'confortavel' | 'compacto'
+  medidas: MedidasDoAcesso
+  aoMedirCartao: (topo: number) => void
   aoSairDoEmail: () => void
   aoIrParaSenha: () => void
   aoEnviar: () => void
@@ -61,22 +53,19 @@ interface PropsDoPainelDeEmail {
   refDoTitulo: Ref<NoDeTexto>
   refDoEmail: Ref<ComponentRef<typeof TextInput>>
   refDaSenha: Ref<ComponentRef<typeof TextInput>>
-  refDoVoltar?: Ref<NoDeView>
   /** Aviso fixo de "Sem internet" no alto. */
   semConexao: boolean
   /**
-   * D102: sem Google e sem Apple o painel é a primeira coisa da entrada, e o idioma, que mora no
-   * respiro de cima dos acessos, precisa aparecer aqui.
+   * Sem Google e sem Apple o painel é a primeira coisa da entrada: no alto ficam a marca e o idioma
+   * (D102), e não um voltar que não levaria a lugar nenhum.
    */
-  mostrarIdioma?: boolean
+  ehAEntrada?: boolean
 }
 
 /**
- * `entrada.email`: o painel ancorado no topo, por cima dos acessos (D63).
- * E-mail e senha ficam juntos, no mesmo painel, para o chaveiro do sistema
- * ligar o par e sugerir o preenchimento; depois de preencher, o botão não
- * envia sozinho. O teclado não empurra nada: o painel termina acima dele e,
- * só se o erro ocupar duas linhas ou a fonte for grande, a rolagem liga.
+ * `entrada.email` (D63, D119): e-mail e senha no mesmo vidro, para o chaveiro do sistema ligar o par
+ * e sugerir o preenchimento; depois de preencher, o botão não envia sozinho. "Esqueci a senha" fica
+ * logo abaixo, e vira botão na segunda senha errada.
  */
 export function PainelDeEmail({
   email,
@@ -90,8 +79,8 @@ export function PainelDeEmail({
   carregando,
   demorando,
   sucesso,
-  tituloVisivel,
-  ritmo,
+  medidas,
+  aoMedirCartao,
   aoSairDoEmail,
   aoIrParaSenha,
   aoEnviar,
@@ -102,19 +91,13 @@ export function PainelDeEmail({
   refDoTitulo,
   refDoEmail,
   refDaSenha,
-  refDoVoltar,
   semConexao,
-  mostrarIdioma = false,
+  ehAEntrada = false,
 }: PropsDoPainelDeEmail) {
   const { t } = useIdioma()
   const { cores } = useTema()
-  const margens = useSafeAreaInsets()
   useAnunciar(erroGeral ? `${erroGeral.titulo} ${erroGeral.detalhe}`.trim() : null)
 
-  const intervalo =
-    ritmo === 'confortavel'
-      ? RITMO_DE_ACESSO.tituloParaCampoConfortavel
-      : RITMO_DE_ACESSO.tituloParaCampoCompacto
   const rotuloDoBotao = sucesso
     ? t('Entrar')
     : carregando
@@ -123,33 +106,34 @@ export function PainelDeEmail({
         : t('Entrando...')
       : t('Entrar')
 
+  const esqueciViraBotao = erroGeral?.tipo === 'credencial' && falhasDeSenha >= 2
+
   return (
-    <ScrollView
-      keyboardShouldPersistTaps="handled"
-      automaticallyAdjustKeyboardInsets
-      bounces={false}
-      overScrollMode="never"
-      showsVerticalScrollIndicator={false}
-      contentContainerStyle={{
-        alignItems: 'center',
-        paddingTop: margens.top + RITMO.topoDaTela,
-        paddingBottom: margens.bottom + ESPACO.e24,
-      }}
-    >
-      <View
-        style={{
-          width: '100%',
-          maxWidth: LARGURA_DA_COLUNA_DE_ACESSO,
-          paddingHorizontal: RITMO.margemDaTela,
-        }}
-      >
-        {semConexao ? (
+    <PalcoDaEntrada
+      medidas={medidas}
+      aoMedirCartao={aoMedirCartao}
+      refDoTitulo={refDoTitulo}
+      aEsquerda={
+        ehAEntrada ? (
+          <MarcaDaEntrada />
+        ) : (
+          <BotaoIcone
+            icone="voltar"
+            texto={t('Voltar')}
+            rotulo={t('Voltar')}
+            aoPressionar={aoVoltar}
+          />
+        )
+      }
+      aDireita={ehAEntrada ? <BotaoDeIdioma /> : null}
+      avisos={
+        semConexao ? (
           <View
             style={{
               flexDirection: 'row',
               alignItems: 'center',
               gap: ESPACO.e8,
-              marginBottom: ESPACO.e8,
+              marginTop: ESPACO.e8,
             }}
           >
             <Icone nome="semConexao" cor={cores.alerta} tamanho={18} />
@@ -157,155 +141,32 @@ export function PainelDeEmail({
               {t('Sem internet. Para entrar, o aparelho precisa estar conectado.')}
             </Texto>
           </View>
-        ) : null}
-
-        <View
-          style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
-        >
-          <LinkDeAcesso
-            ref={refDoVoltar}
-            rotulo={t('Outras formas de entrar')}
-            aoPressionar={aoVoltar}
-            tamanho="linha"
-          >
-            <Icone nome="voltar" cor={cores.destaque} tamanho={18} peso="forte" />
-            <Texto variante="botao" cor="destaque">
-              {t('Outras formas de entrar')}
-            </Texto>
-          </LinkDeAcesso>
-          <FaseDoPainel tipo="entra" de={0.6}>
-            <Sol pose="pleno" lado={LADO_DO_SOL.mini} halo={false} />
-          </FaseDoPainel>
-        </View>
-
-        {tituloVisivel ? (
-          <Texto variante="tituloTela" ref={refDoTitulo} {...soNaWeb({ tabIndex: -1 })}>
-            {t('Entrar com e-mail')}
-          </Texto>
-        ) : null}
-
-        <View style={{ marginTop: intervalo }}>
-          <CampoDeAcesso
-            ref={refDoEmail}
-            rotulo={t('E-mail')}
-            value={email}
-            onChangeText={aoMudarEmail}
-            onBlur={aoSairDoEmail}
-            erro={erros.email ?? null}
-            invalido={erroGeral?.tipo === 'credencial'}
-            disparoDeErro={disparoDeErro}
-            somenteLeitura={carregando}
-            exemplo={t('nome@exemplo.com')}
-            keyboardType="email-address"
-            inputMode="email"
-            autoCapitalize="none"
-            autoCorrect={false}
-            autoComplete="username"
-            textContentType="username"
-            returnKeyType="next"
-            submitBehavior="submit"
-            onSubmitEditing={aoIrParaSenha}
-          />
-          <CampoDeAcesso
-            ref={refDaSenha}
-            rotulo={t('Senha')}
-            senha
-            value={senha}
-            onChangeText={aoMudarSenha}
-            erro={erros.senha ?? null}
-            invalido={erroGeral?.tipo === 'credencial'}
-            disparoDeErro={disparoDeErro}
-            somenteLeitura={carregando}
-            autoCapitalize="none"
-            autoCorrect={false}
-            autoComplete="current-password"
-            textContentType="password"
-            returnKeyType="go"
-            onSubmitEditing={aoEnviar}
-            aoLado={
+        ) : null
+      }
+      depois={
+        <>
+          <View style={{ alignItems: 'center' }}>
+            {esqueciViraBotao ? (
+              <View style={{ alignSelf: 'stretch', marginTop: ESPACO.e4 }}>
+                <BotaoDeAcesso
+                  marca="acao"
+                  nivel="secundario"
+                  titulo={t('Esqueci a senha')}
+                  aoPressionar={aoEsquecerSenha}
+                />
+              </View>
+            ) : (
               <LinkDeAcesso
                 rotulo={t('Esqueci a senha')}
                 aoPressionar={aoEsquecerSenha}
-                tamanho="linha"
+                tamanho="curto"
               >
                 <Texto variante="botao" cor="destaque">
                   {t('Esqueci a senha')}
                 </Texto>
               </LinkDeAcesso>
-            }
-          />
-        </View>
-
-        {erroGeral ? (
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'flex-start',
-              gap: ESPACO.e8,
-              marginBottom: ESPACO.e12,
-            }}
-          >
-            <View style={{ height: ESPACO.e20, justifyContent: 'center' }}>
-              <Icone nome="erroDeCampo" cor={cores.erro} tamanho={18} />
-            </View>
-            {/* A ação fica na mesma coluna do texto: o olho lê a mensagem e já vê o que fazer. */}
-            <View style={{ flex: 1, alignItems: 'flex-start' }}>
-              <Texto variante="meta" accessibilityRole="alert">
-                <Texto variante="meta" peso="forte">
-                  {erroGeral.titulo}
-                </Texto>
-                {erroGeral.detalhe ? ` ${erroGeral.detalhe}` : ''}
-              </Texto>
-              {erroGeral.tipo === 'rede' ? (
-                <View style={{ marginLeft: -ESPACO.e8 }}>
-                  <LinkDeAcesso
-                    rotulo={t('Tentar de novo')}
-                    aoPressionar={aoTentarDeNovo}
-                    tamanho="curto"
-                  >
-                    <Texto variante="botao" cor="destaque">
-                      {t('Tentar de novo')}
-                    </Texto>
-                  </LinkDeAcesso>
-                </View>
-              ) : erroGeral.tipo === 'credencial' && falhasDeSenha < 2 ? (
-                <View style={{ marginLeft: -ESPACO.e8 }}>
-                  <LinkDeAcesso
-                    rotulo={t('Esqueci a senha')}
-                    aoPressionar={aoEsquecerSenha}
-                    tamanho="curto"
-                  >
-                    <Texto variante="botao" cor="destaque">
-                      {t('Esqueci a senha')}
-                    </Texto>
-                  </LinkDeAcesso>
-                </View>
-              ) : null}
-            </View>
+            )}
           </View>
-        ) : null}
-
-        <BotaoDeAcesso
-          marca="acao"
-          nivel="primario"
-          titulo={rotuloDoBotao}
-          carregando={carregando}
-          sucesso={sucesso}
-          aoPressionar={aoEnviar}
-        />
-
-        {erroGeral?.tipo === 'credencial' && falhasDeSenha >= 2 ? (
-          <View style={{ marginTop: ESPACO.e12 }}>
-            <BotaoDeAcesso
-              marca="acao"
-              nivel="secundario"
-              titulo={t('Esqueci a senha')}
-              aoPressionar={aoEsquecerSenha}
-            />
-          </View>
-        ) : null}
-
-        <View style={{ marginTop: ESPACO.e12 }}>
           <LinkDeAcesso
             tamanho="rodape"
             rotulo={t('Não tem conta? Criar conta')}
@@ -319,14 +180,93 @@ export function PainelDeEmail({
               {t('Criar conta')}
             </Texto>
           </LinkDeAcesso>
-        </View>
+        </>
+      }
+    >
+      <CampoDeAcesso
+        ref={refDoEmail}
+        rotulo={t('E-mail')}
+        value={email}
+        onChangeText={aoMudarEmail}
+        onBlur={aoSairDoEmail}
+        erro={erros.email ?? null}
+        invalido={erroGeral?.tipo === 'credencial'}
+        disparoDeErro={disparoDeErro}
+        somenteLeitura={carregando}
+        exemplo={t('nome@exemplo.com')}
+        keyboardType="email-address"
+        inputMode="email"
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoComplete="username"
+        textContentType="username"
+        returnKeyType="next"
+        submitBehavior="submit"
+        onSubmitEditing={aoIrParaSenha}
+      />
+      <CampoDeAcesso
+        ref={refDaSenha}
+        rotulo={t('Senha')}
+        senha
+        value={senha}
+        onChangeText={aoMudarSenha}
+        erro={erros.senha ?? null}
+        invalido={erroGeral?.tipo === 'credencial'}
+        disparoDeErro={disparoDeErro}
+        somenteLeitura={carregando}
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoComplete="current-password"
+        textContentType="password"
+        returnKeyType="go"
+        onSubmitEditing={aoEnviar}
+      />
 
-        {mostrarIdioma ? (
-          <View style={{ marginTop: ESPACO.e8, alignItems: 'center' }}>
-            <BotaoDeIdioma />
+      {erroGeral ? (
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'flex-start',
+            gap: ESPACO.e8,
+            marginBottom: ESPACO.e12,
+          }}
+        >
+          <View style={{ height: ESPACO.e20, justifyContent: 'center' }}>
+            <Icone nome="erroDeCampo" cor={cores.erro} tamanho={18} />
           </View>
-        ) : null}
-      </View>
-    </ScrollView>
+          {/* A ação fica na mesma coluna do texto: o olho lê a mensagem e já vê o que fazer. */}
+          <View style={{ flex: 1, alignItems: 'flex-start' }}>
+            <Texto variante="meta" accessibilityRole="alert">
+              <Texto variante="meta" peso="forte">
+                {erroGeral.titulo}
+              </Texto>
+              {erroGeral.detalhe ? ` ${erroGeral.detalhe}` : ''}
+            </Texto>
+            {erroGeral.tipo === 'rede' ? (
+              <View style={{ marginLeft: -ESPACO.e8 }}>
+                <LinkDeAcesso
+                  rotulo={t('Tentar de novo')}
+                  aoPressionar={aoTentarDeNovo}
+                  tamanho="curto"
+                >
+                  <Texto variante="botao" cor="destaque">
+                    {t('Tentar de novo')}
+                  </Texto>
+                </LinkDeAcesso>
+              </View>
+            ) : null}
+          </View>
+        </View>
+      ) : null}
+
+      <BotaoDeAcesso
+        marca="acao"
+        nivel="primario"
+        titulo={rotuloDoBotao}
+        carregando={carregando}
+        sucesso={sucesso}
+        aoPressionar={aoEnviar}
+      />
+    </PalcoDaEntrada>
   )
 }
