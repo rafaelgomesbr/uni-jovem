@@ -10,7 +10,7 @@ Atualizado em 12/12/2026.
 - **Evidência:** `npm run verificar` em 10/12/2026: API e domínio 1548 testes, app 2094 (inclui `RoteiroCompartilhado.test.tsx`, com o texto igual ao da doxologia real) e `fumaca:web`.
 - **Não verificado:** a folha de compartilhar no iPhone e no Android (aparelho).
 - **Plano da F26:** E02 acesso por pedido, demonstração no primeiro acesso e fila do Criador ([ADR 0013](adr/0013-acesso-por-pedido.md)); E03 cobrança real (Asaas, página de assinatura); E04 textos legais (contrato de assinatura, cookies, sobre); E05 segurança; E06 desempenho, acessibilidade e notificações; E07 escala do período; E08 verificação de entrega.
-- **Próximo passo:** o dono testa o iOS 1.0.3 (27) no TestFlight e libera o rascunho do Android 1.0.3 (28) no teste interno do Play (nada foi enviado à revisão; a 1.0.2 segue em revisão na Apple). Depois, decidir o que volta da lista "Saiu nesta versão" da E18 e trocar o nome do app.
+- **Próximo passo:** o dono testa o iOS 1.0.3 (28) no TestFlight, sobe o AAB 1.0.3 (29) no teste interno do Play (Play Console, no lugar do rascunho 28) e o libera (nada foi enviado à revisão; a 1.0.2 segue em revisão na Apple). Depois, decidir o que volta da lista "Saiu nesta versão" da E18 e trocar o nome do app.
 
 ### F26-E22: quem conduz de fora do app e QR da parede do ministério, em 12/12/2026 (D122, D123)
 
@@ -18,7 +18,7 @@ Atualizado em 12/12/2026.
 - **D122:** cada etapa tem "Quem conduz, de fora do app" (texto de até 80 letras, migração `0053`), no resumo da etapa, no texto do WhatsApp e na cópia do encontro.
 - **D123:** tela "QR para colar na parede" no ministério (criar, abrir o cartaz para imprimir, mandar o link, trocar, desligar); `/entrar/m/<codigo>` no app e na web; "Pedidos para entrar" na tela do ministério (aceitar ou recusar); quem não é da igreja faz o pedido de entrada com o ministério. Migração `0054`.
 - **Evidência:** `eventos.test.ts`, `qr-da-parede.test.ts` (8), isolamento com as 5 rotas novas, `DetalheDoEvento`, `RoteiroCompartilhado` e `QrDaParede.test.tsx` (11) verdes; traduções faltando: 0; `npm run verificar` verde em 12/12/2026: 97 arquivos e 1639 testes da API e dos pacotes, 192 suítes e 2110 testes do app e a fumaça da web.
-- **Publicação:** só produção, sem homologação (pedido do dono em 12/12/2026), com backup antes. As telas novas precisam de build novo nas lojas; o `/entrar/m/...` já cai no app pelos links universais de `/entrar/*`.
+- **Publicação:** só produção, sem homologação (pedido do dono em 12/12/2026). Backup `backups/antes-da-e22.dump` antes; migrações `0053` e `0054` aplicadas; saúde 200; web publicada; `/entrar/m/<codigo>` 200 e código inexistente 404; nenhum erro no registro da API. iOS 1.0.3 (28) `VALID` no TestFlight; Android 1.0.3 (29) gerado e conferido, mas o envio pela API do Play falhou 3 vezes ("This Edit has been deleted"): o dono arrasta o AAB no Play Console. Detalhes em `docs/lojas/estado-das-lojas.md`, seção 7.25.
 - **Não verificado:** a câmera do celular lendo o cartaz impresso (aparelho real).
 
 ### F26-E19: E18 em homologação e produção, e versão 1.0.3, em 11/12/2026 (com o "sim" do dono)
