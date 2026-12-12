@@ -176,6 +176,8 @@ button,.botao{display:inline-block;min-height:48px;padding:12px 20px;border:0;bo
 code{font-family:ui-monospace,Consolas,monospace;font-size:.9em}a{color:var(--texto)}
 html{scrollbar-color:var(--borda) var(--fundo);scroll-behavior:smooth}
 .folha.larga{max-width:920px}.estreita{max-width:608px}
+.cartaz{text-align:center}.cartaz h1{font-size:2.4rem}.cartaz .grande{font-size:1.3rem;font-weight:700}.cartaz .qr svg{width:min(72vw,340px);height:min(72vw,340px)}
+@media print{:root{--fundo:#fff;--sup:#fff;--texto:#000;--suave:#333;--borda:#999}body{background:#fff;color:#000}.rodape,.naoimprime{display:none!important}.folha{padding:0}.cartaz h1{font-size:3rem}.cartaz .grande{font-size:1.6rem}.cartaz .qr{padding:0}.cartaz .qr svg{width:12cm;height:12cm}}
 .heroi{padding:16px 0 8px}.heroi h1{font-size:2.3rem}.chamada{font-size:1.15rem}
 .grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin:16px 0}.grade .cartao{margin:0}.grade p{margin:.3em 0 0}
 h3{font-size:1.05rem;margin:0}.preco{font-size:1.5rem;font-weight:800}.passos{padding-left:1.3em}.passos li{margin:.5em 0}

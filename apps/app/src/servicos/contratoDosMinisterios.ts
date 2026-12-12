@@ -90,6 +90,49 @@ export interface DetalheDoMinisterio extends GuardadosDoMinisterio, CamposDeConv
   possoNomearLider: boolean
   possoGerenciarMembros: boolean
   possoCriarEncontro: boolean
+  /**
+   * D123: quem pediu pelo QR da parede e espera resposta. Só chega cheio para quem decide (a
+   * organização e o líder). Opcional: API anterior não manda.
+   */
+  pedidosParaEntrar?: PedidoParaEntrarNoMinisterio[]
+  /** D123: o meu pedido pelo QR espera resposta. */
+  pediParaEntrar?: boolean
+}
+
+/** Um pedido feito pelo QR da parede por quem já é da igreja (D123). */
+export interface PedidoParaEntrarNoMinisterio {
+  id: string
+  vinculoId: string
+  nome: string
+  pediuEm: string
+  avatar: DadosDoAvatar | null
+  temFoto: boolean
+  fotoVersao: string | null
+}
+
+/** `GET`, `PUT` `/ministerios/:id/qr-da-parede` (D123). */
+export interface QrDaParede {
+  codigo: string
+  /** O endereço que vai no QR: `/entrar/m/<codigo>`. */
+  link: string
+  /** A página do cartaz para imprimir (`<link>/cartaz`). */
+  cartaz: string
+  criadoEm: string
+}
+
+/** `POST /qr/previa` (D123): o que o QR mostra antes de pedir. */
+export interface PreviaDoQr {
+  comunidade: { nome: string; cor: string; id: string | null }
+  ministerio: { nome: string; id: string | null }
+  /** Nula sem a conta aberta. */
+  relacao: 'fora' | 'pedido_de_entrada' | 'membro' | 'pediu' | 'participa' | 'desativado' | null
+}
+
+/** `POST /qr/pedir` (D123). */
+export interface ResultadoDoQr {
+  resultado: 'pedido_de_entrada' | 'pedido_ao_ministerio' | 'ja_participa'
+  comunidade: { nome: string; id: string | null }
+  ministerio: { nome: string; id: string | null }
 }
 
 /** Corpo de `POST` e `PATCH /ministerios`. */

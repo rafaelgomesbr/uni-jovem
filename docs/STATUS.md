@@ -1,6 +1,6 @@
 # Status do projeto
 
-Atualizado em 11/12/2026.
+Atualizado em 12/12/2026.
 
 ## Entrega comercial (F26): a igreja real no app, em 10/12/2026 (D105, F26-E01)
 
@@ -11,6 +11,15 @@ Atualizado em 11/12/2026.
 - **Não verificado:** a folha de compartilhar no iPhone e no Android (aparelho).
 - **Plano da F26:** E02 acesso por pedido, demonstração no primeiro acesso e fila do Criador ([ADR 0013](adr/0013-acesso-por-pedido.md)); E03 cobrança real (Asaas, página de assinatura); E04 textos legais (contrato de assinatura, cookies, sobre); E05 segurança; E06 desempenho, acessibilidade e notificações; E07 escala do período; E08 verificação de entrega.
 - **Próximo passo:** o dono testa o iOS 1.0.3 (27) no TestFlight e libera o rascunho do Android 1.0.3 (28) no teste interno do Play (nada foi enviado à revisão; a 1.0.2 segue em revisão na Apple). Depois, decidir o que volta da lista "Saiu nesta versão" da E18 e trocar o nome do app.
+
+### F26-E22: quem conduz de fora do app e QR da parede do ministério, em 12/12/2026 (D122, D123)
+
+- **Pedido do dono:** a partir da programação de aniversário da igreja (12/12/2026), pôr no roteiro quem conduz cada etapa mesmo sem conta no app; e um QR para colar na parede, pelo qual a pessoa pede para entrar no ministério.
+- **D122:** cada etapa tem "Quem conduz, de fora do app" (texto de até 80 letras, migração `0053`), no resumo da etapa, no texto do WhatsApp e na cópia do encontro.
+- **D123:** tela "QR para colar na parede" no ministério (criar, abrir o cartaz para imprimir, mandar o link, trocar, desligar); `/entrar/m/<codigo>` no app e na web; "Pedidos para entrar" na tela do ministério (aceitar ou recusar); quem não é da igreja faz o pedido de entrada com o ministério. Migração `0054`.
+- **Evidência:** `eventos.test.ts`, `qr-da-parede.test.ts` (8), isolamento com as 5 rotas novas, `DetalheDoEvento`, `RoteiroCompartilhado` e `QrDaParede.test.tsx` (11) verdes; traduções faltando: 0; `npm run verificar` verde em 12/12/2026: 97 arquivos e 1639 testes da API e dos pacotes, 192 suítes e 2110 testes do app e a fumaça da web.
+- **Publicação:** só produção, sem homologação (pedido do dono em 12/12/2026), com backup antes. As telas novas precisam de build novo nas lojas; o `/entrar/m/...` já cai no app pelos links universais de `/entrar/*`.
+- **Não verificado:** a câmera do celular lendo o cartaz impresso (aparelho real).
 
 ### F26-E19: E18 em homologação e produção, e versão 1.0.3, em 11/12/2026 (com o "sim" do dono)
 

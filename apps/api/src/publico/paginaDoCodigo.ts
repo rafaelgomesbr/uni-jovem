@@ -49,6 +49,11 @@ export function codigoDoCaminho(bruto: string): string | null {
   return ehCodigoDaComunidade(codigo) ? codigo : null
 }
 
+/** O código do QR da parede: 16 bytes aleatórios em base64url (22 letras, D123). */
+export function ehCodigoDoQrDaParede(bruto: string): boolean {
+  return /^[A-Za-z0-9_-]{22}$/.test(bruto)
+}
+
 export function registrarPaginaDoCodigo(app: FastifyInstance, o: { config: Config }): void {
   const ambiente = o.config.UJ_AMBIENTE
   const esquema = ESQUEMA_DO_APP[ambiente]
@@ -73,6 +78,61 @@ export function registrarPaginaDoCodigo(app: FastifyInstance, o: { config: Confi
         .send(corpoDoScript),
     )
   }
+
+  /**
+   * QR da parede do ministério (D123): `GET /entrar/m/:codigo`, dentro do mesmo caminho do link
+   * do código (já capturado pelo app no iOS e no Android). Como a página do código, não consulta
+   * o banco: só confere o formato. Quem decide é a API, no app, depois do login.
+   */
+  app.get('/entrar/m/:codigo', async (pedido, resposta) => {
+    const idioma = idiomaDoPedido(pedido)
+    const { t, tx } = tradutoresDaPagina(idioma)
+    const bruto = (pedido.params as { codigo: string }).codigo
+    if (!ehCodigoDoQrDaParede(bruto)) {
+      return responder(
+        resposta,
+        idioma,
+        404,
+        pagina(
+          html`<h1>${tx('QR não reconhecido')}</h1>
+            <p class="suave">${tx('Confira o cartaz com a liderança do ministério.')}</p>
+            <p><a class="botao" href="/">${tx('Ir para o início')}</a></p>`,
+          { titulo: t('QR não reconhecido'), idioma },
+        ),
+      )
+    }
+    return responder(
+      resposta,
+      idioma,
+      200,
+      pagina(
+        html`<h1>${tx('Pedir para entrar num ministério')}</h1>
+          <p>
+            ${tx(
+              'Você leu o QR de um ministério da igreja. Abra no app para pedir para entrar. A liderança recebe o seu pedido e responde.',
+            )}
+          </p>
+          <div class="acoes">
+            <a class="botao" href="${esquema}://entrar/m/${bruto}">${tx('Abrir no app')}</a>
+            ${botoesDasLojas(ambiente, { primario: false, idioma })}
+            <a class="botao secundario" href="/app/entrar/m/${bruto}"
+              >${tx('Continuar no navegador')}</a
+            >
+          </div>
+          <p class="suave">
+            ${tx(
+              'Ainda não tem o app? Baixe pela loja do seu celular e leia o QR de novo. Ou use "Continuar no navegador".',
+            )}
+          </p>`,
+        {
+          titulo: t('Pedir para entrar num ministério'),
+          descricao: t('Peça para entrar num ministério da igreja no {{app}}.'),
+          scripts: ['/publico/lojas.js'],
+          idioma,
+        },
+      ),
+    )
+  })
 
   app.get('/entrar/:codigo', async (pedido, resposta) => {
     const idioma = idiomaDoPedido(pedido)

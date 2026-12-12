@@ -6,6 +6,7 @@ import type {
   DadosDoMinisterio,
   DetalheDoMinisterio,
   ListaDeMinisterios,
+  QrDaParede,
 } from '@/servicos/contratoDosMinisterios'
 
 import { naComunidade } from '../eventos/consultas'
@@ -70,6 +71,30 @@ export const chamadasDosMinisterios = {
     api.delete<{ vinculoId: string; funcao: string }>(
       `${doMinisterio(comunidadeId, ministerioId)}/lideres/${vinculoId}`,
     ),
+  /** D123: aceitar quem pediu pelo QR da parede (entra como membro). */
+  aceitarPedido: (comunidadeId: string, ministerioId: string, pedidoId: string) =>
+    api.post<{ vinculoId: string; funcao: string }>(
+      `${doMinisterio(comunidadeId, ministerioId)}/pedidos/${pedidoId}/aceitar`,
+    ),
+  recusarPedido: (comunidadeId: string, ministerioId: string, pedidoId: string) =>
+    api.delete<{ ok: true }>(`${doMinisterio(comunidadeId, ministerioId)}/pedidos/${pedidoId}`),
+  /** D123: criar o QR da parede ou trocar o código (o cartaz antigo para de valer). */
+  gerarQr: (comunidadeId: string, ministerioId: string) =>
+    api.put<QrDaParede>(`${doMinisterio(comunidadeId, ministerioId)}/qr-da-parede`),
+  desligarQr: (comunidadeId: string, ministerioId: string) =>
+    api.delete<{ ok: true }>(`${doMinisterio(comunidadeId, ministerioId)}/qr-da-parede`),
+}
+
+/** D123: o QR da parede do ministério (nulo enquanto ninguém criou). */
+export function useQrDaParede(comunidadeId: string | null, ministerioId: string | null) {
+  return useQuery({
+    queryKey: [...CHAVES.ministerio(comunidadeId ?? '', ministerioId ?? ''), 'qr-da-parede'],
+    queryFn: () =>
+      api.get<{ qr: QrDaParede | null }>(
+        `${doMinisterio(comunidadeId!, ministerioId!)}/qr-da-parede`,
+      ),
+    enabled: !!comunidadeId && !!ministerioId,
+  })
 }
 
 /**

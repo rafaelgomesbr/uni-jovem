@@ -84,6 +84,25 @@ const EN = {
     'Anyone with the code can join or ask to join, depending on how the leaders set it up.',
   'Abrir no app': 'Open in the app',
   'Continuar no navegador': 'Continue in the browser',
+  // ------------------------------------------------------------ QR da parede (D123)
+  'QR não reconhecido': 'QR code not recognized',
+  'Ministério {{nome}}': '{{nome}} ministry',
+  'Quer participar? Aponte a câmera do celular para o código.':
+    'Want to take part? Point your phone camera at the code.',
+  'Código para pedir para entrar no ministério {{nome}}':
+    'Code to ask to join the {{nome}} ministry',
+  'Você pede para entrar e a liderança do ministério responde no app.':
+    'You ask to join and the ministry leaders answer in the app.',
+  'Imprimir o cartaz': 'Print the poster',
+  'Cartaz do ministério {{nome}}': 'Poster for the {{nome}} ministry',
+  'Confira o cartaz com a liderança do ministério.': 'Check the poster with the ministry leaders.',
+  'Pedir para entrar num ministério': 'Ask to join a ministry',
+  'Você leu o QR de um ministério da igreja. Abra no app para pedir para entrar. A liderança recebe o seu pedido e responde.':
+    'You scanned the QR code of a church ministry. Open it in the app to ask to join. The leaders get your request and answer.',
+  'Ainda não tem o app? Baixe pela loja do seu celular e leia o QR de novo. Ou use "Continuar no navegador".':
+    'Do not have the app yet? Download it from your phone store and scan the QR code again. Or use "Continue in the browser".',
+  'Peça para entrar num ministério da igreja no {{app}}.':
+    'Ask to join a church ministry on {{app}}.',
   'Copiar código': 'Copy code',
   'Código copiado.': 'Code copied.',
   'Não deu para copiar. Selecione o código e copie.':
@@ -396,6 +415,25 @@ const ES: Readonly<Record<Chave, string>> = {
     'Quien tiene el código puede entrar o pedir entrar, según la forma de entrada que eligieron los líderes.',
   'Abrir no app': 'Abrir en la app',
   'Continuar no navegador': 'Seguir en el navegador',
+  'QR não reconhecido': 'QR no reconocido',
+  'Ministério {{nome}}': 'Ministerio {{nome}}',
+  'Quer participar? Aponte a câmera do celular para o código.':
+    '¿Quieres participar? Apunta la cámara del celular al código.',
+  'Código para pedir para entrar no ministério {{nome}}':
+    'Código para pedir entrar al ministerio {{nome}}',
+  'Você pede para entrar e a liderança do ministério responde no app.':
+    'Pides entrar y los líderes del ministerio responden en la app.',
+  'Imprimir o cartaz': 'Imprimir el cartel',
+  'Cartaz do ministério {{nome}}': 'Cartel del ministerio {{nome}}',
+  'Confira o cartaz com a liderança do ministério.':
+    'Revisa el cartel con los líderes del ministerio.',
+  'Pedir para entrar num ministério': 'Pedir entrar a un ministerio',
+  'Você leu o QR de um ministério da igreja. Abra no app para pedir para entrar. A liderança recebe o seu pedido e responde.':
+    'Leíste el QR de un ministerio de la iglesia. Ábrelo en la app para pedir entrar. Los líderes reciben tu pedido y responden.',
+  'Ainda não tem o app? Baixe pela loja do seu celular e leia o QR de novo. Ou use "Continuar no navegador".':
+    '¿Todavía no tienes la app? Descárgala en la tienda de tu celular y lee el QR otra vez. O usa "Seguir en el navegador".',
+  'Peça para entrar num ministério da igreja no {{app}}.':
+    'Pide entrar a un ministerio de la iglesia en {{app}}.',
   'Copiar código': 'Copiar código',
   'Código copiado.': 'Código copiado.',
   'Não deu para copiar. Selecione o código e copie.':

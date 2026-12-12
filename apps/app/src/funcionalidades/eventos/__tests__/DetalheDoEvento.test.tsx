@@ -190,8 +190,43 @@ describe('Encontro: a organização', () => {
         titulo: 'Acolhida',
         duracaoMin: 8,
         descricao: null,
+        responsavelDeFora: null,
       }),
     )
+  })
+
+  test('Roteiro: quem conduz sem ter o app entra pelo campo e sai no resumo da etapa (D122)', async () => {
+    const usuario = userEvent.setup()
+    const { servidor } = await montar('organizador', {
+      [`PATCH ${CAMINHO}/etapas/${ETAPAS[0]}`]: () => ({ status: 200, corpo: { ok: true } }),
+    })
+    await usuario.press(await screen.findByRole('radio', { name: 'Roteiro' }))
+    await usuario.press(await screen.findByRole('button', { name: /^Etapa 1 de 3: Boas-vindas/ }))
+    const campo = await screen.findByLabelText('Quem conduz, de fora do app (opcional)')
+    await usuario.type(campo, 'Pr. Sérgio')
+    await usuario.press(screen.getByRole('button', { name: 'Salvar a etapa Boas-vindas' }))
+    await waitFor(() =>
+      expect(
+        pedidosPara(servidor, 'PATCH', `${CAMINHO}/etapas/${ETAPAS[0]}`)[0]?.corpo,
+      ).toMatchObject({ responsavelDeFora: 'Pr. Sérgio' }),
+    )
+  })
+
+  test('Roteiro: o membro vê quem é de fora junto da escala, por escrito e pelo leitor de tela', async () => {
+    const usuario = userEvent.setup()
+    const base = eventoDeTeste()
+    const etapas = base.etapas.map((e, i) =>
+      i === 1 ? { ...e, responsavelDeFora: 'Equipe de Louvor' } : e,
+    )
+    await montar('membro', {}, { ...base, etapas })
+    await usuario.press(await screen.findByRole('radio', { name: 'Roteiro' }))
+    expect(await screen.findByText('15 min, com Bruno e Equipe de Louvor')).toBeOnTheScreen()
+    const etapa = screen.getByRole('button', {
+      name: /^Etapa 2 de 3: Louvor\..*Com Bruno Lima \(responsável\), Equipe de Louvor\./,
+    })
+    await usuario.press(etapa)
+    expect(await screen.findByText('Equipe de Louvor (de fora do app)')).toBeOnTheScreen()
+    expect(screen.queryByLabelText('Quem conduz, de fora do app (opcional)')).toBeNull()
   })
 
   test('Roteiro: "Remover etapa" é um botão com texto, pergunta e apaga', async () => {

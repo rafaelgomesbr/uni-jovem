@@ -55,6 +55,11 @@ export interface Etapa {
   titulo: string
   descricao: string | null
   duracaoMin: number
+  /**
+   * Quem conduz sem ter conta no app (D122). Opcional: o pacote offline baixado antes da 0053 e a
+   * API antiga não trazem o campo.
+   */
+  responsavelDeFora?: string | null
   versao: number
   inicioPrevisto: string
   fimPrevisto: string

@@ -177,6 +177,14 @@ const CASOS: Record<string, Record<string, unknown> | undefined> = {
   'POST /api/v1/c/:comunidadeId/ministerios/:ministerioId/convites': { funcao: 'membro' },
   'GET /api/v1/c/:comunidadeId/ministerios/:ministerioId/convites': undefined,
   'DELETE /api/v1/c/:comunidadeId/ministerios/:ministerioId/convites/:conviteId': undefined,
+  // D123: QR da parede e pedidos ao ministério (o pedido de B é de alguém de B).
+  'GET /api/v1/c/:comunidadeId/ministerios/:ministerioId/qr-da-parede': undefined,
+  'PUT /api/v1/c/:comunidadeId/ministerios/:ministerioId/qr-da-parede': undefined,
+  'DELETE /api/v1/c/:comunidadeId/ministerios/:ministerioId/qr-da-parede': undefined,
+  'POST /api/v1/c/:comunidadeId/ministerios/:ministerioId/pedidos/:pedidoDeMinisterioId/aceitar':
+    undefined,
+  'DELETE /api/v1/c/:comunidadeId/ministerios/:ministerioId/pedidos/:pedidoDeMinisterioId':
+    undefined,
   // F10
   'GET /api/v1/c/:comunidadeId/inicio': undefined,
   // D59: visão geral do Início (a minha e a da comunidade).
@@ -557,6 +565,19 @@ beforeAll(async () => {
       where id = $1`,
     [comB],
   )
+  // D123: B tem o QR da parede no ministério e um pedido de quem é de B.
+  await b.dono.query(
+    `insert into uj.qr_da_parede (ministerio_id, comunidade_id, codigo, criado_por)
+     values ($1, $2, 'qrDeBqrDeBqrDeBqrDeB12', $3)`,
+    [idsDeB['ministerioId'], comB, adminB.id],
+  )
+  const membroDeB = await criarConta(b, 'Membro de B que pediu')
+  const vinculoDoMembroDeB = await vincular(b, membroDeB, comB, 'membro')
+  idsDeB['pedidoDeMinisterioId'] = await um(
+    `insert into uj.pedidos_de_ministerio (comunidade_id, ministerio_id, vinculo_id)
+     values ($1, $2, $3) returning id`,
+    [comB, idsDeB['ministerioId'], vinculoDoMembroDeB],
+  )
   const deFora = await criarConta(b, 'Quem pede para entrar em B')
   idsDeB['pedidoDeEntradaId'] = await um(
     `insert into uj.pedidos_de_entrada (comunidade_id, conta_id, origem, mensagem,
@@ -637,6 +658,8 @@ async function estadoDeB() {
             (select encode(hash, 'hex') from uj.logos_comunidades where comunidade_id = $1) as lg,
             (select json_agg(row(conta_id, bloqueada_conta_id) order by id) from uj.bloqueios where comunidade_id = $1) as bl,
             (select json_agg(row(estado, mensagem, decidido_por) order by id) from uj.pedidos_de_entrada where comunidade_id = $1) as pe,
+            (select json_agg(row(codigo, criado_em) order by ministerio_id) from uj.qr_da_parede where comunidade_id = $1) as qr,
+            (select json_agg(row(ministerio_id, vinculo_id) order by id) from uj.pedidos_de_ministerio where comunidade_id = $1) as pm,
             (select row(encode(codigo_hmac, 'hex'), modo_entrada, encontravel, cidade, verificacao, estado, exclusao_agendada_para)::text from uj.comunidades where id = $1) as cod,
             (select count(*) from uj.exclusoes_de_comunidade where comunidade_id = $1) as ex2,
             (select count(*) from uj.consentimentos where comunidade_id = $1) as cs,

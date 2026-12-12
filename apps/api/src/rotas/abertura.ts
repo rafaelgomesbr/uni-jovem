@@ -428,6 +428,129 @@ export function registrarRotasDeAbertura(
     return respostaDaEntrada(r)
   })
 
+  // ================================================================ QR da parede (D123)
+
+  const QR_NAO_ENCONTRADO = () =>
+    new ErroHttp(
+      'nao_encontrado',
+      404,
+      'Não encontramos este QR. Ele pode ter sido trocado. Confira o cartaz com a liderança do ministério.',
+    )
+  const codigoDoQr = z
+    .string({ error: 'Leia o QR de novo.' })
+    .regex(/^[A-Za-z0-9_-]{22}$/, 'Leia o QR de novo.')
+  type LinhaDaPreviaDoQr = {
+    comunidade_nome: string
+    comunidade_cor: string
+    ministerio_nome: string
+    relacao: string | null
+    comunidade_id: string | null
+    ministerio_id: string | null
+  }
+  const respostaDaPreviaDoQr = (r: LinhaDaPreviaDoQr | undefined) => {
+    if (!r) throw QR_NAO_ENCONTRADO()
+    return {
+      comunidade: { nome: r.comunidade_nome, cor: r.comunidade_cor, id: r.comunidade_id },
+      ministerio: { nome: r.ministerio_nome, id: r.ministerio_id },
+      relacao: r.relacao,
+    }
+  }
+
+  /**
+   * O que o QR da parede mostra antes de pedir: a igreja e o ministério. Pública (quem ainda não
+   * tem conta vê antes de criar), com o mesmo limite por IP da prévia do código. Com a conta
+   * aberta, a versão de `/api/v1` diz também a relação dela com a igreja e o ministério.
+   */
+  app.post('/api/auth/qr/previa', async (pedido, resposta) => {
+    const { codigo } = validar(z.object({ codigo: codigoDoQr }), pedido.body)
+    limitar(lim.previaIp, truncarIp(pedido.ip), resposta)
+    const { rows } = await api.query<LinhaDaPreviaDoQr>(
+      'select * from uj.previa_do_qr_da_parede($1)',
+      [codigo],
+    )
+    return respostaDaPreviaDoQr(rows[0])
+  })
+
+  app.post('/api/v1/qr/previa', sessao, async (pedido, resposta) => {
+    const { codigo } = validar(z.object({ codigo: codigoDoQr }), pedido.body)
+    limitar(lim.previaIp, truncarIp(pedido.ip), resposta)
+    const rows = await daConta(
+      pedido,
+      async (c) =>
+        (await c.query<LinhaDaPreviaDoQr>('select * from uj.previa_do_qr_da_parede($1)', [codigo]))
+          .rows,
+    )
+    return respostaDaPreviaDoQr(rows[0])
+  })
+
+  /**
+   * Pedir pelo QR. Nunca entra direto: quem não é da igreja faz o pedido de entrada (com o
+   * ministério); quem já é faz o pedido ao ministério; quem já está nele só fica sabendo.
+   */
+  app.post('/api/v1/qr/pedir', sessao, async (pedido, resposta) => {
+    const corpo = validar(
+      z.object({
+        codigo: codigoDoQr,
+        // O consentimento sobre a fé só vale para quem ainda não é da igreja: o banco decide.
+        consentimentoFe: z.boolean().default(false),
+        faixaEtaria: faixaEtaria.optional(),
+        responsavelCiente: z.boolean().default(false),
+      }),
+      pedido.body,
+    )
+    limitar(lim.pedidoConta, pedido.sessao!.contaId, resposta)
+    if (corpo.faixaEtaria === 'menos_16') throw MENOR_DE_16()
+    const r = await daConta(pedido, async (c) => {
+      // Quem não é da igreja precisa do consentimento antes de o pedido existir.
+      const previa = (
+        await c.query<LinhaDaPreviaDoQr>('select * from uj.previa_do_qr_da_parede($1)', [
+          corpo.codigo,
+        ])
+      ).rows[0]
+      if (!previa) throw QR_NAO_ENCONTRADO()
+      if (previa.relacao === 'fora' && !corpo.consentimentoFe) {
+        throw new ErroHttp(
+          'consentimento_necessario',
+          422,
+          MENSAGEM_SEM_CONSENTIMENTO_DE_FE_NA_ENTRADA,
+        )
+      }
+      try {
+        const { rows } = await c.query<{
+          resultado: 'pedido_de_entrada' | 'pedido_ao_ministerio' | 'ja_participa'
+          comunidade_id: string
+          comunidade_nome: string
+          ministerio_id: string
+          ministerio_nome: string
+        }>('select * from uj.pedir_pelo_qr_da_parede($1, $2, $3, $4, $5, $6)', [
+          corpo.codigo,
+          corpo.faixaEtaria ?? null,
+          corpo.responsavelCiente,
+          VERSAO_DO_TEXTO['TC-01'],
+          VERSAO_DO_TEXTO['TC-03'],
+          await formaDaSessao(c, pedido.sessao!.sessaoId),
+        ])
+        return rows[0]!
+      } catch (e) {
+        if ((e as { code?: string }).code === 'UJ083') throw QR_NAO_ENCONTRADO()
+        if ((e as { code?: string }).code === 'UJ001') {
+          throw new ErroHttp(
+            'indisponivel',
+            409,
+            'Esta igreja não está recebendo pedidos agora. Fale com a liderança do ministério.',
+          )
+        }
+        traduzir(e)
+      }
+    })
+    const daIgreja = r.resultado !== 'pedido_de_entrada'
+    return {
+      resultado: r.resultado,
+      comunidade: { nome: r.comunidade_nome, id: daIgreja ? r.comunidade_id : null },
+      ministerio: { nome: r.ministerio_nome, id: daIgreja ? r.ministerio_id : null },
+    }
+  })
+
   // ================================================================ pedido de acesso (ADR 0013)
 
   const lerMeuPedidoDeAcesso = async (c: pg.PoolClient) => {

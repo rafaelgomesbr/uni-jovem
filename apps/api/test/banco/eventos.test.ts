@@ -275,6 +275,57 @@ describe('eventos', () => {
     expect((await req('DELETE', `/eventos/${copia}`, org)).statusCode).toBe(200)
   })
 
+  it('responsável de fora do app: grava, limpa, recusa texto longo e vai junto ao duplicar (D122)', async () => {
+    const id = await eventoDoSabado()
+    const nova = await req('POST', `/eventos/${id}/etapas`, org, {
+      titulo: 'Mensagem',
+      duracaoMin: 35,
+      responsavelDeFora: '  Pr. Sérgio (Associação)  ',
+    })
+    expect(nova.statusCode).toBe(200)
+    const etapaId = nova.json().id as string
+    const lida = () =>
+      req('GET', `/eventos/${id}`, org)
+        .then((r) => r.json().etapas as { id: string; responsavelDeFora: string | null }[])
+        .then((l) => l.find((e) => e.id === etapaId)!)
+    expect((await lida()).responsavelDeFora).toBe('Pr. Sérgio (Associação)')
+
+    // As outras etapas nascem sem ninguém de fora.
+    const todas = (await req('GET', `/eventos/${id}`, org)).json().etapas as {
+      id: string
+      responsavelDeFora: string | null
+    }[]
+    expect(todas.filter((e) => e.id !== etapaId).every((e) => e.responsavelDeFora === null)).toBe(
+      true,
+    )
+
+    // Mudar só o título não apaga o nome; mandar texto vazio apaga.
+    await req('PATCH', `/eventos/${id}/etapas/${etapaId}`, org, { titulo: 'Mensagem do pastor' })
+    expect((await lida()).responsavelDeFora).toBe('Pr. Sérgio (Associação)')
+    expect(
+      (
+        await req('PATCH', `/eventos/${id}/etapas/${etapaId}`, org, {
+          responsavelDeFora: 'x'.repeat(81),
+        })
+      ).statusCode,
+    ).toBe(400)
+    await req('PATCH', `/eventos/${id}/etapas/${etapaId}`, org, {
+      responsavelDeFora: 'Equipe de Louvor',
+    })
+    expect((await lida()).responsavelDeFora).toBe('Equipe de Louvor')
+
+    const copia = (
+      await req('POST', `/eventos/${id}/duplicar`, org, { inicio: '2026-11-28T16:00:00-03:00' })
+    ).json().id
+    const etapasDaCopia = (await req('GET', `/eventos/${copia}`, org)).json().etapas as {
+      responsavelDeFora: string | null
+    }[]
+    expect(etapasDaCopia.at(-1)!.responsavelDeFora).toBe('Equipe de Louvor')
+
+    await req('PATCH', `/eventos/${id}/etapas/${etapaId}`, org, { responsavelDeFora: '' })
+    expect((await lida()).responsavelDeFora).toBeNull()
+  })
+
   it('local externo exige endereço', async () => {
     expect((await req('POST', '/locais', org, { nome: 'Praia', tipo: 'externo' })).statusCode).toBe(
       400,

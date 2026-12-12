@@ -148,6 +148,15 @@ describe('exclusão de comunidade ao fim da carência', () => {
       "insert into uj.ministerio_participantes (comunidade_id, ministerio_id, vinculo_id, funcao) values ($1, $2, $3, 'lider') returning id",
       [x, ministerio, vMembro],
     )
+    // D123: o QR da parede e o pedido ao ministério também saem.
+    await um(
+      "insert into uj.qr_da_parede (ministerio_id, comunidade_id, codigo, criado_por) values ($1, $2, 'qrDaParedeQrDaParede12', $3) returning ministerio_id as id",
+      [ministerio, x, admin.id],
+    )
+    await um(
+      'insert into uj.pedidos_de_ministerio (comunidade_id, ministerio_id, vinculo_id) values ($1, $2, $3) returning id',
+      [x, ministerio, vMembro],
+    )
     const evento = await um(
       `insert into uj.eventos (comunidade_id, titulo, categoria, inicio, duracao_min, fuso, criado_por, status, local_id, ministerio_id)
        values ($1, 'Evento', 'Outra', now() + interval '2 days', 60, 'America/Sao_Paulo', $2, 'publicado', $3, $4) returning id`,

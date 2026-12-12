@@ -218,8 +218,10 @@ export function registrarRotasDeMontarEncontro(app: FastifyInstance, api: pg.Poo
 
       // Roteiro. A etapa nova é achada pela posição (ordem), que é igual nos dois encontros.
       await c.query(
-        `insert into uj.etapas (comunidade_id, evento_id, ordem, titulo, descricao, duracao_min)
-         select comunidade_id, $2, ordem, titulo, descricao, duracao_min from uj.etapas where evento_id = $1`,
+        `insert into uj.etapas (comunidade_id, evento_id, ordem, titulo, descricao, duracao_min,
+                                responsavel_de_fora)
+         select comunidade_id, $2, ordem, titulo, descricao, duracao_min, responsavel_de_fora
+           from uj.etapas where evento_id = $1`,
         [eventoId, novo],
       )
       const etapas = (

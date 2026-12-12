@@ -469,9 +469,17 @@ function EtapaEmAcordeao({
   const pessoas = evento.atribuicoes.filter((a) => a.etapaId === etapa.id)
   const hora = formatarHora(etapa.inicioPrevisto, evento.fuso)
   const fim = formatarHora(etapa.fimPrevisto, evento.fuso)
-  const nomes = juntarNomes([...new Set(pessoas.map((p) => primeiroNome(p.nome)))], idioma)
+  // Quem não tem o app (D122) entra no fim, com o nome como foi escrito.
+  const deFora = etapa.responsavelDeFora?.trim() || null
+  const nomes = juntarNomes(
+    [...new Set(pessoas.map((p) => primeiroNome(p.nome))), ...(deFora ? [deFora] : [])],
+    idioma,
+  )
   // A função padrão ("Vocal", "integrante") sai no idioma; a escrita à mão, como foi escrita.
-  const quem = pessoas.map((p) => `${p.nome} (${funcaoNoIdioma(p.funcao, idioma)})`).join(', ')
+  const quem = [
+    ...pessoas.map((p) => `${p.nome} (${funcaoNoIdioma(p.funcao, idioma)})`),
+    ...(deFora ? [deFora] : []),
+  ].join(', ')
   const duracao = formatarDuracao(etapa.duracaoMin)
   const resumo = nomes
     ? t('{{duracao}}, com {{nomes}}', { duracao, nomes })
@@ -587,6 +595,7 @@ function CorpoDaEtapa({
   const [titulo, setTitulo] = useState(etapa.titulo)
   const [duracao, setDuracao] = useState(String(etapa.duracaoMin))
   const [descricao, setDescricao] = useState(etapa.descricao ?? '')
+  const [deFora, setDeFora] = useState(etapa.responsavelDeFora ?? '')
   const [erro, setErro] = useState<string | null>(null)
   const [convocando, setConvocando] = useState(false)
   const tirar = useTirarDaConvocacao(evento, comunidadeId)
@@ -628,6 +637,7 @@ function CorpoDaEtapa({
       titulo: titulo.trim(),
       duracaoMin: Number(duracao),
       descricao: descricao.trim() || null,
+      responsavelDeFora: deFora.trim() || null,
     })
   }
 
@@ -649,7 +659,9 @@ function CorpoDaEtapa({
   const mudou =
     titulo.trim() !== etapa.titulo ||
     Number(duracao) !== etapa.duracaoMin ||
-    (descricao.trim() || null) !== (etapa.descricao ?? null)
+    (descricao.trim() || null) !== (etapa.descricao ?? null) ||
+    (deFora.trim() || null) !== (etapa.responsavelDeFora ?? null)
+  const deForaSalvo = etapa.responsavelDeFora?.trim() || null
 
   return (
     <View
@@ -684,6 +696,7 @@ function CorpoDaEtapa({
             multiline
             maxLength={2000}
           />
+          <CampoDeQuemEDeFora valor={deFora} aoMudar={setDeFora} />
           <View style={{ alignItems: 'flex-start' }}>
             <Botao
               titulo={t('Salvar etapa')}
@@ -703,6 +716,10 @@ function CorpoDaEtapa({
       <Texto variante="sobrancelha" cor="textoSuave">
         {t('Quem cuida')}
       </Texto>
+      {/* Quem edita vê o nome no campo acima; os outros, aqui, junto da escala. */}
+      {deForaSalvo && !gerenciar ? (
+        <Texto variante="corpo">{t('{{nome}} (de fora do app)', { nome: deForaSalvo })}</Texto>
+      ) : null}
       {pessoas.length ? (
         <Lista>
           {pessoas.map((p) => (
@@ -713,7 +730,7 @@ function CorpoDaEtapa({
             />
           ))}
         </Lista>
-      ) : (
+      ) : deForaSalvo ? null : (
         <Texto variante="corpo" cor="textoSuave">
           {t('Ninguém na escala ainda.')}
         </Texto>
@@ -772,9 +789,10 @@ function NovaEtapa({
   const { t } = useIdioma()
   const [titulo, setTitulo] = useState('')
   const [duracao, setDuracao] = useState('10')
+  const [deFora, setDeFora] = useState('')
   const [erro, setErro] = useState<string | null>(null)
   const criar = useMutation({
-    mutationFn: (corpo: { titulo: string; duracaoMin: number }) =>
+    mutationFn: (corpo: { titulo: string; duracaoMin: number; responsavelDeFora: string | null }) =>
       api.post(`${base}/etapas`, corpo),
     onSuccess: aoCriar,
   })
@@ -785,12 +803,17 @@ function NovaEtapa({
     setErro(falta)
     if (falta) return
     criar.mutate(
-      { titulo: titulo.trim(), duracaoMin: Number(duracao) },
+      {
+        titulo: titulo.trim(),
+        duracaoMin: Number(duracao),
+        responsavelDeFora: deFora.trim() || null,
+      },
       {
         onSuccess: () => {
           mostrarToast({ texto: t('Etapa {{etapa}} adicionada.', { etapa: titulo.trim() }) })
           setTitulo('')
           setDuracao('10')
+          setDeFora('')
           aoFechar()
         },
       },
@@ -808,6 +831,7 @@ function NovaEtapa({
         maxLength={120}
       />
       <CampoDeDuracao duracoes={DURACOES_DA_ETAPA} valor={duracao} aoMudar={setDuracao} />
+      <CampoDeQuemEDeFora valor={deFora} aoMudar={setDeFora} />
       {criar.error ? <AvisoDeFalha erro={criar.error} titulo={t('A etapa não foi salva')} /> : null}
       <Botao
         titulo={t('Salvar etapa')}
@@ -817,5 +841,24 @@ function NovaEtapa({
         aoPressionar={salvar}
       />
     </FolhaNaTela>
+  )
+}
+
+/**
+ * Quem conduz a etapa sem ter conta no app (D122): o pregador convidado, "diáconos", "Equipe de
+ * Louvor". Quem tem o app continua sendo convocado em "Quem cuida", e recebe o aviso.
+ */
+function CampoDeQuemEDeFora({ valor, aoMudar }: { valor: string; aoMudar: (v: string) => void }) {
+  const { t } = useIdioma()
+  return (
+    <Campo
+      rotulo={t('Quem conduz, de fora do app')}
+      opcional
+      ajuda={t('Para quem não usa o app, como um pastor convidado ou um grupo.')}
+      exemplo={t('Pr. Sérgio')}
+      value={valor}
+      onChangeText={aoMudar}
+      maxLength={80}
+    />
   )
 }

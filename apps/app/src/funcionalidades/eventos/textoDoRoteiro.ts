@@ -24,16 +24,18 @@ type EventoDoRoteiro = Pick<
 >
 type MusicaDoRoteiro = Pick<ItemDoRepertorio, 'etapaId' | 'titulo' | 'ordem'>
 
-function quemConduz(evento: EventoDoRoteiro, etapaId: string): string {
-  return evento.atribuicoes
-    .filter((a) => a.etapaId === etapaId && a.estado !== 'recusada')
+function quemConduz(evento: EventoDoRoteiro, etapa: EventoDoRoteiro['etapas'][number]): string {
+  const doApp = evento.atribuicoes
+    .filter((a) => a.etapaId === etapa.id && a.estado !== 'recusada')
     .map((a) => {
       const funcao = a.funcao.trim()
       return FUNCOES_PADRAO.has(funcao.toLocaleLowerCase('pt-BR'))
         ? a.nome
         : `${a.nome} (${funcao})`
     })
-    .join(', ')
+  // Quem conduz sem ter o app (D122) vai no fim, como foi escrito.
+  const deFora = etapa.responsavelDeFora?.trim()
+  return (deFora ? [...doApp, deFora] : doApp).join(', ')
 }
 
 export function textoDoRoteiro(
@@ -51,7 +53,7 @@ export function textoDoRoteiro(
   const etapas = [...evento.etapas].sort((a, b) => a.ordem - b.ordem)
   const idsDasEtapas = new Set(etapas.map((e) => e.id))
   for (const etapa of etapas) {
-    const quem = quemConduz(evento, etapa.id)
+    const quem = quemConduz(evento, etapa)
     const hora = formatarHora(etapa.inicioPrevisto, evento.fuso)
     linhas.push(`${hora} ${etapa.titulo}${quem ? `: ${quem}` : ''}`)
     for (const m of emOrdem) if (m.etapaId === etapa.id) linhas.push(`   ♪ ${m.titulo}`)

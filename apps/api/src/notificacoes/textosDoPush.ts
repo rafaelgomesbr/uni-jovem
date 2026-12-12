@@ -104,6 +104,8 @@ const EN = {
   'Uma pessoa pediu para entrar na igreja pelo seu convite. A organização vai avaliar.':
     'Someone asked to join the church with your invitation. The organizers will review it.',
   'Uma pessoa entrou no ministério {{ministerio}}.': 'Someone joined the {{ministerio}} ministry.',
+  'Uma pessoa pediu para entrar no ministério {{ministerio}}.':
+    'Someone asked to join the {{ministerio}} ministry.',
   'A pessoa que você convidou aceitou a convocação. Abra o app para ver.':
     'The person you invited accepted the call to serve. Open the app to see.',
 } as const satisfies Record<string, string>
@@ -199,6 +201,8 @@ const ES: Readonly<Record<Frase, string>> = {
     'Una persona pidió entrar en la iglesia con tu invitación. La organización lo va a revisar.',
   'Uma pessoa entrou no ministério {{ministerio}}.':
     'Una persona entró al ministerio {{ministerio}}.',
+  'Uma pessoa pediu para entrar no ministério {{ministerio}}.':
+    'Una persona pidió entrar al ministerio {{ministerio}}.',
   'A pessoa que você convidou aceitou a convocação. Abra o app para ver.':
     'La persona que invitaste aceptó la convocatoria. Abre la app para verlo.',
 }

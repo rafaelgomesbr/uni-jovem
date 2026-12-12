@@ -597,7 +597,8 @@ export function registrarRotasDeSincronizacao(app: FastifyInstance, api: pg.Pool
         l.map((x) => ({ ...x, nome: x.vinculoId ? (nomes.get(x.vinculoId) ?? null) : null }))
       const etapas = (
         await c.query(
-          `select id, ordem, titulo, descricao, duracao_min as "duracaoMin", versao
+          `select id, ordem, titulo, descricao, duracao_min as "duracaoMin",
+                  responsavel_de_fora as "responsavelDeFora", versao
              from uj.etapas where evento_id = $1 order by ordem`,
           [eventoId],
         )

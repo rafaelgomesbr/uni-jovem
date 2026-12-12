@@ -99,6 +99,10 @@ const etapaNova = z.object({
   titulo: z.string().trim().min(1).max(120),
   duracaoMin: z.number().int().min(1).max(600),
   descricao: texto(2000).nullish(),
+  /** Quem conduz a etapa sem ter conta no app (D122): "Pr. Sérgio", "Equipe de Louvor". */
+  responsavelDeFora: texto(80)
+    .transform((v) => v || null)
+    .nullish(),
 })
 
 /** A chave de um modelo do app (ex.: `sabado_padrao`) ou o id de um modelo da comunidade. */
@@ -848,7 +852,8 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
       )
       const etapas = (
         await c.query<{ id: string; duracaoMin: number }>(
-          `select id, ordem, titulo, descricao, duracao_min as "duracaoMin", versao
+          `select id, ordem, titulo, descricao, duracao_min as "duracaoMin",
+                  responsavel_de_fora as "responsavelDeFora", versao
              from uj.etapas where evento_id = $1 order by ordem`,
           [eventoId],
         )
@@ -1147,8 +1152,10 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
       )
       const novo = rows[0]!.id
       await c.query(
-        `insert into uj.etapas (comunidade_id, evento_id, ordem, titulo, descricao, duracao_min)
-         select comunidade_id, $2, ordem, titulo, descricao, duracao_min from uj.etapas where evento_id = $1`,
+        `insert into uj.etapas (comunidade_id, evento_id, ordem, titulo, descricao, duracao_min,
+                                responsavel_de_fora)
+         select comunidade_id, $2, ordem, titulo, descricao, duracao_min, responsavel_de_fora
+           from uj.etapas where evento_id = $1`,
         [eventoId, novo],
       )
       await c.query(
@@ -1188,10 +1195,18 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
       await marcarEditado(c, pedido.comunidade!.id, eventoId)
       await exigirEvento(c, pedido.comunidade!.id, eventoId)
       const { rows } = await c.query(
-        `insert into uj.etapas (comunidade_id, evento_id, ordem, titulo, duracao_min, descricao)
-         values ($1, $2, (select coalesce(max(ordem) + 1, 0) from uj.etapas where evento_id = $2), $3, $4, $5)
+        `insert into uj.etapas (comunidade_id, evento_id, ordem, titulo, duracao_min, descricao,
+                                responsavel_de_fora)
+         values ($1, $2, (select coalesce(max(ordem) + 1, 0) from uj.etapas where evento_id = $2), $3, $4, $5, $6)
          returning id, ordem, versao`,
-        [pedido.comunidade!.id, eventoId, e.titulo, e.duracaoMin, e.descricao ?? null],
+        [
+          pedido.comunidade!.id,
+          eventoId,
+          e.titulo,
+          e.duracaoMin,
+          e.descricao ?? null,
+          e.responsavelDeFora ?? null,
+        ],
       )
       return rows[0]
     })
@@ -1258,6 +1273,7 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
         titulo: etapaNova.shape.titulo.optional(),
         duracaoMin: etapaNova.shape.duracaoMin.optional(),
         descricao: etapaNova.shape.descricao,
+        responsavelDeFora: etapaNova.shape.responsavelDeFora,
       }),
       pedido.body,
     )
@@ -1266,7 +1282,8 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
       await marcarEditado(c, pedido.comunidade!.id, eventoId)
       const { rows } = await c.query(
         `update uj.etapas set titulo = coalesce($4, titulo), duracao_min = coalesce($5, duracao_min),
-                descricao = case when $6::boolean then $7 else descricao end
+                descricao = case when $6::boolean then $7 else descricao end,
+                responsavel_de_fora = case when $9::boolean then $10 else responsavel_de_fora end
           where id = $1 and evento_id = $2 and comunidade_id = $3 and ($8::int is null or versao = $8)
           returning id, versao`,
         [
@@ -1278,6 +1295,8 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
           e.descricao !== undefined,
           e.descricao ?? null,
           e.versao ?? null,
+          e.responsavelDeFora !== undefined,
+          e.responsavelDeFora ?? null,
         ],
       )
       if (!rows[0]) {

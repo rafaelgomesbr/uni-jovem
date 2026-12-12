@@ -122,6 +122,19 @@ describe('texto do roteiro (D105)', () => {
     expect(texto).not.toContain('Músicas')
     expect(texto).not.toContain('Caio')
   })
+  test('quem conduz sem ter o app entra no fim, como foi escrito (D122)', () => {
+    const evento = culto()
+    const etapas = evento.etapas.map((e, i) =>
+      i === 5
+        ? { ...e, responsavelDeFora: 'Pr. Sérgio (Associação)' }
+        : i === 6
+          ? { ...e, responsavelDeFora: '  Pr. Alceu e diáconos  ' }
+          : e,
+    )
+    const linhas = textoDoRoteiro({ ...evento, etapas }, [], (c) => c, 'pt-BR').split('\n')
+    expect(linhas).toContain('11:30 Sermão: Rafael (Pregador), Pr. Sérgio (Associação)')
+    expect(linhas).toContain('12:00 Oração final: Pr. Alceu e diáconos')
+  })
 })
 
 describe('aba Roteiro: Compartilhar o roteiro', () => {

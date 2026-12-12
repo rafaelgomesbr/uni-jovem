@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import type pg from 'pg'
 import { z } from 'zod'
@@ -275,6 +276,29 @@ export function registrarRotasDeMinisterios(
             )
           ).rows
         : []
+      const possoGerenciarMembros =
+        m.arquivado_em === null &&
+        (podeEmTodos(pedido, 'ministerio', 'gerenciar_membros') || lidero)
+      // D123: quem pediu pelo QR da parede. A liderança vê a fila; a pessoa, só se o dela espera.
+      const pedidos = (
+        await c.query<{
+          id: string
+          vinculo_id: string
+          nome: string
+          criado_em: Date
+          avatar_icone: string | null
+          avatar_cor: string | null
+          foto_versao: string | null
+        }>(
+          `select x.id, x.vinculo_id, p.nome, x.criado_em, p.avatar_icone, p.avatar_cor,
+                  p.foto_versao
+             from uj.pedidos_de_ministerio x
+             join uj.pessoas_da_comunidade() p on p.vinculo_id = x.vinculo_id and p.estado = 'ativo'
+            where x.ministerio_id = $1
+            order by x.criado_em`,
+          [ministerioId],
+        )
+      ).rows
       return {
         id: m.id,
         nome: m.nome,
@@ -292,9 +316,19 @@ export function registrarRotasDeMinisterios(
         // Para o app mostrar os botões (a API e o banco conferem de novo).
         possoGerenciar: podeEmTodos(pedido, 'ministerio', 'gerenciar'),
         possoNomearLider,
-        possoGerenciarMembros:
-          m.arquivado_em === null &&
-          (podeEmTodos(pedido, 'ministerio', 'gerenciar_membros') || lidero),
+        possoGerenciarMembros,
+        pedidosParaEntrar: possoGerenciarMembros
+          ? pedidos.map((x) => ({
+              id: x.id,
+              vinculoId: x.vinculo_id,
+              nome: x.nome,
+              pediuEm: x.criado_em,
+              avatar: avatarDaLinha(x),
+              temFoto: x.foto_versao !== null,
+              fotoVersao: x.foto_versao,
+            }))
+          : [],
+        pediParaEntrar: pedidos.some((x) => x.vinculo_id === eu),
         possoCriarEncontro:
           m.arquivado_em === null && (podeEmTodos(pedido, 'evento', 'criar') || lidero),
         // D97: o botão "Convidar para o ministério". A organização convida para qualquer um; o
@@ -530,6 +564,156 @@ export function registrarRotasDeMinisterios(
         { vinculoId },
       )
       return { vinculoId, funcao: 'membro' as const }
+    })
+  })
+
+  // ---------------------------------------------------------------- pedidos pelo QR (D123)
+
+  /**
+   * Aceitar o pedido de quem leu o QR da parede: a pessoa entra no ministério como membro (o
+   * gatilho de 0054 apaga o pedido e o de 0034 avisa a pessoa). A organização ou o líder dele.
+   */
+  app.post(`${doMinisterio}/pedidos/:pedidoDeMinisterioId/aceitar`, naCom, async (pedido) => {
+    exigirEmAlgumMinisterio(pedido, 'ministerio', 'gerenciar_membros')
+    const ministerioId = idDoCaminho(pedido, 'ministerioId')
+    const pedidoId = idDoCaminho(pedido, 'pedidoDeMinisterioId')
+    return tx(pedido, async (c) => {
+      const m = await exigirMinisterio(c, pedido, ministerioId)
+      exigirNoMinisterio(pedido, 'ministerio', 'gerenciar_membros', ministerioId)
+      if (m.arquivado_em !== null) throw MINISTERIO_ARQUIVADO()
+      const x = (
+        await c.query<{ vinculo_id: string }>(
+          `select vinculo_id from uj.pedidos_de_ministerio
+            where id = $1 and ministerio_id = $2 and comunidade_id = $3`,
+          [pedidoId, ministerioId, pedido.comunidade!.id],
+        )
+      ).rows[0]
+      if (!x) throw NAO_ENCONTRADO()
+      await exigirPessoaAtiva(c, x.vinculo_id)
+      await c.query(
+        `insert into uj.ministerio_participantes (comunidade_id, ministerio_id, vinculo_id, funcao)
+         values ($1, $2, $3, 'membro') on conflict (ministerio_id, vinculo_id) do nothing`,
+        [pedido.comunidade!.id, ministerioId, x.vinculo_id],
+      )
+      // Já estava no ministério (entrou por outro caminho): o pedido sai do mesmo jeito.
+      await c.query('delete from uj.pedidos_de_ministerio where id = $1', [pedidoId])
+      await auditar(
+        c,
+        pedido,
+        'ministerio.pedido_aceito',
+        { tipo: 'ministerio', id: ministerioId },
+        { pedidoId, vinculoId: x.vinculo_id },
+      )
+      return { vinculoId: x.vinculo_id, funcao: 'membro' as const }
+    })
+  })
+
+  /** Recusar: o pedido sai da fila. A pessoa pode pedir de novo pelo QR. */
+  app.delete(`${doMinisterio}/pedidos/:pedidoDeMinisterioId`, naCom, async (pedido) => {
+    exigirEmAlgumMinisterio(pedido, 'ministerio', 'gerenciar_membros')
+    const ministerioId = idDoCaminho(pedido, 'ministerioId')
+    const pedidoId = idDoCaminho(pedido, 'pedidoDeMinisterioId')
+    return tx(pedido, async (c) => {
+      await exigirMinisterio(c, pedido, ministerioId)
+      exigirNoMinisterio(pedido, 'ministerio', 'gerenciar_membros', ministerioId)
+      const { rows } = await c.query<{ vinculo_id: string }>(
+        `delete from uj.pedidos_de_ministerio
+          where id = $1 and ministerio_id = $2 and comunidade_id = $3
+          returning vinculo_id`,
+        [pedidoId, ministerioId, pedido.comunidade!.id],
+      )
+      if (!rows[0]) throw NAO_ENCONTRADO()
+      await auditar(
+        c,
+        pedido,
+        'ministerio.pedido_recusado',
+        { tipo: 'ministerio', id: ministerioId },
+        { pedidoId, vinculoId: rows[0].vinculo_id },
+      )
+      return { ok: true }
+    })
+  })
+
+  // ---------------------------------------------------------------- QR da parede (D123)
+
+  const linkDoQr = (codigo: string) => new URL(`/entrar/m/${codigo}`, config.URL_PUBLICA).toString()
+  const respostaDoQr = (q: { codigo: string; criado_em: Date }) => ({
+    codigo: q.codigo,
+    link: linkDoQr(q.codigo),
+    // A página do cartaz para imprimir (A4, o QR grande), a mesma no app e no computador.
+    cartaz: `${linkDoQr(q.codigo)}/cartaz`,
+    criadoEm: q.criado_em,
+  })
+
+  /** O QR do ministério, se existe. Quem convida para o ministério (organização e o líder dele). */
+  app.get(`${doMinisterio}/qr-da-parede`, naCom, async (pedido) => {
+    exigirEmAlgumMinisterio(pedido, 'ministerio', 'convidar')
+    const ministerioId = idDoCaminho(pedido, 'ministerioId')
+    return tx(pedido, async (c) => {
+      await exigirMinisterio(c, pedido, ministerioId)
+      exigirNoMinisterio(pedido, 'ministerio', 'convidar', ministerioId)
+      const q = (
+        await c.query<{ codigo: string; criado_em: Date }>(
+          'select codigo, criado_em from uj.qr_da_parede where ministerio_id = $1 and comunidade_id = $2',
+          [ministerioId, pedido.comunidade!.id],
+        )
+      ).rows[0]
+      return { qr: q ? respostaDoQr(q) : null }
+    })
+  })
+
+  /**
+   * Criar o QR ou trocar o código (o cartaz antigo para de valer). O código é aleatório (16
+   * bytes) e fica guardado como está: vai impresso na parede e precisa ser reimpresso igual.
+   */
+  app.put(`${doMinisterio}/qr-da-parede`, naCom, async (pedido) => {
+    exigirEmAlgumMinisterio(pedido, 'ministerio', 'convidar')
+    const ministerioId = idDoCaminho(pedido, 'ministerioId')
+    return tx(pedido, async (c) => {
+      const m = await exigirMinisterio(c, pedido, ministerioId)
+      exigirNoMinisterio(pedido, 'ministerio', 'convidar', ministerioId)
+      if (m.arquivado_em !== null) throw MINISTERIO_ARQUIVADO()
+      const codigo = randomBytes(16).toString('base64url')
+      const { rows } = await c.query<{ codigo: string; criado_em: Date; trocou: boolean }>(
+        `insert into uj.qr_da_parede (ministerio_id, comunidade_id, codigo, criado_por)
+         values ($1, $2, $3, $4)
+         on conflict (ministerio_id) do update
+           set codigo = excluded.codigo, criado_por = excluded.criado_por, criado_em = now()
+         returning codigo, criado_em, (xmax <> 0) as trocou`,
+        [ministerioId, pedido.comunidade!.id, codigo, pedido.sessao!.contaId],
+      )
+      const q = rows[0]!
+      await auditar(
+        c,
+        pedido,
+        q.trocou ? 'ministerio.qr_trocado' : 'ministerio.qr_criado',
+        { tipo: 'ministerio', id: ministerioId },
+        {},
+      )
+      return respostaDoQr(q)
+    })
+  })
+
+  /** Desligar o QR: o cartaz para de valer. Os pedidos que já chegaram continuam na fila. */
+  app.delete(`${doMinisterio}/qr-da-parede`, naCom, async (pedido) => {
+    exigirEmAlgumMinisterio(pedido, 'ministerio', 'convidar')
+    const ministerioId = idDoCaminho(pedido, 'ministerioId')
+    return tx(pedido, async (c) => {
+      await exigirMinisterio(c, pedido, ministerioId)
+      exigirNoMinisterio(pedido, 'ministerio', 'convidar', ministerioId)
+      const { rowCount } = await c.query(
+        'delete from uj.qr_da_parede where ministerio_id = $1 and comunidade_id = $2',
+        [ministerioId, pedido.comunidade!.id],
+      )
+      if (!rowCount) throw NAO_ENCONTRADO()
+      await auditar(
+        c,
+        pedido,
+        'ministerio.qr_desligado',
+        { tipo: 'ministerio', id: ministerioId },
+        {},
+      )
+      return { ok: true }
     })
   })
 

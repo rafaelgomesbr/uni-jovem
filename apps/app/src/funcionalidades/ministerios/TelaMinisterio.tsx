@@ -40,6 +40,7 @@ import { usePermissoesDaFrequencia } from '../frequencia/permissoes'
 import { chamadasDosMinisterios, useInvalidarMinisterios, useMinisterio } from './consultas'
 import { quemConvidaNoMinisterio } from './convites'
 import { SecaoConvitesDoMinisterio } from './SecaoConvitesDoMinisterio'
+import { SecaoPedidosParaEntrar } from './SecaoPedidosParaEntrar'
 import {
   frasesDoMinisterio,
   fraseDosEncontrosFuturos,
@@ -509,7 +510,11 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
         </View>
       ) : null}
 
-      {!m.arquivado && minhaFuncao === null && !m.possoGerenciarMembros ? (
+      {!m.arquivado && minhaFuncao === null && m.pediParaEntrar ? (
+        <Aviso tipo="info" titulo={t('Você pediu para entrar')}>
+          {t('A liderança do ministério recebeu o seu pedido e vai responder.')}
+        </Aviso>
+      ) : !m.arquivado && minhaFuncao === null && !m.possoGerenciarMembros ? (
         <View style={{ gap: ESPACO.e8 }}>
           <Botao
             titulo={t('Quero participar')}
@@ -657,6 +662,14 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
         </Cartao>
       ) : null}
 
+      {m.possoGerenciarMembros ? (
+        <SecaoPedidosParaEntrar
+          comunidadeId={comunidadeId}
+          ministerio={{ id: m.id, nome: m.nome }}
+          pedidos={m.pedidosParaEntrar ?? []}
+        />
+      ) : null}
+
       <Secao titulo={t('Pessoas do ministério')} estilo="titulo">
         {membros.length === 0 && novos.length === 0 ? (
           <Cartao>
@@ -708,6 +721,20 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
             aoPressionar={() =>
               router.push({
                 pathname: '/ministerios/[ministerioId]/convidar',
+                params: { ministerioId: m.id },
+              })
+            }
+          />
+        ) : null}
+        {convida ? (
+          <Botao
+            titulo={t('QR para colar na parede')}
+            icone="qr"
+            variante="secundario"
+            dica={t('Quem ler o QR pede para entrar. Você aceita ou recusa aqui.')}
+            aoPressionar={() =>
+              router.push({
+                pathname: '/ministerios/[ministerioId]/qr-da-parede',
                 params: { ministerioId: m.id },
               })
             }

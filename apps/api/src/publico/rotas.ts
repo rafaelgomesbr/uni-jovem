@@ -297,6 +297,68 @@ export function registrarPaginasPublicas(app: FastifyInstance, o: OpcoesPublicas
       .header('Cache-Control', 'public, max-age=3600')
       .send(ESTILO),
   )
+  // ---------------------------------------------------------------- QR da parede (D123)
+
+  app.get('/publico/imprimir.js', async (_p, r) =>
+    r
+      .header('Content-Type', 'text/javascript; charset=utf-8')
+      .header('Cache-Control', 'public, max-age=3600')
+      .send(
+        "document.getElementById('imprimir')?.addEventListener('click',function(){window.print()})",
+      ),
+  )
+
+  /**
+   * O cartaz para imprimir e colar na parede: o nome do ministério e da igreja, o QR grande e o
+   * que acontece ao ler. O código já vai impresso na parede e não é segredo; código trocado,
+   * desligado ou de ministério arquivado dá a página de não encontrado.
+   */
+  app.get('/entrar/m/:codigo/cartaz', async (pedido, resposta) => {
+    const idioma = idiomaDoPedido(pedido)
+    const { t, tx } = tradutoresDaPagina(idioma)
+    const codigo = (pedido.params as { codigo: string }).codigo
+    if (!/^[A-Za-z0-9_-]{22}$/.test(codigo)) return naoEncontrado(resposta, idioma)
+    const q = (
+      await o.api.query<{ comunidade_nome: string; ministerio_nome: string }>(
+        'select comunidade_nome, ministerio_nome from uj.previa_do_qr_da_parede($1)',
+        [codigo],
+      )
+    ).rows[0]
+    if (!q) return naoEncontrado(resposta, idioma)
+    const link = new URL(`/entrar/m/${codigo}`, o.config.URL_PUBLICA).toString()
+    const qr = await QRCode.toString(link, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' })
+    resposta.headers(cabecalhosDoIdioma(idioma))
+    return responder(
+      resposta,
+      200,
+      pagina(
+        html`<div class="cartaz">
+          <p class="suave">${q.comunidade_nome}</p>
+          <h1>${t('Ministério {{nome}}', { nome: q.ministerio_nome })}</h1>
+          <p class="grande">${tx('Quer participar? Aponte a câmera do celular para o código.')}</p>
+          <div
+            class="qr"
+            role="img"
+            aria-label="${t('Código para pedir para entrar no ministério {{nome}}', {
+              nome: q.ministerio_nome,
+            })}"
+          >
+            ${new Seguro(qr)}
+          </div>
+          <p>${tx('Você pede para entrar e a liderança do ministério responde no app.')}</p>
+          <p class="naoimprime">
+            <button type="button" id="imprimir">${tx('Imprimir o cartaz')}</button>
+          </p>
+        </div>`,
+        {
+          titulo: t('Cartaz do ministério {{nome}}', { nome: q.ministerio_nome }),
+          scripts: ['/publico/imprimir.js'],
+          idioma,
+        },
+      ),
+    )
+  })
+
   app.get('/publico/cancelar.js', async (_p, r) =>
     r.header('Content-Type', 'text/javascript; charset=utf-8').send(SCRIPT_CANCELAR),
   )
