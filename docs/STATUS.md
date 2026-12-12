@@ -10,7 +10,7 @@ Atualizado em 11/12/2026.
 - **Evidência:** `npm run verificar` em 10/12/2026: API e domínio 1548 testes, app 2094 (inclui `RoteiroCompartilhado.test.tsx`, com o texto igual ao da doxologia real) e `fumaca:web`.
 - **Não verificado:** a folha de compartilhar no iPhone e no Android (aparelho).
 - **Plano da F26:** E02 acesso por pedido, demonstração no primeiro acesso e fila do Criador ([ADR 0013](adr/0013-acesso-por-pedido.md)); E03 cobrança real (Asaas, página de assinatura); E04 textos legais (contrato de assinatura, cookies, sobre); E05 segurança; E06 desempenho, acessibilidade e notificações; E07 escala do período; E08 verificação de entrega.
-- **Próximo passo:** subir a E14 a E19 (com o "sim" do dono de 11/12/2026): commit, homologação e produção da API (migrações 0048 a 0052 antes da web) e o build 1.0.3 no TestFlight e no teste interno do Play, sem enviar à revisão. Depois, o nome novo do app.
+- **Próximo passo:** o dono testa o iOS 1.0.3 (27) no TestFlight e libera o rascunho do Android 1.0.3 (28) no teste interno do Play (nada foi enviado à revisão; a 1.0.2 segue em revisão na Apple). Depois, decidir o que volta da lista "Saiu nesta versão" da E18 e trocar o nome do app.
 
 ### F26-E19: E18 em homologação e produção, e versão 1.0.3, em 11/12/2026 (com o "sim" do dono)
 
@@ -20,6 +20,8 @@ Atualizado em 11/12/2026.
 - **Produção:** backup antes (`backups/antes-da-e18.dump`, no Mac, 1,1 MB, 75 tabelas com dados no `pg_restore -l`); commit `9e26336`; migrações `0048` a `0052` aplicadas; saúde 200; nenhum erro no registro da API nos 3 minutos seguintes; web interna publicada, com HSTS, `X-Frame-Options` e `noindex`; rota de comunidade sem sessão responde 401.
 - **Cobrança:** continua desligada (o interruptor não foi tocado).
 - **Versão 1.0.3:** `app.config.ts` e a cor da tela de abertura no fundo novo (`#0F0C26`, D119). Builds: ver `docs/lojas/estado-das-lojas.md`.
+- **E20 (bug do painel):** o passeio pedia "Toque no dia para ver." num Início de exemplo que não recebe toque; texto corrigido no commit `2395890`, com teste, e publicado na web de homologação e de produção.
+- **Builds:** iOS 1.0.3 (27) `VALID` no TestFlight; Android 1.0.3 (28) em rascunho no teste interno do Play (lido de volta pela API). Detalhes em `docs/lojas/estado-das-lojas.md`, seção 7.24.
 
 ### F26-E18, parte 2: cobrança ligada igreja por igreja, em 11/12/2026 (D120)
 
