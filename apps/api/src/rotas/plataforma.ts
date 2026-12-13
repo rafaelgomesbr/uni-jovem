@@ -106,7 +106,7 @@ function comoCriador<T>(
 const PAGINA_DA_PLATAFORMA = 50
 
 const SO_CRIADOR = () =>
-  new ErroHttp('so_criador', 403, 'Só o Criador do Uni Jovem pode fazer isto.')
+  new ErroHttp('so_criador', 403, 'Só o Criador do Blesseven pode fazer isto.')
 
 /** Cursor opaco da lista (o mesmo formato da caixa de notificações, D42). */
 function escreverCursor(micros: string, id: string): string {

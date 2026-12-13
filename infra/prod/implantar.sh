@@ -74,4 +74,4 @@ ssh -o BatchMode=yes "$SERVIDOR" "zsh -lc 'set -e
   docker compose ps
 '" < "$PACOTE"
 
-echo "Pronto. Saúde: https://unijovem.solerte.com.br/api/saude"
+echo "Pronto. Saúde: https://blesseven.com.br/api/saude"

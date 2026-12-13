@@ -37,7 +37,7 @@ p{position:absolute;left:72px;bottom:64px;width:700px;margin:0;font-size:28px;li
 box-shadow:0 24px 60px rgba(0,0,0,.55),inset 0 0 0 1px rgba(255,255,255,.12);transform:rotate(3deg)}
 .celular img{display:block;width:100%;border-radius:36px}
 </style>
-<div class="marca"><img src="${icone}" alt="">Uni Jovem</div>
+<div class="marca"><img src="${icone}" alt="">Blesseven</div>
 <h1>A igreja organizada, sem correr atrás de ninguém.</h1>
 <p>Ministérios, encontros, escalas e avisos no celular.</p>
 <div class="celular"><img src="${tela}" alt=""></div>`

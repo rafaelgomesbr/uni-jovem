@@ -7,7 +7,7 @@
 #
 #   zsh ~/srv/builds/uni-jovem/infra/hml/assinar-ios.sh
 #
-# Saída: ~/srv/builds/saida-ios/UniJovemHML.ipa
+# Saída: ~/srv/builds/saida-ios/BlessevenHML.ipa
 set -eu
 export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8
 export PATH=/opt/homebrew/bin:/usr/local/bin:$PATH
@@ -24,19 +24,19 @@ if [ "${PULAR_ARCHIVE:-}" != 1 ]; then
   rm -rf "$SAIDA" && mkdir -p "$SAIDA"
   echo "1/4 Compilando sem assinatura (10 a 20 minutos)..."
   cd "$APP_DIR/ios"
-  xcodebuild -workspace UniJovemHML.xcworkspace -scheme UniJovemHML -configuration Release \
-    -destination "generic/platform=iOS" -archivePath "$SAIDA/UniJovemHML.xcarchive" \
+  xcodebuild -workspace BlessevenHML.xcworkspace -scheme BlessevenHML -configuration Release \
+    -destination "generic/platform=iOS" -archivePath "$SAIDA/BlessevenHML.xcarchive" \
     CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" archive > "$LOG" 2>&1 \
     || { grep -E "error:" "$LOG" | head -8; echo "FALHOU NO ARCHIVE"; exit 1; }
 fi
 
-APP="$SAIDA/UniJovemHML.xcarchive/Products/Applications/UniJovemHML.app"
+APP="$SAIDA/BlessevenHML.xcarchive/Products/Applications/BlessevenHML.app"
 echo "2/4 Preparando perfil e permissões..."
 cp "$PERFIL" "$APP/embedded.mobileprovision"
 security cms -D -i "$PERFIL" > "$SAIDA/perfil.plist"
 # Permissões = as do perfil (ambiente de push de produção, time, app) mais as
 # declaradas pelo projeto (domínios associados), sem nada que o perfil não permita.
-python3 - "$SAIDA/perfil.plist" "$APP_DIR/ios/UniJovemHML/UniJovemHML.entitlements" "$SAIDA/permissoes.plist" <<'PY'
+python3 - "$SAIDA/perfil.plist" "$APP_DIR/ios/BlessevenHML/BlessevenHML.entitlements" "$SAIDA/permissoes.plist" <<'PY'
 import plistlib, sys, os
 perfil = plistlib.load(open(sys.argv[1], 'rb'))['Entitlements']
 projeto = plistlib.load(open(sys.argv[2], 'rb')) if os.path.exists(sys.argv[2]) else {}
@@ -70,6 +70,6 @@ restaurar
 trap - EXIT
 
 echo "4/4 Empacotando o .ipa..."
-cd "$SAIDA" && rm -rf Payload && mkdir Payload && cp -R "$APP" Payload/ && zip -qry UniJovemHML.ipa Payload && rm -rf Payload
-ls -l "$SAIDA/UniJovemHML.ipa"
+cd "$SAIDA" && rm -rf Payload && mkdir Payload && cp -R "$APP" Payload/ && zip -qry BlessevenHML.ipa Payload && rm -rf Payload
+ls -l "$SAIDA/BlessevenHML.ipa"
 echo "PRONTO"

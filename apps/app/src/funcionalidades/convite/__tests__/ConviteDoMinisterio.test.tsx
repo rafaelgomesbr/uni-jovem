@@ -172,13 +172,13 @@ describe('a prévia do convite de ministério', () => {
           status: 409,
           corpo: {
             erro: 'atualize_o_app',
-            mensagem: 'Atualize o Uni Jovem para entrar no ministério.',
+            mensagem: 'Atualize o Blesseven para entrar no ministério.',
           },
         }),
       },
     })
-    expect(await screen.findByText('Atualize o Uni Jovem')).toBeOnTheScreen()
-    expect(screen.getByText(/atualize o Uni Jovem na loja de aplicativos/)).toBeOnTheScreen()
+    expect(await screen.findByText('Atualize o Blesseven')).toBeOnTheScreen()
+    expect(screen.getByText(/atualize o Blesseven na loja de aplicativos/)).toBeOnTheScreen()
     await fireEvent.press(screen.getByRole('button', { name: 'Ir para o Início' }))
     expect(router.replace).toHaveBeenCalledWith('/')
   })
@@ -293,7 +293,7 @@ describe('os resultados do aceite', () => {
     ['limite_de_pedidos', 'Você já tem muitos pedidos esperando', /Espere a liderança responder/],
     ['pedido_recusado_recentemente', 'Seu pedido foi recusado há pouco', /recusou um pedido seu/],
     ['proprio_convite_de_lider', 'Este convite é para outra pessoa', /não pode usá-lo em si mesmo/],
-    ['atualize_o_app', 'Atualize o Uni Jovem', /na loja de aplicativos do seu celular/],
+    ['atualize_o_app', 'Atualize o Blesseven', /na loja de aplicativos do seu celular/],
   ] as const)(
     '%s: tela inteira em palavras comuns, com a saída para o Início',
     async (erro, titulo, texto) => {
@@ -398,13 +398,13 @@ describe('conta nova pelo convite de ministério', () => {
         rotas: {
           'POST /api/auth/convite/criar': () => ({
             status: 409,
-            corpo: { erro: 'atualize_o_app', mensagem: 'Atualize o Uni Jovem.' },
+            corpo: { erro: 'atualize_o_app', mensagem: 'Atualize o Blesseven.' },
           }),
         },
       },
     )
     await preencherCadastro()
-    expect(await screen.findByText('Atualize o Uni Jovem')).toBeOnTheScreen()
+    expect(await screen.findByText('Atualize o Blesseven')).toBeOnTheScreen()
     // O 409 de atualizar não vira "Este e-mail já tem conta".
     expect(screen.queryByText('Este e-mail já tem conta.')).toBeNull()
     expect(

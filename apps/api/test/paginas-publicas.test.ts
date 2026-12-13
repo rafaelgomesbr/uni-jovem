@@ -245,7 +245,7 @@ describe('app aberto nas páginas públicas (ADR 0007)', () => {
     expect(inicio.body).toContain('Pedir acesso para a minha igreja')
     expect(inicio.body).not.toContain('crie uma comunidade')
     const suporte = await app.inject({ method: 'GET', url: '/suporte' })
-    expect(suporte.body).toContain('Como levar o Uni Jovem para a sua igreja')
+    expect(suporte.body).toContain('Como levar o Blesseven para a sua igreja')
     expect(suporte.body).toContain('<a href="/#pedir-acesso">página inicial</a>')
     expect(suporte.body).not.toContain('Criar comunidade')
     expect(suporte.body).toContain('Como denunciar uma comunidade')
@@ -315,7 +315,7 @@ describe('link do código da comunidade: /entrar/:codigo (D58)', () => {
     expect(r.headers['x-robots-tag']).toBe('noindex, nofollow')
     expect(r.headers['content-security-policy']).toContain("script-src 'self'")
     expect(r.body).toContain('noindex')
-    expect(r.body).toContain('Você foi convidado(a) para uma comunidade no Uni Jovem')
+    expect(r.body).toContain('Você foi convidado(a) para uma comunidade no Blesseven')
     expect(r.body).toContain('XPHV YHFS')
     expect(r.body).toContain('href="unijovem://entrar/XPHVYHFS"')
     expect(r.body).toContain('>Abrir no app<')
@@ -569,7 +569,7 @@ describe('páginas de instalação: /convite, /baixar e as lojas no /entrar (ADR
     expect(r.body).toContain('<meta name="referrer" content="no-referrer" />')
     expect(r.body).toContain('noindex')
     // A prévia (og) não diz igreja, encontro nem pessoa.
-    expect(r.body).toContain('<meta property="og:title" content="Convite para o Uni Jovem" />')
+    expect(r.body).toContain('<meta property="og:title" content="Convite para o Blesseven" />')
     expect(r.body).toContain('Toque para ver o convite e baixar o app.')
     expect(r.body).toContain('href="https://apps.apple.com/app/id6835004481"')
     expect(r.body).toContain(
@@ -625,7 +625,7 @@ describe('páginas de instalação: /convite, /baixar e as lojas no /entrar (ADR
     )
     const r = await hml.inject({ method: 'GET', url: '/baixar' })
     expect(r.statusCode).toBe(200)
-    expect(r.body).toContain('Baixe o Uni Jovem')
+    expect(r.body).toContain('Baixe o Blesseven')
     expect(r.body).toContain('você precisa de um convite da liderança')
     expect(r.body).not.toContain('ou crie uma')
     expect(r.body).toContain('Baixar na App Store')
@@ -670,8 +670,8 @@ describe('páginas públicas no idioma do navegador (D102, F25-E02)', () => {
     expect(r.headers['cache-control']).toBe('no-store')
     expect(r.body).toContain('noindex')
     expect(r.body).toContain('<meta name="referrer" content="no-referrer" />')
-    expect(r.body).toContain('<meta property="og:title" content="Invitación a Uni Jovem" />')
-    expect(r.body).toContain('Recibiste una invitación a Uni Jovem')
+    expect(r.body).toContain('<meta property="og:title" content="Invitación a Blesseven" />')
+    expect(r.body).toContain('Recibiste una invitación a Blesseven')
     expect(r.body).toContain('Descargar en la App Store')
     expect(r.body).toContain('href="/app/convite">Usar sin descargar la app</a>')
     expect(r.body).toContain('<script src="/publico/convite.es.js" defer>')
@@ -716,7 +716,7 @@ describe('páginas públicas no idioma do navegador (D102, F25-E02)', () => {
   it('/entrar/:codigo e o script de copiar em inglês', async () => {
     const r = await comIdioma('/entrar/XPHVYHFS', 'en-US,en;q=0.9')
     expect(r.body).toContain('<html lang="en">')
-    expect(r.body).toContain('You are invited to a community on Uni Jovem')
+    expect(r.body).toContain('You are invited to a community on Blesseven')
     expect(r.body).toContain('>Open in the app<')
     expect(r.body).toContain('Get it on Google Play')
     expect(r.body).toContain('aria-label="Code: X P H V Y H F S"')
@@ -731,7 +731,7 @@ describe('páginas públicas no idioma do navegador (D102, F25-E02)', () => {
   })
 
   it('/baixar, / e /suporte em inglês e espanhol; o link no meio da frase continua link', async () => {
-    expect((await comIdioma('/baixar', 'en')).body).toContain('<h1>Download Uni Jovem</h1>')
+    expect((await comIdioma('/baixar', 'en')).body).toContain('<h1>Download Blesseven</h1>')
     const inicio = await comIdioma('/', 'en')
     expect(inicio.body).toContain('<html lang="en">')
     expect(inicio.body).toContain('Ask for access for my church')
@@ -855,7 +855,7 @@ describe('compartilhar o link e ser achado na busca', () => {
 
   it('a página inicial diz o que o app é e leva ao Como funciona', async () => {
     const r = await app().inject({ method: 'GET', url: '/' })
-    expect(r.body).toContain('<title>Uni Jovem: ministérios e encontros da igreja</title>')
+    expect(r.body).toContain('<title>Blesseven: ministérios e encontros da igreja</title>')
     expect(r.body).toContain('href="/como-funciona"')
   })
 })

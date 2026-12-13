@@ -1,0 +1,35 @@
+/*
+ * Cores do wordmark, rodada v2 do nome, segunda leva (13/12/2026). A paleta do Amanhecer NÃO muda nesta rodada:
+ * estes valores são os de packages/tokens (CLARO, ESCURO e MARCA_DO_SOL), repetidos aqui para quem
+ * for aplicar o nome escolhido. Valem para as seis propostas.
+ *
+ * Razões WCAG 2.2 calculadas com contraste.mjs em 13/12/2026.
+ */
+
+:root {
+  /* Manhã (tema claro), sobre --marca-fundo #F7F4FF */
+  --marca-fundo: #f7f4ff;
+  --marca-texto: #1c1740; /* 15,52:1, AAA */
+  --marca-texto-suave: #544d7c; /* 7,09:1, frase de apoio */
+  --marca-sol-topo: #e8890c; /* 2,41:1: só no topo do degradê do sol (logotipo, nunca a única pista) */
+  --marca-sol-base: #c2491f; /* 4,53:1: base do sol na assinatura */
+  --marca-sol-raio: #b86e00; /* 3,67:1, gráfico */
+  --marca-sol-horizonte: #8a2e12; /* 7,80:1: a barra do horizonte sob o sol */
+}
+
+[data-tema='escuro'],
+.escuro {
+  /* Noite (tema escuro), sobre --marca-fundo #0F0C26 */
+  --marca-fundo: #0f0c26;
+  --marca-texto: #f7f4ff; /* 17,57:1, AAA */
+  --marca-texto-suave: #c8c2ea; /* 11,23:1 */
+  --marca-sol-topo: #ffd166; /* 13,23:1 */
+  --marca-sol-base: #ff8a65; /* 8,24:1 */
+  --marca-sol-raio: #ffd166; /* 13,23:1 */
+  --marca-sol-horizonte: #ffebdd; /* 16,51:1 */
+}
+
+/*
+ * Fonte do wordmark: Figtree SemiBold (600), rastreio -0,012 em, texto convertido em caminhos
+ * (SIL Open Font License). É a mesma fonte do app.
+ */

@@ -1,6 +1,6 @@
 # Produção no Mac mini
 
-Ambiente `unijovem-prod`, em `https://unijovem.solerte.com.br`. Dados reais: só entra aqui o que já passou pela homologação.
+Ambiente `unijovem-prod`, em `https://blesseven.com.br` (D125). O endereço antigo, `https://unijovem.solerte.com.br`, continua atendido pelo mesmo site: versões já instaladas do app, convites, QR de parede e e-mails entregues usam ele. Dados reais: só entra aqui o que já passou pela homologação.
 
 A subida foi autorizada pelo dono em 15/11/2026. **Cada implantação em produção continua precisando da aprovação explícita dele** (CLAUDE.md, seção 4). Os scripts recusam rodar sem `UJ_CONFIRMO_PRODUCAO=sim`.
 
@@ -25,7 +25,7 @@ O `Dockerfile.api` é o mesmo dos dois ambientes (`infra/hml/Dockerfile.api`).
 
 1. **Domínio (ação do dono, porque o painel tem senha).** No painel do servidor, crie um site do tipo `proxy` com estes dados:
    - nome: `unijovem-prod`;
-   - domínio: `unijovem.solerte.com.br`;
+   - domínio: `blesseven.com.br`, com `unijovem.solerte.com.br` como segundo nome do mesmo site;
    - destino: `unijovem-prod-api:3000`;
    - marcado como público.
 

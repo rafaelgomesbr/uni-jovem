@@ -470,7 +470,7 @@ describe('contas conectadas (logado)', () => {
       expect(r.json()).toMatchObject({
         erro: 'senha_necessaria',
         mensagem:
-          'Essa conta do Google tem outro e-mail. Para conectar, digite a senha que você usa no Uni Jovem.',
+          'Essa conta do Google tem outro e-mail. Para conectar, digite a senha que você usa no Blesseven.',
       })
       expect(await vinculos(p.id)).toEqual([])
       await app.emAndamento()

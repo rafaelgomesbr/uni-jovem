@@ -259,7 +259,7 @@ describe('repertório do encontro no visual A (D71)', () => {
         expect(await screen.findByText('Versão original')).toBeOnTheScreen()
         // O endereço fora da regra nunca vira botão.
         expect(screen.getAllByRole('button', { name: /^Abrir no / })).toHaveLength(2)
-        expect(screen.getByText(/você sai do Uni Jovem/)).toBeOnTheScreen()
+        expect(screen.getByText(/você sai do Blesseven/)).toBeOnTheScreen()
         await usuario.press(
           screen.getByRole('button', { name: 'Abrir no YouTube: Versão original' }),
         )

@@ -1,4 +1,4 @@
-# Instruções para agentes no Uni Jovem
+# Instruções para agentes no Blesseven
 
 Este arquivo vale para toda sessão de agente neste repositório, inclusive subagentes. Em caso de dúvida entre este arquivo e um hábito seu, vale este arquivo.
 
@@ -45,7 +45,7 @@ Este arquivo vale para toda sessão de agente neste repositório, inclusive suba
 - TypeScript estrito (`tsconfig.base.json`); `any` explícito é erro de lint.
 - Formatação pelo Prettier do projeto (sem ponto e vírgula, aspas simples, largura 100).
 - Datas em documentos sempre absolutas (14/11/2026), nunca relativas.
-- O nome "Uni Jovem" vive numa constante única, trocável (D5).
+- O nome "Blesseven" vive numa constante única, trocável (D5).
 
 ## 7. Acessibilidade e interface (obrigatório em toda tela)
 

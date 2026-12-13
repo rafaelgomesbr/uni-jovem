@@ -1,4 +1,6 @@
-# Uni Jovem
+# Blesseven
+
+> O produto se chamava "Uni Jovem" até 13/12/2026 (D124). A pasta, os pacotes `@uj`, o identificador `com.solerte.unijovem` e o esquema `unijovem://` guardam o nome antigo de propósito: trocá-los quebraria instalações e links. O endereço de produção passa a ser `blesseven.com.br` (D125); o antigo, `unijovem.solerte.com.br`, continua atendido.
 
 Aplicativo para a liderança jovem organizar comunidades, eventos, escalas, tarefas, inscrições, presença, oração e comunicação, em web, Android e iOS, com entrada só por convite, isolamento entre comunidades e uso offline no dia do evento.
 
@@ -81,7 +83,7 @@ Planejado (ainda não existe): `apps/app` (Expo), `packages/i18n` (catálogo pt-
 | ----------------- | --------------------------------- | ---------------------------------------- | ----------------------------- | ------------ |
 | desenvolvimento   | máquina local                     | sementes fictícias                       | `localhost`                   | sim (só API) |
 | homologação (HML) | Mac mini, compose `unijovem-hml`  | fictícios + comunidade demo de revisores | `unijovem-hml.solerte.com.br` | não (F6)     |
-| produção          | Mac mini, compose `unijovem-prod` | reais                                    | `unijovem.solerte.com.br`     | não (F19)    |
+| produção          | Mac mini, compose `unijovem-prod` | reais                                    | `blesseven.com.br`            | não (F19)    |
 
 Banco, segredos, arquivos, chaves de push e identificadores do app são separados por ambiente. A API se recusa a subir se a configuração não combinar com o ambiente declarado em `UJ_AMBIENTE` (por exemplo: produção sem HTTPS ou apontando para homologação). Nenhum dado pessoal real entra em desenvolvimento ou homologação.
 

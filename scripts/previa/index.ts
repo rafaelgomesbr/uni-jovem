@@ -26,12 +26,12 @@ import { binariosDoPostgres, pararSobra, subirBanco, type BancoDaPrevia } from '
 import { iniciarServidor, type ServidorDaPrevia } from './servidor.ts'
 
 /**
- * Prévia local completa do Uni Jovem: Postgres embutido, API e web exportada,
+ * Prévia local completa do Blesseven: Postgres embutido, API e web exportada,
  * servidos juntos em http://localhost:8090 como na homologação, com dados
  * fictícios. Uso e opções em scripts/previa/LEIA-ME.md.
  */
 
-const AJUDA = `Prévia local do Uni Jovem
+const AJUDA = `Prévia local do Blesseven
 
 Uso: npm run previa [-- opções]
 
@@ -259,7 +259,7 @@ async function garantirCabecalhoDasContas(amb: AmbienteDaPrevia): Promise<void> 
   if (existsSync(CAMINHOS.contas)) return
   const quando = new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
   const cabecalho = [
-    'Prévia local do Uni Jovem: contas fictícias',
+    'Prévia local do Blesseven: contas fictícias',
     `Criado em ${quando}. Só valem no banco local da prévia (.previa/banco).`,
     `Entre em ${amb.urlPublica}/app com qualquer uma destas contas.`,
     '',

@@ -103,8 +103,8 @@ describe('TOTP (RFC 6238, vetores oficiais SHA-1)', () => {
   })
 
   it('URI de configuração tem emissor e segredo', () => {
-    const u = uriDeConfiguracao(segredo, 'ana@exemplo.test', 'Uni Jovem')
-    expect(u).toMatch(/^otpauth:\/\/totp\/Uni%20Jovem%3Aana%40exemplo\.test\?/)
+    const u = uriDeConfiguracao(segredo, 'ana@exemplo.test', 'Blesseven')
+    expect(u).toMatch(/^otpauth:\/\/totp\/Blesseven%3Aana%40exemplo\.test\?/)
     expect(u).toContain(`secret=${segredo}`)
   })
 })

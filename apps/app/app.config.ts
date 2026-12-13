@@ -48,10 +48,22 @@ const NOME_NO_APARELHO: Record<Variante, string> = {
 
 /** Domínio dos links universais por ambiente (`.well-known` servido pela API). */
 const DOMINIO: Record<Variante, string> = {
-  producao: 'unijovem.solerte.com.br',
+  producao: 'blesseven.com.br',
   homologacao: 'unijovem-hml.solerte.com.br',
   desenvolvimento: 'unijovem-hml.solerte.com.br',
 }
+
+/**
+ * Endereço de antes do domínio próprio (D125). Continua abrindo o app: há convite, QR de parede e
+ * e-mail já entregues com ele. Só sai daqui quando o servidor deixar de atendê-lo.
+ */
+const DOMINIOS_ANTIGOS: Record<Variante, readonly string[]> = {
+  producao: ['unijovem.solerte.com.br'],
+  homologacao: [],
+  desenvolvimento: [],
+}
+
+const DOMINIOS = [DOMINIO[VARIANTE], ...DOMINIOS_ANTIGOS[VARIANTE]]
 
 /**
  * Idiomas dos textos do sistema no aparelho (D102, F25-E02): os mesmos do app. O iOS mostra os
@@ -166,7 +178,7 @@ const config: ExpoConfig = {
   ios: {
     bundleIdentifier: IDENTIFICADOR[VARIANTE],
     supportsTablet: false,
-    associatedDomains: [`applinks:${DOMINIO[VARIANTE]}`],
+    associatedDomains: DOMINIOS.map((dominio) => `applinks:${dominio}`),
     // Entrar com a Apple (diretriz 4.8 da App Store, já que há login social).
     // O App ID precisa da capacidade "Sign in with Apple" no portal da Apple.
     usesAppleSignIn: true,
@@ -211,12 +223,12 @@ const config: ExpoConfig = {
       {
         action: 'VIEW',
         autoVerify: true,
-        data: [
-          { scheme: 'https', host: DOMINIO[VARIANTE], pathPrefix: '/convite' },
+        data: DOMINIOS.flatMap((host) => [
+          { scheme: 'https', host, pathPrefix: '/convite' },
           // Link do código da comunidade (`/entrar/<codigo>`, D58), o mesmo do iOS (AASA).
-          { scheme: 'https', host: DOMINIO[VARIANTE], pathPrefix: '/entrar/' },
-          { scheme: 'https', host: DOMINIO[VARIANTE], pathPrefix: '/app' },
-        ],
+          { scheme: 'https', host, pathPrefix: '/entrar/' },
+          { scheme: 'https', host, pathPrefix: '/app' },
+        ]),
         category: ['BROWSABLE', 'DEFAULT'],
       },
     ],

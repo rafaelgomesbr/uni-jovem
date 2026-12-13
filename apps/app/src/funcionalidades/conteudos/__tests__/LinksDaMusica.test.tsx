@@ -126,7 +126,7 @@ describe('links na Biblioteca (D80)', () => {
       },
     })
     expect(await screen.findByText('Versão original')).toBeOnTheScreen()
-    expect(screen.getByText(/você sai do Uni Jovem/)).toBeOnTheScreen()
+    expect(screen.getByText(/você sai do Blesseven/)).toBeOnTheScreen()
     const usuario = userEvent.setup()
     await usuario.press(screen.getByRole('button', { name: 'Abrir no YouTube: Versão original' }))
     expect(abrir).toHaveBeenCalledWith(YT)

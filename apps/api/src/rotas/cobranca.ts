@@ -30,7 +30,7 @@ import { auditar, exigirCriador, idDoCaminho } from './contexto.ts'
  */
 
 const SO_CRIADOR = () =>
-  new ErroHttp('so_criador', 403, 'Só o Criador do Uni Jovem pode fazer isto.')
+  new ErroHttp('so_criador', 403, 'Só o Criador do Blesseven pode fazer isto.')
 
 const AVISO_RECUSADO = () => new ErroHttp('aviso_recusado', 401, 'Aviso não autorizado.')
 

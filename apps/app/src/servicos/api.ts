@@ -1,5 +1,5 @@
 /**
- * Cliente da API do Uni Jovem.
+ * Cliente da API do Blesseven.
  *
  * - Token de acesso só em memória (nunca em disco, nunca em log).
  * - Celular: refresh no Keychain/Keystore, renovado com `{ refresh }`.

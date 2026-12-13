@@ -215,7 +215,7 @@ describe('e-mail no idioma da conta ou do pedido', () => {
     await app.emAndamento()
     const m = caixaDeEmail.at(-1)!
     expect(m.para).toBe(p['Ingles']!.email)
-    expect(m.assunto).toBe('Reset your Uni Jovem password')
+    expect(m.assunto).toBe('Reset your Blesseven password')
     expect(m.corpo).toContain('To create a new password, open this link within')
     expect(m.corpo).toContain('/redefinir-senha#t=')
     expect(m.corpo).not.toMatch(/—|–/)
@@ -225,12 +225,12 @@ describe('e-mail no idioma da conta ou do pedido', () => {
     caixaDeEmail.length = 0
     await recuperar(p['Espanhol']!.email, 'es-MX')
     await app.emAndamento()
-    expect(caixaDeEmail.at(-1)!.assunto).toBe('Cambio de contraseña de Uni Jovem')
+    expect(caixaDeEmail.at(-1)!.assunto).toBe('Cambio de contraseña de Blesseven')
     await recuperar(p['Nada']!.email)
     await app.emAndamento()
-    expect(caixaDeEmail.at(-1)!.assunto).toBe('Redefinição de senha do Uni Jovem')
+    expect(caixaDeEmail.at(-1)!.assunto).toBe('Redefinição de senha do Blesseven')
     expect(caixaDeEmail.at(-1)!.corpo).toContain(
-      'Recebemos um pedido para redefinir a senha da sua conta no Uni Jovem.',
+      'Recebemos um pedido para redefinir a senha da sua conta no Blesseven.',
     )
   })
 
@@ -246,7 +246,7 @@ describe('e-mail no idioma da conta ou do pedido', () => {
     expect(r.statusCode).toBe(200)
     await app.emAndamento()
     const m = caixaDeEmail.at(-1)!
-    expect(m.assunto).toBe('Te invitaron a Uni Jovem')
+    expect(m.assunto).toBe('Te invitaron a Blesseven')
     expect(m.corpo).toContain(r.json().link)
     expect(m.corpo).toMatch(/vale hasta el \d{2}\/\d{2}\/\d{4}/)
   })

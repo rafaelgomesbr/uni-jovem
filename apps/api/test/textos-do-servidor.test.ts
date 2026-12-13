@@ -172,7 +172,7 @@ describe('idioma de quem recebe', () => {
 describe('e-mails nos três idiomas', () => {
   it('português sai igual ao de antes (quebras de linha inclusive)', () => {
     expect(emailAlertaDeSeguranca('pt-BR', 15)).toEqual({
-      assunto: 'Alerta de segurança do Uni Jovem',
+      assunto: 'Alerta de segurança do Blesseven',
       corpo: [
         'Houve várias tentativas de código de verificação erradas na sua conta.',
         'Por segurança, o código extra ao entrar ficou bloqueado por 15 minutos.',
@@ -201,7 +201,7 @@ describe('e-mails nos três idiomas', () => {
     expect(
       emailCodigoDeVerificacao('es', { primeiroNome: 'Ana', codigo: '123456', minutos: 10 }),
     ).toEqual({
-      assunto: 'Tu código de verificación de Uni Jovem',
+      assunto: 'Tu código de verificación de Blesseven',
       corpo: [
         '¡Hola, Ana!',
         '',
@@ -216,7 +216,7 @@ describe('e-mails nos três idiomas', () => {
   it('cada e-mail tem assunto e texto em inglês e espanhol, com link e dados no lugar', () => {
     const link = 'https://unijovem.exemplo.test/redefinir-senha#t=abc'
     const en = emailRedefinicaoDeSenha('en', { link, minutos: 30 })
-    expect(en.assunto).toBe('Reset your Uni Jovem password')
+    expect(en.assunto).toBe('Reset your Blesseven password')
     expect(en.corpo).toContain(link)
     expect(en.corpo).toContain('within 30 minutes')
     expect(emailConviteJaTemConta('es', 'Bia').corpo).toContain('¡Hola, Bia!')
@@ -225,7 +225,7 @@ describe('e-mails nos três idiomas', () => {
       link: 'https://x.test/convite#t=1',
       expiraEm: new Date('2026-12-08T12:00:00Z'),
     })
-    expect(convite.assunto).toBe('You are invited to Uni Jovem')
+    expect(convite.assunto).toBe('You are invited to Blesseven')
     expect(convite.corpo).toContain('valid until 08/12/2026')
     for (const m of [en, convite, emailContaExcluida('es'), emailAlertaDeSeguranca('es', 15)]) {
       expect(m.corpo).not.toMatch(TRAVESSAO)
@@ -249,12 +249,12 @@ describe('e-mails nos três idiomas', () => {
     expect(pt.corpo).toContain('plano Igreja, mensal')
     expect(pt.corpo).toContain('10/12/2026')
     const en = textoDoAviso('criada', c, 'en')
-    expect(en.assunto).toBe('Uni Jovem: subscription for Igreja Central')
+    expect(en.assunto).toBe('Blesseven: subscription for Igreja Central')
     expect(en.corpo).toContain('(Church plan, monthly)')
     expect(en.corpo).toContain('R$ 149,00')
     expect(en.corpo).toContain('due on 10/12/2026')
     const es = textoDoAviso('atraso_7', c, 'es')
-    expect(es.assunto).toBe('Uni Jovem: cobro pendiente de Igreja Central')
+    expect(es.assunto).toBe('Blesseven: cobro pendiente de Igreja Central')
     expect(es.corpo).toContain('Hasta el 25/12/2026')
   })
 })
@@ -335,7 +335,7 @@ describe('arquivos exportados no idioma do pedido (01/12/2026)', () => {
 
   it('o leia-me da cópia dos meus dados: o português de antes e as chaves do JSON intactas', () => {
     const pt = leiaMeDosMeusDados('pt-BR')
-    expect(pt[0]).toBe('Cópia dos seus dados no Uni Jovem, gerada a seu pedido.')
+    expect(pt[0]).toBe('Cópia dos seus dados no Blesseven, gerada a seu pedido.')
     expect(pt).toHaveLength(12)
     for (const idioma of ['en', 'es'] as const) {
       const traduzido = leiaMeDosMeusDados(idioma)
@@ -347,7 +347,7 @@ describe('arquivos exportados no idioma do pedido (01/12/2026)', () => {
       })
     }
     expect(leiaMeDosMeusDados('en')[0]).toBe(
-      'Copy of your data in Uni Jovem, made at your request.',
+      'Copy of your data in Blesseven, made at your request.',
     )
   })
 })

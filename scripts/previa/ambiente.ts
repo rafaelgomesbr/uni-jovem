@@ -50,7 +50,7 @@ async function gerar(): Promise<string> {
   const barras = (caminho: string) => caminho.replaceAll('\\', '/')
   const quando = new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
   return [
-    `# Prévia local do Uni Jovem (scripts/previa), gerado em ${quando}.`,
+    `# Prévia local do Blesseven (scripts/previa), gerado em ${quando}.`,
     '# Segredos aleatórios, só desta máquina. Nunca copie para outro ambiente.',
     '# Apagar este arquivo exige recriar o banco: npm run previa -- --recriar',
     '',

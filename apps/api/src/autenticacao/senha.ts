@@ -16,7 +16,7 @@ const COMUNS = new Set(
   princesa flamengo corinthians palmeiras vasco gremio saopaulo brasil brasil123 deusefiel
   jesus jesus123 jesuscristo deus deus123 deusefiel123 jesusteama jesusmeama gloria aleluia
   futebol batman superman dragon monkey sunshine football baseball letmein trustno1
-  unijovem unijovem123 jovens jovens123 igreja igreja123 louvor oracao sabado`
+  unijovem unijovem123 blesseven blesseven123 jovens jovens123 igreja igreja123 louvor oracao sabado`
     .split(/\s+/)
     .filter(Boolean),
 )

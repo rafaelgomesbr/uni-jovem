@@ -40,7 +40,7 @@ describe('correio', () => {
       pedidos.push({ url, init })
       return new Response('{"id":"abc"}', { status: 200 })
     }) as unknown as typeof fetch
-    await correioResend({ chave: 're_teste', remetente: 'Uni Jovem <x@y.test>', buscar }).enviar(
+    await correioResend({ chave: 're_teste', remetente: 'Blesseven <x@y.test>', buscar }).enviar(
       mensagem,
     )
     expect(pedidos).toHaveLength(1)
@@ -49,7 +49,7 @@ describe('correio', () => {
     expect(h['Authorization']).toBe('Bearer re_teste')
     expect(h['Idempotency-Key']).toBe('k1')
     expect(JSON.parse(pedidos[0]!.init.body as string)).toEqual({
-      from: 'Uni Jovem <x@y.test>',
+      from: 'Blesseven <x@y.test>',
       to: ['ana@exemplo.test'],
       subject: 'Seu código',
       text: 'Código: 123456',

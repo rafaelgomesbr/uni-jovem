@@ -463,14 +463,14 @@ describe('exportar meus dados', () => {
     ]) {
       expect(bruto).not.toContain(alheio)
     }
-    expect(d.leiaMe[0]).toBe('Cópia dos seus dados no Uni Jovem, gerada a seu pedido.')
+    expect(d.leiaMe[0]).toBe('Cópia dos seus dados no Blesseven, gerada a seu pedido.')
     // D102: o leia-me no idioma do pedido; as chaves do JSON não mudam.
     const emIngles = await app.inject({
       method: 'GET',
       url: '/api/v1/eu/exportar',
       headers: { ...titular.auth, 'accept-language': 'en' },
     })
-    expect(emIngles.json().leiaMe[0]).toBe('Copy of your data in Uni Jovem, made at your request.')
+    expect(emIngles.json().leiaMe[0]).toBe('Copy of your data in Blesseven, made at your request.')
     expect(Object.keys(emIngles.json()).sort()).toEqual(Object.keys(d).sort())
   })
 })
@@ -724,7 +724,7 @@ describe('páginas públicas de política e suporte', () => {
     for (const [url, trecho] of [
       ['/privacidade', 'Política de Privacidade'],
       ['/termos', 'Termos de Uso'],
-      ['/excluir-conta', 'Excluir sua conta do Uni Jovem'],
+      ['/excluir-conta', 'Excluir sua conta do Blesseven'],
     ] as const) {
       const r = await app.inject({ method: 'GET', url })
       expect(r.statusCode, url).toBe(200)

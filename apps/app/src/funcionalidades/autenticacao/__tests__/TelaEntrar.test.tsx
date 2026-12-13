@@ -138,7 +138,7 @@ describe('tela Entrar', () => {
       await renderizar()
       // D119: o título é a saudação; o nome do app fica na marca, ao lado do idioma.
       expect(await screen.findByRole('header', { name: 'Que bom ver você' })).toBeOnTheScreen()
-      expect(screen.getByText('Uni Jovem')).toBeOnTheScreen()
+      expect(screen.getByText('Blesseven')).toBeOnTheScreen()
       expect(screen.queryByText('Bem-vindo de volta')).toBeNull()
     })
 
@@ -529,7 +529,7 @@ describe('tela Entrar', () => {
 
     test('conta Google sem convite: mostra a mensagem da API pedindo convite', async () => {
       process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID = ID_IOS
-      const mensagem = 'Não encontramos uma conta do Uni Jovem ligada a esta conta Google.'
+      const mensagem = 'Não encontramos uma conta do Blesseven ligada a esta conta Google.'
       globalThis.fetch = servidorFalso({
         'POST /api/auth/provedor/google': () => ({
           status: 401,

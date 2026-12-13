@@ -680,7 +680,7 @@ export function registrarRotasDeAbertura(
         traduzir(e)
       }
     })
-    return { id, mensagem: 'Recebemos sua denúncia. A equipe do Uni Jovem vai analisar.' }
+    return { id, mensagem: 'Recebemos sua denúncia. A equipe do Blesseven vai analisar.' }
   })
 
   // ================================================================ código da comunidade (admin)

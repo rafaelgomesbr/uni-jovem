@@ -1,6 +1,6 @@
-# Prévia local do Uni Jovem
+# Prévia local do Blesseven
 
-Sobe o Uni Jovem inteiro nesta máquina, com dados fictícios, para abrir o app web no navegador e conferir o visual tela a tela. Roda no Windows com Node 22, sem Docker e sem nada publicado: tudo escuta só em `localhost`.
+Sobe o Blesseven inteiro nesta máquina, com dados fictícios, para abrir o app web no navegador e conferir o visual tela a tela. Roda no Windows com Node 22, sem Docker e sem nada publicado: tudo escuta só em `localhost`.
 
 ```
 npm run previa

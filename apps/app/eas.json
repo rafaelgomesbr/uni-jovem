@@ -43,7 +43,7 @@
       },
       "env": {
         "UJ_VARIANTE": "producao",
-        "EXPO_PUBLIC_API_URL": "https://unijovem.solerte.com.br",
+        "EXPO_PUBLIC_API_URL": "https://blesseven.com.br",
         "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "457514327131-or68a2c6oomnan6t301ni4u30vpkujcv.apps.googleusercontent.com",
         "EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID": "457514327131-r8rhogbn8ph5gnt50kgljem8jfhnargj.apps.googleusercontent.com",
         "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "457514327131-vrgrpils9l8i3botfhtj2t7t6dj1psdv.apps.googleusercontent.com"

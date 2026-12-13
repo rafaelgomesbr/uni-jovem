@@ -33,12 +33,12 @@ PLIST
 
 cd "$APP/ios"
 echo "Compilando (10 a 20 minutos). Log: $LOG"
-xcodebuild -workspace UniJovemHML.xcworkspace -scheme UniJovemHML -configuration Release \
-  -destination "generic/platform=iOS" -archivePath "$SAIDA/UniJovemHML.xcarchive" \
+xcodebuild -workspace BlessevenHML.xcworkspace -scheme BlessevenHML -configuration Release \
+  -destination "generic/platform=iOS" -archivePath "$SAIDA/BlessevenHML.xcarchive" \
   DEVELOPMENT_TEAM=$TIME CODE_SIGN_STYLE=Automatic -allowProvisioningUpdates archive > "$LOG" 2>&1 \
   || { grep -E "error:" "$LOG" | head -5; echo "FALHOU NO ARCHIVE"; exit 1; }
 echo "Archive pronto. Exportando o .ipa ad hoc..."
-xcodebuild -exportArchive -archivePath "$SAIDA/UniJovemHML.xcarchive" -exportOptionsPlist "$SAIDA/opcoes.plist" \
+xcodebuild -exportArchive -archivePath "$SAIDA/BlessevenHML.xcarchive" -exportOptionsPlist "$SAIDA/opcoes.plist" \
   -exportPath "$SAIDA" -allowProvisioningUpdates >> "$LOG" 2>&1 \
   || { grep -E "error" "$LOG" | tail -5; echo "FALHOU NO EXPORT"; exit 1; }
 ls -l "$SAIDA"/*.ipa

@@ -1,5 +1,5 @@
 /**
- * Cores do Uni Jovem, direção "Amanhecer" (D119, `docs/design/amanhecer`, aprovada pelo dono em
+ * Cores do Blesseven, direção "Amanhecer" (D119, `docs/design/amanhecer`, aprovada pelo dono em
  * 11/12/2026). As telas usam só os nomes semânticos.
  *
  * A ideia: o céu fica atrás de tudo e o sol nasce atrás do vidro do próximo encontro, subindo

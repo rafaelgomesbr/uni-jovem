@@ -1,4 +1,4 @@
-"""Gera o ícone e a splash do Uni Jovem (direção A, Aurora): sol nascendo no horizonte."""
+"""Gera o ícone e a splash do Blesseven (direção A, Aurora): sol nascendo no horizonte."""
 import math
 import sys
 from pathlib import Path

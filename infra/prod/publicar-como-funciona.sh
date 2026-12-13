@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Publica a página https://unijovem.solerte.com.br/como-funciona: monta os arquivos a partir de
+# Publica a página https://blesseven.com.br/como-funciona: monta os arquivos a partir de
 # docs/apresentacao/uni-jovem-para-a-igreja.html, envia ao Mac e atualiza as regras do Caddy. Não
 # toca na API nem no banco.
 #
@@ -51,4 +51,4 @@ ssh -o BatchMode=yes "$SERVIDOR" "zsh -lc 'set -e
 '" < <(git show HEAD:infra/prod/caddy-extras.conf)
 
 rm -rf tmp/como-funciona
-echo "Publicada: https://unijovem.solerte.com.br/como-funciona"
+echo "Publicada: https://blesseven.com.br/como-funciona"

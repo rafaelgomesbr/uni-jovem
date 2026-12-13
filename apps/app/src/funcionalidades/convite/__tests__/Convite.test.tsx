@@ -70,7 +70,7 @@ describe('conta nova por convite', () => {
     await fireEvent.press(await screen.findByRole('radio', { name: 'Tenho menos de 16 anos.' }))
 
     expect(
-      await screen.findByText(/Para ter uma conta no Uni Jovem é preciso ter 16 anos ou mais/),
+      await screen.findByText(/Para ter uma conta no Blesseven é preciso ter 16 anos ou mais/),
     ).toBeOnTheScreen()
     expect(screen.queryByRole('button', { name: 'Continuar' })).toBeNull()
     expect(pedidosPara(servidor, 'POST', '/api/auth/convite/criar')).toHaveLength(0)

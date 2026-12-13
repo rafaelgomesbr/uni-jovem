@@ -55,7 +55,7 @@ describe('textos do sistema no aparelho', () => {
       const outro = textosDoIos(idioma)
       for (const chave of CHAVES) expect(outro[chave]).not.toBe(pt[chave])
     }
-    expect(textosDoIos('en').NSFaceIDUsageDescription).toContain('Uni Jovem')
+    expect(textosDoIos('en').NSFaceIDUsageDescription).toContain('Blesseven')
     expect(textosDoIos('es').NSCameraUsageDescription).toContain('código QR')
   })
 

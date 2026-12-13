@@ -204,7 +204,7 @@ describe('Código da comunidade (admin)', () => {
         'https://unijovem.solerte.com.br/entrar/XPHVYHFS',
       ),
     ).toBe(
-      'Entre na comunidade Jovens Centro no Uni Jovem. Código: XPHV YHFS. Link: https://unijovem.solerte.com.br/entrar/XPHVYHFS',
+      'Entre na comunidade Jovens Centro no Blesseven. Código: XPHV YHFS. Link: https://unijovem.solerte.com.br/entrar/XPHVYHFS',
     )
     const abrir = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined)
     await renderizarTela(<TelaCodigoDaComunidade />, {
@@ -225,7 +225,7 @@ describe('Código da comunidade (admin)', () => {
     await waitFor(() => expect(abrir).toHaveBeenCalledTimes(1))
     const texto = decodeURIComponent(String(abrir.mock.calls[0]?.[0]).split('text=')[1] ?? '')
     expect(texto).toBe(
-      'Entre na comunidade Jovens Centro no Uni Jovem. Código: XPHV YHFS. Link: https://x/entrar/XPHVYHFS',
+      'Entre na comunidade Jovens Centro no Blesseven. Código: XPHV YHFS. Link: https://x/entrar/XPHVYHFS',
     )
     abrir.mockRestore()
   })

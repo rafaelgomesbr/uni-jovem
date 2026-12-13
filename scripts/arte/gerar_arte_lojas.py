@@ -38,7 +38,7 @@ def fonte(tamanho, negrito=True):
     return ImageFont.load_default()
 
 t = ImageDraw.Draw(fundo)
-t.text((64, 150), 'Uni Jovem', font=fonte(92), fill=(245, 243, 255))
+t.text((64, 150), 'Blesseven', font=fonte(92), fill=(245, 243, 255))
 t.text((68, 268), 'A agenda da juventude,', font=fonte(38, False), fill=(201, 196, 236))
 t.text((68, 316), 'num lugar só.', font=fonte(38, False), fill=(201, 196, 236))
 fundo.convert('RGB').save(destino / 'destaque-play-1024x500.png')

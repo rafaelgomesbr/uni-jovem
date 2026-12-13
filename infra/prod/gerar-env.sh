@@ -26,7 +26,7 @@ BANCO=unijovem-prod-banco:5432/unijovem
 umask 077
 cat > "$DESTINO" <<EOF
 UJ_AMBIENTE=producao
-URL_PUBLICA=https://unijovem.solerte.com.br
+URL_PUBLICA=https://blesseven.com.br
 # O Caddy compartilhado fala com a API pela rede docker server_edge.
 PROXIES_CONFIAVEIS=172.16.0.0/12,10.0.0.0/8,192.168.0.0/16
 UJ_SENHA_SUPER=$(aleatorio)

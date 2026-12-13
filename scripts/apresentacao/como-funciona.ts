@@ -16,7 +16,7 @@ import { join } from 'node:path'
 const RAIZ = join(import.meta.dirname, '..', '..')
 const FONTE = join(RAIZ, 'docs', 'apresentacao', 'uni-jovem-para-a-igreja.html')
 const FONTES = join(import.meta.dirname, 'fontes')
-const ENDERECO = 'https://unijovem.solerte.com.br/como-funciona'
+const ENDERECO = 'https://blesseven.com.br/como-funciona'
 const BASE = '/como-funciona/arquivos'
 
 const saida = process.argv[2]
@@ -105,18 +105,18 @@ html = trocar(
     '<meta name="theme-color" content="#12102A">',
     `<link rel="apple-touch-icon" href="${aparelho}">`,
     '<meta property="og:type" content="website">',
-    '<meta property="og:site_name" content="Uni Jovem">',
+    '<meta property="og:site_name" content="Blesseven">',
     '<meta property="og:locale" content="pt_BR">',
     `<meta property="og:image" content="${imagem}">`,
     '<meta property="og:image:width" content="1200">',
     '<meta property="og:image:height" content="630">',
-    '<meta property="og:image:alt" content="Uni Jovem: a igreja organizada, sem correr atrás de ninguém.">',
+    '<meta property="og:image:alt" content="Blesseven: a igreja organizada, sem correr atrás de ninguém.">',
     '<meta name="twitter:card" content="summary_large_image">',
     // Dados estruturados para a busca. Sem preço nem nota: nada que o app não possa provar.
     `<script type="application/ld+json">${JSON.stringify({
       '@context': 'https://schema.org',
       '@type': 'SoftwareApplication',
-      name: 'Uni Jovem',
+      name: 'Blesseven',
       url: ENDERECO,
       image: imagem,
       description: descricao,
@@ -125,7 +125,7 @@ html = trocar(
       inLanguage: 'pt-BR',
       installUrl: 'https://apps.apple.com/app/id6835004481',
     })}</script>`,
-    '<meta property="og:title" content="Como funciona o Uni Jovem">',
+    '<meta property="og:title" content="Como funciona o Blesseven">',
     `<meta property="og:description" content="${descricao}">`,
     `<meta property="og:url" content="${ENDERECO}">`,
   ].join('\n'),

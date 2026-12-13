@@ -1,4 +1,4 @@
-# App Uni Jovem (`@uj/app`)
+# App Blesseven (`@uj/app`)
 
 Um só projeto Expo (SDK 58, Expo Router) para iOS, Android e a web interna (servida em `/app`).
 

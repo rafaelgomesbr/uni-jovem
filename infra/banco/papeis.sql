@@ -1,4 +1,4 @@
--- Papéis e banco do Uni Jovem. Rodado UMA vez por cluster, como superusuário,
+-- Papéis e banco do Blesseven. Rodado UMA vez por cluster, como superusuário,
 -- com as senhas passadas por variável do psql (nunca escritas aqui):
 --
 --   psql -v senha_dono="$UJ_SENHA_DONO" -v senha_api="$UJ_SENHA_API" \

@@ -1,4 +1,4 @@
-# Homologação do Uni Jovem no Mac mini. Stack próprio (`unijovem-hml`): banco
+# Homologação do Blesseven no Mac mini. Stack próprio (`unijovem-hml`): banco
 # e API separados do dc360 e dos outros sites. Só a API entra na rede `edge`,
 # onde o Caddy compartilhado a alcança; o banco fica numa rede interna.
 #

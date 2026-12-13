@@ -2,7 +2,7 @@
   "name": "uni-jovem",
   "private": true,
   "version": "0.1.0",
-  "description": "Uni Jovem: organização da liderança jovem (web, Android e iOS)",
+  "description": "Blesseven: organização da liderança jovem (web, Android e iOS)",
   "type": "module",
   "workspaces": [
     "packages/*",

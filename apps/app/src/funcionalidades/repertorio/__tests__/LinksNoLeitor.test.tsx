@@ -72,7 +72,7 @@ describe('links da música no leitor do Meu repertório (D80)', () => {
     const usuario = userEvent.setup()
     expect(await screen.findByText('Versão original')).toBeOnTheScreen()
     expect(screen.getAllByRole('button', { name: /^Abrir no / })).toHaveLength(2)
-    expect(screen.getByText(/você sai do Uni Jovem/)).toBeOnTheScreen()
+    expect(screen.getByText(/você sai do Blesseven/)).toBeOnTheScreen()
     await usuario.press(screen.getByRole('button', { name: 'Abrir no YouTube: Versão original' }))
     expect(abrir).toHaveBeenCalledWith(YT)
     await usuario.press(screen.getByRole('button', { name: 'Abrir no Drive: Firmes na rocha' }))

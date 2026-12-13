@@ -27,13 +27,13 @@ ssh -o BatchMode=yes "$SERVIDOR" "zsh -lc '
   cd apps/app && npx expo prebuild --platform ios --clean > ~/srv/builds/prebuild.log 2>&1
   zsh ~/srv/builds/assinar-ios.sh
 '"
-bash infra/hml/publicar-ipa.sh '/Users/rafaelgomes/srv/builds/saida-ios/UniJovemHML.ipa' "$VERSAO"
+bash infra/hml/publicar-ipa.sh '/Users/rafaelgomes/srv/builds/saida-ios/BlessevenHML.ipa' "$VERSAO"
 # Instala direto no iPhone pareado com o Mac (Xcode/devicectl), se estiver ao alcance.
 ssh -o BatchMode=yes "$SERVIDOR" '
   export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
   ID=$(xcrun devicectl list devices 2>/dev/null | awk "/available \(paired\)/ && /iPhone/ {for(i=1;i<=NF;i++) if (\$i ~ /^[0-9A-F-]{36}$/) print \$i; exit}")
   if [ -n "$ID" ]; then
-    xcrun devicectl device install app --device "$ID" ~/srv/builds/saida-ios/UniJovemHML.xcarchive/Products/Applications/UniJovemHML.app | grep -E "App installed|bundleID"
+    xcrun devicectl device install app --device "$ID" ~/srv/builds/saida-ios/BlessevenHML.xcarchive/Products/Applications/BlessevenHML.app | grep -E "App installed|bundleID"
   else
     echo "Nenhum iPhone pareado ao alcance; use o link /instalar."
   fi'

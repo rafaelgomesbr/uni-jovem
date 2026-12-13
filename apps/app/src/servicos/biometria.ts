@@ -46,7 +46,7 @@ export async function consultarBiometria(): Promise<Biometria> {
 
 /**
  * Pede a biometria agora (sem código do aparelho como alternativa: quem não
- * passa usa a senha do Uni Jovem). `true` só se a pessoa confirmou.
+ * passa usa a senha do Blesseven). `true` só se a pessoa confirmou.
  */
 export async function confirmarComBiometria(motivo: string): Promise<boolean> {
   try {

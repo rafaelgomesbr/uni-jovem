@@ -81,7 +81,7 @@ describe('Pessoas (rota /pessoas, aberta pelo mural)', () => {
       rotas: { [`GET ${BASE}/membros`]: SO_EU },
     })
     expect(await screen.findByText('Por enquanto, só você.')).toBeOnTheScreen()
-    expect(screen.getByText('Convide o grupo para o Uni Jovem.')).toBeOnTheScreen()
+    expect(screen.getByText('Convide o grupo para o Blesseven.')).toBeOnTheScreen()
     await userEvent.setup().press(screen.getByRole('button', { name: 'Convidar' }))
     expect(router.push).toHaveBeenLastCalledWith('/convidar')
   })

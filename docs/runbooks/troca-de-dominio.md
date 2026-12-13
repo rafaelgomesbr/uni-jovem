@@ -4,7 +4,8 @@ Como mover um ambiente do Uni Jovem para um domínio novo sem quebrar links já 
 
 - **Escrito em:** 14/11/2026, a partir do plano aprovado.
 - **Ensaiado:** ainda não. Parte do que este runbook usa (páginas públicas, `.well-known`, app nas lojas, compose de produção) só existe a partir das F12 e F19. Ensaiar em homologação antes do primeiro uso real e registrar a data aqui.
-- **Domínios atuais (planejados):** produção `unijovem.solerte.com.br`; homologação `unijovem-hml.solerte.com.br`.
+- **Domínios atuais:** produção `unijovem.solerte.com.br`; homologação `unijovem-hml.solerte.com.br`.
+- **Primeira troca real, em andamento desde 13/12/2026 (D125):** produção para `blesseven.com.br`. O passo 2.1 e o 2.2 estão no código (F26-E24); o passo 1 espera o DNS e o painel do servidor (PH-34).
 
 ## Por que a troca é possível
 

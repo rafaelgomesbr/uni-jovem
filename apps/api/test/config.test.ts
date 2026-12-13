@@ -79,7 +79,7 @@ describe('carregarConfig', () => {
       SMTP_HOST: 'smtp.exemplo.test',
       SMTP_USUARIO: 'envio@exemplo.test',
       SMTP_SENHA: 'senha-ficticia',
-      EMAIL_REMETENTE: 'Uni Jovem <envio@exemplo.test>',
+      EMAIL_REMETENTE: 'Blesseven <envio@exemplo.test>',
     })
     expect(c.SMTP_PORTA).toBe(587)
     expect(c.EMAIL_MODO).toBe('smtp')
@@ -93,7 +93,7 @@ describe('carregarConfig', () => {
         URL_PUBLICA: 'https://unijovem.solerte.com.br',
         EMAIL_MODO: 'resend',
         RESEND_CHAVE: 'rk',
-        EMAIL_REMETENTE: 'Uni Jovem <nao-responda@unijovem.solerte.com.br>',
+        EMAIL_REMETENTE: 'Blesseven <nao-responda@unijovem.solerte.com.br>',
         TURNSTILE_SEGREDO: 'ts',
         SUPORTE_EMAIL: 'suporte@exemplo.test',
         ANDROID_SHA256_IMPRESSOES: IMPRESSAO,

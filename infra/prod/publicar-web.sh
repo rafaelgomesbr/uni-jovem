@@ -36,4 +36,4 @@ tar -cf - -C dist . | ssh -o BatchMode=yes "$SERVIDOR" '
   mv ~/srv/sites/unijovem-prod-web.novo ~/srv/sites/unijovem-prod-web
   rm -rf ~/srv/sites/unijovem-prod-web.antiga'
 rm -rf dist
-echo "Web publicada: https://unijovem.solerte.com.br/app"
+echo "Web publicada: https://blesseven.com.br/app"

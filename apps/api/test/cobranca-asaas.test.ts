@@ -63,7 +63,7 @@ const gateway = (buscar: typeof fetch, extra: { chave?: string | undefined } = {
 const pedido = {
   cobrancaId: COBRANCA,
   comunidadeId: COMUNIDADE,
-  descricao: 'Assinatura do Uni Jovem: Igreja da Vila (plano Igreja, mensal)',
+  descricao: 'Assinatura do Blesseven: Igreja da Vila (plano Igreja, mensal)',
   valorEmCentavos: 149_00,
   vencimento: new Date('2027-02-10T03:00:00Z'),
 }
