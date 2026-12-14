@@ -25,7 +25,8 @@ Atualizado em 14/12/2026.
 - **Feito:** Agenda, Comunidade, Notificações e Perfil redesenhados em `IconeDeTraco.tsx` (o objeto primeiro, o sol como parte dele); `BotaoNovo.tsx` sem a palavra, com a tremidinha de balão de água a cada 4,5 s por temporizador (nada roda entre uma e outra); Agenda vazia aponta "o sol, no meio da barra" no celular; `textoSobreOSol` e os três pares dele saíram dos tokens.
 - **Evidência:** folha dos ícones nos dois temas a 24 px e 96 px (rascunho `v4.png`), quadros e GIF da tremidinha nos dois temas (rascunhos `tremida.png` e `sol-tremendo.gif`); `BotaoNovo.test.tsx` (sem palavra, nome para o leitor de tela, um temporizador de 5,25 s desligado ao sair, nenhum com "Reduzir movimento"), `Agenda.test.tsx`; `npm run verificar` (abaixo, no commit).
 - **Não verificado:** no aparelho (vem com o próximo build de loja); CPU medida com o app parado.
-- **Próximo passo:** build de loja só quando o dono pedir (iOS 33 e Android 32 com estes ícones).
+- **Publicação ("sobe filho", 14/12/2026):** produção com backup (`antes-da-f27-e19.dump`), sem migração nova, web publicada e conferida; iOS 1.0.3 (33) `VALID` no TestFlight, grupo interno; Android 1.0.3 (32) gerado e conferido em `tmp/uni-jovem-1.0.3-32.aab`, mas o envio pela API do Play caiu duas vezes ("This Edit has been deleted"). Detalhes em `docs/lojas/estado-das-lojas.md`, seção 7.28.
+- **Próximo passo (dono):** atualizar o iPhone para o 33; arrastar o AAB 32 no Play Console (teste interno) e liberar.
 
 ### F27-E18: versão C em produção e builds de loja, em 14/12/2026
 
@@ -34,7 +35,7 @@ Atualizado em 14/12/2026.
 - **iOS 1.0.3 (32) no TestFlight:** `VALID` e `IN_BETA_TESTING` no grupo interno, com a extensão dos widgets e o App Group `group.com.solerte.unijovem` (criado no portal com a sessão do dono, PH-36). O 31 fecha ao abrir e não deve ser usado: a pasta de build do Mac tinha uma rota velha (`(autenticado)/notificacoes.tsx`) que conflita com a nova; o 32 saiu de uma pasta limpa. Detalhes, perfis e a armadilha em `docs/lojas/estado-das-lojas.md`, seção 7.27.
 - **Android 1.0.3 (31):** `tmp/uni-jovem-1.0.3-31.aab` (SHA-256 `37c25c99...`), assinado com a chave de upload, com os dois widgets. No emulador, o app abriu e o sistema listou os widgets; o quadro na tela inicial não foi visto, porque o emulador caiu no hipervisor do Windows.
 - **Não verificado:** o widget desenhado num iPhone e num Android de verdade; o iOS 32 aberto no iPhone.
-- **Próximo passo (dono):** instalar o 32 pelo TestFlight e pôr o widget na tela de início; subir o AAB 31 no Play (teste interno); PH-35 e PH-33 seguem abertas.
+- **Próximo passo (dono):** substituído pela F27-E19 (iOS 33 e AAB 32, acima); o widget na tela de início continua a provar; PH-35 e PH-33 seguem abertas.
 
 ### F27-E17: widgets da tela de início (versão C), em 14/12/2026 (D144)
 
