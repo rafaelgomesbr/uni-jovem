@@ -145,7 +145,7 @@ export function SecaoEtapas({
  * WhatsApp. É outro conteúdo, não o "Compartilhar" do topo (dia, hora e local). As músicas são
  * lidas na hora do toque; sem internet, sai o que o aparelho já tinha (ou o roteiro sem elas).
  */
-function CompartilharORoteiro({
+export function CompartilharORoteiro({
   evento,
   comunidadeId,
 }: {
@@ -192,6 +192,35 @@ function CompartilharORoteiro({
       />
     </View>
   )
+}
+
+/**
+ * "Apagar o roteiro inteiro" (D115): pergunta, diz o que fica (a escala e o repertório) e apaga as
+ * etapas de uma vez.
+ */
+export function useApagarORoteiro(evento: DetalheDoEvento, comunidadeId: string) {
+  const { t } = useIdioma()
+  const invalidar = useInvalidarEventos(comunidadeId)
+  const apagar = useMutation({
+    mutationFn: () => api.delete(`${naComunidade(comunidadeId)}/eventos/${evento.id}/etapas`),
+    onSuccess: async () => {
+      mostrarToast({ texto: t('Roteiro apagado.') })
+      await invalidar(evento.id)
+    },
+  })
+  async function pedir() {
+    const ok = await confirmar({
+      titulo: t('Apagar o roteiro inteiro?'),
+      mensagem: t(
+        'As {{n}} etapas somem. Quem foi convocado continua na escala, e as músicas continuam no repertório.',
+        { n: evento.etapas.length },
+      ),
+      confirmar: t('Apagar o roteiro'),
+      destrutivo: true,
+    })
+    if (ok) apagar.mutate()
+  }
+  return { pedir: () => void pedir(), apagando: apagar.isPending, erro: apagar.error }
 }
 
 /**
@@ -251,26 +280,7 @@ export function RoteiroDoEncontro({
     )
   }
 
-  const apagar = useMutation({
-    mutationFn: () => api.delete(`${base}/etapas`),
-    onSuccess: async () => {
-      mostrarToast({ texto: t('Roteiro apagado.') })
-      await invalidar(evento.id)
-    },
-  })
-
-  async function pedirParaApagar() {
-    const ok = await confirmar({
-      titulo: t('Apagar o roteiro inteiro?'),
-      mensagem: t(
-        'As {{n}} etapas somem. Quem foi convocado continua na escala, e as músicas continuam no repertório.',
-        { n: evento.etapas.length },
-      ),
-      confirmar: t('Apagar o roteiro'),
-      destrutivo: true,
-    })
-    if (ok) apagar.mutate()
-  }
+  const apagar = useApagarORoteiro(evento, comunidadeId)
 
   const total = duracaoTotal(evento.etapas)
   const passou = evento.etapas.length > 0 && total > evento.duracaoMin
@@ -347,8 +357,8 @@ export function RoteiroDoEncontro({
       {reordenar.error ? (
         <AvisoDeFalha erro={reordenar.error} titulo={t('A ordem não mudou')} />
       ) : null}
-      {apagar.error ? (
-        <AvisoDeFalha erro={apagar.error} titulo={t('O roteiro não foi apagado')} />
+      {apagar.erro ? (
+        <AvisoDeFalha erro={apagar.erro} titulo={t('O roteiro não foi apagado')} />
       ) : null}
       <View style={{ paddingVertical: ESPACO.e8 }}>
         {evento.etapas.map((etapa, i) => (
@@ -405,8 +415,8 @@ export function RoteiroDoEncontro({
             titulo={t('Apagar o roteiro inteiro')}
             variante="destrutivo"
             tamanho="compacto"
-            carregando={apagar.isPending}
-            aoPressionar={() => void pedirParaApagar()}
+            carregando={apagar.apagando}
+            aoPressionar={apagar.pedir}
           />
         </View>
       ) : null}

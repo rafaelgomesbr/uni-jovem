@@ -9,12 +9,13 @@ import { ErroDaTela } from '@/ui/Falha'
 import { Tela } from '@/ui/Tela'
 import { parametro } from '@/utilidades/parametros'
 
-import { NoEncontro } from '../comunidade/permissoes'
+import { NoEncontro, usePode } from '../comunidade/permissoes'
 import { SemComunidade } from '../navegacao/SemComunidade'
 import { useEvento } from './consultas'
 import { QuemVai, type PedidoDeConvocacao } from './QuemVai'
 import { quandoEOEncontro } from './regras'
 import { SecaoEtapas } from './SecaoEtapas'
+import { MudarORoteiro, resumoDoRoteiro } from './TelaMudarORoteiro'
 import { useLembrete } from './useLembrete'
 
 /**
@@ -27,12 +28,15 @@ function ParteDoEncontro({
   titulo,
   carregando,
   erro,
+  descricao,
   children,
 }: {
   eventoId: string | null
   titulo: string
   carregando: string
   erro: string
+  /** Sem ela, embaixo do título vão o nome e o quando do encontro. */
+  descricao?: (evento: DetalheDoEvento) => string
   children: (evento: DetalheDoEvento, comunidadeId: string) => ReactNode
 }) {
   const { t, idioma } = useIdioma()
@@ -72,10 +76,14 @@ function ParteDoEncontro({
       <Tela
         pilha
         titulo={titulo}
-        descricao={t('{{encontro}}. {{quando}}', {
-          encontro: e.titulo,
-          quando: quandoEOEncontro(e, undefined, idioma),
-        })}
+        descricao={
+          descricao
+            ? descricao(e)
+            : t('{{encontro}}. {{quando}}', {
+                encontro: e.titulo,
+                quando: quandoEOEncontro(e, undefined, idioma),
+              })
+        }
       >
         {children(e, comunidadeAtiva.id)}
       </Tela>
@@ -149,17 +157,31 @@ export function TelaRoteiroDoEncontro() {
   return <RoteiroDoEncontroPorId eventoId={parametro(params.eventoId)} />
 }
 
-/** O Roteiro de um encontro pelo id. */
+/**
+ * O Roteiro de um encontro pelo id. Quem monta etapas e já tem roteiro vê "Mudar o roteiro" da
+ * versão C (D131); o roteiro vazio e quem só olha continuam na seção de etapas.
+ */
 export function RoteiroDoEncontroPorId({ eventoId }: { eventoId: string | null }) {
   const { t } = useIdioma()
+  const pode = usePode()
+  const { comunidadeAtiva } = useSessao()
+  const evento = useEvento(comunidadeAtiva?.id ?? null, eventoId)
+  const mudar = pode('etapa', 'gerenciar') && (evento.data?.etapas.length ?? 0) > 0
   return (
     <ParteDoEncontro
       eventoId={eventoId}
-      titulo={t('Roteiro')}
+      titulo={mudar ? t('Mudar o roteiro') : t('Roteiro')}
       carregando={t('Carregando o roteiro')}
       erro={t('Não deu para carregar o roteiro.')}
+      {...(mudar ? { descricao: (e: DetalheDoEvento) => resumoDoRoteiro(e, t) } : {})}
     >
-      {(e, comunidadeId) => <SecaoEtapas evento={e} comunidadeId={comunidadeId} />}
+      {(e, comunidadeId) =>
+        mudar ? (
+          <MudarORoteiro evento={e} comunidadeId={comunidadeId} />
+        ) : (
+          <SecaoEtapas evento={e} comunidadeId={comunidadeId} />
+        )
+      }
     </ParteDoEncontro>
   )
 }

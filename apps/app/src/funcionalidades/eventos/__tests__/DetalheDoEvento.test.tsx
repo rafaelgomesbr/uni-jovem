@@ -2,13 +2,13 @@
  * D69: o Encontro. Para o membro, UMA página ("Sua parte" no alto, quando e onde, roteiro enxuto,
  * quem serve, inscrição). Para a organização, três abas (Resumo, Roteiro, Convocados), o menu
  * "Mais" em grupos e o botão principal do momento na barra (publicar na hora, lembrar, check-in,
- * ao vivo, marcar o próximo encontro). D78: o Roteiro é um acordeão por etapa, com edição ali mesmo.
+ * ao vivo, marcar o próximo encontro). D78: quem só lê vê o Roteiro em acordeão; quem organiza muda o
+ * roteiro em "Mudar o roteiro" (D131, testado em MudarORoteiro.test.tsx).
  */
 import { act, fireEvent, screen, userEvent, waitFor, within } from '@testing-library/react-native'
 import { router } from 'expo-router'
 import { AccessibilityInfo, Share } from 'react-native'
 
-import { escolherNaLista, escolhidaEm } from '@/testes/escolha'
 import { ETAPAS, EVENTO_ID, eventoDeTeste, minutos } from '@/testes/fixturas'
 import {
   BASE,
@@ -171,76 +171,15 @@ describe('Encontro: a organização', () => {
     expect(screen.queryByRole('button', { name: /^Como chegar/ })).toBeNull()
   })
 
-  test('Roteiro: etapas com hora e quem cuida, lidas por inteiro pelo leitor de tela', async () => {
+  test('Roteiro, para quem só lê: etapas com hora e quem cuida, lidas por inteiro pelo leitor de tela', async () => {
     abrirNa('roteiro')
-    await montar('organizador')
+    await montar('membro')
     expect(
       await screen.findByLabelText(
         'Etapa 2 de 3: Louvor. Das 16:05 a 16:20, 15 min. Com Bruno Lima (responsável). Recolhida, toque para ver.',
       ),
     ).toBeOnTheScreen()
     expect(screen.getByText('15 min, com Bruno')).toBeOnTheScreen()
-    expect(screen.getByText('Total 30 min de 30 min previstos')).toBeOnTheScreen()
-  })
-
-  test('Roteiro: cada etapa é um acordeão e nada leva a outra tela (D78)', async () => {
-    abrirNa('roteiro')
-    const usuario = userEvent.setup()
-    await montar('organizador')
-    // Recolhida: sem campos nem botões da etapa.
-    expect(screen.queryByRole('button', { name: 'Remover a etapa Louvor' })).toBeNull()
-    await usuario.press(await screen.findByRole('button', { name: /^Etapa 2 de 3: Louvor/ }))
-    expect(await screen.findByText('Quem cuida')).toBeOnTheScreen()
-    expect(screen.getByText('Bruno Lima')).toBeOnTheScreen()
-    expect(screen.getByRole('button', { name: 'Remover a etapa Louvor' })).toBeOnTheScreen()
-    expect(screen.getByRole('button', { name: 'Chamar alguém para Louvor' })).toBeOnTheScreen()
-    // Aberta ou fechada, tocar numa etapa nunca navega.
-    expect(router.push).not.toHaveBeenCalled()
-  })
-
-  test('Roteiro: muda o nome e a duração ali mesmo e "Salvar etapa" manda só isso', async () => {
-    abrirNa('roteiro')
-    const usuario = userEvent.setup()
-    const { servidor } = await montar('organizador', {
-      [`PATCH ${CAMINHO}/etapas/${ETAPAS[0]}`]: () => ({ status: 200, corpo: { ok: true } }),
-    })
-    await usuario.press(await screen.findByRole('button', { name: /^Etapa 1 de 3: Boas-vindas/ }))
-    const salvar = await screen.findByRole('button', { name: 'Salvar a etapa Boas-vindas' })
-    // Nada mudou: o botão espera.
-    expect(salvar).toBeDisabled()
-    const nome = screen.getByLabelText('Nome da etapa')
-    await usuario.clear(nome)
-    await usuario.type(nome, 'Acolhida')
-    // A duração se escolhe numa lista, sem digitar minutos (pedido do dono, 11/12/2026).
-    expect(escolhidaEm('Duração')).toBe('5 min')
-    await escolherNaLista('Duração', '8 min')
-    await usuario.press(screen.getByRole('button', { name: 'Salvar a etapa Boas-vindas' }))
-    await waitFor(() =>
-      expect(pedidosPara(servidor, 'PATCH', `${CAMINHO}/etapas/${ETAPAS[0]}`)[0]?.corpo).toEqual({
-        versao: 1,
-        titulo: 'Acolhida',
-        duracaoMin: 8,
-        descricao: null,
-        responsavelDeFora: null,
-      }),
-    )
-  })
-
-  test('Roteiro: quem conduz sem ter o app entra pelo campo e sai no resumo da etapa (D122)', async () => {
-    abrirNa('roteiro')
-    const usuario = userEvent.setup()
-    const { servidor } = await montar('organizador', {
-      [`PATCH ${CAMINHO}/etapas/${ETAPAS[0]}`]: () => ({ status: 200, corpo: { ok: true } }),
-    })
-    await usuario.press(await screen.findByRole('button', { name: /^Etapa 1 de 3: Boas-vindas/ }))
-    const campo = await screen.findByLabelText('Quem conduz, de fora do app (opcional)')
-    await usuario.type(campo, 'Pr. Sérgio')
-    await usuario.press(screen.getByRole('button', { name: 'Salvar a etapa Boas-vindas' }))
-    await waitFor(() =>
-      expect(
-        pedidosPara(servidor, 'PATCH', `${CAMINHO}/etapas/${ETAPAS[0]}`)[0]?.corpo,
-      ).toMatchObject({ responsavelDeFora: 'Pr. Sérgio' }),
-    )
   })
 
   test('Roteiro: o membro vê quem é de fora junto da escala, por escrito e pelo leitor de tela', async () => {
@@ -258,38 +197,6 @@ describe('Encontro: a organização', () => {
     await usuario.press(etapa)
     expect(await screen.findByText('Equipe de Louvor (de fora do app)')).toBeOnTheScreen()
     expect(screen.queryByLabelText('Quem conduz, de fora do app (opcional)')).toBeNull()
-  })
-
-  test('Roteiro: "Remover etapa" é um botão com texto, pergunta e apaga', async () => {
-    abrirNa('roteiro')
-    const usuario = userEvent.setup()
-    const { servidor } = await montar('organizador', {
-      [`DELETE ${CAMINHO}/etapas/${ETAPAS[2]}`]: () => ({ status: 200, corpo: { ok: true } }),
-    })
-    await usuario.press(await screen.findByRole('button', { name: /^Etapa 3 de 3: Encerramento/ }))
-    await usuario.press(await screen.findByRole('button', { name: 'Remover a etapa Encerramento' }))
-    expect(confirmar).toHaveBeenCalledWith(
-      expect.objectContaining({
-        titulo: 'Remover a etapa Encerramento?',
-        confirmar: 'Remover etapa',
-        destrutivo: true,
-      }),
-    )
-    await waitFor(() =>
-      expect(pedidosPara(servidor, 'DELETE', `${CAMINHO}/etapas/${ETAPAS[2]}`)).toHaveLength(1),
-    )
-  })
-
-  test('Roteiro: "Chamar alguém" abre a folha de convocar na própria tela', async () => {
-    abrirNa('roteiro')
-    const usuario = userEvent.setup()
-    await montar('organizador')
-    await usuario.press(await screen.findByRole('button', { name: /^Etapa 1 de 3: Boas-vindas/ }))
-    await usuario.press(
-      await screen.findByRole('button', { name: 'Chamar alguém para Boas-vindas' }),
-    )
-    expect(await screen.findByText(/^Convocar/)).toBeOnTheScreen()
-    expect(router.push).not.toHaveBeenCalled()
   })
 
   test('o link do Início ("Convocar bateria") abre a folha JÁ na função e uma vez só', async () => {
@@ -326,48 +233,6 @@ describe('Encontro: a organização', () => {
     // Fechar não reabre a folha.
     await usuario.press(screen.getByRole('button', { name: 'Fechar' }))
     await waitFor(() => expect(screen.queryByText('Convocar para Bateria')).toBeNull())
-  })
-
-  test('Roteiro: "Mudar a ordem" mostra todas as etapas com as setas, e "Pronto" volta ao roteiro', async () => {
-    abrirNa('roteiro')
-    const { servidor } = await montar('organizador', {
-      [`PUT ${CAMINHO}/etapas/ordem`]: () => ({ status: 200, corpo: { ok: true } }),
-    })
-    const usuario = userEvent.setup()
-    // Sem pedir, a ordem não se mexe por engano.
-    expect(screen.queryByRole('button', { name: 'Descer Boas-vindas' })).toBeNull()
-    await usuario.press(await screen.findByRole('button', { name: 'Mudar a ordem' }))
-    expect(screen.getByRole('button', { name: 'Subir Boas-vindas' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Descer Encerramento' })).toBeDisabled()
-    await usuario.press(await screen.findByRole('button', { name: 'Descer Boas-vindas' }))
-    await waitFor(() =>
-      expect(pedidosPara(servidor, 'PUT', `${CAMINHO}/etapas/ordem`)[0]?.corpo).toEqual({
-        ids: [ETAPAS[1], ETAPAS[0], ETAPAS[2]],
-      }),
-    )
-    await usuario.press(screen.getByRole('button', { name: 'Pronto' }))
-    expect(await screen.findByRole('button', { name: 'Mudar a ordem' })).toBeOnTheScreen()
-    expect(screen.queryByRole('button', { name: /^Descer / })).toBeNull()
-  })
-
-  test('Roteiro: "Apagar o roteiro inteiro" pergunta, diz o que fica e apaga de uma vez (D115)', async () => {
-    abrirNa('roteiro')
-    const usuario = userEvent.setup()
-    const { servidor } = await montar('organizador', {
-      [`DELETE ${CAMINHO}/etapas`]: () => ({ status: 200, corpo: { apagadas: 3 } }),
-    })
-    await usuario.press(await screen.findByRole('button', { name: 'Apagar o roteiro inteiro' }))
-    expect(confirmar).toHaveBeenCalledWith(
-      expect.objectContaining({
-        titulo: 'Apagar o roteiro inteiro?',
-        mensagem:
-          'As 3 etapas somem. Quem foi convocado continua na escala, e as músicas continuam no repertório.',
-        destrutivo: true,
-      }),
-    )
-    await waitFor(() =>
-      expect(pedidosPara(servidor, 'DELETE', `${CAMINHO}/etapas`)).toHaveLength(1),
-    )
   })
 
   test('Roteiro, para o membro: sem "Mudar a ordem" nem "Apagar o roteiro inteiro"', async () => {

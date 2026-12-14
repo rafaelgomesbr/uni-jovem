@@ -21,14 +21,15 @@ import { AVISO_DE_RASCUNHO, FolhaDeConvocar, useTirarDaConvocacao } from './Conv
 import { useConvocadosEmEspera, useRemovidasEmEspera } from './convocadosOtimistas'
 import { montarQuemVai, type PessoaNaLista } from './listaDeQuemVai'
 import { EQUIPE_GERAL, LinhaDaPessoaNaEquipe } from './QuemVai'
+import { NOVA_ETAPA } from './TelaMudarORoteiro'
+import { UmaEtapa } from './TelaUmaEtapa'
 
 export { EQUIPE_GERAL }
 
 /**
- * Rota `/evento/[eventoId]/etapa/[etapaId]`. Desde a D78 a etapa vive no acordeão do Roteiro, na
- * página do encontro (editar, subir, descer, chamar gente, remover): o link de uma etapa só leva
- * para lá. Com `etapaId = geral` a rota segue sendo a equipe do encontro inteiro (quem ajuda sem
- * ser de uma etapa).
+ * Rota `/evento/[eventoId]/etapa/[etapaId]`: "Uma etapa" da versão C (D131), aberta de "Mudar o
+ * roteiro" (`etapaId = nova` põe uma etapa no fim). Com `etapaId = geral` a rota segue sendo a
+ * equipe do encontro inteiro (quem ajuda sem ser de uma etapa).
  */
 export function TelaEtapa() {
   const { comunidadeAtiva } = useSessao()
@@ -36,7 +37,7 @@ export function TelaEtapa() {
   const params = useLocalSearchParams<{ eventoId: string; etapaId: string }>()
   const eventoId = parametro(params.eventoId)
   const etapaId = parametro(params.etapaId)
-  const evento = useEvento(comunidadeAtiva?.id ?? null, etapaId === EQUIPE_GERAL ? eventoId : null)
+  const evento = useEvento(comunidadeAtiva?.id ?? null, eventoId)
 
   if (!comunidadeAtiva || !eventoId || !etapaId) {
     return (
@@ -44,9 +45,6 @@ export function TelaEtapa() {
         <SemComunidade oQue="o encontro" />
       </Tela>
     )
-  }
-  if (etapaId !== EQUIPE_GERAL) {
-    return <Redirect href={{ pathname: '/evento/[eventoId]/roteiro', params: { eventoId } }} />
   }
   if (evento.isPending) {
     return (
@@ -63,6 +61,18 @@ export function TelaEtapa() {
       <Tela pilha>
         <ErroDaTela erro={evento.error} aoTentarDeNovo={() => void evento.refetch()} />
       </Tela>
+    )
+  }
+  if (etapaId !== EQUIPE_GERAL) {
+    // "Uma etapa" da versão C (D131), ou uma etapa nova; etapa que não existe mais volta ao roteiro.
+    const etapa = evento.data.etapas.find((e) => e.id === etapaId) ?? null
+    if (etapaId !== NOVA_ETAPA && !etapa) {
+      return <Redirect href={{ pathname: '/evento/[eventoId]/roteiro', params: { eventoId } }} />
+    }
+    return (
+      <NoEncontro evento={evento.data}>
+        <UmaEtapa evento={evento.data} etapa={etapa} comunidadeId={comunidadeAtiva.id} />
+      </NoEncontro>
     )
   }
   return (
