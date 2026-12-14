@@ -210,6 +210,16 @@ jest.mock('expo-notifications', () => {
   }
 })
 
+// Widgets da tela de início (D144): o módulo nativo não existe no Jest. Cada widget criado guarda
+// o que o app mandou, para o teste conferir.
+jest.mock('expo-widgets', () => ({
+  createWidget: jest.fn(() => ({
+    updateSnapshot: jest.fn(),
+    updateTimeline: jest.fn(),
+    reload: jest.fn(),
+  })),
+}))
+
 jest.mock('expo-keep-awake', () => ({ useKeepAwake: jest.fn() }))
 
 // Idioma do aparelho (D102): os testes rodam em português, como o app sempre foi. O dublê oficial

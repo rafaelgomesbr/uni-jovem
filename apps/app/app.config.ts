@@ -159,6 +159,50 @@ const ESQUEMAS = [
   ...(CLIENTE_GOOGLE_ANDROID ? [IDENTIFICADOR[VARIANTE]] : []),
 ]
 
+/**
+ * Widgets da tela de início (D144, protótipo `amanhecer-c`, "Fora do app"). O desenho de cada um
+ * mora em `src/funcionalidades/widgets/<Nome>.ios.tsx` e `.android.tsx`; o `name` tem de ser igual
+ * ao do `createWidget`. O nome e a descrição aparecem na galeria de widgets do celular. No iPhone, o
+ * "Próximo encontro" também vai para a tela bloqueada (uma linha, ou três).
+ */
+const PASTA_DOS_WIDGETS = 'src/funcionalidades/widgets'
+const WIDGETS = [
+  {
+    name: 'ProximoEncontro',
+    displayName: 'Próximo encontro',
+    description: 'A sua parte no próximo encontro e, para quem lidera, quem já confirmou.',
+    ios: {
+      supportedFamilies: ['systemSmall', 'systemMedium', 'accessoryRectangular', 'accessoryInline'],
+      initialLayout: `${PASTA_DOS_WIDGETS}/ProximoEncontro.ios.tsx`,
+    },
+    android: {
+      minWidth: 250,
+      minHeight: 110,
+      targetCellWidth: 4,
+      targetCellHeight: 2,
+      resizeMode: 'both',
+      initialLayout: `${PASTA_DOS_WIDGETS}/ProximoEncontro.android.tsx`,
+    },
+  },
+  {
+    name: 'ParaResponder',
+    displayName: 'Para responder',
+    description: 'A convocação que espera a sua resposta.',
+    ios: {
+      supportedFamilies: ['systemSmall'],
+      initialLayout: `${PASTA_DOS_WIDGETS}/ParaResponder.ios.tsx`,
+    },
+    android: {
+      minWidth: 110,
+      minHeight: 110,
+      targetCellWidth: 2,
+      targetCellHeight: 2,
+      resizeMode: 'both',
+      initialLayout: `${PASTA_DOS_WIDGETS}/ParaResponder.android.tsx`,
+    },
+  },
+]
+
 /** Versão vista pelas pessoas; o número de build fica com o EAS (`appVersionSource: remote`). */
 const VERSAO = '1.0.3'
 
@@ -291,6 +335,16 @@ const config: ExpoConfig = {
         color: '#B83E1A',
         // Canal dos avisos do servidor (push FCM): sem isso caem em "Diversos".
         defaultChannel: 'avisos',
+      },
+    ],
+    [
+      'expo-widgets',
+      {
+        enableAndroid: true,
+        // Um App Group por ambiente: homologação e produção nunca leem o widget uma da outra.
+        bundleIdentifier: `${IDENTIFICADOR[VARIANTE]}.widgets`,
+        groupIdentifier: `group.${IDENTIFICADOR[VARIANTE]}`,
+        widgets: WIDGETS,
       },
     ],
   ],

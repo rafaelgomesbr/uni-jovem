@@ -1,7 +1,7 @@
 import type { TipoDeNotificacao } from '@uj/dominio'
 import { router } from 'expo-router'
 import { useState } from 'react'
-import { View } from 'react-native'
+import { Platform, View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
 import { paraTraduzir, useIdioma } from '@/i18n'
@@ -13,8 +13,9 @@ import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { EstadoVazio } from '@/ui/EstadoVazio'
 import { AvisoDeFalha } from '@/ui/Falha'
 import { Interruptor } from '@/ui/Interruptor'
-import { Lista } from '@/ui/LinhaDeLista'
+import { LinhaDeLista, Lista } from '@/ui/LinhaDeLista'
 import { ListaDeOpcoes } from '@/ui/ListaDeOpcoes'
+import { Secao } from '@/ui/Secao'
 import { Tela } from '@/ui/Tela'
 import { Texto } from '@/ui/Texto'
 
@@ -88,6 +89,21 @@ export function TelaNotificacoes() {
       ) : (
         <AjustesDaConta prefs={conta.data} />
       )}
+      {/* D144: o widget só existe no celular; na web, a seção não aparece. */}
+      {Platform.OS !== 'web' ? (
+        <Secao titulo={t('Na tela do celular')}>
+          <Cartao lista>
+            <Lista>
+              <LinhaDeLista
+                icone="inicio"
+                titulo={t('Pôr o próximo encontro na tela de início')}
+                descricao={t('Um quadro que mostra a sua parte sem abrir o app')}
+                aoPressionar={() => router.push('/na-tela-de-inicio')}
+              />
+            </Lista>
+          </Cartao>
+        </Secao>
+      ) : null}
       <View style={{ alignItems: 'center' }}>
         <Botao
           titulo={t('Escolher um por um')}

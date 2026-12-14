@@ -1,7 +1,7 @@
 import { BORDA, ESPACO } from '@uj/tokens'
 import { router } from 'expo-router'
 import { Fragment } from 'react'
-import { View } from 'react-native'
+import { Platform, View } from 'react-native'
 
 import { NOME_DO_APP } from '@/constantes'
 import { paraTraduzir, useIdioma } from '@/i18n'
@@ -15,6 +15,7 @@ import { Texto } from '@/ui/Texto'
 
 import { usePodeEmAlgumMinisterio } from '../comunidade/permissoes'
 import { abrirDocumento } from '../privacidade/TelaPrivacidade'
+import { PASSOS_DO_WIDGET } from '../widgets/passos'
 import { versaoDoApp } from './TelaPerfil'
 
 /**
@@ -27,6 +28,8 @@ const COMO_FAZER: readonly {
   passos: readonly string[]
   /** Só aparece para quem tem o botão: ninguém lê o passo a passo de algo que não vê. */
   exige?: 'marcar' | 'chamar'
+  /** O widget (D144) não existe na web. */
+  soNoCelular?: boolean
 }[] = [
   {
     titulo: paraTraduzir('Marcar um encontro'),
@@ -56,6 +59,11 @@ const COMO_FAZER: readonly {
     ],
   },
   {
+    titulo: paraTraduzir('Pôr o encontro na tela do celular'),
+    passos: PASSOS_DO_WIDGET,
+    soNoCelular: true,
+  },
+  {
     titulo: paraTraduzir('Entrar em outra comunidade'),
     passos: [
       paraTraduzir('No Perfil, toque no nome da sua comunidade.'),
@@ -78,7 +86,9 @@ export function TelaAjuda() {
     marcar: podeEmAlgum('evento', 'criar'),
     chamar: podeEmAlgum('escala', 'atribuir'),
   }
-  const comoFazer = COMO_FAZER.filter((c) => !c.exige || pode[c.exige])
+  const comoFazer = COMO_FAZER.filter(
+    (c) => (!c.exige || pode[c.exige]) && !(c.soNoCelular && Platform.OS === 'web'),
+  )
   return (
     <Tela pilha titulo={t('Dúvidas e contato')} rolar>
       <Secao titulo={t('Como fazer')}>
@@ -114,7 +124,7 @@ export function TelaAjuda() {
                 >
                   {c.passos.map((p, n) => (
                     <Texto key={p} variante="corpo">
-                      {`${n + 1}. ${t(p)}`}
+                      {`${n + 1}. ${t(p, { app: NOME_DO_APP })}`}
                     </Texto>
                   ))}
                 </View>

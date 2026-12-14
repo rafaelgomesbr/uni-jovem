@@ -12,6 +12,7 @@ import { AgendadorDoAparelho } from '@/funcionalidades/notificacoes/AgendadorDoA
 import { PedidoDeNotificacoes } from '@/funcionalidades/notificacoes/PedidoDeNotificacoes'
 import { TITULO_DO_PAINEL_DE_ASSINATURAS } from '@/funcionalidades/plataforma/assinaturas'
 import { TITULO_DOS_PEDIDOS_DE_ACESSO } from '@/funcionalidades/plataforma/pedidosDeAcesso'
+import { WidgetsEmDia } from '@/funcionalidades/widgets/WidgetsEmDia'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { opcoesDaFolhaNativa } from '@/ui/opcoesDaFolha'
 import { Tela } from '@/ui/Tela'
@@ -41,6 +42,8 @@ export default function LayoutAutenticado() {
     <>
       {/* Versículo local e token de push, sempre em dia com a conta (sem interface). */}
       <AgendadorDoAparelho />
+      {/* O próximo encontro e o "Para responder" na tela de início do celular (D144). */}
+      <WidgetsEmDia />
       {/* Com o app aberto, o que outra pessoa mudou na comunidade aparece sozinho. */}
       <AtualizacaoAutomatica />
       {/* O papel ou a liderança mudou: a frequência e o resumo daquela comunidade são relidos. */}
@@ -58,6 +61,10 @@ export default function LayoutAutenticado() {
         <Stack.Screen
           name="como-conseguir-convite"
           options={{ title: t('Como conseguir um convite'), ...folha }}
+        />
+        <Stack.Screen
+          name="na-tela-de-inicio"
+          options={{ title: t('O encontro na tela de início'), ...folha }}
         />
         <Stack.Screen name="convidar" options={{ title: t('Convidar') }} />
         {/* ADR 0007: entrar sem convite, criar comunidade e o código da comunidade. */}

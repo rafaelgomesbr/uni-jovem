@@ -210,4 +210,16 @@ describe('notificações, "Quando o app me avisa" (D139)', () => {
     expect(await screen.findByText('Desligado')).toBeOnTheScreen()
     expect(screen.queryByRole('button', { name: 'Mudar o horário do versículo' })).toBeNull()
   })
+
+  test('"Na tela do celular" leva à folha que ensina a pôr o widget (D144)', async () => {
+    await renderizarTela(<TelaNotificacoes />, {
+      papel: 'membro',
+      rotas: { 'GET /api/v1/eu/notificacoes': () => ({ status: 200, corpo: CONTA }) },
+    })
+    expect(await screen.findByText('Na tela do celular')).toBeOnTheScreen()
+    await fireEvent.press(
+      screen.getByRole('button', { name: /^Pôr o próximo encontro na tela de início/ }),
+    )
+    expect(router.push).toHaveBeenCalledWith('/na-tela-de-inicio')
+  })
 })
