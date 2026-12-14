@@ -28,6 +28,8 @@ interface PropsDoPalco {
   children: ReactNode
   /** Abaixo do vidro: os links. */
   depois?: ReactNode
+  /** Versão C (D142): sem título próprio, o nome do app com o que ele faz embaixo. */
+  titulo?: string
 }
 
 /**
@@ -44,11 +46,11 @@ export function PalcoDaEntrada({
   refDoTitulo,
   children,
   depois,
+  titulo,
 }: PropsDoPalco) {
   const { t } = useIdioma()
   const margens = useSafeAreaInsets()
   const caixa = useRef<NoDeView>(null)
-  const saudacao = t('Que bom\nver você')
   return (
     <ScrollView
       keyboardShouldPersistTaps="handled"
@@ -84,16 +86,22 @@ export function PalcoDaEntrada({
         </View>
         {avisos}
         {medidas.tituloVisivel ? (
-          <Texto
-            variante="display"
-            nivel={1}
-            ref={refDoTitulo}
-            style={{ marginTop: ESPACO.e16 }}
-            accessibilityLabel={saudacao.replace('\n', ' ')}
-            {...soNaWeb({ tabIndex: -1 })}
-          >
-            {medidas.saudacaoEmUmaLinha ? saudacao.replace('\n', ' ') : saudacao}
-          </Texto>
+          <>
+            <Texto
+              variante="display"
+              nivel={1}
+              ref={refDoTitulo}
+              style={{ marginTop: ESPACO.e16 }}
+              {...soNaWeb({ tabIndex: -1 })}
+            >
+              {titulo ?? NOME_DO_APP}
+            </Texto>
+            {titulo ? null : (
+              <Texto variante="corpo" cor="textoSuave" style={{ marginTop: ESPACO.e8 }}>
+                {t('A programação da sua igreja e a sua parte nela.')}
+              </Texto>
+            )}
+          </>
         ) : null}
         <View
           ref={caixa}
@@ -118,12 +126,15 @@ export function PalcoDaEntrada({
   )
 }
 
-/** O sol do ícone e o nome do app, no canto: quem abre pela primeira vez sabe onde está. */
-export function MarcaDaEntrada() {
+/**
+ * O sol do ícone e o nome do app, no canto: quem abre pela primeira vez sabe onde está. Quando o
+ * título já é o nome (D142), fica só o sol, para o nome não aparecer duas vezes.
+ */
+export function MarcaDaEntrada({ semNome = false }: { semNome?: boolean }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e8 }}>
       <Sol pose="pleno" lado={LADO_DO_SOL.mini} />
-      <Texto variante="tituloItem">{NOME_DO_APP}</Texto>
+      {semNome ? null : <Texto variante="tituloItem">{NOME_DO_APP}</Texto>}
     </View>
   )
 }

@@ -113,9 +113,10 @@ export function PainelDeEmail({
       medidas={medidas}
       aoMedirCartao={aoMedirCartao}
       refDoTitulo={refDoTitulo}
+      titulo={ehAEntrada ? undefined : t('Entrar com e-mail')}
       aEsquerda={
         ehAEntrada ? (
-          <MarcaDaEntrada />
+          <MarcaDaEntrada semNome />
         ) : (
           <BotaoIcone
             icone="voltar"

@@ -19,6 +19,13 @@ Atualizado em 14/12/2026.
 - **Evidência (14/12/2026):** fotografada com Playwright a 1440 px nos dois temas, a 390 px e em inglês, sem erro de script nem estouro horizontal (o primeiro retrato acusou estouro a 390 px e iniciais apagadas nos avatares; corrigidos e fotografados de novo); `paginas-publicas` e `textos-do-servidor` 67 testes, `banco/pedidos-de-acesso` 12 testes, tipos da API, lint e formato sem erro.
 - **Não verificado:** no ar (a página só vai à produção com a próxima implantação); contraste medido par a par nas cores novas da página (são as do protótipo aprovado); leitor de tela.
 
+### F27-E15: versão C no app, entrada e conta sem igreja, em 14/12/2026 (D142)
+
+- **Feito (etapa i):** a entrada tem o nome do app como título e "A programação da sua igreja e a sua parte nela." embaixo; a marca do canto ficou só com o sol. Quem escolhe "Entrar com e-mail" vê esse título no painel. A conta sem comunidade abre em "Falta só a sua igreja" ("Sua conta está pronta. Agora diga onde você serve.") com os três caminhos numa lista ("Tenho um convite", "Procurar a minha igreja", "Levar para a minha igreja") e "Sair da conta" no fim; o versículo saiu dessa tela. A mesma lista, sem o sair, é "Entrar em outra". A tela do código pergunta "Qual é o código?" e diz onde ele está; a busca virou "Procurar a minha igreja". Fluxos, rotas e regras continuam os mesmos.
+- **Evidência (14/12/2026):** app: `TelaEntrar.test.tsx` (o nome como título, uma vez só, e "Entrar com e-mail" no painel), `Entrada.test.tsx` (os três caminhos, sem sair em "Entrar em outra"), `TelaInicio.test.tsx` ("Falta só a sua igreja" com sair), `PedidoDeAcesso.test.tsx`; nenhuma chave sem tradução; `npm run verificar` verde (API 97 arquivos e 1664 testes, app 201 suítes e 2174 testes, `fumaca:web`).
+- **Fotos (14/12/2026):** prévia a 390 px: a entrada no escuro (nome, frase, sol atrás do cartão) e "Entrar em outra" no claro.
+- **Próximo passo:** (j) Plataforma; depois a conferência final e o build de loja.
+
 ### F27-E14: "Todo domingo de manhã" em "Minha escala", em 14/12/2026 (D141)
 
 - **Feito:** abaixo do mês de "Dias em que não posso", a seção "Toda semana" com interruptores para os horários em que a comunidade costuma se encontrar e os que a pessoa já marcou ("Todo sábado à tarde"; sem nenhum, "Todo domingo de manhã", como no protótipo). Ligado quer dizer "Não posso", escrito na linha. A página da pessoa mostra as regras junto dos dias, para a organização.

@@ -5695,5 +5695,16 @@
   "Todo sábado": "Every Saturday",
   "{{dia}} de manhã": "{{dia}} morning",
   "{{dia}} à tarde": "{{dia}} afternoon",
-  "{{dia}} à noite": "{{dia}} evening"
+  "{{dia}} à noite": "{{dia}} evening",
+  "Falta só a sua igreja": "Just your church left",
+  "Sua conta está pronta. Agora diga onde você serve.": "Your account is ready. Now tell us where you serve.",
+  "Tenho um convite": "I have an invite",
+  "Um código ou o QR da parede": "A code or the QR on the wall",
+  "Procurar a minha igreja": "Find my church",
+  "Pelo nome ou pela cidade": "By name or city",
+  "Veja três exemplos antes de pedir o acesso": "See three examples before asking for access",
+  "Leva um minuto": "It takes a minute",
+  "Qual é o código?": "What is the code?",
+  "Ele vem no convite e também está escrito debaixo do QR da parede.": "It comes in the invite and is also written under the QR on the wall.",
+  "A programação da sua igreja e a sua parte nela.": "Your church's schedule and your part in it."
 }

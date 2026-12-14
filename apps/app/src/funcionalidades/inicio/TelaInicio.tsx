@@ -84,22 +84,15 @@ export function TelaInicio() {
   // O sol do alto: quanto mais perto do encontro, mais alto (D119). Pulsa quando alguém aceita.
   const [pulso, setPulso] = useState(0)
   useAbrirNoPrimeiroAcesso(inicio.data !== undefined)
-  // Conta sem comunidade (ADR 0007): "Comece por aqui", com os três caminhos.
+  // Conta sem comunidade (ADR 0007, D142): "Falta só a sua igreja", com os três caminhos.
   if (!comunidadeAtiva && comunidades.length === 0 && !conta?.criador) {
     return (
       <TelaDoApp
-        titulo={t('Comece por aqui')}
-        descricao={
-          nome
-            ? t('{{saudacao}}, {{nome}}. Para usar o app, entre numa comunidade ou crie a sua.', {
-                saudacao: ola,
-                nome,
-              })
-            : t('Para usar o app, entre numa comunidade ou crie a sua.')
-        }
+        titulo={t('Falta só a sua igreja')}
+        descricao={t('Sua conta está pronta. Agora diga onde você serve.')}
       >
         <AvisoDosTermos />
-        <ComecePorAqui />
+        <ComecePorAqui comSair />
       </TelaDoApp>
     )
   }

@@ -90,7 +90,7 @@ describe('Comece por aqui (conta sem comunidade)', () => {
   beforeEach(() => jest.clearAllMocks())
   afterEach(() => jest.restoreAllMocks())
 
-  test('UMA pergunta e UMA ação grande; as outras saídas são links de texto', async () => {
+  test('os três caminhos numa lista, o convite primeiro (D142)', async () => {
     await renderizarTela(<TelaComecePorAqui />, {
       rotas: {
         'GET /api/v1/eu': semComunidade(),
@@ -98,22 +98,19 @@ describe('Comece por aqui (conta sem comunidade)', () => {
       },
     })
 
-    expect(await screen.findByText('Você recebeu um código ou um link?')).toBeOnTheScreen()
-    expect(
-      screen.getByText('Com ele você entra no seu grupo em poucos segundos.'),
-    ).toBeOnTheScreen()
+    expect(await screen.findByText('Entrar em outra')).toBeOnTheScreen()
+    expect(screen.getByText('Um código ou o QR da parede')).toBeOnTheScreen()
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Tenho um código' }))
+    await fireEvent.press(screen.getByRole('button', { name: /^Tenho um convite/ }))
     expect(router.push).toHaveBeenCalledWith('/tenho-um-codigo')
-    await fireEvent.press(screen.getByRole('button', { name: 'Procurar minha comunidade' }))
+    await fireEvent.press(screen.getByRole('button', { name: /^Procurar a minha igreja/ }))
     expect(router.push).toHaveBeenCalledWith('/procurar-comunidade')
     // ADR 0013: a comunidade de cada igreja nasce a pedido; o Início leva à apresentação.
-    await fireEvent.press(screen.getByRole('button', { name: 'Levar para a minha igreja' }))
+    await fireEvent.press(screen.getByRole('button', { name: /^Levar para a minha igreja/ }))
     expect(router.push).toHaveBeenCalledWith('/levar-para-a-igreja')
-    expect(screen.queryByRole('button', { name: 'Criar uma comunidade' })).toBeNull()
-    // Não há mais os três cartões iguais; o versículo do dia continua por último.
-    expect(screen.queryByText('Tenho um código ou convite')).toBeNull()
-    expect(screen.getByRole('button', { name: /^Versículo do dia, / })).toBeOnTheScreen()
+    expect(screen.queryByRole('button', { name: /^Criar uma comunidade/ })).toBeNull()
+    // Quem já tem comunidade chega aqui por "Entrar em outra": sair da conta mora no Perfil.
+    expect(screen.queryByRole('button', { name: 'Sair da conta' })).toBeNull()
   })
 
   test('os próprios pedidos de entrada aparecem antes, com a situação em texto', async () => {

@@ -995,14 +995,16 @@ describe('Início sem comunidade', () => {
     expect(screen.getByRole('button', { name: /^Versículo do dia, / })).toBeOnTheScreen()
   })
 
-  test('conta sem comunidade: "Comece por aqui" (os caminhos são da Entrada)', async () => {
+  test('conta sem comunidade: "Falta só a sua igreja", com sair da conta (D142)', async () => {
     await renderizarTela(<TelaInicio />, {
       rotas: {
         'GET /api/v1/eu': eu(false),
         'GET /api/v1/eu/pedidos': () => ({ status: 200, corpo: { pedidos: [] } }),
       },
     })
-    expect(await screen.findByText('Comece por aqui')).toBeOnTheScreen()
+    expect(await screen.findByText('Falta só a sua igreja')).toBeOnTheScreen()
+    expect(screen.getByRole('button', { name: /^Tenho um convite/ })).toBeOnTheScreen()
+    expect(screen.getByRole('button', { name: 'Sair da conta' })).toBeOnTheScreen()
   })
 
   describe('várias comunidades (D57: nunca abre com as abas vazias)', () => {

@@ -174,8 +174,8 @@ export function TelaTenhoUmCodigo() {
   return (
     <Tela
       pilha
-      titulo={t('Tenho um código')}
-      descricao={t('Digite o código que a liderança passou, leia o QR ou cole o link.')}
+      titulo={t('Qual é o código?')}
+      descricao={t('Ele vem no convite e também está escrito debaixo do QR da parede.')}
       barraDeAcao={
         <BarraDeAcao>
           <Botao

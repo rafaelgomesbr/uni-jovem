@@ -183,9 +183,9 @@ describe('Início sem comunidade (ADR 0013)', () => {
         [`GET ${ROTA}`]: comPedido(null),
       },
     })
-    await fireEvent.press(await screen.findByRole('button', { name: 'Levar para a minha igreja' }))
+    await fireEvent.press(await screen.findByRole('button', { name: /^Levar para a minha igreja/ }))
     expect(router.push).toHaveBeenCalledWith('/levar-para-a-igreja')
-    expect(screen.queryByRole('button', { name: 'Criar uma comunidade' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Criar uma comunidade/ })).toBeNull()
   })
 
   test('quem já pediu vê a situação do pedido sem precisar procurar', async () => {

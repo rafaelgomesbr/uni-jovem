@@ -50,7 +50,7 @@ export function TelaProcurarComunidade() {
   return (
     <Tela
       pilha
-      titulo={t('Procurar comunidade')}
+      titulo={t('Procurar a minha igreja')}
       descricao={t(
         'Busque pelo nome da igreja ou do grupo. A cidade ajuda quando há nomes parecidos.',
       )}

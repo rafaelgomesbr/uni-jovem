@@ -298,7 +298,7 @@ export function TelaEntrar() {
         medidas={medidas}
         aoMedirCartao={aoMedirCartao}
         refDoTitulo={titulo}
-        aEsquerda={<MarcaDaEntrada />}
+        aEsquerda={<MarcaDaEntrada semNome />}
         aDireita={<BotaoDeIdioma />}
         avisos={
           <>

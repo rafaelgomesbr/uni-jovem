@@ -132,13 +132,14 @@ describe('tela Entrar', () => {
   })
 
   describe('entrada.inicio', () => {
-    test('o topo traz a saudação como título de nível 1 e o nome do app na marca', async () => {
+    test('o título é o nome do app, com o que ele faz embaixo (D142)', async () => {
       process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID = ID_IOS
       globalThis.fetch = servidorFalso({}).fetch
       await renderizar()
-      // D119: o título é a saudação; o nome do app fica na marca, ao lado do idioma.
-      expect(await screen.findByRole('header', { name: 'Que bom ver você' })).toBeOnTheScreen()
-      expect(screen.getByText('Blesseven')).toBeOnTheScreen()
+      // D142: o nome é o título (a marca do canto fica só com o sol, sem repetir o nome).
+      expect(await screen.findByRole('header', { name: 'Blesseven' })).toBeOnTheScreen()
+      expect(screen.getAllByText('Blesseven')).toHaveLength(1)
+      expect(screen.getByText('A programação da sua igreja e a sua parte nela.')).toBeOnTheScreen()
       expect(screen.queryByText('Bem-vindo de volta')).toBeNull()
     })
 
@@ -299,7 +300,7 @@ describe('tela Entrar', () => {
       globalThis.fetch = servidorFalso({}).fetch
       await renderizar()
       expect(await screen.findByLabelText('E-mail')).toBeOnTheScreen()
-      expect(screen.getByRole('header', { name: 'Que bom ver você' })).toBeOnTheScreen()
+      expect(screen.getByRole('header', { name: 'Entrar com e-mail' })).toBeOnTheScreen()
       expect(screen.getByRole('button', { name: 'Voltar' })).toBeOnTheScreen()
       // Nada de botão invisível alcançável: a camada dos acessos fica fora do leitor de tela.
       expect(screen.queryByRole('button', { name: 'Continuar com o Google' })).toBeNull()
