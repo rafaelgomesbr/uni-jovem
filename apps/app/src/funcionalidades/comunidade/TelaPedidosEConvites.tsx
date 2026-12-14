@@ -1,30 +1,34 @@
-import { useLocalSearchParams } from 'expo-router'
-import { useState } from 'react'
-
 import { useSessao } from '@/estado/sessao'
-import { useIdioma } from '@/i18n'
+import { useIdioma, type Traduzir } from '@/i18n'
 import { Aviso } from '@/ui/Aviso'
-import { Segmentos } from '@/ui/Segmentos'
 import { Tela } from '@/ui/Tela'
-import { parametro } from '@/utilidades/parametros'
 
 import { SemComunidade } from '../navegacao/SemComunidade'
-import { useConvites, usePedidosDeEntrada } from './consultas'
+import { usePedidosDeEntrada } from './consultas'
 import { usePode } from './permissoes'
-import { SecaoConvites } from './SecaoConvites'
 import { SecaoPedidos } from './SecaoPedidos'
 
-type Aba = 'pedidos' | 'convites'
-
-function abaDoParametro(valor: string | null): Aba | null {
-  return valor === 'pedidos' || valor === 'convites' ? valor : null
+/** "Pelo código ou pelo QR", quando todos chegaram pelo mesmo caminho; senão, nada. */
+function subtituloDosPedidos(origens: (string | null | undefined)[], t: Traduzir): string | null {
+  if (origens.length === 0) return null
+  const [primeira] = origens
+  if (!origens.every((o) => o === primeira)) return null
+  const n = origens.length
+  if (primeira === 'codigo')
+    return n === 1
+      ? t('Pediu pelo código ou pelo QR da parede.')
+      : t('Todas pediram pelo código ou pelo QR da parede.')
+  if (primeira === 'busca')
+    return n === 1
+      ? t('Achou a comunidade pela busca.')
+      : t('Todas acharam a comunidade pela busca.')
+  return null
 }
 
 /**
- * Rota `/pedidos-de-entrada`: "Pedidos de entrada e convites", dentro da Organização do
- * mural (D70). Dois segmentos, como eram na aba: Pedidos (administração e organizador,
- * ADR 0007) e Convites (administração). O toque na notificação de pedido chega aqui com
- * `?segmento=pedidos`.
+ * Rota `/pedidos-de-entrada`: "2 pessoas querem entrar" da versão C (D136). Só os pedidos (ADR
+ * 0007, administração e organizador): os convites moram no Convidar, junto de quem os cria. O
+ * toque na notificação de pedido chega aqui com `?segmento=pedidos`, que segue valendo.
  */
 export function TelaPedidosEConvites() {
   const { t } = useIdioma()
@@ -47,14 +51,9 @@ function Conteudo({
   const { t } = useIdioma()
   const pode = usePode()
   const verPedidos = pode('pedido_entrada', 'ler')
-  const verConvites = pode('convite', 'listar')
   const pedidos = usePedidosDeEntrada(comunidade.id, verPedidos)
-  const convites = useConvites(comunidade.id, verConvites)
-  const segmento = abaDoParametro(parametro(useLocalSearchParams<{ segmento?: string }>().segmento))
-  const [aba, setAba] = useState<Aba>(segmento ?? (verPedidos ? 'pedidos' : 'convites'))
   const ativa = comunidade.estado === 'ativa'
-  const podeConvidar = pode('convite', 'criar')
-  if (!verPedidos && !verConvites) {
+  if (!verPedidos) {
     return (
       <Tela pilha titulo={t('Pedidos de entrada')}>
         <Aviso tipo="alerta" titulo={t('Pedidos de entrada são da organização')}>
@@ -66,52 +65,20 @@ function Conteudo({
     )
   }
 
-  const pendentes = pedidos.data?.length ?? 0
-  const validos = convites.data?.filter((c) => c.situacao === 'valido').length ?? 0
-  const segmentos = [
-    ...(verPedidos
-      ? [
-          {
-            valor: 'pedidos' as const,
-            rotulo: pendentes ? t('Pedidos ({{pendentes}})', { pendentes }) : t('Pedidos'),
-          },
-        ]
-      : []),
-    ...(verConvites
-      ? [
-          {
-            valor: 'convites' as const,
-            rotulo: validos ? t('Convites ({{validos}})', { validos }) : t('Convites'),
-          },
-        ]
-      : []),
-  ]
-  const visivel: Aba =
-    (aba === 'pedidos' && !verPedidos) || (aba === 'convites' && !verConvites)
-      ? verPedidos
-        ? 'pedidos'
-        : 'convites'
-      : aba
+  const lista = pedidos.data ?? []
+  const n = lista.length
+  const titulo =
+    n === 0
+      ? t('Pedidos de entrada')
+      : t('1 pessoa quer entrar', { n, plural: '{{n}} pessoas querem entrar' })
+  const subtitulo = subtituloDosPedidos(
+    lista.map((p) => p.origem),
+    t,
+  )
 
   return (
-    <Tela
-      pilha
-      titulo={t('Pedidos de entrada')}
-      descricao={t('Quem pediu para entrar e os convites que você criou.')}
-    >
-      {segmentos.length > 1 ? (
-        <Segmentos
-          rotulo={t('Pedidos de entrada e convites')}
-          valor={visivel}
-          aoMudar={setAba}
-          segmentos={segmentos}
-        />
-      ) : null}
-      {visivel === 'convites' ? (
-        <SecaoConvites comunidade={comunidade} podeAlterar={ativa && podeConvidar} />
-      ) : (
-        <SecaoPedidos comunidade={comunidade} pedidos={pedidos} podeAlterar={ativa} />
-      )}
+    <Tela pilha titulo={titulo} {...(subtitulo ? { descricao: subtitulo } : {})}>
+      <SecaoPedidos comunidade={comunidade} pedidos={pedidos} podeAlterar={ativa} />
     </Tela>
   )
 }

@@ -1,8 +1,12 @@
-import { ESPACO } from '@uj/tokens'
 import { router } from 'expo-router'
 import { View } from 'react-native'
 
+import type { Idioma } from '@uj/dominio'
+import { ESPACO } from '@uj/tokens'
+
 import { traduzirAgora, useIdioma, type Traduzir } from '@/i18n'
+import { localDoIntl } from '@/i18n/formatos'
+import { idiomaAtivo } from '@/i18n/idiomaAtivo'
 import type {
   ComunidadeDoVinculo,
   PedidoDeEntrada as PedidoSemMinisterio,
@@ -68,6 +72,34 @@ export function fraseDaAprovacao(
 }
 
 /**
+ * "Hoje, às 10:12", "Ontem, às 19:40" ou "12/12/2026, às 08:00": quando a pessoa pediu, no fuso do
+ * aparelho, com as palavras do cartão do Início.
+ */
+export function quandoPediu(
+  iso: string,
+  t: Traduzir = traduzirAgora,
+  idioma: Idioma = idiomaAtivo(),
+  agora: Date = new Date(),
+): string {
+  const data = new Date(iso)
+  if (Number.isNaN(data.getTime())) return ''
+  const hora = data.toLocaleTimeString(localDoIntl(idioma), { hour: '2-digit', minute: '2-digit' })
+  const dia = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+  const dias = Math.round((dia(agora) - dia(data)) / 86_400_000)
+  if (dias === 0) return t('Hoje, às {{hora}}', { hora })
+  if (dias === 1) return t('Ontem, às {{hora}}', { hora })
+  return t('{{data}}, às {{hora}}', { data: formatarData(iso, idioma), hora })
+}
+
+/** Por onde a pessoa chegou, para a linha do cartão. */
+function origemDoPedido(origem: string | null | undefined, t: Traduzir): string | null {
+  if (origem === 'codigo') return t('Pelo código ou pelo QR')
+  if (origem === 'busca') return t('Pela busca')
+  if (origem === 'convite') return t('Por convite')
+  return null
+}
+
+/**
  * Equipe › Pedidos (ADR 0007, admin e organizador): quem pediu para entrar
  * pelo código ou pela busca, com o recado. "Aceitar" cria o vínculo de
  * membro na hora; "Recusar" pergunta antes, porque a pessoa só pode pedir de
@@ -108,12 +140,12 @@ export function SecaoPedidos({
     return (
       <EstadoVazio
         icone="convidar"
-        titulo={t('Nenhum pedido esperando')}
+        titulo={t('Ninguém esperando para entrar')}
         descricao={t('Quando alguém usar o código ou pedir pela busca, o pedido aparece aqui.')}
         acao={
           admin
             ? {
-                titulo: t('Ver o código'),
+                titulo: t('Convidar pessoas'),
                 icone: 'qr',
                 variante: 'secundario',
                 aoPressionar: () => router.push('/codigo-da-comunidade'),
@@ -169,8 +201,8 @@ export function SecaoPedidos({
                   acoes: (
                     <ParDeBotoes>
                       <Botao
-                        titulo={t('Recusar')}
-                        rotuloAcessivel={t('Recusar o pedido de {{nome}}', { nome: p.nome })}
+                        titulo={t('Agora não')}
+                        rotuloAcessivel={t('Agora não para {{nome}}', { nome: p.nome })}
                         variante="secundario"
                         desabilitado={decidir.isPending}
                         carregando={ocupado && decidir.variables?.decisao === 'recusar'}
@@ -179,7 +211,6 @@ export function SecaoPedidos({
                       <Botao
                         titulo={t('Aceitar')}
                         rotuloAcessivel={t('Aceitar o pedido de {{nome}}', { nome: p.nome })}
-                        variante="secundario"
                         desabilitado={decidir.isPending}
                         carregando={ocupado && decidir.variables?.decisao === 'aceitar'}
                         aoPressionar={() => aceitar(p)}
@@ -189,47 +220,43 @@ export function SecaoPedidos({
                 }
               : {})}
           >
-            <View style={{ flexDirection: 'row', gap: ESPACO.e12, alignItems: 'flex-start' }}>
+            <View style={{ flexDirection: 'row', gap: ESPACO.e12, alignItems: 'center' }}>
               <Avatar nome={p.nome} avatar={p.avatar ?? null} tamanho="linha" decorativo />
               <View style={{ flex: 1, gap: ESPACO.e4 }}>
                 <Texto variante="tituloItem">{p.nome}</Texto>
                 <Texto variante="meta" cor="textoSuave">
-                  {[
-                    t('Pediu em {{data}}', { data: formatarData(p.criadoEm, idioma) }),
-                    p.origem === 'codigo'
-                      ? t('pelo código')
-                      : p.origem === 'busca'
-                        ? t('pela busca')
-                        : p.origem === 'convite'
-                          ? t('por convite')
-                          : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
+                  {quandoPediu(p.criadoEm, t, idioma)}
                 </Texto>
-                {fraseDoMinisterioNoPedido(p, t) ? (
-                  <Texto variante="corpo" peso="medio">
-                    {fraseDoMinisterioNoPedido(p, t)}
-                  </Texto>
-                ) : null}
-                {p.convidadoPor?.nome ? (
-                  <Texto variante="meta" cor="textoSuave">
-                    {t('Convidado por {{nome}}', { nome: p.convidadoPor.nome })}
-                  </Texto>
-                ) : null}
-                {p.mensagem ? (
-                  <Texto
-                    variante="corpo"
-                    accessibilityLabel={t('Recado: {{mensagem}}', { mensagem: p.mensagem })}
-                  >
-                    {`“${p.mensagem}”`}
-                  </Texto>
-                ) : (
-                  <Texto variante="corpo" cor="textoSuave">
-                    {t('Sem recado.')}
-                  </Texto>
-                )}
               </View>
+            </View>
+            <View style={{ gap: ESPACO.e4, marginTop: ESPACO.e8 }}>
+              {origemDoPedido(p.origem, t) ? (
+                <Texto variante="meta" cor="textoSuave">
+                  {origemDoPedido(p.origem, t)}
+                </Texto>
+              ) : null}
+              {fraseDoMinisterioNoPedido(p, t) ? (
+                <Texto variante="corpo" peso="medio">
+                  {fraseDoMinisterioNoPedido(p, t)}
+                </Texto>
+              ) : null}
+              {p.convidadoPor?.nome ? (
+                <Texto variante="meta" cor="textoSuave">
+                  {t('Convidado por {{nome}}', { nome: p.convidadoPor.nome })}
+                </Texto>
+              ) : null}
+              {p.mensagem ? (
+                <Texto
+                  variante="corpo"
+                  accessibilityLabel={t('Recado: {{mensagem}}', { mensagem: p.mensagem })}
+                >
+                  {`“${p.mensagem}”`}
+                </Texto>
+              ) : (
+                <Texto variante="corpo" cor="textoSuave">
+                  {t('Sem recado.')}
+                </Texto>
+              )}
             </View>
           </Cartao>
         )

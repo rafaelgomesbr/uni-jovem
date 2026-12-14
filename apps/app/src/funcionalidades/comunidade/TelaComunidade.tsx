@@ -44,7 +44,10 @@ import { resumoDosMinisterios } from './ministeriosDaPessoa'
 import { CHIP_DO_ESTADO_DA_COMUNIDADE, NOME_CURTO_DO_ESTADO_DA_COMUNIDADE } from './nomes'
 import { usePode, usePodeEmAlgumMinisterio } from './permissoes'
 
-/** `/comunidade?segmento=pedidos` (toque na notificação de pedido) abre os pedidos de entrada. */
+/**
+ * `/comunidade?segmento=pedidos` (toque na notificação de pedido) abre os pedidos de entrada;
+ * `?segmento=convites`, o Convidar, onde os convites moram (D136).
+ */
 function segmentoDosPedidos(valor: string | null): 'pedidos' | 'convites' | null {
   return valor === 'pedidos' || valor === 'convites' ? valor : null
 }
@@ -118,7 +121,9 @@ function Comunidade({ comunidade }: { comunidade: ComunidadeDoVinculo }) {
     tratado.current = segmento
     if (!verPedidosEConvites) return
     router.setParams({ segmento: undefined })
-    router.push({ pathname: '/pedidos-de-entrada', params: { segmento } })
+    // Os convites moram no Convidar desde a versão C (D136).
+    if (segmento === 'convites') router.push('/codigo-da-comunidade')
+    else router.push({ pathname: '/pedidos-de-entrada', params: { segmento } })
   }, [segmento, verPedidosEConvites])
 
   const dados = mural.data

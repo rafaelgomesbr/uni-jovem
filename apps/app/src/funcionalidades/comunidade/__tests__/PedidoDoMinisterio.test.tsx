@@ -97,7 +97,7 @@ test('a liderança vê o ministério e quem convidou; ao aceitar, o toast diz o 
   })
   const invalidar = jest.spyOn(consultas, 'invalidateQueries')
   expect(await screen.findByText('Quer entrar no ministério Música (como líder)')).toBeOnTheScreen()
-  expect(screen.getByText(/por convite/)).toBeOnTheScreen()
+  expect(screen.getByText('Por convite')).toBeOnTheScreen()
   expect(screen.getByText('Convidado por Bruno Lima')).toBeOnTheScreen()
   await fireEvent.press(screen.getByRole('button', { name: 'Aceitar o pedido de Pedro Alves' }))
   await waitFor(() =>

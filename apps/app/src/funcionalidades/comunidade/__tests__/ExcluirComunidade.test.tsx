@@ -5,7 +5,7 @@ import { router } from 'expo-router'
 import { COMUNIDADE, BASE, FUSO, pedidosPara, renderizarTela, respostaEu } from '@/testes/telas'
 import { HospedeiroDeToast } from '@/ui/Toast'
 
-import { TelaConfigurarComunidade } from '../TelaConfigurarComunidade'
+import { TelaAjustesDaComunidade } from '../TelaAjustesDaComunidade'
 import { TelaExcluirComunidade } from '../TelaExcluirComunidade'
 import { TelaTrocarComunidade } from '../TelaTrocarComunidade'
 
@@ -198,15 +198,21 @@ describe('Excluir esta comunidade: confirmar e o resultado', () => {
 describe('Excluir a comunidade: por onde se chega e como se desfaz', () => {
   beforeEach(() => jest.clearAllMocks())
 
-  test('Configurações (administração): "Limpar próximos encontros" e "Excluir esta comunidade" no fim, com aviso', async () => {
-    await renderizarTela(<TelaConfigurarComunidade />, {
+  test('Ajustes (administração, D136): "Limpar próximos encontros" e "Excluir a comunidade" no fim, com aviso', async () => {
+    await renderizarTela(<TelaAjustesDaComunidade />, {
       papel: 'admin',
-      rotas: { [`GET ${BASE}`]: () => ({ status: 200, corpo: DETALHE('admin') }) },
+      rotas: {
+        [`GET ${BASE}`]: () => ({ status: 200, corpo: DETALHE('admin') }),
+        [`GET ${BASE}/mural`]: () => ({
+          status: 200,
+          corpo: { organizacao: { pedidosDeEntrada: 0 } },
+        }),
+      },
     })
     expect(await screen.findByText('Cuidado: apaga dados')).toBeOnTheScreen()
     await fireEvent.press(screen.getByRole('button', { name: /^Limpar próximos encontros/ }))
     expect(router.push).toHaveBeenLastCalledWith('/limpar-proximos-encontros')
-    await fireEvent.press(screen.getByRole('button', { name: /^Excluir esta comunidade/ }))
+    await fireEvent.press(screen.getByRole('button', { name: /^Excluir a comunidade/ }))
     expect(router.push).toHaveBeenLastCalledWith('/excluir-comunidade')
   })
 

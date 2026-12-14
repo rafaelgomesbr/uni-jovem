@@ -1,10 +1,11 @@
 import { fireEvent, screen, userEvent, waitFor } from '@testing-library/react-native'
-import { useLocalSearchParams } from 'expo-router'
+import { router, useLocalSearchParams } from 'expo-router'
 
 import { BASE, pedidosPara, renderizarTela } from '@/testes/telas'
 import { mostrarToast } from '@/ui/Toast'
 import { confirmar } from '@/utilidades/confirmar'
 
+import { TelaCodigoDaComunidade } from '../TelaCodigoDaComunidade'
 import { TelaPedidosEConvites } from '../TelaPedidosEConvites'
 
 jest.mock('expo-router', () => ({
@@ -44,8 +45,8 @@ beforeEach(() => {
   jest.mocked(useLocalSearchParams).mockReturnValue({})
 })
 
-describe('Pedidos de entrada (organização, D70)', () => {
-  test('organizador vê o pedido, aceita e a API é chamada; sem convites (só a administração)', async () => {
+describe('N pessoas querem entrar (organização, D70 e D136)', () => {
+  test('organizador vê o pedido, aceita e a API é chamada; convites não moram aqui', async () => {
     jest.mocked(useLocalSearchParams).mockReturnValue({ segmento: 'pedidos' })
     const { servidor } = await renderizarTela(<TelaPedidosEConvites />, {
       papel: 'organizador',
@@ -55,8 +56,10 @@ describe('Pedidos de entrada (organização, D70)', () => {
       },
     })
     expect(await screen.findByText('“Sou do grupo de sábado”')).toBeOnTheScreen()
-    expect(screen.getByText(/pela busca/)).toBeOnTheScreen()
-    // Um segmento só: não há o que alternar, e convites não são do organizador.
+    expect(screen.getByRole('header', { name: '1 pessoa quer entrar' })).toBeOnTheScreen()
+    expect(screen.getByText('Achou a comunidade pela busca.')).toBeOnTheScreen()
+    expect(screen.getByText('Pela busca')).toBeOnTheScreen()
+    expect(screen.getByText('15/11/2026, às 09:00')).toBeOnTheScreen()
     expect(screen.queryByRole('radio')).toBeNull()
     expect(pedidosPara(servidor, 'GET', `${BASE}/convites`)).toHaveLength(0)
     await fireEvent.press(screen.getByRole('button', { name: 'Aceitar o pedido de Pedro Alves' }))
@@ -65,63 +68,101 @@ describe('Pedidos de entrada (organização, D70)', () => {
     )
   })
 
-  test('administração: o contador vai no segmento e recusar pergunta antes ("Cancelar" não manda nada)', async () => {
+  test('"Agora não" pergunta antes, com os 30 dias ("Cancelar" não manda nada)', async () => {
     jest.mocked(confirmar).mockResolvedValueOnce(false)
     const { servidor } = await renderizarTela(<TelaPedidosEConvites />, {
       papel: 'admin',
       rotas: {
-        [`GET ${BASE}/pedidos`]: () => ({ status: 200, corpo: PEDIDOS }),
-        [`GET ${BASE}/convites`]: () => ({ status: 200, corpo: { convites: [] } }),
+        [`GET ${BASE}/pedidos`]: () => ({
+          status: 200,
+          corpo: {
+            pedidos: [
+              PEDIDOS.pedidos[0],
+              { ...PEDIDOS.pedidos[0], id: 'pe2', nome: 'Lia Ramos', mensagem: null },
+            ],
+          },
+        }),
       },
     })
-    expect(await screen.findByRole('radio', { name: 'Pedidos (1)' })).toBeOnTheScreen()
-    await fireEvent.press(
-      await screen.findByRole('button', { name: 'Recusar o pedido de Pedro Alves' }),
-    )
+    expect(await screen.findByRole('header', { name: '2 pessoas querem entrar' })).toBeOnTheScreen()
+    expect(screen.getByText('Todas acharam a comunidade pela busca.')).toBeOnTheScreen()
+    await fireEvent.press(await screen.findByRole('button', { name: 'Agora não para Pedro Alves' }))
     await waitFor(() => expect(confirmar).toHaveBeenCalledTimes(1))
+    expect(jest.mocked(confirmar).mock.calls[0]?.[0]).toMatchObject({
+      mensagem: 'A pessoa vê "Não aprovado" e só pode pedir de novo daqui a 30 dias.',
+    })
     expect(pedidosPara(servidor, 'POST', `${BASE}/pedidos/pe1/recusar`)).toHaveLength(0)
+    expect(pedidosPara(servidor, 'GET', `${BASE}/convites`)).toHaveLength(0)
+  })
+
+  test('ninguém esperando: o vazio leva ao Convidar', async () => {
+    await renderizarTela(<TelaPedidosEConvites />, {
+      papel: 'admin',
+      rotas: { [`GET ${BASE}/pedidos`]: () => ({ status: 200, corpo: { pedidos: [] } }) },
+    })
+    expect(await screen.findByText('Ninguém esperando para entrar')).toBeOnTheScreen()
+    await fireEvent.press(screen.getByRole('button', { name: 'Convidar pessoas' }))
+    expect(router.push).toHaveBeenLastCalledWith('/codigo-da-comunidade')
   })
 
   test('membro: a tela diz que é da organização e a API não é chamada', async () => {
     const { servidor } = await renderizarTela(<TelaPedidosEConvites />, { papel: 'membro' })
     expect(await screen.findByText('Pedidos de entrada são da organização')).toBeOnTheScreen()
     expect(pedidosPara(servidor, 'GET', `${BASE}/pedidos`)).toHaveLength(0)
-    expect(pedidosPara(servidor, 'GET', `${BASE}/convites`)).toHaveLength(0)
   })
 })
 
-describe('Convites (administração)', () => {
-  test('sem convites: o vazio ensina e tem uma ação', async () => {
-    await renderizarTela(<TelaPedidosEConvites />, {
+const CODIGO = {
+  [`GET ${BASE}/codigo`]: () => ({
+    status: 200,
+    corpo: {
+      codigo: 'ABCD2345',
+      link: 'https://x/entrar/ABCD2345',
+      modoEntrada: 'codigo_com_aprovacao',
+    },
+  }),
+}
+
+describe('Convites abertos, no Convidar (administração, D136)', () => {
+  test('só por convite: sem QR, link nem folha que não funcionam; o convite para uma pessoa fica', async () => {
+    await renderizarTela(<TelaCodigoDaComunidade />, {
       papel: 'admin',
       rotas: {
-        [`GET ${BASE}/pedidos`]: () => ({ status: 200, corpo: { pedidos: [] } }),
+        [`GET ${BASE}/codigo`]: () => ({
+          status: 200,
+          corpo: { codigo: 'ABCD2345', link: 'https://x/entrar/ABCD2345', modoEntrada: 'convite' },
+        }),
         [`GET ${BASE}/convites`]: () => ({ status: 200, corpo: { convites: [] } }),
       },
     })
-    await userEvent.setup().press(await screen.findByRole('radio', { name: 'Convites' }))
-    expect(await screen.findByText('Ainda não há convites')).toBeOnTheScreen()
-    expect(screen.getByRole('button', { name: 'Convidar a primeira pessoa' })).toBeOnTheScreen()
+    expect(await screen.findByText('Hoje a entrada é só por convite')).toBeOnTheScreen()
+    expect(screen.getByRole('button', { name: /^Convite para uma pessoa só[.]/ })).toBeOnTheScreen()
+    expect(screen.queryByLabelText('QR para entrar na comunidade')).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Mandar o link/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Folha para a parede/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Trocar código' })).toBeNull()
   })
 
-  test('o toque na notificação (`?segmento=convites`) abre direto nos convites', async () => {
-    jest.mocked(useLocalSearchParams).mockReturnValue({ segmento: 'convites' })
-    await renderizarTela(<TelaPedidosEConvites />, {
+  test('sem convites: a seção some e "Convite para uma pessoa só" cria o primeiro (D98)', async () => {
+    await renderizarTela(<TelaCodigoDaComunidade />, {
       papel: 'admin',
       rotas: {
-        [`GET ${BASE}/pedidos`]: () => ({ status: 200, corpo: { pedidos: [] } }),
+        ...CODIGO,
         [`GET ${BASE}/convites`]: () => ({ status: 200, corpo: { convites: [] } }),
       },
     })
-    expect(await screen.findByText('Ainda não há convites')).toBeOnTheScreen()
-    expect(screen.getByRole('radio', { name: 'Convites' })).toBeChecked()
+    expect(
+      await screen.findByRole('button', { name: /^Convite para uma pessoa só[.]/ }),
+    ).toBeOnTheScreen()
+    expect(screen.queryByText('Ainda não há convites')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Convidar a primeira pessoa' })).toBeNull()
   })
 
   test('cancelar o convite pede confirmação antes de chamar a API', async () => {
-    const { servidor } = await renderizarTela(<TelaPedidosEConvites />, {
+    const { servidor } = await renderizarTela(<TelaCodigoDaComunidade />, {
       papel: 'admin',
       rotas: {
-        [`GET ${BASE}/pedidos`]: () => ({ status: 200, corpo: { pedidos: [] } }),
+        ...CODIGO,
         [`GET ${BASE}/convites`]: () => ({
           status: 200,
           corpo: {
@@ -141,12 +182,10 @@ describe('Convites (administração)', () => {
       },
     })
     const usuario = userEvent.setup()
-    await usuario.press(await screen.findByRole('radio', { name: 'Convites (1)' }))
     const convite = await screen.findByRole('button', {
       name: /^Convite de Organizador\. Válido\. Para lia@exemplo\.com/,
     })
     expect(screen.getByText('Válido')).toBeOnTheScreen()
-
     // Tocar no convite abre a folha; "Cancelar convite" pede a confirmação nativa.
     jest.mocked(confirmar).mockResolvedValueOnce(false)
     await usuario.press(convite)

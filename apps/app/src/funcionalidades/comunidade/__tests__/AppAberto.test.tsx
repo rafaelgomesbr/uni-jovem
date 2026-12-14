@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native'
 import { router, useLocalSearchParams } from 'expo-router'
-import { Linking } from 'react-native'
+import { Share } from 'react-native'
 
 import { BASE, COMUNIDADE, FUSO, pedidosPara, renderizarTela, respostaEu } from '@/testes/telas'
 import { confirmar } from '@/utilidades/confirmar'
@@ -182,7 +182,14 @@ describe('Código da comunidade (admin)', () => {
     expect(
       screen.getByText(/Quem tiver este código pode entrar na comunidade como membro/),
     ).toBeOnTheScreen()
-    expect(screen.getByRole('button', { name: 'Compartilhar no WhatsApp' })).toBeOnTheScreen()
+    // Versão C (D136): um "Mandar o link" só, a linha do modo e as duas saídas da lista.
+    expect(screen.getByRole('button', { name: /^Mandar o link/ })).toBeOnTheScreen()
+    expect(screen.queryByRole('button', { name: 'Compartilhar no WhatsApp' })).toBeNull()
+    expect(screen.getByText('Quem entra por aqui já fica na comunidade.')).toBeOnTheScreen()
+    await fireEvent.press(screen.getByRole('button', { name: /^Folha para a parede[.]/ }))
+    expect(router.push).toHaveBeenLastCalledWith('/folha-da-parede')
+    await fireEvent.press(screen.getByRole('button', { name: /^Convite para uma pessoa só[.]/ }))
+    expect(router.push).toHaveBeenLastCalledWith('/convidar')
     expect(await screen.findByText(/Comunidade nova: até 30 pessoas/)).toBeOnTheScreen()
     expect(screen.getByText(/Hoje: 12 de 30\./)).toBeOnTheScreen()
 
@@ -206,7 +213,9 @@ describe('Código da comunidade (admin)', () => {
     ).toBe(
       'Entre na comunidade Jovens Centro no Blesseven. Código: XPHV YHFS. Link: https://unijovem.solerte.com.br/entrar/XPHVYHFS',
     )
-    const abrir = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined)
+    const mandar = jest
+      .spyOn(Share, 'share')
+      .mockResolvedValue({ action: 'sharedAction', activityType: undefined })
     await renderizarTela(<TelaCodigoDaComunidade />, {
       papel: 'admin',
       rotas: {
@@ -221,13 +230,16 @@ describe('Código da comunidade (admin)', () => {
         }),
       },
     })
-    await fireEvent.press(await screen.findByRole('button', { name: 'Compartilhar no WhatsApp' }))
-    await waitFor(() => expect(abrir).toHaveBeenCalledTimes(1))
-    const texto = decodeURIComponent(String(abrir.mock.calls[0]?.[0]).split('text=')[1] ?? '')
-    expect(texto).toBe(
-      'Entre na comunidade Jovens Centro no Blesseven. Código: XPHV YHFS. Link: https://x/entrar/XPHVYHFS',
-    )
-    abrir.mockRestore()
+    expect(
+      await screen.findByRole('header', { name: 'Convidar para Jovens Centro' }),
+    ).toBeOnTheScreen()
+    await fireEvent.press(await screen.findByRole('button', { name: /^Mandar o link/ }))
+    await waitFor(() => expect(mandar).toHaveBeenCalledTimes(1))
+    expect(mandar.mock.calls[0]?.[0]).toEqual({
+      message:
+        'Entre na comunidade Jovens Centro no Blesseven. Código: XPHV YHFS. Link: https://x/entrar/XPHVYHFS',
+    })
+    mandar.mockRestore()
   })
 
   test('membro não vê o código', async () => {

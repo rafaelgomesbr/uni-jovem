@@ -11,10 +11,10 @@ import { Botao } from '@/ui/Botao'
 import { Cartao } from '@/ui/Cartao'
 import { Chip } from '@/ui/Chip'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
-import { EstadoVazio } from '@/ui/EstadoVazio'
 import { AvisoDeFalha, ErroDaTela } from '@/ui/Falha'
 import { MenuDeAcoes } from '@/ui/FolhaNaTela'
 import { LinhaDeLista, Lista } from '@/ui/LinhaDeLista'
+import { Secao } from '@/ui/Secao'
 import { Texto } from '@/ui/Texto'
 import { mostrarToast } from '@/ui/Toast'
 import { confirmar } from '@/utilidades/confirmar'
@@ -122,36 +122,16 @@ export function SecaoConvites({
       />
     )
   }
-  if (convites.data.length === 0) {
-    return (
-      <EstadoVazio
-        icone="convidar"
-        titulo={t('Ainda não há convites')}
-        descricao={
-          podeAlterar
-            ? t('Convide a primeira pessoa. Cada convite gera um link que vale para uma pessoa.')
-            : t('Com a comunidade sem alterações, não dá para convidar agora.')
-        }
-        {...(podeAlterar
-          ? {
-              acao: {
-                titulo: t('Convidar a primeira pessoa'),
-                icone: 'link' as const,
-                variante: 'secundario' as const,
-                aoPressionar: () => router.push('/convidar'),
-              },
-            }
-          : {})}
-      />
-    )
-  }
+  // Sem convite nenhum, a seção some: "Convite para uma pessoa só", logo acima, já cria o primeiro
+  // (D98, um destino por tela).
+  if (convites.data.length === 0) return null
 
   const validos = convites.data.filter((c) => c.situacao === 'valido')
   const encerrados = convites.data.filter((c) => c.situacao !== 'valido')
   const encerradosVisiveis = verTodos ? encerrados : encerrados.slice(0, ENCERRADOS_VISIVEIS)
 
   return (
-    <>
+    <Secao titulo={t('Convites')} contagem={convites.data.length}>
       {revogar.error ? (
         <AvisoDeFalha erro={revogar.error} titulo={t('O convite não foi cancelado')} />
       ) : null}
@@ -237,6 +217,6 @@ export function SecaoConvites({
             : []
         }
       />
-    </>
+    </Secao>
   )
 }

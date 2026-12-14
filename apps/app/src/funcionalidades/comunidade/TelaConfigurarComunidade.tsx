@@ -1,6 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ESPACO } from '@uj/tokens'
-import { router } from 'expo-router'
 import { useState } from 'react'
 
 import { CHAVES } from '@/estado/clienteDeConsulta'
@@ -17,7 +16,6 @@ import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { EstadoVazio } from '@/ui/EstadoVazio'
 import { AvisoDeFalha, ErroDaTela } from '@/ui/Falha'
 import { Interruptor } from '@/ui/Interruptor'
-import { LinhaDeLista } from '@/ui/LinhaDeLista'
 import { ListaDeOpcoes } from '@/ui/ListaDeOpcoes'
 import { Secao } from '@/ui/Secao'
 import { RolarAoTopoQuando, Tela } from '@/ui/Tela'
@@ -36,8 +34,8 @@ import { usePode } from './permissoes'
 import { COR_PADRAO, ehCorDaLista, SeletorDeCor, type CorDaComunidade } from './SeletorDeCor'
 
 /**
- * Configurações da comunidade ativa (só admin): logotipo, nome, cidade, cor,
- * quem pode entrar (ADR 0007), "Aparecer na busca" e o fuso.
+ * Configurações da comunidade ativa (só admin): logotipo, cidade, cor, quem pode entrar (ADR
+ * 0007), "Aparecer na busca" e o fuso. O nome e o que apaga dados moram nos Ajustes (D136).
  */
 export function TelaConfigurarComunidade() {
   const { t } = useIdioma()
@@ -103,7 +101,6 @@ function Formulario({
 }) {
   const { t } = useIdioma()
   const consultas = useQueryClient()
-  const [nome, setNome] = useState(detalhe.nome)
   const [cor, setCor] = useState<CorDaComunidade>(
     ehCorDaLista(detalhe.cor) ? detalhe.cor : COR_PADRAO,
   )
@@ -111,13 +108,10 @@ function Formulario({
   const [cidade, setCidade] = useState(detalhe.cidade ?? '')
   const [modo, setModo] = useState<ModoDeEntrada | null>(detalhe.modoEntrada ?? null)
   const [encontravel, setEncontravel] = useState(detalhe.encontravel ?? false)
-  const [erroDoNome, setErroDoNome] = useState<string | null>(null)
   const trava = useTravaDeEnvio()
 
-  const nomeLimpo = nome.trim()
   const cidadeLimpa = cidade.trim()
   const mudancas = {
-    ...(nomeLimpo !== detalhe.nome ? { nome: nomeLimpo } : {}),
     ...(cor !== detalhe.cor ? { cor } : {}),
     ...(fuso !== detalhe.fuso ? { fuso } : {}),
     ...(cidadeLimpa !== (detalhe.cidade ?? '') ? { cidade: cidadeLimpa || null } : {}),
@@ -144,11 +138,6 @@ function Formulario({
   })
 
   function enviar() {
-    if (nomeLimpo.length < 2) {
-      setErroDoNome(t('O nome precisa ter pelo menos 2 letras.'))
-      return
-    }
-    setErroDoNome(null)
     if (!trava.pegar()) return
     salvar.mutate()
   }
@@ -184,14 +173,6 @@ function Formulario({
       />
       <AvisoDeComunidadeNova detalhe={detalhe} />
       <Cartao intervalo={ESPACO.e16}>
-        <Campo
-          rotulo={t('Nome da comunidade')}
-          value={nome}
-          onChangeText={setNome}
-          erro={erroDoNome}
-          autoCapitalize="words"
-          maxLength={80}
-        />
         <Campo
           rotulo={t('Cidade')}
           opcional
@@ -234,14 +215,6 @@ function Formulario({
           ) : null}
         </Cartao>
       ) : null}
-      <Cartao lista>
-        <LinhaDeLista
-          icone="qr"
-          titulo={t('Código da comunidade')}
-          descricao={t('O código, o QR e o envio pelo WhatsApp')}
-          aoPressionar={() => router.push('/codigo-da-comunidade')}
-        />
-      </Cartao>
       <Secao titulo={t('Cor')}>
         <Cartao>
           <SeletorDeCor valor={cor} aoMudar={setCor} />
@@ -250,7 +223,7 @@ function Formulario({
       <Secao titulo={t('Prévia')}>
         <Cartao>
           <IdentidadeDaComunidade
-            nome={nomeLimpo || detalhe.nome}
+            nome={detalhe.nome}
             cor={cor}
             detalhe={t('Como a comunidade aparece para todos')}
             logo={logoDaComunidade(comunidade)}
@@ -270,46 +243,6 @@ function Formulario({
           />
         </Cartao>
       </Secao>
-      <ZonaDeCuidado ativa={detalhe.estado === 'ativa'} />
     </Tela>
-  )
-}
-
-/**
- * O que apaga coisas, separado do resto e no fim (D77): "Limpar próximos encontros" (organização)
- * e "Excluir esta comunidade" (só a administração, com 30 dias para desfazer). Cada uma abre a
- * própria tela de confirmação em dois passos; nada aqui apaga com um toque.
- */
-function ZonaDeCuidado({ ativa }: { ativa: boolean }) {
-  const { t } = useIdioma()
-  const pode = usePode()
-  const limpar = pode('evento', 'limpar_proximos') && ativa
-  const excluir = pode('comunidade', 'excluir') && ativa
-  if (!limpar && !excluir) return null
-  return (
-    <Secao
-      titulo={t('Cuidado: apaga dados')}
-      rodape={t('Cada uma pede duas confirmações antes de apagar qualquer coisa.')}
-    >
-      <Cartao lista>
-        {limpar ? (
-          <LinhaDeLista
-            icone="excluir"
-            titulo={t('Limpar próximos encontros')}
-            descricao={t('Apaga ou cancela todos os encontros que ainda não começaram.')}
-            aoPressionar={() => router.push('/limpar-proximos-encontros')}
-          />
-        ) : null}
-        {excluir ? (
-          <LinhaDeLista
-            icone="excluir"
-            titulo={t('Excluir esta comunidade')}
-            descricao={t('Some para todos agora e é apagada de vez em 30 dias.')}
-            destrutivo
-            aoPressionar={() => router.push('/excluir-comunidade')}
-          />
-        ) : null}
-      </Cartao>
-    </Secao>
   )
 }
