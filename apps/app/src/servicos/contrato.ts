@@ -103,6 +103,16 @@ export interface DetalheDaComunidade
   /** ADR 0010: onde a pessoa participa e o que lidera (ausentes em API anterior à 0034). */
   meusMinisterios?: MinisterioDaPessoa[]
   ministeriosQueLidero?: string[]
+  /** D138: o versículo do Início (ausente em API anterior à 0057: vale o sorteado). */
+  versiculo?: VersiculoDaComunidade
+}
+
+/** D138: sorteado da lista pronta ou escolhido pela liderança, e se aparece no Início. */
+export interface VersiculoDaComunidade {
+  fonte: 'sorteado' | 'escolhido'
+  texto: string | null
+  referencia: string | null
+  noInicio: boolean
 }
 
 export interface Membro {

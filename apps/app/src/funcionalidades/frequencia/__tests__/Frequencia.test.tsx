@@ -434,26 +434,33 @@ describe('Resumo do mês', () => {
       papel: 'organizador',
       rotas: { [`GET ${BASE}/resumo`]: ok({ ...RESUMO, mes: anterior }) },
     })
-    expect(await screen.findByText('encontros feitos')).toBeOnTheScreen()
+    expect(await screen.findByText('encontros aconteceram')).toBeOnTheScreen()
     // Sem mês na rota, a API escolhe (e a tela mostra o `mes` da resposta).
     expect(pedidosPara(servidor, 'GET', `${BASE}/resumo`)[0]!.url).not.toContain('mes=')
-    // Mês passado: sem a linha de sumidas e sem "Até hoje".
+    // Mês passado: sem a linha de sumidas e sem "até hoje".
     expect(screen.queryByText(/sumida/)).toBeNull()
-    expect(screen.queryByText('Até hoje')).toBeNull()
-    // "Pediram troca" fecha a conta: 38 + 4 + 3 + 5 = 50.
-    expect(screen.getByText('Pediram troca')).toBeOnTheScreen()
+    expect(screen.queryByText(/até hoje/)).toBeNull()
+    // Versão C (D137): o mês no título, três números grandes e "Para olhar com carinho".
     expect(
-      screen.getByText(nomeDoMes(anterior).replace(/^./, (c) => c.toUpperCase())),
+      screen.getByRole('header', {
+        name: nomeDoMes(anterior).replace(/^./, (c) => c.toUpperCase()),
+      }),
     ).toBeOnTheScreen()
-    expect(screen.getByLabelText('encontros feitos: 12')).toBeOnTheScreen()
-    expect(screen.getByLabelText('pessoas serviram: 34')).toBeOnTheScreen()
-    expect(screen.getByText('Recusadas')).toBeOnTheScreen()
+    expect(screen.getByLabelText('12 encontros aconteceram')).toBeOnTheScreen()
+    expect(screen.getByLabelText('34 pessoas serviram')).toBeOnTheScreen()
+    // 38 de 50 confirmadas: 7,6, que vira "8 em 10".
+    expect(screen.getByLabelText('8 em 10 convites foram aceitos')).toBeOnTheScreen()
+    expect(screen.getByText('5 convites sem resposta')).toBeOnTheScreen()
+    expect(screen.getByText('4 convites recusados')).toBeOnTheScreen()
+    expect(screen.getByText('3 pedidos de troca')).toBeOnTheScreen()
+    expect(screen.getByText('1 encontro cancelado')).toBeOnTheScreen()
+    expect(screen.getByText('Pessoas que vieram')).toBeOnTheScreen()
     expect(screen.getByText('4 encontros, 38 presenças')).toBeOnTheScreen()
     expect(screen.getByText('Geral')).toBeOnTheScreen()
     expect(screen.getByText('8 encontros, 172 presenças')).toBeOnTheScreen()
   })
 
-  test('navega de mês; no mês atual o "Próximo mês" fica travado com o motivo', async () => {
+  test('navega de mês pelo "Ver ..." do fim; no mês atual não há o seguinte', async () => {
     const { servidor } = await renderizarTela(<TelaResumoDoMes />, {
       papel: 'organizador',
       rotas: {
@@ -463,32 +470,23 @@ describe('Resumo do mês', () => {
         },
       },
     })
-    await screen.findByText('encontros feitos')
+    await screen.findByText('encontros aconteceram')
     const usuario = userEvent.setup()
-    await usuario.press(screen.getByRole('button', { name: /^Mês anterior/ }))
+    const ver = (mes: string) =>
+      screen.findByRole('button', { name: `Ver o resumo de ${nomeDoMes(mes)}` })
+    await usuario.press(await ver(doisAtras))
     await waitFor(() =>
       expect(servidor.pedidos.some((p) => p.url.includes(`mes=${doisAtras}`))).toBe(true),
     )
-    await usuario.press(screen.getByRole('button', { name: /^Próximo mês/ }))
-    await usuario.press(screen.getByRole('button', { name: /^Próximo mês/ }))
+    await usuario.press(await ver(anterior))
+    await usuario.press(await ver(mesAtual))
     await waitFor(() =>
       expect(servidor.pedidos.some((p) => p.url.includes(`mes=${mesAtual}`))).toBe(true),
     )
-    const proximo = await screen.findByRole('button', { name: 'Próximo mês' })
-    expect(proximo).toBeDisabled()
-    const motivo = 'Este é o mês atual. O próximo ainda não começou.'
-    // O motivo não fica mais escrito embaixo do botão: vai para o leitor de tela como dica e
-    // aparece na folha do "Por quê?" ao lado (pedido do dono, 01/12/2026).
-    expect(proximo.props.accessibilityHint).toBe(motivo)
-    expect(screen.queryByText(motivo)).toBeNull()
-    expect(screen.queryByRole('button', { name: /^Por quê\? Mês anterior/ })).toBeNull()
-    await usuario.press(
-      screen.getByRole('button', { name: 'Por quê? Próximo mês não funciona agora' }),
-    )
-    expect(await screen.findByText(motivo)).toBeOnTheScreen()
-    expect(screen.getByText('Por que "Próximo mês" não funciona agora?')).toBeOnTheScreen()
-    await usuario.press(screen.getByRole('button', { name: 'Entendi' }))
-    await waitFor(() => expect(screen.queryByText(motivo)).toBeNull())
+    expect(await screen.findByText(/, até hoje$/)).toBeOnTheScreen()
+    expect(
+      screen.queryByRole('button', { name: `Ver o resumo de ${nomeDoMes(somarMes(mesAtual, 1))}` }),
+    ).toBeNull()
   })
 
   test('Compartilhar manda só números (nenhum nome de pessoa)', async () => {
@@ -496,7 +494,7 @@ describe('Resumo do mês', () => {
       papel: 'admin',
       rotas: { [`GET ${BASE}/resumo`]: ok({ ...RESUMO, mes: anterior }) },
     })
-    await screen.findByText('encontros feitos')
+    await screen.findByText('encontros aconteceram')
     await userEvent
       .setup()
       .press(
@@ -522,22 +520,25 @@ describe('Resumo do mês', () => {
     expect(texto).toContain('Geral: 8 encontros, 172 presenças')
   })
 
-  test('o Geral sem encontros some do texto (e da tela)', async () => {
+  test('ministério sem encontro no mês (e o Geral) some do texto e da tela (D137)', async () => {
     const semGeral: ResumoDoMes = {
       ...RESUMO,
       mes: anterior,
       porMinisterio: [
         { ministerioId: 'm1', nome: 'Louvor', encontros: 4, presencas: 38 },
+        { ministerioId: 'm2', nome: 'Recepção', encontros: 0, presencas: 0 },
         { ministerioId: null, nome: 'Geral', encontros: 0, presencas: 0 },
       ],
     }
     expect(textoParaCompartilhar(semGeral, 'Jovens Centro', false)).not.toContain('Geral')
+    expect(textoParaCompartilhar(semGeral, 'Jovens Centro', false)).not.toContain('Recepção')
     await renderizarTela(<TelaResumoDoMes />, {
       papel: 'organizador',
       rotas: { [`GET ${BASE}/resumo`]: ok(semGeral) },
     })
     expect(await screen.findByText('Louvor')).toBeOnTheScreen()
     expect(screen.queryByText('Geral')).toBeNull()
+    expect(screen.queryByText('Recepção')).toBeNull()
   })
 
   test('mês atual: "Até hoje", "pessoas sumidas hoje" e o texto diz "(até hoje)"', async () => {
@@ -546,8 +547,8 @@ describe('Resumo do mês', () => {
       papel: 'organizador',
       rotas: { [`GET ${BASE}/resumo`]: ok({ ...RESUMO, mes: mesAtual, sumidas: 2 }) },
     })
-    expect(await screen.findByText('Até hoje')).toBeOnTheScreen()
-    expect(screen.getByLabelText('pessoas sumidas hoje: 2')).toBeOnTheScreen()
+    expect(await screen.findByText('Jovens Centro, até hoje')).toBeOnTheScreen()
+    expect(screen.getByText('2 pessoas sumidas hoje')).toBeOnTheScreen()
     await userEvent.setup().press(screen.getByRole('button', { name: /^Compartilhar/ }))
     const texto = jest.mocked(compartilharTexto).mock.calls[0]![0]
     expect(texto).toContain(`Resumo de ${nomeDoMes(mesAtual)} (até hoje)`)
@@ -567,14 +568,16 @@ describe('Resumo do mês', () => {
         }),
       },
     })
-    expect(await screen.findByText('Até hoje')).toBeOnTheScreen()
+    expect(await screen.findByText('Jovens Centro, até hoje')).toBeOnTheScreen()
     expect(
-      screen.getByText(nomeDoMes(mesAtual).replace(/^./, (c) => c.toUpperCase())),
+      screen.getByRole('header', {
+        name: nomeDoMes(mesAtual).replace(/^./, (c) => c.toUpperCase()),
+      }),
     ).toBeOnTheScreen()
-    expect(screen.getByRole('button', { name: 'Mês anterior' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: /^Ver o resumo de/ })).toBeNull()
   })
 
-  test('"Mês anterior" trava no primeiro mês, com o motivo para o leitor de tela', async () => {
+  test('no primeiro mês não há "Ver" para trás: o motivo fica escrito', async () => {
     jest.mocked(useLocalSearchParams).mockReturnValue({ mes: anterior })
     await renderizarTela(<TelaResumoDoMes />, {
       papel: 'organizador',
@@ -582,15 +585,15 @@ describe('Resumo do mês', () => {
         [`GET ${BASE}/resumo`]: ok({ ...RESUMO, mes: anterior, primeiroMes: anterior }),
       },
     })
-    await screen.findByText('encontros feitos')
-    const botao = screen.getByRole('button', { name: 'Mês anterior' })
-    expect(botao).toBeDisabled()
+    await screen.findByText('encontros aconteceram')
     const motivo = `A comunidade começou a usar o app em ${nomeDoMes(anterior)}. Não há números antes disso.`
-    expect(botao.props.accessibilityHint).toBe(motivo)
-    await userEvent
-      .setup()
-      .press(screen.getByRole('button', { name: 'Por quê? Mês anterior não funciona agora' }))
-    expect(await screen.findByText(motivo)).toBeOnTheScreen()
+    expect(screen.getByText(motivo)).toBeOnTheScreen()
+    expect(
+      screen.queryByRole('button', { name: `Ver o resumo de ${nomeDoMes(doisAtras)}` }),
+    ).toBeNull()
+    expect(
+      screen.getByRole('button', { name: `Ver o resumo de ${nomeDoMes(mesAtual)}` }),
+    ).toBeOnTheScreen()
   })
 
   test('mês fora do alcance (400): diz em palavras e oferece o mês mais recente', async () => {
@@ -609,7 +612,7 @@ describe('Resumo do mês', () => {
     })
     expect(await screen.findByText('Não há resumo deste mês')).toBeOnTheScreen()
     await userEvent.setup().press(screen.getByRole('button', { name: /Ver o mês mais recente/ }))
-    expect(await screen.findByText('encontros feitos')).toBeOnTheScreen()
+    expect(await screen.findByText('encontros aconteceram')).toBeOnTheScreen()
     expect(pedidosPara(servidor, 'GET', `${BASE}/resumo`).at(-1)!.url).not.toContain('mes=')
   })
 
@@ -674,7 +677,7 @@ describe('Resumo do mês', () => {
       papel: 'organizador',
       rotas: { [`GET ${BASE}/resumo`]: ok(RESUMO) },
     })
-    await screen.findByText('encontros feitos')
+    await screen.findByText('encontros aconteceram')
     expect(pedidosPara(servidor, 'GET', `${BASE}/resumo`)[0]!.url).toContain(`mes=${doisAtras}`)
   })
 })

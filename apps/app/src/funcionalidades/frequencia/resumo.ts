@@ -49,11 +49,11 @@ export function semEncontros(r: ResumoDoMes): boolean {
 }
 
 /**
- * Os ministérios que entram na tela e no texto: o Geral sem encontro no mês não entra (a API nova
- * nem manda; a antiga mandava com 0).
+ * Os ministérios que entram na tela e no texto: só os que tiveram encontro no mês (D137). "0
+ * encontros, 0 presenças" em cada ministério parado era barulho; o Geral já saía assim.
  */
 export function ministeriosDoResumo(r: ResumoDoMes): ResumoDoMes['porMinisterio'] {
-  return r.porMinisterio.filter((m) => !(m.ministerioId === null && m.encontros === 0))
+  return r.porMinisterio.filter((m) => m.encontros > 0)
 }
 
 /**

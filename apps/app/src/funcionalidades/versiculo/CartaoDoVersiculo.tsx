@@ -1,4 +1,4 @@
-import { ATRIBUICAO, versiculoDoDia } from '@uj/conteudo'
+import { ATRIBUICAO } from '@uj/conteudo'
 import { ESPACO } from '@uj/tokens'
 import { router } from 'expo-router'
 import { useEffect, useState } from 'react'
@@ -11,6 +11,8 @@ import { Cartao } from '@/ui/Cartao'
 import { Icone } from '@/ui/Icone'
 import { Texto } from '@/ui/Texto'
 import { useTema } from '@/ui/tema'
+
+import { useVersiculoDaComunidade, versiculoDeHoje } from './daComunidade'
 
 /** Data de hoje no aparelho, trocada ao voltar ao app em outro dia. */
 export function useHoje(): Date {
@@ -62,8 +64,8 @@ interface Props {
 }
 
 /**
- * Versículo do dia (o mesmo para todos na mesma data, sem depender de
- * comunidade). Nas telas de navegação é uma linha fina de 44 pt sob a
+ * Versículo do dia: o da lista pronta (o mesmo para todos na mesma data) ou o que a liderança
+ * da comunidade escolheu (D138), que também decide se ele aparece no Início. Nas telas de navegação é uma linha fina de 44 pt sob a
  * saudação (D62): ícone, o começo do texto entre aspas e o chevron; tocar abre
  * o texto inteiro e a tradução, tocar de novo recolhe. Aberto, segue o
  * mockup: texto de leitura 17/26 selecionável, referência com a sigla da
@@ -71,7 +73,8 @@ interface Props {
  * a 2 linhas e a referência desce.
  */
 export function CartaoDoVersiculo({ fixoAberto = false }: Props) {
-  const v = versiculoDoDia(useHoje())
+  // D138: o da comunidade (escolhido pela liderança) ou o da lista pronta.
+  const v = versiculoDeHoje(useHoje(), useVersiculoDaComunidade())
   const { cores } = useTema()
   const { t } = useIdioma()
   const { fontScale } = useWindowDimensions()
@@ -81,11 +84,15 @@ export function CartaoDoVersiculo({ fixoAberto = false }: Props) {
   const conteudo = (
     <>
       {/* O texto é da Bíblia Livre, em português nos três idiomas: o leitor de tela lê com a voz certa. */}
-      <Texto variante="leitura" selectable accessibilityLanguage="pt-BR">
+      <Texto
+        variante="leitura"
+        selectable
+        {...(v.daListaPronta ? { accessibilityLanguage: 'pt-BR' } : {})}
+      >
         {texto}
       </Texto>
       <Texto variante="legenda" cor="textoSuave">
-        {v.referencia} · {SIGLA}
+        {v.daListaPronta ? `${v.referencia} · ${SIGLA}` : v.referencia}
       </Texto>
       {fixoAberto ? null : (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: ESPACO.e16 }}>
@@ -96,20 +103,25 @@ export function CartaoDoVersiculo({ fixoAberto = false }: Props) {
             rotuloAcessivel={t('Ler o versículo do dia com calma e escolher o horário')}
             aoPressionar={() => router.push('/versiculo')}
           />
-          <Botao
-            titulo={t('Sobre a tradução')}
-            variante="terciario"
-            alinhado
-            rotuloAcessivel={t('Sobre a tradução: {{traducao}}, {{licenca}}', {
-              traducao: ATRIBUICAO.traducao,
-              licenca: ATRIBUICAO.licenca,
-            })}
-            aoPressionar={() => router.push('/versiculo/traducao')}
-          />
+          {v.daListaPronta ? (
+            <Botao
+              titulo={t('Sobre a tradução')}
+              variante="terciario"
+              alinhado
+              rotuloAcessivel={t('Sobre a tradução: {{traducao}}, {{licenca}}', {
+                traducao: ATRIBUICAO.traducao,
+                licenca: ATRIBUICAO.licenca,
+              })}
+              aoPressionar={() => router.push('/versiculo/traducao')}
+            />
+          ) : null}
         </View>
       )}
     </>
   )
+
+  // A liderança tirou do Início: some das telas de navegação; a tela do versículo continua.
+  if (!fixoAberto && !v.noInicio) return null
 
   if (fixoAberto) {
     return (
@@ -143,7 +155,7 @@ export function CartaoDoVersiculo({ fixoAberto = false }: Props) {
                   cor="textoSuave"
                   numberOfLines={fonteGrande ? 2 : 1}
                   accessibilityRole="text"
-                  accessibilityLanguage="pt-BR"
+                  {...(v.daListaPronta ? { accessibilityLanguage: 'pt-BR' } : {})}
                 >
                   {comecoDoVersiculo(v.texto)}
                 </Texto>

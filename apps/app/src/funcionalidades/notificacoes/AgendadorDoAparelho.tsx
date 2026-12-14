@@ -11,6 +11,7 @@ import {
   tokenDoAparelho,
 } from '@/servicos/notificacoesDoSistema'
 
+import { escolhidoDaComunidade, useVersiculoDaComunidade } from '../versiculo/daComunidade'
 import { fusoAtual, planejarVersiculos } from '../versiculo/plano'
 import { usePreferenciasDaConta } from './consultas'
 import { usePermissaoDoSistema } from './permissao'
@@ -38,6 +39,10 @@ export function AgendadorDoAparelho() {
   const [marca, setMarca] = useState(() => ({ fuso: fusoAtual(), dia: diaLocal() }))
   const enviando = useRef(false)
   const versiculo = preferencias.data?.versiculo
+  // D138: o versículo que a liderança escolheu vai no lembrete; sem ele, o da lista pronta.
+  const escolhido = escolhidoDaComunidade(useVersiculoDaComunidade())
+  const textoEscolhido = escolhido?.texto ?? null
+  const referenciaEscolhida = escolhido?.referencia ?? null
 
   useEffect(() => {
     const assinatura = AppState.addEventListener('change', (s) => {
@@ -53,12 +58,16 @@ export function AgendadorDoAparelho() {
   useEffect(() => {
     if (ativo === undefined || hora === undefined || permissao === null) return
     configurarApresentacao()
-    agendarVersiculos(ativo ? planejarVersiculos(new Date(), hora, undefined, idioma) : []).catch(
-      () => {
-        // Falha do sistema ao agendar: tenta de novo na próxima abertura.
-      },
-    )
-  }, [ativo, hora, permissao, marca, idioma])
+    const doLider =
+      textoEscolhido && referenciaEscolhida
+        ? { texto: textoEscolhido, referencia: referenciaEscolhida }
+        : null
+    agendarVersiculos(
+      ativo ? planejarVersiculos(new Date(), hora, undefined, idioma, doLider) : [],
+    ).catch(() => {
+      // Falha do sistema ao agendar: tenta de novo na próxima abertura.
+    })
+  }, [ativo, hora, permissao, marca, idioma, textoEscolhido, referenciaEscolhida])
 
   // A cada abertura e a cada volta ao app (não só na primeira): se o envio falhou
   // sem rede, ou a API descartou o token, o aparelho volta a receber avisos sem

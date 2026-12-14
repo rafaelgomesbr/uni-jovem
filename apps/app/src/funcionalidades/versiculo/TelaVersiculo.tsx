@@ -21,6 +21,7 @@ import { mostrarToast } from '@/ui/Toast'
 import { usePreferenciasDaConta, useSalvarVersiculo } from '../notificacoes/consultas'
 import { PermissaoDoSistema } from '../notificacoes/PermissaoDoSistema'
 import { CartaoDoVersiculo, useHoje } from './CartaoDoVersiculo'
+import { EscolhaDaLideranca } from './EscolhaDaLideranca'
 
 /** TC-10.v1. */
 export const TEXTO_DO_VERSICULO = paraTraduzir(
@@ -45,6 +46,7 @@ export function TelaVersiculo() {
   return (
     <Tela pilha titulo={t('Versículo do dia')} descricao={t(TEXTO_DO_VERSICULO)}>
       <CartaoDoVersiculo fixoAberto />
+      <EscolhaDaLideranca />
       {prefs.isPending ? (
         <Esqueleto rotulo={t('Carregando a sua preferência')}>
           <CartaoDeEsqueleto />

@@ -4,16 +4,15 @@ import { useState } from 'react'
 import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
-import { paraTraduzir, useIdioma } from '@/i18n'
-import type { ResumoDoMes } from '@/servicos/contratoDaFrequencia'
+import { paraTraduzir, useIdioma, type Traduzir } from '@/i18n'
+import { ENCONTROS_PARA_SUMIR, type ResumoDoMes } from '@/servicos/contratoDaFrequencia'
 import { linkParaBaixarOApp } from '@/servicos/enderecos'
 import { compartilharTexto } from '@/utilidades/compartilhar'
 import { hojeNoFuso } from '@/utilidades/datas'
 import { parametro } from '@/utilidades/parametros'
 import { ehErroDaApi } from '@/servicos/erros'
 import { Aviso } from '@/ui/Aviso'
-import { ParDeBotoes } from '@/ui/Botao'
-import { BotaoComInfo } from '@/ui/BotaoDeInfo'
+import { Botao } from '@/ui/Botao'
 import { BotaoDoCabecalho } from '@/ui/BotaoDoCabecalho'
 import { Cartao } from '@/ui/Cartao'
 import { BlocoDeEsqueleto, CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
@@ -27,17 +26,14 @@ import { mostrarToast } from '@/ui/Toast'
 
 import { useFusoDaComunidade } from '../comunidade/consultas'
 import { SemComunidade } from '../navegacao/SemComunidade'
-import { GradeDeNumeros, Numero } from '../relatorios/GraficoDeBarras'
 import { ehIndisponivel, ehMesForaDoAlcance, useResumoDoMes } from './consultas'
 import { usePermissoesDaFrequencia } from './permissoes'
 import {
   comMaiuscula,
-  linhasDasConvocacoes,
   mesDaData,
   mesValido,
   ministeriosDoResumo,
   nomeDoMes,
-  numerosDoResumo,
   semEncontros,
   somarMes,
   textoParaCompartilhar,
@@ -46,17 +42,9 @@ import {
 const TITULO = paraTraduzir('Resumo do mês')
 
 /**
- * Cada botão de mês na fonte padrão (rótulo, ícone e 12 de cada lado) mais os cerca de 130 do
- * "Por quê?" que aparece ao lado do desligado. Na metade de um celular não cabe, e o par fica em
- * coluna sempre, ligado ou desligado: o botão não muda de lugar debaixo do dedo ao chegar no mês
- * atual.
- */
-const LARGURA_DO_BOTAO_DE_MES = 280
-
-/**
- * Rota `/resumo-do-mes?mes=AAAA-MM` (F23, só a organização): os números do mês em palavras, as
- * convocações e a lista por ministério, com "Mês anterior" e "Próximo mês" (o próximo para no mês
- * atual) e "Compartilhar" no cabeçalho, que manda só números (nenhum nome de pessoa) pelo
+ * Rota `/resumo-do-mes?mes=AAAA-MM` (F23, só a organização; versão C, D137): o mês no título, os
+ * números, "Para olhar com carinho" e a lista por ministério, com "Ver outubro" no fim (e o mês
+ * seguinte, fora do mês atual) e "Compartilhar" no cabeçalho, que manda só números (nenhum nome de pessoa) pelo
  * compartilhamento do sistema. Sem mês na rota, a API escolhe (o anterior, ou o atual para a
  * comunidade criada neste mês) e a tela mostra o `mes` da resposta.
  */
@@ -137,11 +125,17 @@ export function TelaResumoDoMes({ agora }: { agora?: Date } = {}) {
     }
   }
 
+  const nomeDaComunidade = comunidadeAtiva.nome
+  const anterior = somarMes(mes, -1)
+  const proximo = somarMes(mes, 1)
+
   return (
     <Tela
       pilha
-      titulo={t(TITULO)}
-      descricao={t('Números do mês, sem nomes. Para mandar à comissão.')}
+      titulo={comMaiuscula(nomeDoMes(mes, idioma))}
+      descricao={
+        noMesAtual ? t('{{nome}}, até hoje', { nome: nomeDaComunidade }) : nomeDaComunidade
+      }
       acao={
         <BotaoDoCabecalho
           titulo={t('Compartilhar')}
@@ -158,60 +152,10 @@ export function TelaResumoDoMes({ agora }: { agora?: Date } = {}) {
         />
       }
     >
-      <View style={{ gap: ESPACO.e4 }}>
-        <Texto variante="tituloCartao" accessibilityRole="header" nivel={2}>
-          {comMaiuscula(nomeDoMes(mes, idioma))}
-        </Texto>
-        {noMesAtual ? (
-          <Texto variante="apoio" cor="textoSuave">
-            {t('Até hoje')}
-          </Texto>
-        ) : null}
-      </View>
-      {/* O porquê do botão desligado fica no "Por quê?" ao lado (pedido do dono, 01/12/2026). */}
-      <ParDeBotoes larguraMinima={LARGURA_DO_BOTAO_DE_MES}>
-        <BotaoComInfo
-          titulo={t('Mês anterior')}
-          icone="voltar"
-          variante="secundario"
-          tamanho="medio"
-          rotuloAcessivel={
-            noPrimeiroMes
-              ? t('Mês anterior')
-              : t('Mês anterior: {{mes}}', { mes: nomeDoMes(somarMes(mes, -1), idioma) })
-          }
-          desabilitado={noPrimeiroMes}
-          motivo={t('A comunidade começou a usar o app em {{mes}}. Não há números antes disso.', {
-            mes: nomeDoMes(primeiroMes ?? mes, idioma),
-          })}
-          aoPressionar={() => irPara(somarMes(mes, -1))}
-        />
-        <BotaoComInfo
-          titulo={t('Próximo mês')}
-          icone="avancar"
-          variante="secundario"
-          tamanho="medio"
-          rotuloAcessivel={
-            noMesAtual
-              ? t('Próximo mês')
-              : t('Próximo mês: {{mes}}', { mes: nomeDoMes(somarMes(mes, 1), idioma) })
-          }
-          desabilitado={noMesAtual}
-          motivo={t('Este é o mês atual. O próximo ainda não começou.')}
-          aoPressionar={() => irPara(somarMes(mes, 1))}
-        />
-      </ParDeBotoes>
-
       {consulta.isPending ? (
         <Esqueleto rotulo={t('Calculando o resumo')}>
-          <View style={{ flexDirection: 'row', gap: ESPACO.e12 }}>
-            <View style={{ flex: 1 }}>
-              <BlocoDeEsqueleto altura={96} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <BlocoDeEsqueleto altura={96} />
-            </View>
-          </View>
+          <BlocoDeEsqueleto altura={96} />
+          <BlocoDeEsqueleto altura={96} />
           <CartaoDeEsqueleto titulo />
         </Esqueleto>
       ) : ehMesForaDoAlcance(consulta.error) ? (
@@ -249,43 +193,187 @@ export function TelaResumoDoMes({ agora }: { agora?: Date } = {}) {
       ) : (
         <ConteudoDoResumo resumo={dados} noMesAtual={noMesAtual} />
       )}
+
+      {ehMesForaDoAlcance(consulta.error) ? null : (
+        <View style={{ alignItems: 'center', gap: ESPACO.e4 }}>
+          {noPrimeiroMes ? (
+            <Texto variante="apoio" cor="textoSuave" centralizado>
+              {t('A comunidade começou a usar o app em {{mes}}. Não há números antes disso.', {
+                mes: nomeDoMes(primeiroMes ?? mes, idioma),
+              })}
+            </Texto>
+          ) : (
+            <Botao
+              titulo={t('Ver {{mes}}', { mes: nomeDoMes(anterior, idioma) })}
+              rotuloAcessivel={t('Ver o resumo de {{mes}}', { mes: nomeDoMes(anterior, idioma) })}
+              variante="terciario"
+              aoPressionar={() => irPara(anterior)}
+            />
+          )}
+          {noMesAtual ? null : (
+            <Botao
+              titulo={t('Ver {{mes}}', { mes: nomeDoMes(proximo, idioma) })}
+              rotuloAcessivel={t('Ver o resumo de {{mes}}', { mes: nomeDoMes(proximo, idioma) })}
+              variante="terciario"
+              aoPressionar={() => irPara(proximo)}
+            />
+          )}
+        </View>
+      )}
     </Tela>
   )
 }
 
-const ICONE_DA_CONVOCACAO = {
-  confirmadas: 'check',
-  recusadas: 'fechar',
-  pediramTroca: 'trocar',
-  semResposta: 'relogio',
-} as const
+/** "9 em 10" com 10 ou mais convites; abaixo disso, "3 de 4", que não arredonda ninguém. */
+export function proporcaoDosAceitos(confirmadas: number, total: number, t: Traduzir): string {
+  if (total >= 10) return t('{{n}} em 10', { n: Math.round((confirmadas / total) * 10) })
+  return t('{{feitos}} de {{total}}', { feitos: confirmadas, total })
+}
 
+/** Um número grande e o que ele conta embaixo, lidos juntos ("12 encontros aconteceram"). */
+function NumeroGrande({ valor, rotulo }: { valor: string; rotulo: string }) {
+  return (
+    <View
+      accessible
+      accessibilityLabel={`${valor} ${rotulo}`}
+      style={{ paddingVertical: ESPACO.e16, gap: ESPACO.e4 }}
+    >
+      <Texto variante="contador" tabular>
+        {valor}
+      </Texto>
+      <Texto variante="apoio" cor="textoSuave">
+        {rotulo}
+      </Texto>
+    </View>
+  )
+}
+
+/**
+ * O mês da versão C (D137): três números grandes (encontros, quem serviu e quantos convites foram
+ * aceitos), "Para olhar com carinho" com o que pede uma conversa, os outros números numa lista e o
+ * mês por ministério. Nenhum nome de pessoa: os nomes ficam em "Quem está sumido".
+ */
 function ConteudoDoResumo({ resumo: r, noMesAtual }: { resumo: ResumoDoMes; noMesAtual: boolean }) {
   const { t } = useIdioma()
+  const { verSumidos } = usePermissoesDaFrequencia()
   const c = r.convocacoes
   const ministerios = ministeriosDoResumo(r)
+  const conta = (n: number, um: string, varios: string) => t(um, { n, plural: varios })
+  const sumidas = noMesAtual && typeof r.sumidas === 'number' ? r.sumidas : 0
+  const troca = c.pediramTroca ?? 0
+  const cuidado = [
+    sumidas > 0 ? (
+      <LinhaDeLista
+        key="sumidas"
+        icone="espera"
+        titulo={conta(sumidas, '{{n}} pessoa sumida hoje', '{{n}} pessoas sumidas hoje')}
+        descricao={t('Faltaram aos últimos {{n}} encontros', { n: ENCONTROS_PARA_SUMIR })}
+        {...(verSumidos ? { aoPressionar: () => router.push('/quem-esta-sumido') } : {})}
+      />
+    ) : null,
+    c.semResposta > 0 ? (
+      <LinhaDeLista
+        key="semResposta"
+        icone="relogio"
+        titulo={conta(c.semResposta, '{{n}} convite sem resposta', '{{n}} convites sem resposta')}
+        descricao={t('Vale lembrar antes do encontro')}
+      />
+    ) : null,
+    c.recusadas > 0 ? (
+      <LinhaDeLista
+        key="recusadas"
+        icone="fechar"
+        titulo={conta(c.recusadas, '{{n}} convite recusado', '{{n}} convites recusados')}
+        descricao={t('Quem não pôde servir naquele dia')}
+      />
+    ) : null,
+    troca > 0 ? (
+      <LinhaDeLista
+        key="troca"
+        icone="trocar"
+        titulo={conta(troca, '{{n}} pedido de troca', '{{n}} pedidos de troca')}
+        descricao={t('Pediram para outra pessoa servir no lugar')}
+      />
+    ) : null,
+    r.encontrosCancelados > 0 ? (
+      <LinhaDeLista
+        key="cancelados"
+        icone="cancelar"
+        titulo={conta(
+          r.encontrosCancelados,
+          '{{n}} encontro cancelado',
+          '{{n}} encontros cancelados',
+        )}
+        descricao={t('Não aconteceram')}
+      />
+    ) : null,
+  ].filter(Boolean)
+
   return (
     <>
-      <GradeDeNumeros>
-        {numerosDoResumo(r, noMesAtual, t).map((n) => (
-          <Numero key={n.rotulo} rotulo={n.rotulo} valor={n.valor} />
-        ))}
-      </GradeDeNumeros>
-      <Secao titulo={t('Convocações')}>
+      <Lista>
+        {[
+          <NumeroGrande
+            key="encontros"
+            valor={String(r.encontrosRealizados)}
+            rotulo={conta(r.encontrosRealizados, 'encontro aconteceu', 'encontros aconteceram')}
+          />,
+          <NumeroGrande
+            key="serviram"
+            valor={String(r.pessoasQueServiram)}
+            rotulo={conta(r.pessoasQueServiram, 'pessoa serviu', 'pessoas serviram')}
+          />,
+          ...(c.total > 0
+            ? [
+                <NumeroGrande
+                  key="aceitos"
+                  valor={proporcaoDosAceitos(c.confirmadas, c.total, t)}
+                  rotulo={conta(c.total, 'convite foi aceito', 'convites foram aceitos')}
+                />,
+              ]
+            : []),
+        ]}
+      </Lista>
+
+      <Secao titulo={t('Para olhar com carinho')}>
+        {cuidado.length > 0 ? (
+          <Cartao lista>
+            <Lista>{cuidado}</Lista>
+          </Cartao>
+        ) : (
+          <Texto variante="apoio" cor="textoSuave">
+            {t('Nada pedindo atenção neste mês.')}
+          </Texto>
+        )}
+      </Secao>
+
+      <Secao titulo={t('Outros números')}>
         <Cartao lista>
           <Lista>
-            <LinhaDeLista icone="escalas" titulo={t('No total')} valor={String(c.total)} />
-            {linhasDasConvocacoes(c, t).map((l) => (
-              <LinhaDeLista
-                key={l.chave}
-                icone={ICONE_DA_CONVOCACAO[l.chave]}
-                titulo={l.rotulo}
-                valor={String(l.valor)}
-              />
-            ))}
+            <LinhaDeLista
+              icone="pessoas"
+              titulo={t('Pessoas que vieram')}
+              valor={String(r.pessoasPresentes)}
+            />
+            <LinhaDeLista
+              icone="check"
+              titulo={t('Presenças marcadas')}
+              valor={String(r.presencasRegistradas)}
+            />
+            <LinhaDeLista
+              icone="pessoa"
+              titulo={t('Pessoas novas')}
+              valor={String(r.pessoasNovas)}
+            />
+            <LinhaDeLista
+              icone="celebrar"
+              titulo={t('Aniversariantes')}
+              valor={String(r.aniversariantesDoMes)}
+            />
           </Lista>
         </Cartao>
       </Secao>
+
       {ministerios.length > 0 ? (
         <Secao titulo={t('Por ministério')}>
           <Cartao lista>

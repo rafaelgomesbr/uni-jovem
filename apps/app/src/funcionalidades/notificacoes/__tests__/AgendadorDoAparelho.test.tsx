@@ -17,6 +17,11 @@ jest.mock('@/servicos/notificacoesDoSistema', () => ({
 }))
 
 jest.mock('../permissao', () => ({ usePermissaoDoSistema: jest.fn() }))
+// Sem comunidade nestes testes: o versículo é o da lista pronta (D138).
+jest.mock('../../versiculo/daComunidade', () => ({
+  ...jest.requireActual('../../versiculo/daComunidade'),
+  useVersiculoDaComunidade: () => undefined,
+}))
 
 jest.mock('../consultas', () => ({
   usePreferenciasDaConta: () => ({ data: { versiculo: { ativo: false, hora: '07:00' } } }),

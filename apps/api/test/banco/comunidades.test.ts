@@ -224,6 +224,62 @@ describe('convites pela comunidade', () => {
   })
 })
 
+describe('versículo do dia da comunidade (D138)', () => {
+  it('começa sorteado e no Início; todos leem, só a administração muda', async () => {
+    const lido = await req('GET', `/api/v1/c/${com}`, membro)
+    expect(lido.statusCode).toBe(200)
+    expect(lido.json().versiculo).toEqual({
+      fonte: 'sorteado',
+      texto: null,
+      referencia: null,
+      noInicio: true,
+    })
+    const corpo = {
+      versiculo: {
+        fonte: 'escolhido',
+        texto: 'Lâmpada para os meus pés é a tua palavra.',
+        referencia: 'Salmos 119:105',
+      },
+    }
+    expect((await req('PATCH', `/api/v1/c/${com}`, membro, corpo)).statusCode).toBe(403)
+    expect((await req('PATCH', `/api/v1/c/${com}`, organizador, corpo)).statusCode).toBe(403)
+    expect((await req('PATCH', `/api/v1/c/${com}`, admin, corpo)).statusCode).toBe(200)
+    expect((await req('GET', `/api/v1/c/${com}`, membro)).json().versiculo).toEqual({
+      fonte: 'escolhido',
+      texto: 'Lâmpada para os meus pés é a tua palavra.',
+      referencia: 'Salmos 119:105',
+      noInicio: true,
+    })
+    // A auditoria diz só que o versículo mudou, sem o texto.
+    const { rows } = await b.su.query(
+      `select detalhes::text as d from uj.auditoria
+        where comunidade_id = $1 and acao = 'comunidade.configurada'
+        order by momento desc limit 1`,
+      [com],
+    )
+    expect(rows[0]?.d).toContain('versiculo')
+    expect(rows[0]?.d).not.toContain('Lâmpada')
+  })
+
+  it('escolhido sem texto é recusado com frase humana; voltar ao sorteado e esconder do Início', async () => {
+    const incompleto = await req('PATCH', `/api/v1/c/${com}`, admin, {
+      versiculo: { fonte: 'escolhido', texto: 'Só o texto' },
+    })
+    expect(incompleto.statusCode).toBe(422)
+    expect(incompleto.json().mensagem).toMatch(/escreva o versículo e de onde ele é/)
+    const r = await req('PATCH', `/api/v1/c/${com}`, admin, {
+      versiculo: { fonte: 'sorteado', noInicio: false },
+    })
+    expect(r.statusCode).toBe(200)
+    // O texto escolhido fica guardado para voltar a ele depois.
+    expect((await req('GET', `/api/v1/c/${com}`, admin)).json().versiculo).toMatchObject({
+      fonte: 'sorteado',
+      referencia: 'Salmos 119:105',
+      noInicio: false,
+    })
+  })
+})
+
 describe('comunidade suspensa', () => {
   it('membros ainda consultam; escrita recebe explicação clara', async () => {
     const c = await criarComunidade(b, 'Suspensa')

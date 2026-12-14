@@ -114,7 +114,7 @@ function Ajustes({ comunidade }: { comunidade: ComunidadeDoVinculo }) {
   const nLocais = locais.data?.filter((l) => !l.arquivado).length
   const nModelos = modelos.data?.daComunidade.length
 
-  const daComunidade = verLugares || verModelos || verResumo
+  const daComunidade = verLugares || verModelos || verResumo || configura
   const organizacao = verPedidos || verCodigo || verRelatorios || verDenuncias || configura
   const cuidado = limpar || excluir
   const titulo = t('Ajustes de {{nome}}', { nome: comunidade.nome })
@@ -167,6 +167,18 @@ function Ajustes({ comunidade }: { comunidade: ComunidadeDoVinculo }) {
                   t,
                 )}
                 aoPressionar={() => router.push('/modelos')}
+              />
+            ) : null}
+            {configura ? (
+              <LinhaDeLista
+                icone="versiculo"
+                titulo={t('Versículo do dia')}
+                descricao={
+                  detalhe.data?.versiculo?.noInicio === false
+                    ? t('Fora do Início')
+                    : t('Aparece no Início')
+                }
+                aoPressionar={() => router.push('/versiculo')}
               />
             ) : null}
             {verResumo ? (

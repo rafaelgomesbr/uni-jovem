@@ -31,12 +31,15 @@ export function planejarVersiculos(
   hora: string,
   quantidade = DIAS_AGENDADOS,
   idioma: Idioma = idiomaAtivo(),
+  /** D138: o versículo que a liderança escolheu vale todo dia, até ela trocar. */
+  escolhido: { texto: string; referencia: string } | null = null,
 ): VersiculoAgendado[] {
   const t = tradutorPara(idioma)
   const [h, m] = hora.split(':').map(Number) as [number, number]
   const hoje = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate(), h, m)
   const inicio = hoje.getTime() > agora.getTime() ? hoje : new Date(hoje.getTime() + 86_400_000)
-  return proximosVersiculos(inicio, quantidade).map(({ data, versiculo }) => {
+  return proximosVersiculos(inicio, quantidade).map(({ data, versiculo: doPlano }) => {
+    const versiculo = escolhido ?? doPlano
     const quando = new Date(data.getFullYear(), data.getMonth(), data.getDate(), h, m)
     return {
       id: `${PREFIXO}${data.getFullYear()}-${dois(data.getMonth() + 1)}-${dois(data.getDate())}`,

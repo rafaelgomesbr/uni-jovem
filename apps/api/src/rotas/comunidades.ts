@@ -408,6 +408,9 @@ export function registrarRotasDeComunidade(app: FastifyInstance, d: Dependencias
                 l.hash is not null as "temLogo", left(encode(l.hash, 'hex'), 16) as "logoVersao",
                 c.cidade, c.modo_entrada as "modoEntrada", c.encontravel, c.verificacao,
                 c.id_publico as "idPublico",
+                json_build_object('fonte', c.versiculo_fonte, 'texto', c.versiculo_texto,
+                                  'referencia', c.versiculo_referencia,
+                                  'noInicio', c.versiculo_no_inicio) as versiculo,
                 (select count(*)::int from uj.vinculos v
                   where v.comunidade_id = c.id and v.estado = 'ativo') as "membrosAtivos"
            from uj.comunidades c left join uj.logos_comunidades l on l.comunidade_id = c.id
@@ -479,9 +482,36 @@ export function registrarRotasDeComunidade(app: FastifyInstance, d: Dependencias
           .max(80)
           .nullable()
           .optional(),
+        // D138: o versículo do Início, sorteado da lista pronta ou escolhido pela liderança.
+        versiculo: z
+          .object({
+            fonte: z.enum(['sorteado', 'escolhido']).optional(),
+            texto: z
+              .string()
+              .trim()
+              .min(3, 'Escreva o versículo.')
+              .max(600, 'O versículo pode ter até 600 caracteres.')
+              .optional(),
+            referencia: z
+              .string()
+              .trim()
+              .min(2, 'Escreva de onde é o versículo, como Salmos 119:105.')
+              .max(60)
+              .optional(),
+            noInicio: z.boolean().optional(),
+          })
+          .optional(),
       }),
       pedido.body,
     )
+    const versiculo = corpo.versiculo
+    if (versiculo?.fonte === 'escolhido' && (!versiculo.texto || !versiculo.referencia)) {
+      throw new ErroHttp(
+        'versiculo_incompleto',
+        422,
+        'Para a liderança escolher, escreva o versículo e de onde ele é.',
+      )
+    }
     if (corpo.modoEntrada !== undefined && !modoDeEntradaHabilitado(corpo.modoEntrada)) {
       throw new ErroHttp(
         'modo_nao_habilitado',
@@ -507,7 +537,11 @@ export function registrarRotasDeComunidade(app: FastifyInstance, d: Dependencias
                                  then coalesce(codigo_hmac, $12) else codigo_hmac end,
               codigo_gerado_em = case when coalesce($7, modo_entrada) <> 'convite'
                                       then coalesce(codigo_gerado_em, now())
-                                      else codigo_gerado_em end
+                                      else codigo_gerado_em end,
+              versiculo_fonte = coalesce($13, versiculo_fonte),
+              versiculo_texto = coalesce($14, versiculo_texto),
+              versiculo_referencia = coalesce($15, versiculo_referencia),
+              versiculo_no_inicio = coalesce($16, versiculo_no_inicio)
             where id = $1 returning versao`,
           [
             pedido.comunidade!.id,
@@ -522,6 +556,10 @@ export function registrarRotasDeComunidade(app: FastifyInstance, d: Dependencias
             corpo.cidade ?? null,
             codigo.semente,
             codigo.hmac,
+            versiculo?.fonte ?? null,
+            versiculo?.texto ?? null,
+            versiculo?.referencia ?? null,
+            versiculo?.noInicio ?? null,
           ],
         )
         if (!rows[0]) throw SEM_PERMISSAO()
