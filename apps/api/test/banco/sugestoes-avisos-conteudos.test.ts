@@ -216,6 +216,64 @@ describe('avisos', () => {
     expect((await req('GET', `/avisos/${id}`, ana)).statusCode).toBe(404)
     expect((await req('GET', `/avisos/${id}`, org)).statusCode).toBe(200)
   })
+
+  it('aviso de um ministério (D134): só quem participa lê e recebe; a organização lê todos', async () => {
+    const ministerio = (
+      await b.su.query<{ id: string }>(
+        "insert into uj.ministerios (comunidade_id, nome) values ($1, 'Música') returning id",
+        [com],
+      )
+    ).rows[0]!.id
+    await b.su.query(
+      `insert into uj.ministerio_participantes (comunidade_id, ministerio_id, vinculo_id)
+       values ($1, $2, $3)`,
+      [com, ministerio, vinculoDaBia],
+    )
+    const criado = await req('POST', '/avisos', org, {
+      titulo: 'Novo horário do ensaio',
+      texto: 'Passa a ser na terça, às 19:30.',
+      publicar: true,
+      ministerioId: ministerio,
+    })
+    expect(criado.statusCode).toBe(200)
+    const id = criado.json().id as string
+    expect(criado.json()).toMatchObject({ ministerioId: ministerio })
+    // Bia participa da Música: lê, com o nome do ministério; Ana não, nem pelo mural.
+    expect((await req('GET', `/avisos/${id}`, bia)).json()).toMatchObject({
+      ministerioId: ministerio,
+      ministerioNome: 'Música',
+    })
+    expect((await req('GET', `/avisos/${id}`, ana)).statusCode).toBe(404)
+    expect(
+      (await req('GET', '/avisos', ana)).json().avisos.map((a: { id: string }) => a.id),
+    ).not.toContain(id)
+    expect((await req('GET', '/mural', ana)).json().avisos.destaque?.id).not.toBe(id)
+    expect((await req('GET', `/avisos/${id}`, org)).statusCode).toBe(200)
+    // A notificação foi só para quem participa.
+    const avisados = (
+      await b.su.query<{ conta_id: string }>(
+        "select conta_id from uj.notificacoes where recurso_tipo = 'aviso' and recurso_id = $1",
+        [id],
+      )
+    ).rows.map((r) => r.conta_id)
+    expect(avisados).toEqual([bia.id])
+    // Trocar para a comunidade toda (null) abre para Ana.
+    const versao = (await req('GET', `/avisos/${id}`, org)).json().versao as number
+    expect(
+      (await req('PATCH', `/avisos/${id}`, org, { versao, ministerioId: null })).statusCode,
+    ).toBe(200)
+    expect((await req('GET', `/avisos/${id}`, ana)).statusCode).toBe(200)
+    // Ministério que não existe: 404, nada criado.
+    expect(
+      (
+        await req('POST', '/avisos', org, {
+          titulo: 'Para ninguém',
+          texto: 'Não deve existir.',
+          ministerioId: '00000000-0000-4000-8000-000000000000',
+        })
+      ).statusCode,
+    ).toBe(404)
+  })
 })
 
 // ==================================================================== conteúdos

@@ -121,7 +121,13 @@ export class TrabalhadorDePush {
         ambienteApns: l.para_ambiente,
         titulo: texto.titulo,
         corpo: texto.corpo,
-        dados: Object.fromEntries(Object.entries(l.dados).map(([k, v]) => [k, String(v)])),
+        // `silencioso` é ordem para o transporte, não dado para o aparelho.
+        dados: Object.fromEntries(
+          Object.entries(l.dados)
+            .filter(([k]) => k !== 'silencioso')
+            .map(([k, v]) => [k, String(v)]),
+        ),
+        ...(l.dados['silencioso'] === true ? { silencioso: true } : {}),
       }
       let r: ResultadoDoEnvio
       try {

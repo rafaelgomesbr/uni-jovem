@@ -113,7 +113,11 @@ export function transporteFcm(o: {
                 priority: 'HIGH',
                 ttl: '86400s',
                 // Na tela bloqueada segura, o Android mostra só "conteúdo oculto".
-                notification: { visibility: 'PRIVATE', channel_id: 'avisos' },
+                // O som no Android é do canal: o silencioso é outro canal, criado pelo app.
+                notification: {
+                  visibility: 'PRIVATE',
+                  channel_id: m.silencioso ? 'avisos-silenciosos' : 'avisos',
+                },
               },
             },
           }),

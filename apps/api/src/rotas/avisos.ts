@@ -15,17 +15,21 @@ import {
 /**
  * Avisos (F15). Organizador para cima publica, edita, fixa e despublica;
  * membros leem os publicados (a RLS esconde rascunho, despublicado e vencido).
- * Publicar dispara o gancho `aviso_publicado` (F14), depois da transação.
+ * Publicar dispara o gancho `aviso_publicado` (F14), depois da transação. O aviso pode ser de um
+ * ministério só (`ministerioId`, D134): a RLS o mostra a quem participa dele e à organização, e o
+ * gatilho avisa só quem participa.
  */
 
 const dataHora = z.iso.datetime({ offset: true, message: 'Data e hora inválidas.' })
 
 const CAMPOS = `a.id, a.titulo, a.texto, a.estado, a.fixado, a.publicado_em as "publicadoEm",
   a.visivel_ate as "visivelAte", a.criado_em as "criadoEm", a.atualizado_em as "atualizadoEm",
-  a.versao, p.nome as "autorNome"`
+  a.versao, p.nome as "autorNome", a.ministerio_id as "ministerioId", m.nome as "ministerioNome",
+  a.tocar`
 
 const DE = `from uj.avisos a
-  left join (select conta_id, nome from uj.pessoas_da_comunidade()) p on p.conta_id = a.criado_por`
+  left join (select conta_id, nome from uj.pessoas_da_comunidade()) p on p.conta_id = a.criado_por
+  left join uj.ministerios m on m.id = a.ministerio_id`
 
 function conflito(atual: unknown): ErroHttp & { atual?: unknown } {
   const e = new ErroHttp(
@@ -35,6 +39,15 @@ function conflito(atual: unknown): ErroHttp & { atual?: unknown } {
   ) as ErroHttp & { atual?: unknown }
   e.atual = atual
   return e
+}
+
+/** O ministério do aviso tem de ser desta comunidade e estar ativo; senão, 404 (D134). */
+async function conferirMinisterio(c: pg.PoolClient, comunidadeId: string, ministerioId: string) {
+  const { rowCount } = await c.query(
+    'select 1 from uj.ministerios where id = $1 and comunidade_id = $2 and arquivado_em is null',
+    [ministerioId, comunidadeId],
+  )
+  if (!rowCount) throw NAO_ENCONTRADO()
 }
 
 export function registrarRotasDeAvisos(app: FastifyInstance, api: pg.Pool): void {
@@ -87,13 +100,19 @@ export function registrarRotasDeAvisos(app: FastifyInstance, api: pg.Pool): void
         publicar: z.boolean().default(false),
         fixado: z.boolean().default(false),
         visivelAte: dataHora.nullish(),
+        ministerioId: z.uuid().nullish(),
+        /** "Tocar no celular": sem isto, com som, como antes (D134). */
+        tocar: z.boolean().default(true),
       }),
       pedido.body,
     )
     const criado = await tx(pedido, async (c) => {
+      if (a.ministerioId) await conferirMinisterio(c, pedido.comunidade!.id, a.ministerioId)
       const { rows } = await c.query<{ id: string; estado: string; versao: number }>(
-        `insert into uj.avisos (comunidade_id, titulo, texto, estado, fixado, visivel_ate)
-         values ($1, $2, $3, $4, $5, $6) returning id, estado, fixado, publicado_em as "publicadoEm", versao`,
+        `insert into uj.avisos (comunidade_id, titulo, texto, estado, fixado, visivel_ate, ministerio_id,
+                                 tocar)
+         values ($1, $2, $3, $4, $5, $6, $7, $8)
+         returning id, estado, fixado, publicado_em as "publicadoEm", versao, ministerio_id as "ministerioId"`,
         [
           pedido.comunidade!.id,
           a.titulo,
@@ -101,6 +120,8 @@ export function registrarRotasDeAvisos(app: FastifyInstance, api: pg.Pool): void
           a.publicar ? 'publicado' : 'rascunho',
           a.fixado,
           a.visivelAte ?? null,
+          a.ministerioId ?? null,
+          a.tocar,
         ],
       )
       await auditar(
@@ -140,6 +161,8 @@ export function registrarRotasDeAvisos(app: FastifyInstance, api: pg.Pool): void
         texto: z.string().trim().min(1).max(5000).optional(),
         fixado: z.boolean().optional(),
         visivelAte: dataHora.nullish(),
+        ministerioId: z.uuid().nullish(),
+        tocar: z.boolean().optional(),
       }),
       pedido.body,
     )
@@ -152,6 +175,7 @@ export function registrarRotasDeAvisos(app: FastifyInstance, api: pg.Pool): void
       ).rows[0]
       if (!atual) throw NAO_ENCONTRADO()
       if (atual.versao !== m.versao) throw conflito({ versao: atual.versao })
+      if (m.ministerioId) await conferirMinisterio(c, pedido.comunidade!.id, m.ministerioId)
       if (m.fixado === true && atual.estado !== 'publicado') {
         throw new ErroHttp('nao_publicado', 409, 'Publique o aviso antes de fixá-lo.')
       }
@@ -159,9 +183,11 @@ export function registrarRotasDeAvisos(app: FastifyInstance, api: pg.Pool): void
         `update uj.avisos
             set titulo = coalesce($3, titulo), texto = coalesce($4, texto),
                 fixado = coalesce($5, fixado),
-                visivel_ate = case when $6::boolean then $7::timestamptz else visivel_ate end
+                visivel_ate = case when $6::boolean then $7::timestamptz else visivel_ate end,
+                ministerio_id = case when $9::boolean then $10::uuid else ministerio_id end,
+                tocar = coalesce($11, tocar)
           where id = $1 and comunidade_id = $2 and versao = $8
-          returning id, estado, fixado, versao`,
+          returning id, estado, fixado, versao, ministerio_id as "ministerioId"`,
         [
           avisoId,
           pedido.comunidade!.id,
@@ -171,6 +197,9 @@ export function registrarRotasDeAvisos(app: FastifyInstance, api: pg.Pool): void
           m.visivelAte !== undefined,
           m.visivelAte ?? null,
           m.versao,
+          m.ministerioId !== undefined,
+          m.ministerioId ?? null,
+          m.tocar ?? null,
         ],
       )
       if (!rows[0]) throw conflito({ versao: atual.versao })

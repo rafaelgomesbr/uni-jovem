@@ -145,6 +145,9 @@ export interface Aviso {
   atualizadoEm: string
   versao: number
   autorNome: string | null
+  /** Aviso só para um ministério (D134); `null` é para a comunidade toda. */
+  ministerioId?: string | null
+  ministerioNome?: string | null
 }
 
 /** Aviso resumido que vem no `GET /inicio`. */

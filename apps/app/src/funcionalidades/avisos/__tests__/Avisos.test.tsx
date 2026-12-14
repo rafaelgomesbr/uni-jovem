@@ -13,9 +13,9 @@ import {
   mostrarDesfazer,
 } from '@/ui/ToastComDesfazer'
 
-import { descricaoDoAviso, TelaAvisos } from '../TelaAvisos'
+import { avisosPorMes, diaDoAviso, etiquetaDoAviso, TelaAvisos } from '../TelaAvisos'
 import { TelaAviso } from '../TelaAviso'
-import { TelaNovoAviso } from '../TelaNovoAviso'
+import { pessoasDoAviso, TelaNovoAviso, TODA_A_COMUNIDADE } from '../TelaNovoAviso'
 
 jest.mock('expo-router', () => ({
   router: {
@@ -76,29 +76,67 @@ afterEach(() => {
   jest.restoreAllMocks()
 })
 
-describe('lista de avisos', () => {
-  test('os fixados primeiro e a data em palavras ("há 2 dias"); membro não vê "Novo aviso"', async () => {
+describe('lista de avisos (versão C): por mês, com a quem foi', () => {
+  test('agrupa por mês; diz "Fixado", "Para todos" ou "Só para a Música", o dia e quem escreveu', async () => {
+    jest.useFakeTimers({
+      now: new Date('2026-12-14T15:00:00Z'),
+      doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'],
+    })
     await renderizarTela(<TelaAvisos />, {
       papel: 'membro',
       rotas: {
         [`GET ${BASE}/avisos`]: () => ({
           status: 200,
-          corpo: { avisos: [{ ...AVISO, id: 'a1', titulo: 'Retiro', fixado: true }, AVISO] },
+          corpo: {
+            avisos: [
+              {
+                ...AVISO,
+                id: 'a1',
+                titulo: 'Ensaio do louvor às 15:00',
+                fixado: true,
+                publicadoEm: '2026-12-13T15:00:00Z',
+              },
+              {
+                ...AVISO,
+                id: 'a2',
+                titulo: 'Novo horário do ensaio',
+                texto: 'Passa a ser na terça, às 19:30.',
+                publicadoEm: '2026-11-24T15:00:00Z',
+                ministerioId: 'm1',
+                ministerioNome: 'Música',
+              },
+              {
+                ...AVISO,
+                id: 'a3',
+                titulo: 'Cestas de Natal',
+                publicadoEm: '2026-12-02T15:00:00Z',
+              },
+            ],
+          },
         }),
       },
     })
-    expect(await screen.findByText('Retiro')).toBeOnTheScreen()
-    expect(screen.getByText('Fixados')).toBeOnTheScreen()
-    expect(screen.getByText('Recentes')).toBeOnTheScreen()
-    expect(screen.getAllByText('Publicado há 2 dias')).toHaveLength(2)
-    // Fixado é dito por extenso para o leitor de tela, não só pelo alfinete.
+    expect(await screen.findByText('Dezembro')).toBeOnTheScreen()
+    expect(screen.getByText('Novembro')).toBeOnTheScreen()
+    expect(screen.getByText('Fixado')).toBeOnTheScreen()
+    expect(screen.getByText('Ontem')).toBeOnTheScreen()
+    expect(screen.getByText('Para todos')).toBeOnTheScreen()
+    expect(screen.getByText('2 dez')).toBeOnTheScreen()
+    expect(screen.getByText('Só para Música')).toBeOnTheScreen()
+    // O leitor de tela ouve tudo numa frase só, com quem escreveu.
     expect(
-      screen.getByRole('button', { name: 'Retiro. Fixado, Publicado há 2 dias' }),
+      screen.getByRole('button', {
+        name: 'Só para Música. 24 nov. Novo horário do ensaio. Passa a ser na terça, às 19:30. De Ana Souza.',
+      }),
     ).toBeOnTheScreen()
+    // Dezembro vem antes de novembro, e o fixado diz a quem foi embaixo.
+    const textos = screen.getAllByText(/^(Dezembro|Novembro)$/).map((n) => n.props.children)
+    expect(textos).toEqual(['Dezembro', 'Novembro'])
+    expect(screen.getByText('Para todos.')).toBeOnTheScreen()
     expect(screen.queryByRole('button', { name: 'Novo aviso' })).toBeNull()
   })
 
-  test('a organização vê o rascunho com o chip escrito e "Vai avisar 2 pessoas ao publicar"', async () => {
+  test('a organização vê o rascunho com "Rascunho" escrito e "Vai avisar 2 pessoas ao publicar"', async () => {
     await renderizarTela(<TelaAvisos />, {
       papel: 'organizador',
       rotas: {
@@ -107,8 +145,9 @@ describe('lista de avisos', () => {
     })
     expect(await screen.findByText('Retiro de março')).toBeOnTheScreen()
     expect(screen.getByText('Rascunho')).toBeOnTheScreen()
-    expect(await screen.findByText('Vai avisar 2 pessoas ao publicar')).toBeOnTheScreen()
-    expect(screen.getByRole('button', { name: 'Novo aviso' })).toBeOnTheScreen()
+    expect(await screen.findByText('Vai avisar 2 pessoas ao publicar.')).toBeOnTheScreen()
+    await userEvent.setup().press(screen.getByRole('button', { name: 'Novo aviso' }))
+    expect(router.push).toHaveBeenLastCalledWith('/avisos/novo')
   })
 
   test('vazio: o membro lê o que vai acontecer; a organização tem o botão', async () => {
@@ -126,8 +165,9 @@ describe('lista de avisos', () => {
       rotas: { [`GET ${BASE}/avisos`]: vazio },
     })
     expect(await screen.findByText('Escreva o primeiro aviso.')).toBeOnTheScreen()
-    // Cabeçalho e vazio oferecem "Novo aviso": os dois levam ao mesmo lugar.
-    await userEvent.setup().press(screen.getAllByRole('button', { name: 'Novo aviso' })[0]!)
+    // Um só "Novo aviso" na tela (D98).
+    expect(screen.getAllByRole('button', { name: 'Novo aviso' })).toHaveLength(1)
+    await userEvent.setup().press(screen.getByRole('button', { name: 'Novo aviso' }))
     expect(router.push).toHaveBeenLastCalledWith('/avisos/novo')
   })
 
@@ -145,56 +185,113 @@ describe('lista de avisos', () => {
     expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeOnTheScreen()
   })
 
-  test('a descrição da linha por situação', () => {
-    const agora = new Date()
-    const base = { ...AVISO, publicadoEm: new Date(agora.getTime() - DOIS_DIAS).toISOString() }
-    expect(descricaoDoAviso(base as never, 14, agora)).toBe('Publicado há 2 dias')
-    expect(descricaoDoAviso(RASCUNHO as never, 14, agora)).toBe('Vai avisar 14 pessoas ao publicar')
-    expect(descricaoDoAviso(RASCUNHO as never, 1, agora)).toBe('Vai avisar 1 pessoa ao publicar')
-    expect(descricaoDoAviso(RASCUNHO as never, null, agora)).toBe('Ainda não publicado')
-    expect(descricaoDoAviso({ ...base, estado: 'despublicado' } as never, 14, agora)).toBe(
-      'Fora do ar para os membros',
+  test('regras puras: mês, dia curto e etiqueta', () => {
+    const agora = new Date('2026-12-14T15:00:00Z')
+    const fuso = 'America/Sao_Paulo'
+    const grupos = avisosPorMes(
+      [
+        { ...AVISO, id: 'x', publicadoEm: '2025-12-01T15:00:00Z' },
+        { ...AVISO, id: 'y', publicadoEm: '2026-12-14T12:00:00Z' },
+        { ...RASCUNHO, id: 'z', criadoEm: '2026-11-03T12:00:00Z' },
+      ] as never,
+      fuso,
+      agora,
+      'pt-BR',
+    )
+    expect(grupos.map((g) => [g.titulo, g.avisos.map((a) => a.id)])).toEqual([
+      ['Dezembro', ['y']],
+      ['Novembro', ['z']],
+      ['Dezembro de 2025', ['x']],
+    ])
+    expect(diaDoAviso('2026-12-14T12:00:00Z', fuso, agora)).toBe('Hoje')
+    expect(diaDoAviso('2026-12-13T12:00:00Z', fuso, agora)).toBe('Ontem')
+    expect(diaDoAviso('2026-11-24T12:00:00Z', fuso, agora)).toBe('24 nov')
+    expect(etiquetaDoAviso(RASCUNHO as never).texto).toBe('Rascunho')
+    expect(etiquetaDoAviso({ ...AVISO, estado: 'despublicado' } as never).texto).toBe('Fora do ar')
+    expect(etiquetaDoAviso({ ...AVISO, fixado: true } as never).texto).toBe('Fixado')
+    expect(etiquetaDoAviso({ ...AVISO, ministerioNome: 'Recepção' } as never).texto).toBe(
+      'Só para Recepção',
     )
   })
 })
 
-describe('novo aviso (fluxo g): publicar espera 5 s com Desfazer', () => {
+describe('novo aviso (versão C): mandar espera 5 s com Desfazer', () => {
   async function preencher() {
     await fireEvent.changeText(await screen.findByLabelText('Título'), 'Ensaio extra')
-    await fireEvent.changeText(screen.getByLabelText('Texto do aviso'), 'Sexta, às 19h.')
+    await fireEvent.changeText(screen.getByLabelText('Recado'), 'Sexta, às 19h.')
   }
 
-  test('"Mais opções" fica fechado: só título e texto à vista; o botão diz quem será avisado', async () => {
+  test('à vista: Para quem, Título, Recado, Fixar e Tocar; o botão diz quantos recebem', async () => {
     await renderizarTela(<TelaNovoAviso />)
     expect(await screen.findByLabelText('Título')).toBeOnTheScreen()
+    expect(screen.getByRole('radio', { name: /^Toda a comunidade/ })).toBeChecked()
+    expect(screen.getByRole('switch', { name: /^Fixar no alto do Mural/ })).toBeOnTheScreen()
+    expect(screen.getByRole('switch', { name: /^Tocar no celular/ })).not.toBeChecked()
+    expect(screen.getByText('Desligado, o aviso chega em silêncio')).toBeOnTheScreen()
     expect(screen.queryByLabelText('Mostrar até')).toBeNull()
-    expect(screen.queryByRole('switch', { name: 'Fixar no topo' })).toBeNull()
     // Ana está no teste com Bruno e Carla: ela não se avisa, são 2 pessoas.
-    expect(
-      await screen.findByRole('button', { name: 'Publicar e avisar 2 pessoas' }),
-    ).toBeOnTheScreen()
+    expect(await screen.findByRole('button', { name: 'Mandar para 2 pessoas' })).toBeOnTheScreen()
+    // "Mostrar até" continua em "Mais opções".
     await userEvent.setup().press(screen.getByRole('button', { name: /^Mais opções/ }))
-    expect(await screen.findByRole('switch', { name: 'Fixar no topo' })).toBeOnTheScreen()
     expect(screen.getByText('Mostrar até', { exact: false })).toBeOnTheScreen()
   })
 
-  test('publicar mostra o resultado na hora, mas a chamada só sai quando a espera acaba', async () => {
+  test('para um ministério: o número é o de quem participa, e o aviso leva o ministério e o toque', async () => {
+    const { servidor } = await renderizarTela(<TelaNovoAviso />, {
+      rotas: {
+        [`GET ${BASE}/ministerios`]: () => ({
+          status: 200,
+          corpo: {
+            ministerios: [
+              { id: 'm1', nome: 'Música', pessoas: 5, minhaFuncao: 'lider', lideres: [] },
+              { id: 'm2', nome: 'Recepção', pessoas: 4, minhaFuncao: null, lideres: [] },
+            ],
+          },
+        }),
+        [`POST ${BASE}/avisos`]: () => ({ status: 200, corpo: { id: 'novo' } }),
+      },
+    })
+    await preencher()
+    await fireEvent.press(await screen.findByRole('radio', { name: /^Música/ }))
+    expect(await screen.findByRole('button', { name: 'Mandar para 4 pessoas' })).toBeOnTheScreen()
+    await fireEvent.press(screen.getByRole('radio', { name: /^Recepção/ }))
+    expect(await screen.findByRole('button', { name: 'Mandar para 4 pessoas' })).toBeOnTheScreen()
+    await fireEvent.press(screen.getByRole('switch', { name: /^Tocar no celular/ }))
+    expect(await screen.findByText('Ligado, o celular toca quando o aviso chega')).toBeOnTheScreen()
+    await fireEvent.press(screen.getByRole('button', { name: 'Mandar para 4 pessoas' }))
+    await act(async () => confirmarAgora())
+    await waitFor(() => expect(pedidosPara(servidor, 'POST', `${BASE}/avisos`)).toHaveLength(1))
+    expect(pedidosPara(servidor, 'POST', `${BASE}/avisos`)[0]!.corpo).toMatchObject({
+      ministerioId: 'm2',
+      tocar: true,
+      publicar: true,
+    })
+  })
+
+  test('quantas pessoas recebem', () => {
+    const lista = [
+      { id: 'm1', pessoas: 5, minhaFuncao: 'lider' as const },
+      { id: 'm2', pessoas: 0, minhaFuncao: null },
+    ]
+    expect(pessoasDoAviso(TODA_A_COMUNIDADE, 14, lista)).toBe(14)
+    expect(pessoasDoAviso('m1', 14, lista)).toBe(4)
+    expect(pessoasDoAviso('m2', 14, lista)).toBe(0)
+    expect(pessoasDoAviso('outro', 14, lista)).toBeNull()
+    expect(pessoasDoAviso('m1', 14, undefined)).toBeNull()
+  })
+
+  test('mandar mostra o resultado na hora, mas a chamada só sai quando a espera acaba', async () => {
     const { servidor } = await renderizarTela(<TelaNovoAviso />, {
       rotas: { [`POST ${BASE}/avisos`]: () => ({ status: 200, corpo: { id: 'novo' } }) },
     })
     await preencher()
-    await fireEvent.press(
-      await screen.findByRole('button', { name: 'Publicar e avisar 2 pessoas' }),
-    )
+    await fireEvent.press(await screen.findByRole('button', { name: 'Mandar para 2 pessoas' }))
 
     expect(mostrarDesfazer).toHaveBeenCalledWith(
-      expect.objectContaining({ texto: 'Publicando e avisando 2 pessoas.' }),
+      expect.objectContaining({ texto: 'Mandando para 2 pessoas.' }),
     )
-    // Na espera: o botão do cabeçalho diz o que está acontecendo, o texto continua e nada saiu.
-    expect(
-      await screen.findByRole('button', { name: 'Publicar e avisar 2 pessoas' }),
-    ).toBeDisabled()
-    expect(screen.getByText('Publicando...')).toBeOnTheScreen()
+    // Na espera: o botão fica ocupado, o texto continua e nada saiu.
+    expect(await screen.findByRole('button', { name: 'Mandar para 2 pessoas' })).toBeDisabled()
     expect(screen.getByLabelText('Título')).toHaveDisplayValue('Ensaio extra')
     expect(pedidosPara(servidor, 'POST', `${BASE}/avisos`)).toHaveLength(0)
 
@@ -206,9 +303,11 @@ describe('novo aviso (fluxo g): publicar espera 5 s com Desfazer', () => {
       fixado: false,
       visivelAte: null,
       publicar: true,
+      tocar: false,
+      ministerioId: null,
     })
     await waitFor(() => expect(router.back).toHaveBeenCalled())
-    expect(mostrarToast).toHaveBeenCalledWith({ texto: 'Publicado. 2 pessoas avisadas.' })
+    expect(mostrarToast).toHaveBeenCalledWith({ texto: 'Aviso mandado para 2 pessoas.' })
   })
 
   test('Desfazer: nada é enviado, o botão volta e o texto continua para editar', async () => {
@@ -216,14 +315,12 @@ describe('novo aviso (fluxo g): publicar espera 5 s com Desfazer', () => {
       rotas: { [`POST ${BASE}/avisos`]: () => ({ status: 200, corpo: { id: 'novo' } }) },
     })
     await preencher()
-    await fireEvent.press(
-      await screen.findByRole('button', { name: 'Publicar e avisar 2 pessoas' }),
-    )
-    await screen.findByText('Publicando...')
+    await fireEvent.press(await screen.findByRole('button', { name: 'Mandar para 2 pessoas' }))
+    expect(mostrarDesfazer).toHaveBeenCalledTimes(1)
 
     await act(async () => desfazerAgora())
-    expect(await screen.findByRole('button', { name: 'Publicar e avisar 2 pessoas' })).toBeEnabled()
-    expect(screen.getByLabelText('Texto do aviso')).toHaveDisplayValue('Sexta, às 19h.')
+    expect(await screen.findByRole('button', { name: 'Mandar para 2 pessoas' })).toBeEnabled()
+    expect(screen.getByLabelText('Recado')).toHaveDisplayValue('Sexta, às 19h.')
     expect(pedidosPara(servidor, 'POST', `${BASE}/avisos`)).toHaveLength(0)
     expect(router.back).not.toHaveBeenCalled()
   })
@@ -234,9 +331,7 @@ describe('novo aviso (fluxo g): publicar espera 5 s com Desfazer', () => {
       rotas: { [`POST ${BASE}/avisos`]: () => ({ status: 200, corpo: { id: 'novo' } }) },
     })
     await preencher()
-    await fireEvent.press(
-      await screen.findByRole('button', { name: 'Publicar e avisar 2 pessoas' }),
-    )
+    await fireEvent.press(await screen.findByRole('button', { name: 'Mandar para 2 pessoas' }))
     await act(async () => {
       jest.advanceTimersByTime(4000)
     })
@@ -252,7 +347,7 @@ describe('novo aviso (fluxo g): publicar espera 5 s com Desfazer', () => {
       rotas: { [`POST ${BASE}/avisos`]: () => ({ status: 200, corpo: { id: 'novo' } }) },
     })
     await preencher()
-    const publicar = await screen.findByRole('button', { name: 'Publicar e avisar 2 pessoas' })
+    const publicar = await screen.findByRole('button', { name: 'Mandar para 2 pessoas' })
     await fireEvent.press(publicar)
     await fireEvent.press(publicar)
     expect(mostrarDesfazer).toHaveBeenCalledTimes(1)
@@ -276,9 +371,7 @@ describe('novo aviso (fluxo g): publicar espera 5 s com Desfazer', () => {
 
   test('campos vazios: os erros aparecem e nada é enviado', async () => {
     await renderizarTela(<TelaNovoAviso />)
-    await fireEvent.press(
-      await screen.findByRole('button', { name: 'Publicar e avisar 2 pessoas' }),
-    )
+    await fireEvent.press(await screen.findByRole('button', { name: 'Mandar para 2 pessoas' }))
     expect(await screen.findByText('Dê um título ao aviso.')).toBeOnTheScreen()
     expect(screen.getByText('Escreva o aviso.')).toBeOnTheScreen()
     expect(mostrarDesfazer).not.toHaveBeenCalled()
@@ -294,26 +387,24 @@ describe('novo aviso (fluxo g): publicar espera 5 s com Desfazer', () => {
       },
     })
     await preencher()
-    await fireEvent.press(
-      await screen.findByRole('button', { name: 'Publicar e avisar 2 pessoas' }),
-    )
+    await fireEvent.press(await screen.findByRole('button', { name: 'Mandar para 2 pessoas' }))
     await act(async () => confirmarAgora())
-    expect(await screen.findByText('Não deu para publicar')).toBeOnTheScreen()
+    expect(await screen.findByText('Não deu para mandar')).toBeOnTheScreen()
     expect(screen.getByText(/Seu texto continua aqui\. Tente de novo\.$/)).toBeOnTheScreen()
     expect(screen.getByLabelText('Título')).toHaveDisplayValue('Ensaio extra')
-    expect(await screen.findByRole('button', { name: 'Publicar e avisar 2 pessoas' })).toBeEnabled()
+    expect(await screen.findByRole('button', { name: 'Mandar para 2 pessoas' })).toBeEnabled()
     expect(router.back).not.toHaveBeenCalled()
   })
 
-  test('sem internet: publicar desabilitado com o motivo escrito', async () => {
+  test('sem internet: mandar desabilitado com o motivo escrito', async () => {
     await renderizarTela(<TelaNovoAviso />)
-    await screen.findByRole('button', { name: 'Publicar e avisar 2 pessoas' })
+    await screen.findByRole('button', { name: 'Mandar para 2 pessoas' })
     await act(async () => onlineManager.setOnline(false))
     expect(await screen.findByText('Precisa de internet para avisar as pessoas.')).toBeOnTheScreen()
-    expect(screen.getByRole('button', { name: 'Publicar e avisar 2 pessoas' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Mandar para 2 pessoas' })).toBeDisabled()
   })
 
-  test('descartar: vazio não pergunta; com texto, pergunta; durante a espera, não (quem saiu quis publicar)', async () => {
+  test('descartar: vazio não pergunta; com texto, pergunta; durante a espera, não (quem saiu quis mandar)', async () => {
     ;(router.canGoBack as jest.Mock).mockReturnValue(false)
     await renderizarTela(<TelaNovoAviso />)
     const prevenir = usePreventRemove as jest.Mock
@@ -321,9 +412,7 @@ describe('novo aviso (fluxo g): publicar espera 5 s com Desfazer', () => {
     expect(prevenir).toHaveBeenLastCalledWith(false, expect.any(Function))
     await preencher()
     expect(prevenir).toHaveBeenLastCalledWith(true, expect.any(Function))
-    await fireEvent.press(
-      await screen.findByRole('button', { name: 'Publicar e avisar 2 pessoas' }),
-    )
+    await fireEvent.press(await screen.findByRole('button', { name: 'Mandar para 2 pessoas' }))
     await waitFor(() => expect(prevenir).toHaveBeenLastCalledWith(false, expect.any(Function)))
   })
 })
@@ -336,7 +425,7 @@ describe('detalhe do aviso', () => {
       rotas: { [`GET ${BASE}/avisos/${AVISO.id}`]: () => ({ status: 200, corpo: AVISO }) },
     })
     expect(await screen.findByText('Quem toca, chegue às 19:00.')).toBeOnTheScreen()
-    expect(screen.getByText(/^Por Ana Souza/)).toBeOnTheScreen()
+    expect(screen.getByText(/^Para todos · Por Ana Souza/)).toBeOnTheScreen()
     expect(screen.queryByRole('button', { name: 'Fixar no topo' })).toBeNull()
     expect(screen.queryByRole('button', { name: /^Publicar/ })).toBeNull()
   })

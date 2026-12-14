@@ -135,6 +135,26 @@ describe('aviso publicado', () => {
     expect(deB.rows).toEqual([])
   })
 
+  it('"Tocar no celular" desligado (D134): chega sem som e a chave não vai ao aparelho', async () => {
+    const r = await req('POST', `/api/v1/c/${comA}/avisos`, org, {
+      titulo: 'Ensaio às 15:00',
+      texto: 'Tragam as partituras.',
+      publicar: true,
+      tocar: false,
+    })
+    expect(r.statusCode).toBe(200)
+    const lista = await enviados()
+    expect(lista.length).toBeGreaterThan(0)
+    for (const m of lista) {
+      expect(m).toMatchObject({ silencioso: true })
+      expect(m.dados).not.toHaveProperty('silencioso')
+    }
+    // Sem a escolha, como antes: com som.
+    await rm(arquivo, { force: true })
+    await publicarAviso('Retiro de verão', 'Inscrições abertas.')
+    for (const m of await enviados()) expect(m).not.toHaveProperty('silencioso')
+  })
+
   it('não duplica: publicar, despublicar e publicar de novo gera uma notificação por pessoa', async () => {
     const id = await publicarAviso('Aviso repetido', 'Texto')
     await req('POST', `/api/v1/c/${comA}/avisos/${id}/despublicar`, org)

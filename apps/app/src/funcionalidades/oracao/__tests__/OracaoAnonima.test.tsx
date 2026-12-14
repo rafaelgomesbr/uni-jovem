@@ -64,11 +64,11 @@ describe('novo pedido: publicar como anônimo', () => {
     })
 
     // "Somente eu" (o padrão): anonimato não faz sentido, o interruptor nem aparece.
-    await screen.findByRole('radio', { name: 'Somente eu (padrão)' })
-    expect(screen.queryByRole('switch', { name: 'Publicar como anônimo' })).toBeNull()
+    await screen.findByRole('radio', { name: /^Só eu/ })
+    expect(screen.queryByRole('switch', { name: 'Sem mostrar o meu nome' })).toBeNull()
 
-    await fireEvent.press(screen.getByRole('radio', { name: 'Comunidade' }))
-    const interruptor = await screen.findByRole('switch', { name: 'Publicar como anônimo' })
+    await fireEvent.press(screen.getByRole('radio', { name: /^A comunidade toda/ }))
+    const interruptor = await screen.findByRole('switch', { name: 'Sem mostrar o meu nome' })
     expect(interruptor).not.toBeChecked()
     // O estado em texto, não só na cor do interruptor, e sem a frase que contradiz.
     expect(screen.getByText(/^Desligado: seu nome aparece/)).toBeOnTheScreen()
@@ -78,12 +78,15 @@ describe('novo pedido: publicar como anônimo', () => {
     ).toBeNull()
 
     await fireEvent.press(interruptor)
-    expect(screen.getByRole('switch', { name: 'Publicar como anônimo' })).toBeChecked()
+    expect(screen.getByRole('switch', { name: 'Sem mostrar o meu nome' })).toBeChecked()
     expect(screen.getByText(/^Ligado: sai como "Anônimo"\./)).toBeOnTheScreen()
     expect(screen.queryByText(/^Desligado:/)).toBeNull()
 
-    await fireEvent.changeText(screen.getByLabelText('Seu pedido'), 'Pela minha ansiedade')
-    await fireEvent.press(screen.getByRole('button', { name: 'Publicar pedido' }))
+    await fireEvent.changeText(
+      screen.getByLabelText('Com as suas palavras'),
+      'Pela minha ansiedade',
+    )
+    await fireEvent.press(screen.getByRole('button', { name: 'Publicar no Mural' }))
     // O resumo da folha diz "Anônimo" e o botão tem o verbo (o diálogo nativo não é mais usado).
     expect(
       await screen.findByText(/^Vai aparecer como Anônimo para \d+ pessoas\.$/),
@@ -105,13 +108,13 @@ describe('novo pedido: publicar como anônimo', () => {
       papel: 'membro',
       rotas: { [`POST ${BASE}/oracao`]: () => ({ status: 200, corpo: { id: 'p1' } }) },
     })
-    await fireEvent.press(await screen.findByRole('radio', { name: 'Comunidade' }))
-    await fireEvent.press(screen.getByRole('switch', { name: 'Publicar como anônimo' }))
-    await fireEvent.press(screen.getByRole('radio', { name: 'Somente eu (padrão)' }))
-    expect(screen.queryByRole('switch', { name: 'Publicar como anônimo' })).toBeNull()
+    await fireEvent.press(await screen.findByRole('radio', { name: /^A comunidade toda/ }))
+    await fireEvent.press(screen.getByRole('switch', { name: 'Sem mostrar o meu nome' }))
+    await fireEvent.press(screen.getByRole('radio', { name: /^Só eu/ }))
+    expect(screen.queryByRole('switch', { name: 'Sem mostrar o meu nome' })).toBeNull()
 
-    await fireEvent.changeText(screen.getByLabelText('Seu pedido'), 'Só para mim')
-    await fireEvent.press(screen.getByRole('button', { name: 'Publicar pedido' }))
+    await fireEvent.changeText(screen.getByLabelText('Com as suas palavras'), 'Só para mim')
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar só para mim' }))
     await waitFor(() => expect(pedidosPara(servidor, 'POST', `${BASE}/oracao`)).toHaveLength(1))
     expect(pedidosPara(servidor, 'POST', `${BASE}/oracao`)[0]!.corpo).toMatchObject({
       visibilidade: 'somente_eu',
@@ -138,10 +141,10 @@ describe('novo pedido: publicar como anônimo', () => {
       papel: 'membro',
       rotas: { [`POST ${BASE}/oracao`]: () => ({ status: 200, corpo: { id: 'p1' } }) },
     })
-    await fireEvent.press(await screen.findByRole('radio', { name: 'Comunidade' }))
-    await fireEvent.press(screen.getByRole('switch', { name: 'Publicar como anônimo' }))
-    await fireEvent.changeText(screen.getByLabelText('Seu pedido'), 'Pela minha família')
-    await fireEvent.press(screen.getByRole('button', { name: 'Publicar pedido' }))
+    await fireEvent.press(await screen.findByRole('radio', { name: /^A comunidade toda/ }))
+    await fireEvent.press(screen.getByRole('switch', { name: 'Sem mostrar o meu nome' }))
+    await fireEvent.changeText(screen.getByLabelText('Com as suas palavras'), 'Pela minha família')
+    await fireEvent.press(screen.getByRole('button', { name: 'Publicar no Mural' }))
     expect(await screen.findByText('Vai aparecer como Anônimo para 2 pessoas.')).toBeOnTheScreen()
     expect(screen.getByRole('button', { name: 'Publicar como Anônimo' })).toBeOnTheScreen()
     await fireEvent.press(screen.getAllByRole('button', { name: 'Voltar' }).at(-1)!)

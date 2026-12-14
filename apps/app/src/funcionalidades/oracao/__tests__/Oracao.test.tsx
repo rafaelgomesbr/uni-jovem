@@ -65,9 +65,9 @@ describe('novo pedido de oração', () => {
       rotas: { [`POST ${BASE}/oracao`]: () => ({ status: 200, corpo: { id: 'p1' } }) },
     })
 
-    const somenteEu = await screen.findByRole('radio', { name: 'Somente eu (padrão)' })
+    const somenteEu = await screen.findByRole('radio', { name: /^Só eu/ })
     expect(somenteEu).toBeChecked()
-    expect(screen.getByRole('radio', { name: 'Comunidade' })).not.toBeChecked()
+    expect(screen.getByRole('radio', { name: /^A comunidade toda/ })).not.toBeChecked()
     // O aviso de privacidade e a explicação de quem vê estão na tela antes de qualquer envio.
     expect(screen.getByText(AVISO_DO_TEXTO)).toBeOnTheScreen()
     expect(screen.getByRole('button', { name: 'Entenda como é guardado' })).toBeOnTheScreen()
@@ -78,8 +78,11 @@ describe('novo pedido de oração', () => {
     ).toBeOnTheScreen()
     expect(pedidosPara(servidor, 'POST', `${BASE}/oracao`)).toHaveLength(0)
 
-    await fireEvent.changeText(screen.getByLabelText('Seu pedido'), '  Pela prova de sábado  ')
-    await fireEvent.press(screen.getByRole('button', { name: 'Publicar pedido' }))
+    await fireEvent.changeText(
+      screen.getByLabelText('Com as suas palavras'),
+      '  Pela prova de sábado  ',
+    )
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar só para mim' }))
 
     await waitFor(() => expect(pedidosPara(servidor, 'POST', `${BASE}/oracao`)).toHaveLength(1))
     expect(pedidosPara(servidor, 'POST', `${BASE}/oracao`)[0]!.corpo).toEqual({
@@ -99,15 +102,15 @@ describe('novo pedido de oração', () => {
       rotas: { [`POST ${BASE}/oracao`]: () => ({ status: 200, corpo: { id: 'p1' } }) },
     })
 
-    await fireEvent.press(await screen.findByRole('radio', { name: 'Comunidade' }))
+    await fireEvent.press(await screen.findByRole('radio', { name: /^A comunidade toda/ }))
     const outras = PESSOAS.length - 1
     expect(
       await screen.findAllByText(
         new RegExp(`todos os membros ativos da Jovens Centro veem \\(${outras} pessoas hoje\\)`),
       ),
     ).not.toHaveLength(0)
-    await fireEvent.changeText(screen.getByLabelText('Seu pedido'), 'Pela minha família')
-    await fireEvent.press(screen.getByRole('button', { name: 'Publicar pedido' }))
+    await fireEvent.changeText(screen.getByLabelText('Com as suas palavras'), 'Pela minha família')
+    await fireEvent.press(screen.getByRole('button', { name: 'Publicar no Mural' }))
 
     // O resumo é uma folha (não o diálogo nativo): a frase, o aviso e o botão com o verbo.
     expect(
@@ -122,10 +125,10 @@ describe('novo pedido de oração', () => {
     // Voltar fecha sem publicar, e o texto continua no campo.
     await fireEvent.press(screen.getAllByRole('button', { name: 'Voltar' }).at(-1)!)
     expect(pedidosPara(servidor, 'POST', `${BASE}/oracao`)).toHaveLength(0)
-    expect(screen.getByLabelText('Seu pedido')).toHaveDisplayValue('Pela minha família')
+    expect(screen.getByLabelText('Com as suas palavras')).toHaveDisplayValue('Pela minha família')
 
     // Publicando de fato: um envio só.
-    await fireEvent.press(screen.getByRole('button', { name: 'Publicar pedido' }))
+    await fireEvent.press(screen.getByRole('button', { name: 'Publicar no Mural' }))
     await fireEvent.press(await screen.findByRole('button', { name: 'Publicar com meu nome' }))
     await waitFor(() => expect(pedidosPara(servidor, 'POST', `${BASE}/oracao`)).toHaveLength(1))
     expect(pedidosPara(servidor, 'POST', `${BASE}/oracao`)[0]!.corpo).toEqual({
@@ -138,9 +141,9 @@ describe('novo pedido de oração', () => {
 
   test('para a equipe de oração vazia, o resumo diz a verdade: só você vê por enquanto', async () => {
     await renderizarTela(<TelaNovoPedido />, { papel: 'membro' })
-    await fireEvent.press(await screen.findByRole('radio', { name: 'Equipe de oração' }))
-    await fireEvent.changeText(screen.getByLabelText('Seu pedido'), 'Pela equipe')
-    await fireEvent.press(screen.getByRole('button', { name: 'Publicar pedido' }))
+    await fireEvent.press(await screen.findByRole('radio', { name: /^A equipe de oração/ }))
+    await fireEvent.changeText(screen.getByLabelText('Com as suas palavras'), 'Pela equipe')
+    await fireEvent.press(screen.getByRole('button', { name: 'Mandar para a equipe de oração' }))
     expect(
       await screen.findByText(
         'Hoje ninguém além de você está na equipe de oração, então só você vê até alguém ser designado.',
@@ -150,15 +153,15 @@ describe('novo pedido de oração', () => {
 
   test('texto vazio: o erro aparece e a folha nem abre', async () => {
     await renderizarTela(<TelaNovoPedido />, { papel: 'membro' })
-    await fireEvent.press(await screen.findByRole('radio', { name: 'Comunidade' }))
-    await fireEvent.press(screen.getByRole('button', { name: 'Publicar pedido' }))
+    await fireEvent.press(await screen.findByRole('radio', { name: /^A comunidade toda/ }))
+    await fireEvent.press(screen.getByRole('button', { name: 'Publicar no Mural' }))
     expect(await screen.findByText('Escreva o seu pedido.')).toBeOnTheScreen()
     expect(screen.queryByRole('button', { name: 'Publicar com meu nome' })).toBeNull()
   })
 
   test('sem internet: o botão diz que precisa de internet e que o texto não é guardado no aparelho', async () => {
     await renderizarTela(<TelaNovoPedido />, { papel: 'membro' })
-    await screen.findByRole('radio', { name: 'Somente eu (padrão)' })
+    await screen.findByRole('radio', { name: /^Só eu/ })
     await act(async () => onlineManager.setOnline(false))
     try {
       expect(
@@ -166,7 +169,7 @@ describe('novo pedido de oração', () => {
           'Precisa de internet para publicar. O texto não é guardado no aparelho.',
         ),
       ).toBeOnTheScreen()
-      expect(screen.getByRole('button', { name: 'Publicar pedido' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Guardar só para mim' })).toBeDisabled()
     } finally {
       await act(async () => onlineManager.setOnline(true))
     }
@@ -182,13 +185,16 @@ describe('novo pedido de oração', () => {
         }),
       },
     })
-    await fireEvent.changeText(await screen.findByLabelText('Seu pedido'), 'Pela minha saúde')
-    await fireEvent.press(screen.getByRole('button', { name: 'Publicar pedido' }))
+    await fireEvent.changeText(
+      await screen.findByLabelText('Com as suas palavras'),
+      'Pela minha saúde',
+    )
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar só para mim' }))
     expect(await screen.findByText('Não deu para publicar')).toBeOnTheScreen()
     expect(
       screen.getByText(/O texto está só nesta tela: não é guardado no aparelho/),
     ).toBeOnTheScreen()
-    expect(screen.getByLabelText('Seu pedido')).toHaveDisplayValue('Pela minha saúde')
+    expect(screen.getByLabelText('Com as suas palavras')).toHaveDisplayValue('Pela minha saúde')
   })
 
   test('as frases do resumo (quemVaiVer)', () => {

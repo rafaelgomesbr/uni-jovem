@@ -20,6 +20,8 @@ export const NOTIFICACOES_DISPONIVEIS = true
 
 const CANAL_DO_VERSICULO = 'versiculo'
 const CANAL_DOS_AVISOS = 'avisos'
+/** Aviso mandado com "Tocar no celular" desligado (D134): o FCM aponta para este canal. */
+const CANAL_DOS_AVISOS_SILENCIOSOS = 'avisos-silenciosos'
 
 function traduzir(p: Notifications.NotificationPermissionsStatus): EstadoDaPermissao {
   if (Platform.OS === 'ios') {
@@ -78,6 +80,14 @@ async function prepararCanais() {
     name: traduzirAgora('Avisos do grupo'),
     description: traduzirAgora('Convocações, lembretes e avisos da sua comunidade.'),
     importance: Notifications.AndroidImportance.HIGH,
+  })
+  // No Android o som é do canal: o aviso sem toque aparece na lista, sem som nem vibração.
+  await Notifications.setNotificationChannelAsync(CANAL_DOS_AVISOS_SILENCIOSOS, {
+    name: traduzirAgora('Avisos sem som'),
+    description: traduzirAgora('Avisos que a liderança mandou sem tocar no celular.'),
+    importance: Notifications.AndroidImportance.LOW,
+    sound: null,
+    enableVibrate: false,
   })
 }
 

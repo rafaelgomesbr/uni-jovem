@@ -110,7 +110,11 @@ export function transporteApns(o: {
         return { resultado: 'falhou', erro: 'apns_chave_invalida' }
       }
       const corpo = JSON.stringify({
-        aps: { alert: { title: m.titulo, body: m.corpo }, sound: 'default' },
+        // Sem `sound`, o iOS mostra o aviso sem tocar.
+        aps: {
+          alert: { title: m.titulo, body: m.corpo },
+          ...(m.silencioso ? {} : { sound: 'default' }),
+        },
         uj: m.dados,
       })
       let r: Resposta

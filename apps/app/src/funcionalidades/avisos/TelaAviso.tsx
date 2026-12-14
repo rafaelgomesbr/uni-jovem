@@ -37,7 +37,15 @@ import {
   usePessoasAAvisar,
   usePublicacaoDoAviso,
 } from './consultas'
-import { CamposDoAviso, lerFormulario, valoresIniciais } from './TelaNovoAviso'
+import { useMinisterios } from '../ministerios/consultas'
+import { paraQuem } from './TelaAvisos'
+import {
+  CamposDoAviso,
+  lerFormulario,
+  pessoasDoAviso,
+  TODA_A_COMUNIDADE,
+  valoresIniciais,
+} from './TelaNovoAviso'
 
 /** Rota `/avisos/[avisoId]`. */
 export function TelaAviso() {
@@ -116,6 +124,7 @@ function Leitura({ aviso: a, publica }: { aviso: Aviso; publica: boolean }) {
         ) : null}
         <Texto variante="meta" cor="textoSuave">
           {[
+            paraQuem(a, t),
             a.autorNome ? t('Por {{nome}}', { nome: a.autorNome }) : null,
             a.publicadoEm
               ? t('publicado em {{data}}', { data: formatarData(a.publicadoEm, idioma) })
@@ -154,7 +163,13 @@ function Gestao({ comunidadeId, aviso }: { comunidadeId: string; aviso: Aviso })
   const publicacao = usePublicacaoDoAviso(comunidadeId)
   const excluir = useExcluirAviso(comunidadeId)
   const publicado = aviso.estado === 'publicado'
-  const aAvisar = usePessoasAAvisar(comunidadeId)
+  // O rascunho de um ministério avisa só quem participa dele (D134).
+  const ministerios = useMinisterios(aviso.ministerioId ? comunidadeId : null)
+  const aAvisar = pessoasDoAviso(
+    aviso.ministerioId ?? TODA_A_COMUNIDADE,
+    usePessoasAAvisar(comunidadeId),
+    ministerios.data?.ministerios,
+  )
   const segundosDoDesfazer = useSegundosDoDesfazer()
   // O rascunho já aparece "publicando" na tela e espera a contagem do Desfazer (o envio só sai ao fim).
   const [esperando, setEsperando] = useState(false)

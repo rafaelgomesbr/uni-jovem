@@ -18,6 +18,8 @@ export interface MensagemPush {
   corpo: string
   /** Só identificadores (comunidade, tipo, recurso). Valores em texto. */
   dados: Record<string, string>
+  /** Chega sem som: aviso com "Tocar no celular" desligado (D134). */
+  silencioso?: boolean
 }
 
 export type ResultadoDoEnvio =
@@ -47,6 +49,7 @@ export function transporteEmArquivo(caminho: string): TransportePush {
         titulo: m.titulo,
         corpo: m.corpo,
         dados: m.dados,
+        ...(m.silencioso ? { silencioso: true } : {}),
       }
       await appendFile(caminho, `${JSON.stringify(linha)}\n`, 'utf8')
       return { resultado: 'enviado' }

@@ -76,8 +76,17 @@ export interface DadosDoAviso {
 }
 
 export function useCriarAviso(comunidadeId: string) {
-  return useMutacaoDeAviso(comunidadeId, (v: DadosDoAviso & { publicar: boolean }) =>
-    api.post<{ id: string }>(base(comunidadeId), v),
+  return useMutacaoDeAviso(
+    comunidadeId,
+    (
+      v: DadosDoAviso & {
+        publicar: boolean
+        /** "Tocar no celular" (D134); sem isto, com som. */
+        tocar?: boolean
+        /** Só para um ministério; `null` é a comunidade toda. */
+        ministerioId?: string | null
+      },
+    ) => api.post<{ id: string }>(base(comunidadeId), v),
   )
 }
 

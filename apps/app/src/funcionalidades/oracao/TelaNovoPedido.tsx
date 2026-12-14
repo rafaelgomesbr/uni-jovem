@@ -10,7 +10,7 @@ import { useState } from 'react'
 import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
-import { paraTraduzir, useIdioma } from '@/i18n'
+import { paraTraduzir, traduzirAgora, useIdioma, type Traduzir } from '@/i18n'
 import { idiomaAtivo } from '@/i18n/idiomaAtivo'
 import { tradutorPara } from '@/i18n/traduzir'
 import { origemPublica } from '@/servicos/enderecos'
@@ -20,28 +20,24 @@ import { FolhaNaTela } from '@/ui/FolhaNaTela'
 import { abrirLink } from '@/utilidades/compartilhar'
 import { parametro } from '@/utilidades/parametros'
 import { Aviso } from '@/ui/Aviso'
+import { BarraDeAcao } from '@/ui/BarraDeAcao'
 import { Botao, ParDeBotoes } from '@/ui/Botao'
-import { BotaoDoCabecalho, MotivoDoCabecalho } from '@/ui/BotaoDoCabecalho'
 import { Campo } from '@/ui/Campo'
 import { Cartao } from '@/ui/Cartao'
 import { Interruptor } from '@/ui/Interruptor'
-import { ListaDeOpcoes } from '@/ui/ListaDeOpcoes'
-import { Segmentos } from '@/ui/Segmentos'
+import { PilulasDeFiltro } from '@/ui/PilulasDeFiltro'
+import { Secao } from '@/ui/Secao'
 import { useConfirmarDescarte, useTravaDeEnvio, voltarOu } from '@/ui/navegacao'
 import { RolarAoTopoQuando, Tela } from '@/ui/Tela'
 import { Texto } from '@/ui/Texto'
 import { TextoAnunciado } from '@/ui/TextoAnunciado'
+import { mostrarToast } from '@/ui/Toast'
 
 import { useTravaDeGravacao } from '../comunidade/permissoes'
 import { SemComunidade } from '../navegacao/SemComunidade'
 import { useEstaOnline } from '../offline/ProvedorOffline'
 import { useCriarPedido } from './consultas'
-import {
-  explicarVisibilidade,
-  opcoesDeVisibilidade,
-  quemVaiVer,
-  useContagemDeLeitores,
-} from './visibilidade'
+import { explicarVisibilidade, quemVaiVer, useContagemDeLeitores } from './visibilidade'
 
 /**
  * Aviso fixo junto do campo de texto (TC-06.v2, D62). Em palavras comuns e sem
@@ -84,7 +80,7 @@ export function TelaNovoPedido() {
   const { t } = useIdioma()
   if (!comunidadeAtiva) {
     return (
-      <Tela pilha titulo={t('Pedir oração')}>
+      <Tela pilha titulo={t('O que você quer contar?')}>
         <SemComunidade oQue={t('o novo pedido')} />
       </Tela>
     )
@@ -98,14 +94,27 @@ export function TelaNovoPedido() {
   )
 }
 
+/** "Quem vê" em pílulas (versão C), do mais aberto ao mais fechado. */
+export const OPCOES_DE_QUEM_VE: readonly { valor: VisibilidadeDeOracao; rotulo: string }[] = [
+  { valor: 'comunidade', rotulo: paraTraduzir('A comunidade toda') },
+  { valor: 'equipe_oracao', rotulo: paraTraduzir('A equipe de oração') },
+  { valor: 'somente_eu', rotulo: paraTraduzir('Só eu') },
+]
+
+/** O botão diz o que acontece: no Mural, para a equipe ou guardado só para a pessoa. */
+export function rotuloDoEnvio(v: VisibilidadeDeOracao, t: Traduzir = traduzirAgora): string {
+  if (v === 'comunidade') return t('Publicar no Mural')
+  if (v === 'equipe_oracao') return t('Mandar para a equipe de oração')
+  return t('Guardar só para mim')
+}
+
 /**
- * Novo pedido ou agradecimento (D70, fluxo h; D121): qual dos dois, o texto, "Quem vai ver" em lista de opções com a contagem de
- * leitores, o interruptor "Publicar como anônimo" (desligado por padrão, e só quando mais
- * alguém pode ler) e "Publicar pedido". Com "Somente eu" publica direto. Com mais leitores,
- * abre a folha de resumo ("Vai aparecer como Anônimo para 15 pessoas."), o único passo de
- * confirmação: é decisão de privacidade (D55, D62). O texto nunca vai para o armazenamento
- * do aparelho: vive só nesta tela, e sem internet o botão diz isso em vez de prometer
- * guardar.
+ * "O que você quer contar?" (versão C, D134; antes D70, fluxo h, e D121): pedir oração ou
+ * agradecer, o texto "Com as suas palavras", "Quem vê" e "Sem mostrar o meu nome" (desligado, e só
+ * quando mais alguém pode ler). O padrão continua "Só eu" (D55): ninguém expõe o que escreveu sem
+ * escolher. Com "Só eu" guarda direto; com mais leitores, abre a folha de resumo ("Vai aparecer
+ * como Anônimo para 15 pessoas."), o único passo de confirmação, por ser decisão de privacidade
+ * (D55, D62). O texto nunca vai para o aparelho: vive só nesta tela.
  */
 function FormularioDoPedido({
   comunidadeId,
@@ -134,7 +143,7 @@ function FormularioDoPedido({
   const criar = useCriarPedido(comunidadeId)
   const trava = useTravaDeEnvio()
   const liberar = useConfirmarDescarte(!!texto.trim())
-  // Anônimo só faz sentido se alguém mais pode ler: com "Somente eu", o interruptor nem aparece.
+  // Anônimo só faz sentido se alguém mais pode ler: com "Só eu", o interruptor nem aparece.
   const anonimoPossivel = visibilidade !== 'somente_eu'
   const anonimoDeFato = anonimoPossivel && anonimo
 
@@ -144,7 +153,7 @@ function FormularioDoPedido({
       return
     }
     setErro(null)
-    // "Somente eu": ninguém mais lê, não há o que resumir.
+    // "Só eu": ninguém mais lê, não há o que resumir.
     if (visibilidade === 'somente_eu') enviar()
     else setResumoAberto(true)
   }
@@ -157,6 +166,14 @@ function FormularioDoPedido({
         onSuccess: () => {
           setTexto('')
           liberar()
+          mostrarToast({
+            texto:
+              visibilidade === 'comunidade'
+                ? t('Publicado no Mural')
+                : visibilidade === 'equipe_oracao'
+                  ? t('A equipe de oração já pode ler')
+                  : t('Guardado só para você'),
+          })
           voltarOu('/oracao')
         },
         onError: trava.soltar,
@@ -167,19 +184,20 @@ function FormularioDoPedido({
   return (
     <Tela
       pilha
-      titulo={agradecimento ? t('Agradecer') : t('Pedir oração')}
-      acao={
-        <BotaoDoCabecalho
-          titulo={t('Publicar')}
-          rotuloAcessivel={agradecimento ? t('Publicar agradecimento') : t('Publicar pedido')}
-          carregando={criar.isPending}
-          desabilitado={travaDoEnvio.travado}
-          {...(travaDoEnvio.motivo ? { motivo: travaDoEnvio.motivo } : {})}
-          aoPressionar={publicar}
-        />
+      titulo={t('O que você quer contar?')}
+      barraDeAcao={
+        <BarraDeAcao>
+          <Botao
+            titulo={rotuloDoEnvio(visibilidade, t)}
+            tamanho="grande"
+            carregando={criar.isPending}
+            desabilitado={travaDoEnvio.travado}
+            {...(travaDoEnvio.motivo ? { motivo: travaDoEnvio.motivo } : {})}
+            aoPressionar={publicar}
+          />
+        </BarraDeAcao>
       }
     >
-      {travaDoEnvio.motivo ? <MotivoDoCabecalho>{travaDoEnvio.motivo}</MotivoDoCabecalho> : null}
       <RolarAoTopoQuando pedido={criar.isError ? criar.submittedAt : 0} />
       {criar.error ? (
         <AvisoDeFalha
@@ -188,52 +206,58 @@ function FormularioDoPedido({
           mensagem={`${mensagemDoErro(criar.error)} ${t('O texto está só nesta tela: não é guardado no aparelho, então tente de novo antes de sair.')}`}
         />
       ) : null}
-      <Segmentos
-        rotulo={t('O que você quer publicar')}
-        segmentos={[
-          { valor: 'pedido', rotulo: t('Pedido') },
-          { valor: 'agradecimento', rotulo: t('Agradecimento') },
+      <PilulasDeFiltro
+        rotulo={t('Tipo')}
+        pilulas={[
+          { valor: 'pedido' as const, rotulo: t('Pedir oração') },
+          { valor: 'agradecimento' as const, rotulo: t('Agradecer') },
         ]}
-        valor={tipo}
-        aoMudar={setTipo}
+        selecionadas={[tipo]}
+        aoMudar={([v]) => v && setTipo(v)}
+        quebrar
       />
-      <Cartao>
-        <Campo
-          rotulo={agradecimento ? t('Pelo que você agradece') : t('Seu pedido')}
-          value={texto}
-          onChangeText={setTexto}
-          erro={erro}
-          leitura
-          maxLength={2000}
-          mostrarContador
-        />
-      </Cartao>
+      <Campo
+        rotulo={t('Com as suas palavras')}
+        exemplo={t('Conte em poucas palavras')}
+        value={texto}
+        onChangeText={setTexto}
+        erro={erro}
+        leitura
+        maxLength={2000}
+        mostrarContador
+      />
       <Aviso
         tipo="info"
         acao={{ titulo: t('Entenda como é guardado'), aoPressionar: entenderComoEGuardado }}
       >
         <Texto variante="legenda">{t(AVISO_DO_TEXTO)}</Texto>
       </Aviso>
-      <ListaDeOpcoes
-        rotulo={t('Quem vai ver')}
-        opcoes={opcoesDeVisibilidade(contagem, idioma)}
-        valor={visibilidade}
-        aoMudar={setVisibilidade}
-      />
-      {/* Quem vê, por extenso, antes de publicar; anunciado quando a escolha muda. */}
-      <TextoAnunciado soMudancas variante="legenda" cor="textoSuave">
-        {`${explicarVisibilidade(visibilidade, nomeDaComunidade, contagem, idioma)} ${t('Você pode mudar isso depois, sempre com confirmação.')}`}
-      </TextoAnunciado>
+      <Secao titulo={t('Quem vê')}>
+        <PilulasDeFiltro
+          rotulo={t('Quem vê')}
+          pilulas={OPCOES_DE_QUEM_VE.map((o) => ({ valor: o.valor, rotulo: t(o.rotulo) }))}
+          selecionadas={[visibilidade]}
+          aoMudar={([v]) => v && setVisibilidade(v)}
+          quebrar
+        />
+        {/* Quem vê, por extenso, antes de publicar; anunciado quando a escolha muda. */}
+        <TextoAnunciado soMudancas variante="legenda" cor="textoSuave">
+          {`${explicarVisibilidade(visibilidade, nomeDaComunidade, contagem, idioma)} ${t('Você pode mudar isso depois, sempre com confirmação.')}`}
+        </TextoAnunciado>
+      </Secao>
       {anonimoPossivel ? (
         <Cartao>
           <Interruptor
-            rotulo={t('Publicar como anônimo')}
+            rotulo={t('Sem mostrar o meu nome')}
             ligado={anonimo}
             aoMudar={setAnonimo}
             descricao={estadoDoAnonimato(anonimo, idioma)}
           />
         </Cartao>
       ) : null}
+      <Texto variante="legenda" cor="textoSuave">
+        {t('O que você escreve nunca aparece no aviso do celular. Só dentro do app.')}
+      </Texto>
       <ResumoDaPublicacao
         aberta={resumoAberto}
         aoFechar={() => setResumoAberto(false)}

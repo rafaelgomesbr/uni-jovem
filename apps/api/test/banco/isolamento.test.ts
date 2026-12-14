@@ -965,6 +965,23 @@ describe('isolamento no corpo e nos filtros (F13, F14, F18)', () => {
       vinculoId: idsDeB['vinculoDaPessoaDeB'],
     })
     expect(trazer.statusCode).toBe(404)
+    // Aviso de A para o ministério de B (D134): criar ou trocar dá 404.
+    const avisoNovo = await comoA('POST', `/api/v1/c/${comA}/avisos`, {
+      titulo: 'Invasão',
+      texto: 'Para a Música de B.',
+      ministerioId: idsDeB['ministerioId'],
+    })
+    expect(avisoNovo.statusCode).toBe(404)
+    const avisoA = await comoA('POST', `/api/v1/c/${comA}/avisos`, {
+      titulo: 'Aviso de A',
+      texto: 'Para todos de A.',
+    })
+    expect(avisoA.statusCode).toBe(200)
+    const trocarAviso = await comoA('PATCH', `/api/v1/c/${comA}/avisos/${avisoA.json().id}`, {
+      versao: avisoA.json().versao,
+      ministerioId: idsDeB['ministerioId'],
+    })
+    expect(trocarAviso.statusCode).toBe(404)
     // E o banco recusa mesmo vindo do dono: participante de outra comunidade, encontro com
     // ministério de outra comunidade.
     const vinculoA = (
@@ -983,6 +1000,12 @@ describe('isolamento no corpo e nos filtros (F13, F14, F18)', () => {
     await expect(
       b.dono.query('update uj.eventos set ministerio_id = $2 where id = $1', [
         evA.json().id,
+        idsDeB['ministerioId'],
+      ]),
+    ).rejects.toMatchObject({ code: '23503' })
+    await expect(
+      b.dono.query('update uj.avisos set ministerio_id = $2 where id = $1', [
+        avisoA.json().id,
         idsDeB['ministerioId'],
       ]),
     ).rejects.toMatchObject({ code: '23503' })

@@ -74,9 +74,14 @@ describe('FCM HTTP v1', () => {
     expect((f.pedidos[1]!.init.headers as Record<string, string>)['Authorization']).toBe(
       'Bearer acesso-1',
     )
+    expect(corpo.message.android.notification.channel_id).toBe('avisos')
     // O token de acesso é reaproveitado.
     await t.enviar(mensagem({ plataforma: 'android' }))
     expect(f.pedidos.filter((p) => p.url === conta.token_uri)).toHaveLength(1)
+    // Aviso sem "Tocar no celular" (D134): o canal silencioso.
+    await t.enviar(mensagem({ plataforma: 'android', silencioso: true }))
+    const silencioso = JSON.parse(String(f.pedidos.at(-1)!.init.body))
+    expect(silencioso.message.android.notification.channel_id).toBe('avisos-silenciosos')
   })
 
   it('UNREGISTERED expurga o token; 503 tenta de novo; 400 falha sem expurgar', async () => {
@@ -160,6 +165,17 @@ describe('APNs por HTTP/2', () => {
       title: 'Novo aviso',
       body: 'Há um aviso novo na sua comunidade.',
     })
+    expect(corpo.aps.sound).toBe('default')
+  })
+
+  it('aviso sem "Tocar no celular" (D134) vai sem som', async () => {
+    proximaResposta = { status: 200 }
+    const t = transporte()
+    expect(await t.enviar(mensagem({ silencioso: true }))).toEqual({ resultado: 'enviado' })
+    await t.encerrar!()
+    const corpo = JSON.parse(recebidos.at(-1)!.corpo)
+    expect(corpo.aps.alert.title).toBe('Novo aviso')
+    expect(corpo.aps).not.toHaveProperty('sound')
   })
 
   it('410 e BadDeviceToken expurgam; 503 tenta de novo; token fora do formato nem sai', async () => {
