@@ -18,6 +18,7 @@ import { abrirLink } from '@/utilidades/compartilhar'
 import { confirmar } from '@/utilidades/confirmar'
 
 import { TelaQrLido } from '../../entrada/TelaQrLido'
+import { TelaConvidarParaOMinisterio } from '../TelaConvidarParaOMinisterio'
 import { TelaMinisterio } from '../TelaMinisterio'
 import { TelaQrDaParede } from '../TelaQrDaParede'
 
@@ -191,9 +192,16 @@ describe('na tela do ministério', () => {
     expect(screen.queryByText('Pedidos para entrar')).toBeNull()
   })
 
-  test('"QR para colar na parede" abre a tela do QR', async () => {
-    await abrirMinisterio('organizador', detalhe())
-    await fireEvent.press(await screen.findByRole('button', { name: /QR para colar na parede/ }))
+  test('"Folha para a parede", na tela de convidar, abre a tela do QR (D135)', async () => {
+    jest.mocked(useLocalSearchParams).mockReturnValue({ ministerioId: MUSICA })
+    await renderizarTela(<TelaConvidarParaOMinisterio />, {
+      papel: 'organizador',
+      rotas: {
+        [`GET ${BASE}/ministerios/${MUSICA}`]: ok(detalhe()),
+        [`GET ${BASE}/ministerios/${MUSICA}/convites`]: ok([]),
+      },
+    })
+    await fireEvent.press(await screen.findByRole('button', { name: /^Folha para a parede/ }))
     expect(router.push).toHaveBeenCalledWith({
       pathname: '/ministerios/[ministerioId]/qr-da-parede',
       params: { ministerioId: MUSICA },

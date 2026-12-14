@@ -8,12 +8,16 @@ import { View } from 'react-native'
 import { useSessao } from '@/estado/sessao'
 import { paraTraduzir, useIdioma } from '@/i18n'
 import { guardadosDoMinisterio, type GuardadoNoMinisterio } from '@/servicos/contratoDasPontas'
-import type { DetalheDoMinisterio, PessoaDoMinisterio } from '@/servicos/contratoDosMinisterios'
+import type {
+  DetalheDoMinisterio,
+  EncontroDoMinisterio,
+  PessoaDoMinisterio,
+} from '@/servicos/contratoDosMinisterios'
 import { ehErroDaApi } from '@/servicos/erros'
 import { Aviso } from '@/ui/Aviso'
 import { Botao, BotaoIcone } from '@/ui/Botao'
 import { Cartao } from '@/ui/Cartao'
-import { Chip } from '@/ui/Chip'
+import { Icone } from '@/ui/Icone'
 import { EstadoVazio } from '@/ui/EstadoVazio'
 import { Esqueleto, LinhaDeEsqueleto } from '@/ui/Esqueleto'
 import { AvisoDeFalha } from '@/ui/Falha'
@@ -24,30 +28,30 @@ import { Tela } from '@/ui/Tela'
 import { Texto } from '@/ui/Texto'
 import { mostrarToast } from '@/ui/Toast'
 import { mostrarDesfazer } from '@/ui/ToastComDesfazer'
+import { useTema } from '@/ui/tema'
 import { confirmar } from '@/utilidades/confirmar'
-import { formatarHora } from '@/utilidades/datas'
 import { parametro } from '@/utilidades/parametros'
 
-import { dataCurtaDoEncontro } from '../agenda/semanas'
 import { useFusoDaComunidade, usePessoasAtivas } from '../comunidade/consultas'
 import { useOrganizaAComunidade, useSoParaConsulta } from '../comunidade/permissoes'
 import { SeletorDePessoa } from '../comunidade/SeletorDePessoa'
 import { primeiroNome } from '../interesses/acompanhamento'
 import { useQuemQuerAjudar, type PessoaInteressada } from '../interesses/consultas'
 import { SemComunidade } from '../navegacao/SemComunidade'
+import { etiquetaDaFuncao } from '../eventos/Convocacao'
 import { NOME_DO_STATUS } from '../eventos/nomes'
+import { quandoEOEncontro } from '../eventos/regras'
 import { usePermissoesDaFrequencia } from '../frequencia/permissoes'
 import { chamadasDosMinisterios, useInvalidarMinisterios, useMinisterio } from './consultas'
 import { quemConvidaNoMinisterio } from './convites'
-import { SecaoConvitesDoMinisterio } from './SecaoConvitesDoMinisterio'
 import { SecaoPedidosParaEntrar } from './SecaoPedidosParaEntrar'
 import {
+  fraseDaLideranca,
   frasesDoMinisterio,
   fraseDosEncontrosFuturos,
+  iconeDoMinisterio,
   mensagemDeSairDoMinisterio,
   nomesEmFrase,
-  seloDaMinhaFuncao,
-  textoDasPessoas,
 } from './textos'
 
 /** Ninguém se nomeia líder (S1 na API): a frase que explica por que o próprio nome não aparece. */
@@ -135,7 +139,7 @@ interface Entrando {
  * Acrescentar, tirar e nomear têm Desfazer (D74); tirar a liderança pergunta antes.
  */
 function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMinisterio }) {
-  const { t, idioma } = useIdioma()
+  const { t } = useIdioma()
   const fuso = useFusoDaComunidade()
   const invalidar = useInvalidarMinisterios(comunidadeId)
   const [tiradas, setTiradas] = useState<ReadonlySet<string>>(new Set())
@@ -418,9 +422,7 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
   }
 
   const futuros = m.encontrosFuturos ?? m.proximosEncontros.length
-  const selo = seloDaMinhaFuncao(minhaFuncao)
   const selecionada = [...lideres, ...membros].find((p) => p.vinculoId === aberta) ?? null
-  const areas = m.areas.map((a) => areaDeInteresse(a)?.nome ?? a)
   const paraTrazer = (interessados.data?.pessoas ?? []).filter(
     (p) =>
       p.ministerios.some(
@@ -434,11 +436,20 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
       params: { ministerioId: m.id, ...(reativar ? { reativar: '1' } : {}) },
     })
 
+  const proximo = m.proximosEncontros[0] ?? null
+  const comFuncao = (p: PessoaDoMinisterio) =>
+    p.funcaoMaisFeita ? etiquetaDaFuncao(p.funcaoMaisFeita, t) : t('Membro')
+
   return (
     <Tela
       pilha
       titulo={m.nome}
-      descricao={textoDasPessoas(total, t)}
+      descricao={fraseDaLideranca(
+        lideres.map((p) => p.nome),
+        total - lideres.length,
+        t,
+      )}
+      acimaDoTitulo={<EtiquetaDoMinisterioNoTopo areas={m.areas} />}
       {...(m.possoGerenciar
         ? {
             acoes: (
@@ -492,23 +503,7 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
         <AvisoDeFalha erro={tirarLider.error} titulo={t('Não deu para tirar a liderança')} />
       ) : null}
 
-      {selo || m.descricao || areas.length > 0 ? (
-        <View style={{ gap: ESPACO.e8 }}>
-          {selo ? (
-            <View style={{ flexDirection: 'row' }}>
-              <Chip texto={selo.texto} tom={selo.tom} icone={selo.icone} />
-            </View>
-          ) : null}
-          {m.descricao ? <Texto variante="corpo">{m.descricao}</Texto> : null}
-          {areas.length > 0 ? (
-            <Texto variante="apoio" cor="textoSuave">
-              {t('Ligado às áreas do Tenho interesse: {{areas}}.', {
-                areas: nomesEmFrase(areas, t),
-              })}
-            </Texto>
-          ) : null}
-        </View>
-      ) : null}
+      {m.descricao ? <Texto variante="corpo">{m.descricao}</Texto> : null}
 
       {!m.arquivado && minhaFuncao === null && m.pediParaEntrar ? (
         <Aviso tipo="info" titulo={t('Você pediu para entrar')}>
@@ -537,88 +532,41 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
         </View>
       ) : null}
 
-      <Secao
-        titulo={t('Próximos encontros')}
-        estilo="titulo"
-        {...(m.possoCriarEncontro && m.proximosEncontros.length > 0
-          ? {
-              acao: (
-                <Botao
-                  titulo={t('Novo encontro')}
-                  icone="adicionar"
-                  variante="terciario"
-                  tamanho="compacto"
-                  aoPressionar={novoEncontro}
-                />
-              ),
-            }
-          : {})}
-      >
-        {m.proximosEncontros.length === 0 ? (
-          <Cartao>
-            <Texto variante="corpo" cor="textoSuave">
-              {t('Nenhum encontro deste ministério marcado.')}
-            </Texto>
-            {m.possoCriarEncontro ? (
-              <View style={{ marginTop: ESPACO.e12, alignItems: 'flex-start' }}>
-                <Botao
-                  titulo={t('Novo encontro do ministério')}
-                  icone="adicionar"
-                  variante="secundario"
-                  aoPressionar={novoEncontro}
-                />
-              </View>
-            ) : null}
-          </Cartao>
-        ) : (
-          <Cartao lista>
-            <Lista>
-              {m.proximosEncontros.map((e) => {
-                const quando = `${dataCurtaDoEncontro(e.inicio, fuso, idioma)}, ${formatarHora(e.inicio, fuso)}`
-                const situacao = e.status === 'publicado' ? null : t(NOME_DO_STATUS[e.status])
-                return (
-                  <LinhaDeLista
-                    key={e.id}
-                    icone="eventos"
-                    titulo={e.titulo}
-                    descricao={quando}
-                    {...(situacao ? { extra: <Chip texto={situacao} tom="neutro" /> } : {})}
-                    rotuloAcessivel={[e.titulo, quando, situacao].filter(Boolean).join('. ')}
-                    dica={t('Abre o encontro')}
-                    aoPressionar={() =>
-                      router.push({ pathname: '/evento/[eventoId]', params: { eventoId: e.id } })
-                    }
-                  />
-                )
-              })}
-            </Lista>
-          </Cartao>
-        )}
-      </Secao>
+      {proximo ? (
+        <CartaoDoProximo encontro={proximo} fuso={fuso} />
+      ) : (
+        <Cartao>
+          <Texto variante="corpo" cor="textoSuave">
+            {t('Nenhum encontro deste ministério marcado.')}
+          </Texto>
+          {m.possoCriarEncontro ? (
+            <View style={{ marginTop: ESPACO.e12, alignItems: 'flex-start' }}>
+              <Botao
+                titulo={t('Novo encontro do ministério')}
+                icone="adicionar"
+                variante="secundario"
+                aoPressionar={novoEncontro}
+              />
+            </View>
+          ) : null}
+        </Cartao>
+      )}
 
-      <Secao
-        titulo={m.lideres.length === 1 ? t('Líder do ministério') : t('Líderes do ministério')}
-        estilo="titulo"
-      >
-        {lideres.length === 0 && lideresDeFora.length === 0 ? (
-          <Cartao>
-            <Texto variante="corpo" cor="textoSuave">
-              {m.possoNomearLider && !m.arquivado
-                ? t('Ninguém lidera este ministério ainda. O líder organiza os encontros dele.')
-                : t('Ninguém lidera este ministério ainda.')}
-            </Texto>
-            {m.possoNomearLider && !m.arquivado ? (
-              <View style={{ marginTop: ESPACO.e12, alignItems: 'flex-start' }}>
-                <Botao
-                  titulo={t('Nomear líder')}
-                  icone="missao"
-                  variante="secundario"
-                  dica={t('Abre a lista da igreja para escolher quem lidera.')}
-                  aoPressionar={() => setNomeandoLider(true)}
-                />
-              </View>
-            ) : null}
-          </Cartao>
+      {m.possoGerenciarMembros ? (
+        <SecaoPedidosParaEntrar
+          comunidadeId={comunidadeId}
+          ministerio={{ id: m.id, nome: m.nome }}
+          pedidos={m.pedidosParaEntrar ?? []}
+        />
+      ) : null}
+
+      <Secao titulo={t('Pessoas')} estilo="titulo" contagem={total}>
+        {total === 0 ? (
+          <Texto variante="corpo" cor="textoSuave">
+            {m.possoGerenciarMembros
+              ? t('Ninguém no ministério ainda. Acrescente quem faz parte dele.')
+              : t('Ninguém no ministério ainda.')}
+          </Texto>
         ) : (
           <Cartao lista>
             <Lista>
@@ -627,7 +575,7 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
                   <LinhaDaPessoa
                     key={p.vinculoId}
                     pessoa={p}
-                    emEspera={promovidas.has(p.vinculoId)}
+                    descricao={promovidas.has(p.vinculoId) ? t('Virando líder') : t('Lidera')}
                     aoAbrir={() => setAberta(p.vinculoId)}
                   />
                 )),
@@ -640,53 +588,11 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
                     semSeta
                   />
                 )),
-              ]}
-            </Lista>
-          </Cartao>
-        )}
-      </Secao>
-
-      {veSumidosDoMinisterio ? (
-        <Cartao lista>
-          <Lista>
-            <LinhaDeLista
-              icone="pessoa"
-              titulo={t('Quem está sumido no ministério')}
-              descricao={t('Quem do ministério faltou aos últimos encontros')}
-              dica={t('Abre a lista de quem está sumido, só deste ministério')}
-              aoPressionar={() =>
-                router.push({ pathname: '/quem-esta-sumido', params: { ministerio: m.id } })
-              }
-            />
-          </Lista>
-        </Cartao>
-      ) : null}
-
-      {m.possoGerenciarMembros ? (
-        <SecaoPedidosParaEntrar
-          comunidadeId={comunidadeId}
-          ministerio={{ id: m.id, nome: m.nome }}
-          pedidos={m.pedidosParaEntrar ?? []}
-        />
-      ) : null}
-
-      <Secao titulo={t('Pessoas do ministério')} estilo="titulo">
-        {membros.length === 0 && novos.length === 0 ? (
-          <Cartao>
-            <Texto variante="corpo" cor="textoSuave">
-              {m.possoGerenciarMembros
-                ? t('Ninguém além dos líderes ainda. Acrescente quem faz parte deste ministério.')
-                : t('Ninguém além dos líderes ainda.')}
-            </Texto>
-          </Cartao>
-        ) : (
-          <Cartao lista>
-            <Lista>
-              {[
                 ...membros.map((p) => (
                   <LinhaDaPessoa
                     key={p.vinculoId}
                     pessoa={p}
+                    descricao={comFuncao(p)}
                     aoAbrir={() => setAberta(p.vinculoId)}
                   />
                 )),
@@ -703,50 +609,80 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
             </Lista>
           </Cartao>
         )}
+        {lideres.length === 0 && lideresDeFora.length === 0 && !m.arquivado ? (
+          <Texto variante="apoio" cor="textoSuave">
+            {m.possoNomearLider
+              ? t('Ninguém lidera este ministério ainda. O líder organiza os encontros dele.')
+              : t('Ninguém lidera este ministério ainda.')}
+          </Texto>
+        ) : null}
+        {m.possoNomearLider &&
+        !m.arquivado &&
+        lideres.length === 0 &&
+        lideresDeFora.length === 0 ? (
+          <Botao
+            titulo={t('Nomear líder')}
+            icone="missao"
+            variante="secundario"
+            dica={t('Abre a lista da igreja para escolher quem lidera.')}
+            aoPressionar={() => setNomeandoLider(true)}
+          />
+        ) : null}
         {m.possoGerenciarMembros ? (
           <Botao
             titulo={t('Acrescentar pessoa')}
             icone="adicionar"
-            variante="secundario"
+            variante="terciario"
             dica={t('Abre a lista da igreja para escolher quem entra.')}
             aoPressionar={() => setAcrescentando(true)}
           />
         ) : null}
-        {convida ? (
-          <Botao
-            titulo={t('Convidar para o ministério')}
-            icone="convidar"
-            variante="secundario"
-            dica={t('Cria um link para mandar pelo WhatsApp, a uma pessoa ou a um grupo.')}
-            aoPressionar={() =>
-              router.push({
-                pathname: '/ministerios/[ministerioId]/convidar',
-                params: { ministerioId: m.id },
-              })
-            }
-          />
-        ) : null}
-        {convida ? (
-          <Botao
-            titulo={t('QR para colar na parede')}
-            icone="qr"
-            variante="secundario"
-            dica={t('Quem ler o QR pede para entrar. Você aceita ou recusa aqui.')}
-            aoPressionar={() =>
-              router.push({
-                pathname: '/ministerios/[ministerioId]/qr-da-parede',
-                params: { ministerioId: m.id },
-              })
-            }
-          />
-        ) : null}
       </Secao>
 
-      {convida ? (
-        <SecaoConvitesDoMinisterio
-          comunidadeId={comunidadeId}
-          ministerio={{ id: m.id, nome: m.nome }}
-        />
+      {typeof m.musicas === 'number' || veSumidosDoMinisterio || convida ? (
+        <Cartao lista>
+          <Lista>
+            {[
+              typeof m.musicas === 'number' ? (
+                <LinhaDeLista
+                  key="musicas"
+                  icone="musica"
+                  titulo={t('Músicas')}
+                  descricao={t('{{n}} música', { n: m.musicas, plural: '{{n}} músicas' })}
+                  dica={t('Abre as músicas da comunidade')}
+                  aoPressionar={() => router.push('/louvor')}
+                />
+              ) : null,
+              veSumidosDoMinisterio ? (
+                <LinhaDeLista
+                  key="sumidos"
+                  icone="pessoa"
+                  titulo={t('Quem está sumido no ministério')}
+                  descricao={t('Quem do ministério faltou aos últimos encontros')}
+                  dica={t('Abre a lista de quem está sumido, só deste ministério')}
+                  aoPressionar={() =>
+                    router.push({ pathname: '/quem-esta-sumido', params: { ministerio: m.id } })
+                  }
+                />
+              ) : null,
+              convida ? (
+                <LinhaDeLista
+                  key="convidar"
+                  icone="convidar"
+                  titulo={t('Convidar para {{nome}}', { nome: m.nome })}
+                  descricao={t('Link e QR só deste ministério')}
+                  dica={t('Cria um link para mandar pelo WhatsApp, a uma pessoa ou a um grupo.')}
+                  aoPressionar={() =>
+                    router.push({
+                      pathname: '/ministerios/[ministerioId]/convidar',
+                      params: { ministerioId: m.id },
+                    })
+                  }
+                />
+              ) : null,
+            ].filter(Boolean)}
+          </Lista>
+        </Cartao>
       ) : null}
 
       {guardados.length > 0 ? (
@@ -927,18 +863,80 @@ function Pagina({ comunidadeId, m }: { comunidadeId: string; m: DetalheDoMiniste
   )
 }
 
+/** "Ministério", com o desenho dele, acima do nome (a etiqueta da versão C). */
+function EtiquetaDoMinisterioNoTopo({ areas }: { areas: readonly string[] }) {
+  const { t } = useIdioma()
+  const { cores } = useTema()
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e4 }}>
+      <Icone nome={iconeDoMinisterio(areas)} cor={cores.info} tamanho={17} peso="forte" />
+      <Texto variante="apoio" peso="forte" cor="info">
+        {t('Ministério')}
+      </Texto>
+    </View>
+  )
+}
+
+/**
+ * O próximo encontro do ministério, em vidro (D135): quando, o nome, onde e se todos já
+ * responderam. Tocar abre o encontro; os outros estão na Agenda.
+ */
+function CartaoDoProximo({ encontro: e, fuso }: { encontro: EncontroDoMinisterio; fuso: string }) {
+  const { t, idioma } = useIdioma()
+  const quando = quandoEOEncontro(
+    { inicio: e.inicio, duracaoMin: e.duracaoMin, fuso },
+    undefined,
+    idioma,
+  )
+  const respostas =
+    e.escalados === undefined
+      ? null
+      : e.escalados === 0
+        ? t('Ninguém chamado ainda.')
+        : (e.semResposta ?? 0) === 0
+          ? t('Todos confirmaram.')
+          : t('1 pessoa ainda não respondeu.', {
+              n: e.semResposta,
+              plural: '{{n}} pessoas ainda não responderam.',
+            })
+  const situacao = e.status === 'publicado' ? null : t(NOME_DO_STATUS[e.status])
+  const linha = [
+    e.localNome ? `${e.localNome}.` : null,
+    situacao ? `${situacao}.` : null,
+    respostas,
+  ]
+    .filter(Boolean)
+    .join(' ')
+  return (
+    <Cartao
+      material="vidro"
+      sobrancelha={quando}
+      titulo={e.titulo}
+      aoPressionar={() =>
+        router.push({ pathname: '/evento/[eventoId]', params: { eventoId: e.id } })
+      }
+      rotuloAcessivel={[quando, e.titulo, linha].filter(Boolean).join('. ')}
+      dica={t('Abre o encontro')}
+    >
+      {linha ? (
+        <Texto variante="corpo" cor="textoSuave">
+          {linha}
+        </Texto>
+      ) : null}
+    </Cartao>
+  )
+}
+
 function LinhaDaPessoa({
   pessoa: p,
-  emEspera = false,
+  descricao,
   aoAbrir,
 }: {
   pessoa: PessoaDoMinisterio
-  emEspera?: boolean
+  descricao: string
   aoAbrir: () => void
 }) {
   const { t } = useIdioma()
-  const funcao = t(NOME_DA_FUNCAO_NO_MINISTERIO[p.funcao])
-  const descricao = emEspera ? t('Virando líder') : funcao
   return (
     <LinhaDeLista
       avatar={{ nome: p.nome, dados: p.avatar }}

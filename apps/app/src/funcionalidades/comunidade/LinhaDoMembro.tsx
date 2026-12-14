@@ -78,9 +78,7 @@ export function linhaDoMembro({
           {oracao ? <Chip texto={t('Oração')} tom="neutro" /> : null}
         </View>
       }
-      rotuloAcessivel={
-        aoPressionar ? t('{{falado}}. Abrir para mudar papel ou situação', { falado }) : falado
-      }
+      rotuloAcessivel={aoPressionar ? t('{{falado}}. Abrir a pessoa', { falado }) : falado}
       {...(aoPressionar ? { aoPressionar } : {})}
     />
   )

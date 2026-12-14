@@ -172,6 +172,8 @@ interface PropsDaTela {
   descricao?: string
   /** Bloco próprio 8 abaixo do título (meta e chips do detalhe do evento). */
   abaixoDoTitulo?: ReactNode
+  /** A etiqueta do que a tela é, acima do título ("Ministério"). */
+  acimaDoTitulo?: ReactNode
   /** Tela de pilha: voltar de 48 e título 28/34. */
   pilha?: boolean
   /** Pilha aberta como modal (`fullScreenModal`, `modal`): "Fechar" no lugar de "Voltar". */
@@ -227,6 +229,7 @@ export function Tela({
   titulo,
   descricao,
   abaixoDoTitulo,
+  acimaDoTitulo,
   pilha = false,
   modal = false,
   topo,
@@ -311,6 +314,7 @@ export function Tela({
         {...(titulo ? { titulo } : {})}
         {...(descricao ? { subtitulo: descricao } : {})}
         {...(abaixoDoTitulo ? { abaixoDoTitulo } : {})}
+        {...(acimaDoTitulo ? { acimaDoTitulo } : {})}
         {...(modal ? { modal } : {})}
         {...(topo
           ? { linhaDoTopo: topoPreso ? <View style={{ height: alturaDoTopo }} /> : topo }

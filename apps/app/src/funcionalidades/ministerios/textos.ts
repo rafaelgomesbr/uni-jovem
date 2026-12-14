@@ -49,6 +49,42 @@ export function textoDasPessoas(n: number, t: Traduzir = traduzirAgora): string 
   return t('1 pessoa', { n, plural: '{{n}} pessoas' })
 }
 
+/**
+ * A linha embaixo do nome do ministério (D135): "Júlia Ramos lidera 4 pessoas.", "Júlia e Pedro
+ * lideram 6 pessoas.", "Júlia Ramos lidera, ainda sem mais ninguém." e, sem líder, "4 pessoas.
+ * Ninguém lidera ainda.".
+ */
+export function fraseDaLideranca(
+  lideres: readonly string[],
+  outras: number,
+  t: Traduzir = traduzirAgora,
+): string {
+  if (lideres.length === 0) {
+    if (outras === 0) return t('Ninguém ainda')
+    return t('1 pessoa. Ninguém lidera ainda.', {
+      n: outras,
+      plural: '{{n}} pessoas. Ninguém lidera ainda.',
+    })
+  }
+  const nomes = nomesEmFrase(lideres, t)
+  if (outras === 0) {
+    return lideres.length === 1
+      ? t('{{nomes}} lidera, ainda sem mais ninguém.', { nomes })
+      : t('{{nomes}} lideram, ainda sem mais ninguém.', { nomes })
+  }
+  return lideres.length === 1
+    ? t('{{nomes}} lidera 1 pessoa.', {
+        nomes,
+        n: outras,
+        plural: '{{nomes}} lidera {{n}} pessoas.',
+      })
+    : t('{{nomes}} lideram 1 pessoa.', {
+        nomes,
+        n: outras,
+        plural: '{{nomes}} lideram {{n}} pessoas.',
+      })
+}
+
 /** "Juntos" em português: "Ana", "Ana e Beto", "Ana, Beto e Caio". */
 export function nomesEmFrase(nomes: readonly string[], t: Traduzir = traduzirAgora): string {
   if (nomes.length <= 1) return nomes[0] ?? ''

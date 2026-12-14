@@ -193,6 +193,8 @@ const CASOS: Record<string, Record<string, unknown> | undefined> = {
   'GET /api/v1/c/:comunidadeId/aniversariantes': undefined,
   'GET /api/v1/c/:comunidadeId/frequencia': undefined,
   'GET /api/v1/c/:comunidadeId/membros/:vinculoId/frequencia': undefined,
+  // D135: o resumo de uma pessoa (Serve em, Sabe fazer, Dias em que não pode).
+  'GET /api/v1/c/:comunidadeId/membros/:vinculoId/perfil': undefined,
   'GET /api/v1/c/:comunidadeId/resumo': undefined,
   // F11
   'GET /api/v1/c/:comunidadeId/eventos/:eventoId/ao-vivo': undefined,

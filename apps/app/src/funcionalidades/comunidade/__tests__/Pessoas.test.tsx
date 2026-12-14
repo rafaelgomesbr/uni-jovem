@@ -59,7 +59,7 @@ describe('Pessoas (rota /pessoas, aberta pelo mural)', () => {
     await renderizarTela(<TelaPessoas />, { papel: 'admin' })
     const usuario = userEvent.setup()
     await usuario.press(
-      await screen.findByRole('button', { name: /^Bruno Lima\. Membro\. Abrir para mudar/ }),
+      await screen.findByRole('button', { name: /^Bruno Lima\. Membro\. Abrir a pessoa/ }),
     )
     expect(router.push).toHaveBeenLastCalledWith({
       pathname: '/membro/[vinculoId]',
@@ -69,10 +69,16 @@ describe('Pessoas (rota /pessoas, aberta pelo mural)', () => {
     expect(screen.queryByRole('button', { name: /^Ana Souza \(você\)\. .*Abrir/ })).toBeNull()
   })
 
-  test('membro não abre ninguém (a lista é só para ler)', async () => {
+  test('membro também abre a pessoa (D135): vê onde ela serve e pode bloquear', async () => {
     await renderizarTela(<TelaPessoas />, { papel: 'membro' })
     await screen.findByText('Bruno Lima')
-    expect(screen.queryByRole('button', { name: /Abrir para mudar/ })).toBeNull()
+    await userEvent
+      .setup()
+      .press(screen.getByRole('button', { name: /^Bruno Lima.*Abrir a pessoa$/ }))
+    expect(router.push).toHaveBeenLastCalledWith({
+      pathname: '/membro/[vinculoId]',
+      params: { vinculoId: expect.any(String) },
+    })
   })
 
   test('só você: o vazio diz o que fazer e a administração ganha "Convidar"', async () => {

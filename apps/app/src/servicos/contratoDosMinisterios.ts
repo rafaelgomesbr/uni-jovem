@@ -55,6 +55,8 @@ export interface PessoaDoMinisterio {
   avatar: DadosDoAvatar | null
   temFoto: boolean
   fotoVersao: string | null
+  /** D135: a função que ela mais confirmou nos encontros deste ministério no último ano. */
+  funcaoMaisFeita?: string | null
 }
 
 export interface EncontroDoMinisterio {
@@ -63,6 +65,10 @@ export interface EncontroDoMinisterio {
   inicio: string
   duracaoMin: number
   status: 'rascunho' | 'publicado' | 'adiado' | 'cancelado' | 'encerrado'
+  /** D135: o cartão do próximo encontro diz onde é e quem falta responder. */
+  localNome?: string | null
+  escalados?: number
+  semResposta?: number
 }
 
 /**
@@ -85,6 +91,8 @@ export interface DetalheDoMinisterio extends GuardadosDoMinisterio, CamposDeConv
    * `proximosEncontros`): a pergunta de arquivar diz o número. Opcional: API anterior não manda.
    */
   encontrosFuturos?: number
+  /** D135: quantas músicas a comunidade tem, só no ministério que toca e canta. */
+  musicas?: number | null
   minhaFuncao: FuncaoNoMinisterio | null
   possoGerenciar: boolean
   possoNomearLider: boolean

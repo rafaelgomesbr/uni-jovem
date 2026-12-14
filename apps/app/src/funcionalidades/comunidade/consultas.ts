@@ -36,6 +36,27 @@ export function useMural(comunidadeId: string | null) {
 }
 
 /** Membros da comunidade. A chave leva o id da comunidade: cache nunca mistura comunidades. */
+/** `GET /membros/:vinculoId/perfil` (D135): onde serve, o que sabe fazer e os dias em que não pode. */
+export interface PerfilDaPessoa {
+  serve: {
+    eventoId: string
+    titulo: string
+    inicio: string
+    funcoes: string[]
+    confirmou: boolean
+  }[]
+  sabeFazer: string[]
+  /** Só a organização (e a própria pessoa) recebe os dias; para os demais, a lista vem vazia. */
+  naoPode: { data: string; observacao: string | null; avisouEm: string }[]
+}
+
+export function usePerfilDaPessoa(comunidadeId: string, vinculoId: string) {
+  return useQuery({
+    queryKey: [...CHAVES.membros(comunidadeId), 'perfil', vinculoId],
+    queryFn: () => api.get<PerfilDaPessoa>(`/api/v1/c/${comunidadeId}/membros/${vinculoId}/perfil`),
+  })
+}
+
 export function useMembros(comunidadeId: string | null) {
   return useQuery({
     queryKey: CHAVES.membros(comunidadeId ?? ''),

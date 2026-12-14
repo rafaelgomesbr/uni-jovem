@@ -583,6 +583,52 @@ export function registrarRotasDeComunidade(app: FastifyInstance, d: Dependencias
     })
   })
 
+  /**
+   * "Uma pessoa" (versão C, D135): onde ela serve nos próximos 60 dias, o que sabe fazer (as
+   * funções em que confirmou de 12 meses para cá, as mais frequentes primeiro) e os dias em que
+   * avisou que não pode.
+   * A RLS decide o que cada um vê: encontros só os visíveis a quem pede; os dias, só a
+   * organização (ou a própria pessoa). Pessoa de outra comunidade: 404.
+   */
+  app.get('/api/v1/c/:comunidadeId/membros/:vinculoId/perfil', naCom, async (pedido) => {
+    const vinculoId = idDoCaminho(pedido, 'vinculoId')
+    exigir(pedido, 'vinculo', 'listar')
+    return naComunidade(api, pedido, async (c) => {
+      const existe = await c.query(
+        'select 1 from uj.pessoas_da_comunidade() where vinculo_id = $1',
+        [vinculoId],
+      )
+      if (!existe.rowCount) throw NAO_ENCONTRADO()
+      const serve = await c.query(
+        `select e.id as "eventoId", e.titulo, e.inicio,
+                array_agg(distinct a.funcao order by a.funcao) as funcoes,
+                bool_and(a.estado = 'confirmada') as "confirmou"
+           from uj.atribuicoes a join uj.eventos e on e.id = a.evento_id
+          where a.vinculo_id = $1 and a.estado in ('pendente', 'confirmada')
+            and e.inicio >= now() and e.inicio < now() + interval '60 days'
+            -- Rascunho ainda não chamou ninguém; adiado e cancelado não acontecem nessa data.
+            and e.status = 'publicado'
+          group by e.id, e.titulo, e.inicio order by e.inicio limit 20`,
+        [vinculoId],
+      )
+      const sabe = await c.query<{ funcao: string }>(
+        `select a.funcao from uj.atribuicoes a join uj.eventos e on e.id = a.evento_id
+          where a.vinculo_id = $1 and a.estado = 'confirmada'
+            and e.inicio > now() - interval '12 months' and a.funcao <> 'integrante'
+          group by a.funcao order by count(*) desc, a.funcao limit 8`,
+        [vinculoId],
+      )
+      const naoPode = await c.query(
+        `select data::text as data, observacao, atualizado_em as "avisouEm"
+           from uj.disponibilidades
+          where vinculo_id = $1 and not disponivel and data >= current_date
+          order by data limit 30`,
+        [vinculoId],
+      )
+      return { serve: serve.rows, sabeFazer: sabe.rows.map((r) => r.funcao), naoPode: naoPode.rows }
+    })
+  })
+
   app.patch('/api/v1/c/:comunidadeId/membros/:vinculoId', naCom, async (pedido) => {
     const vinculoId = idDoCaminho(pedido, 'vinculoId')
     const corpo = validar(

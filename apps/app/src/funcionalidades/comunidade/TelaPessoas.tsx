@@ -54,11 +54,6 @@ function Pessoas({ comunidadeId, podeAlterar }: { comunidadeId: string; podeAlte
   const pode = usePode()
   const { conta, comunidadeAtiva } = useSessao()
   const [busca, setBusca] = useState('')
-  const podeEditar =
-    podeAlterar &&
-    (pode('vinculo', 'alterar_papel') ||
-      pode('vinculo', 'desativar') ||
-      pode('vinculo', 'designar_equipe_oracao'))
 
   if (membros.isPending) {
     return (
@@ -85,8 +80,8 @@ function Pessoas({ comunidadeId, podeAlterar }: { comunidadeId: string; podeAlte
 
   function linha(membro: Membro) {
     const ehVoce = membro.contaId === conta?.id
-    // Ninguém mexe no próprio vínculo nem no do Criador (a API recusa os dois).
-    const editavel = podeEditar && !ehVoce && !membro.criador
+    // "Uma pessoa" abre para todos (D135); a própria pessoa se vê no Perfil.
+    const editavel = !ehVoce
     return linhaDoMembro({
       comunidadeId,
       membro,

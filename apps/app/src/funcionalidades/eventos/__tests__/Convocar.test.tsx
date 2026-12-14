@@ -405,6 +405,36 @@ describe('Escala: uma lista, a mesma pessoa com vários papéis, "Tirar" na linh
   })
 })
 
+describe('"Chamar para servir" da tela da pessoa (D135)', () => {
+  beforeEach(limpar)
+  afterEach(async () => {
+    await act(async () => desfazerAgora())
+    reiniciarDesfazer()
+  })
+
+  test('a folha abre sozinha, com a pessoa já marcada', async () => {
+    await renderizarTela(
+      <EscalaDoEncontro
+        eventoId={EVENTO_ID}
+        convocarInicial={{ funcao: null, bloco: null, pessoa: ANA.vinculoId }}
+      />,
+      {
+        papel: 'organizador',
+        rotas: {
+          [`GET ${CAMINHO}`]: () => ({ status: 200, corpo: eventoDeTeste({ atribuicoes: [] }) }),
+          [`GET ${CAMINHO}/repertorio`]: () => ({ status: 200, corpo: { itens: [] } }),
+          [`GET ${BASE}/meu-repertorio`]: () => ({ status: 200, corpo: { encontros: [] } }),
+          [`GET ${CAMINHO}/sugestoes-de-convocacao`]: () => ({ status: 200, corpo: SUGESTOES }),
+        },
+      },
+    )
+    expect(
+      await screen.findByRole('checkbox', { name: /^Ana Souza/ }, { timeout: 10_000 }),
+    ).toBeChecked()
+    expect(screen.getByRole('button', { name: /^Convocar 1 pessoa/ })).toBeEnabled()
+  })
+})
+
 describe('a folha "Convocar" em lote', () => {
   beforeEach(limpar)
   afterEach(async () => {

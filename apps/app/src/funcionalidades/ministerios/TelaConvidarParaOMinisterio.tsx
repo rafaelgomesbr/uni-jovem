@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import type { FuncaoNoMinisterio, Papel } from '@uj/dominio'
 import { ESPACO } from '@uj/tokens'
-import { useLocalSearchParams } from 'expo-router'
+import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 import { View } from 'react-native'
 
@@ -12,10 +12,12 @@ import type { DetalheDoMinisterio } from '@/servicos/contratoDosMinisterios'
 import { Acordeao } from '@/ui/Acordeao'
 import { Botao } from '@/ui/Botao'
 import { BotaoDoCabecalho } from '@/ui/BotaoDoCabecalho'
+import { Cartao } from '@/ui/Cartao'
 import { EstadoVazio } from '@/ui/EstadoVazio'
 import { Esqueleto, LinhaDeEsqueleto } from '@/ui/Esqueleto'
 import { AvisoDeFalha } from '@/ui/Falha'
 import { useFocoAoMudar, type NoDeTexto } from '@/ui/foco'
+import { LinhaDeLista, Lista } from '@/ui/LinhaDeLista'
 import { ListaDeOpcoes } from '@/ui/ListaDeOpcoes'
 import { useTravaDeEnvio, voltarOu } from '@/ui/navegacao'
 import { Secao } from '@/ui/Secao'
@@ -38,6 +40,7 @@ import {
   USOS_DE,
   type Quantas,
 } from './convites'
+import { SecaoConvitesDoMinisterio } from './SecaoConvitesDoMinisterio'
 
 type Validade = '1' | '2' | '3' | '7'
 
@@ -267,7 +270,7 @@ function Formulario({
   return (
     <Tela
       pilha
-      titulo={t('Convidar para o ministério')}
+      titulo={t('Convidar para {{nome}}', { nome: m.nome })}
       descricao={t('Um link para entrar no ministério {{nome}}.', { nome: m.nome })}
       refDoTitulo={tituloRef}
       acao={
@@ -355,6 +358,26 @@ function Formulario({
           />
         </Secao>
       </Acordeao>
+      <Cartao lista>
+        <Lista>
+          <LinhaDeLista
+            icone="qr"
+            titulo={t('Folha para a parede')}
+            descricao={t('Para imprimir e colar no salão')}
+            dica={t('Quem ler o QR pede para entrar. Você aceita ou recusa no ministério.')}
+            aoPressionar={() =>
+              router.push({
+                pathname: '/ministerios/[ministerioId]/qr-da-parede',
+                params: { ministerioId: m.id },
+              })
+            }
+          />
+        </Lista>
+      </Cartao>
+      <SecaoConvitesDoMinisterio
+        comunidadeId={comunidadeId}
+        ministerio={{ id: m.id, nome: m.nome }}
+      />
     </Tela>
   )
 }

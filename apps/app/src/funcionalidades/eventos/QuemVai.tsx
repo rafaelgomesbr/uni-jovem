@@ -182,9 +182,12 @@ export function BotaoDeLembrar({
 
 /** O que a rota pede para abrir já na folha de convocar. */
 export interface PedidoDeConvocacao {
-  funcao: string
+  /** Vazio: a folha abre sem papel escolhido (quem convoca diz qual). */
+  funcao: string | null
   /** O bloco do roteiro: o id da etapa ou o nome dela ("louvor"). */
   bloco: string | null
+  /** A pessoa que já vem marcada ("Chamar para servir", D135). */
+  pessoa?: string | null
 }
 
 /** A etapa que o `bloco` da rota nomeia (por id ou pelo nome, sem acento nem caixa). */
@@ -252,6 +255,7 @@ export function QuemVai({
     funcao: string | null
     /** Abre sem papel escolhido ("Convocar para a banda": a pessoa escolhe qual). */
     semPapel: boolean
+    pessoa: string | null
     /** O bloco do roteiro de onde veio o pedido (só o link do Início traz). */
     etapa: Etapa | null
     aberta: boolean
@@ -259,6 +263,7 @@ export function QuemVai({
   }>(() => ({
     funcao: convocarInicial?.funcao ?? null,
     semPapel: false,
+    pessoa: convocarInicial?.pessoa ?? null,
     etapa: etapaDoBloco(evento, convocarInicial?.bloco ?? null),
     aberta: convocarInicial !== null,
     chave: 0,
@@ -293,7 +298,14 @@ export function QuemVai({
   })
 
   const abrirFolha = (funcao: string | null = null, semPapel = false) =>
-    setFolha((f) => ({ funcao, semPapel, etapa: null, aberta: true, chave: f.chave + 1 }))
+    setFolha((f) => ({
+      funcao,
+      semPapel,
+      pessoa: null,
+      etapa: null,
+      aberta: true,
+      chave: f.chave + 1,
+    }))
   // O pedido já foi atendido ao montar (estado inicial da folha): avisa quem o guarda.
   const usarPedido = useEffectEvent(() => {
     if (convocarInicial) aoUsarPedido?.()
@@ -423,6 +435,7 @@ export function QuemVai({
             aberta={folha.aberta}
             funcaoInicial={folha.funcao}
             semPapelInicial={folha.semPapel}
+            pessoaInicial={folha.pessoa}
             aoFechar={() => setFolha((f) => ({ ...f, aberta: false }))}
           />
         </>

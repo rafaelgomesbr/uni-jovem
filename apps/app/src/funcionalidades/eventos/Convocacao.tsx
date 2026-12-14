@@ -242,6 +242,12 @@ export function rotuloDaFuncao(funcao: string, t: Traduzir = traduzirAgora): str
   return t(funcao).toLocaleLowerCase('pt-BR')
 }
 
+/** A função como etiqueta ao lado do nome: "Vocal", "Quem conduz" (D135). */
+export function etiquetaDaFuncao(funcao: string, t: Traduzir = traduzirAgora): string {
+  const r = rotuloDaFuncao(funcao, t)
+  return r.charAt(0).toLocaleUpperCase('pt-BR') + r.slice(1)
+}
+
 /** Onde a pessoa serve: o encontro inteiro ou o título da etapa. */
 export function nomeDoBloco(
   etapaId: string | null,
@@ -352,6 +358,7 @@ export function FolhaDeConvocar({
   aoFechar,
   funcaoInicial = null,
   semPapelInicial = false,
+  pessoaInicial = null,
 }: {
   evento: DetalheDoEvento
   /** A etapa fixa (a tela da etapa). Sem ela, o app descobre pelo papel. */
@@ -363,6 +370,8 @@ export function FolhaDeConvocar({
   funcaoInicial?: string | null
   /** Abre sem nenhum papel escolhido: quem convoca diz qual (a banda, por exemplo). */
   semPapelInicial?: boolean
+  /** "Chamar para servir" da tela da pessoa (D135): ela já vem marcada, em qualquer papel. */
+  pessoaInicial?: string | null
 }) {
   const { cores } = useTema()
   const { t, idioma } = useIdioma()
@@ -372,7 +381,8 @@ export function FolhaDeConvocar({
   const [papel, setPapel] = useState<Papel | null>(inicio.papel)
   const [outra, setOutra] = useState(inicio.outra)
   const [busca, setBusca] = useState('')
-  const [marcadas, setMarcadas] = useState<readonly string[]>([])
+  const comPessoa = pessoaInicial ? [pessoaInicial] : []
+  const [marcadas, setMarcadas] = useState<readonly string[]>(comPessoa)
 
   const noLouvor = etapa !== null && ehEtapaDeLouvor(etapa.titulo)
   const mostraEquipe = !noLouvor
@@ -392,8 +402,9 @@ export function FolhaDeConvocar({
     if (papel?.tipo === novo.tipo && papel.funcao === novo.funcao) return
     setPapel(novo)
     setOutra('')
-    // Quem estava marcado para o papel anterior não vem junto: a marcação é deste papel.
-    setMarcadas([])
+    // Quem estava marcado para o papel anterior não vem junto: a marcação é deste papel. A pessoa
+    // de "Chamar para servir" continua: foi ela que trouxe quem convoca até aqui.
+    setMarcadas(comPessoa)
     // O link criado é da função anterior: a nova pede outro.
     conviteSemApp.reset()
   }

@@ -1,4 +1,4 @@
-import { router } from 'expo-router'
+import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 
 import { useSessao } from '@/estado/sessao'
@@ -9,8 +9,9 @@ import { ErroDaTela } from '@/ui/Falha'
 import { Lista } from '@/ui/LinhaDeLista'
 import { Tela } from '@/ui/Tela'
 import { hojeNoFuso, instanteDeDataEHora } from '@/utilidades/datas'
+import { parametro } from '@/utilidades/parametros'
 
-import { useFusoDaComunidade } from '../comunidade/consultas'
+import { useFusoDaComunidade, useMembros } from '../comunidade/consultas'
 import { usePode } from '../comunidade/permissoes'
 import { useEventosNoPeriodo } from '../eventos/consultas'
 import { LinhaDoEvento } from '../eventos/LinhaDoEvento'
@@ -24,6 +25,10 @@ import { SemComunidade } from '../navegacao/SemComunidade'
 export function TelaChamar() {
   const { comunidadeAtiva } = useSessao()
   const { t } = useIdioma()
+  // "Chamar para servir" da tela da pessoa (D135): a escala abre com ela marcada.
+  const pessoa = parametro(useLocalSearchParams<{ pessoa?: string }>().pessoa)
+  const membros = useMembros(pessoa ? (comunidadeAtiva?.id ?? null) : null)
+  const nome = membros.data?.find((m) => m.vinculoId === pessoa)?.nome ?? null
   const pode = usePode()
   const fuso = useFusoDaComunidade()
   // A hora de abrir a tela: o encontro que já acabou não entra (sem relógio correndo aqui).
@@ -44,7 +49,11 @@ export function TelaChamar() {
     <Tela
       pilha
       titulo={t('Em qual encontro?')}
-      descricao={t('Escolha o encontro. A escala dele abre e você chama quem vai servir.')}
+      descricao={
+        nome
+          ? t('Escolha o encontro. A escala dele abre com {{nome}} já marcada.', { nome })
+          : t('Escolha o encontro. A escala dele abre e você chama quem vai servir.')
+      }
     >
       {proximos.isPending ? (
         <CartaoDeEsqueleto />
@@ -62,7 +71,10 @@ export function TelaChamar() {
               evento={e}
               fuso={e.fuso}
               aoPressionar={() =>
-                router.push({ pathname: '/evento/[eventoId]/escala', params: { eventoId: e.id } })
+                router.push({
+                  pathname: '/evento/[eventoId]/escala',
+                  params: pessoa ? { eventoId: e.id, pessoa } : { eventoId: e.id },
+                })
               }
             />
           ))}

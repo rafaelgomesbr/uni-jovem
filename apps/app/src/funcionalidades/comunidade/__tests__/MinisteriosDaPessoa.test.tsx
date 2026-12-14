@@ -136,7 +136,7 @@ describe('ficha da pessoa com os ministérios', () => {
       papel: 'admin',
       rotas: rotasDosMembros([brunoLider()]),
     })
-    await fireEvent.press(await screen.findByRole('button', { name: /Remover da comunidade/ }))
+    await fireEvent.press(await screen.findByRole('button', { name: /Tirar da comunidade/ }))
     expect(confirmar).toHaveBeenCalledWith(
       expect.objectContaining({
         mensagem: expect.stringContaining(
@@ -192,8 +192,8 @@ describe('ficha da pessoa com os ministérios', () => {
         }),
       },
     })
+    // O papel muda ao tocar (D135), com a confirmação.
     await fireEvent.press(await screen.findByRole('radio', { name: 'Membro' }))
-    await fireEvent.press(screen.getByRole('button', { name: 'Salvar papel' }))
     await waitFor(() => expect(confirmar).toHaveBeenCalledTimes(2))
     expect(jest.mocked(confirmar).mock.calls[0]![0].mensagem).toContain(
       'Bruno Lima continua líder do ministério Música',
@@ -225,8 +225,8 @@ describe('ficha da pessoa com os ministérios', () => {
         [`PATCH ${BASE}/membros/${BRUNO.vinculoId}`]: () => ({ status: 200, corpo: {} }),
       },
     })
+    // O papel muda ao tocar (D135), com a confirmação.
     await fireEvent.press(await screen.findByRole('radio', { name: 'Membro' }))
-    await fireEvent.press(screen.getByRole('button', { name: 'Salvar papel' }))
     await waitFor(() => expect(confirmar).toHaveBeenCalledTimes(1))
     await new Promise((r) => setTimeout(r, 50))
     expect(confirmar).toHaveBeenCalledTimes(1)

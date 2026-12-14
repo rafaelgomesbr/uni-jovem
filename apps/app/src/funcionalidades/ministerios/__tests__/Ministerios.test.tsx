@@ -360,7 +360,7 @@ describe('página do ministério', () => {
     expect(screen.getByRole('button', { name: 'Acrescentar pessoa' })).toBeOnTheScreen()
     expect(screen.getByRole('button', { name: 'Arquivar o ministério' })).toBeOnTheScreen()
 
-    await usuario.press(screen.getByRole('button', { name: 'Bruno Lima. Líder' }))
+    await usuario.press(screen.getByRole('button', { name: 'Bruno Lima. Lidera' }))
     await usuario.press(await screen.findByRole('button', { name: 'Tirar a liderança' }))
     expect(confirmar).toHaveBeenCalledWith(
       expect.objectContaining({ titulo: 'Tirar a liderança de Bruno?', destrutivo: true }),
@@ -401,13 +401,14 @@ describe('página do ministério', () => {
       { [`DELETE ${caminho}`]: ok({ ok: true }) },
     )
     const usuario = userEvent.setup()
-    expect(await screen.findByText('Você lidera')).toBeOnTheScreen()
+    // A linha embaixo do nome diz quem lidera e quantas pessoas (D135).
+    expect(await screen.findByText('Bruno Lima lidera 1 pessoa.')).toBeOnTheScreen()
     expect(screen.queryByRole('button', { name: 'Editar o ministério' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Arquivar o ministério' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Acrescentar pessoa' })).toBeOnTheScreen()
 
     // Num líder, nada para fazer além de ver a ficha.
-    await usuario.press(screen.getByRole('button', { name: 'Bruno Lima. Líder' }))
+    await usuario.press(screen.getByRole('button', { name: 'Bruno Lima. Lidera' }))
     expect(
       await screen.findByRole('button', { name: 'Ver a ficha na comunidade' }),
     ).toBeOnTheScreen()
@@ -498,18 +499,55 @@ describe('página do ministério', () => {
     expect(pedidosPara(servidor, 'POST', caminho)[0]?.corpo).toEqual({ vinculoId: 'v-dani' })
   })
 
-  test('"Novo encontro" abre o formulário já no ministério; tocar no encontro abre o encontro', async () => {
-    await abrir('organizador', detalhe())
-    const usuario = userEvent.setup()
-    await usuario.press(await screen.findByRole('button', { name: 'Novo encontro' }))
+  test('o cartão do próximo encontro diz onde é e quem falta responder, e abre o encontro (D135)', async () => {
+    const [noite] = detalhe().proximosEncontros
+    await abrir(
+      'organizador',
+      detalhe({
+        proximosEncontros: [
+          { ...noite!, localNome: 'Salão da igreja', escalados: 4, semResposta: 2 },
+        ],
+      }),
+    )
+    expect(
+      await screen.findByText('Salão da igreja. 2 pessoas ainda não responderam.'),
+    ).toBeOnTheScreen()
+    await userEvent.setup().press(screen.getByRole('button', { name: /Noite de Louvor/ }))
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: '/evento/[eventoId]',
+      params: { eventoId: 'ev-1' },
+    })
+  })
+
+  test('sem encontro marcado: "Novo encontro do ministério" abre o formulário já nele', async () => {
+    await abrir('organizador', detalhe({ proximosEncontros: [] }))
+    await userEvent
+      .setup()
+      .press(await screen.findByRole('button', { name: 'Novo encontro do ministério' }))
     expect(router.push).toHaveBeenCalledWith({
       pathname: '/evento/novo',
       params: { ministerio: MUSICA },
     })
-    await usuario.press(screen.getByRole('button', { name: /^Noite de Louvor\./ }))
+  })
+
+  test('cada pessoa com o que costuma fazer; músicas e convidar no fim (D135)', async () => {
+    await abrir(
+      'organizador',
+      detalhe({
+        membros: [{ ...pessoa(CARLA, 'membro'), funcaoMaisFeita: 'vocal' }],
+        musicas: 24,
+        possoConvidar: true,
+      } as Partial<DetalheDoMinisterio>),
+    )
+    expect(await screen.findByRole('button', { name: 'Carla Dias. Vocal' })).toBeOnTheScreen()
+    expect(screen.getByText('Ministério')).toBeOnTheScreen()
+    const usuario = userEvent.setup()
+    await usuario.press(screen.getByRole('button', { name: /^Músicas/ }))
+    expect(router.push).toHaveBeenCalledWith('/louvor')
+    await usuario.press(screen.getByRole('button', { name: /^Convidar para Música/ }))
     expect(router.push).toHaveBeenCalledWith({
-      pathname: '/evento/[eventoId]',
-      params: { eventoId: 'ev-1' },
+      pathname: '/ministerios/[ministerioId]/convidar',
+      params: { ministerioId: MUSICA },
     })
   })
 

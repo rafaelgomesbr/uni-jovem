@@ -667,7 +667,7 @@ describe('7. a participação guardada de quem está desativado (C3)', () => {
         ),
       }),
     )
-    await fireEvent.press(screen.getByRole('button', { name: /Remover da comunidade/ }))
+    await fireEvent.press(screen.getByRole('button', { name: /Tirar da comunidade/ }))
     expect(confirmar).toHaveBeenLastCalledWith(
       expect.objectContaining({
         mensagem: expect.stringContaining('Música fica sem líder.'),
@@ -696,7 +696,7 @@ describe('7. a participação guardada de quem está desativado (C3)', () => {
     )
     expect(await screen.findByText('Desativados, guardados aqui')).toBeOnTheScreen()
     // Guardada não entra na contagem nem na lista de pessoas do ministério.
-    expect(screen.getByText('1 pessoa')).toBeOnTheScreen()
+    expect(screen.getByText('Bruno Lima lidera, ainda sem mais ninguém.')).toBeOnTheScreen()
     await userEvent
       .setup()
       .press(screen.getByRole('button', { name: 'Tirar a liderança de Carla Dias' }))

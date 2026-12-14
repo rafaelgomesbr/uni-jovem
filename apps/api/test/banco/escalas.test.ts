@@ -190,6 +190,53 @@ describe('início', () => {
   })
 })
 
+describe('uma pessoa (D135)', () => {
+  it('Serve em, Sabe fazer e Dias em que não pode; os dias só para a organização e a própria pessoa', async () => {
+    const { eventoId, atribuicaoId } = await escalaDaAna()
+    await req('POST', `/atribuicoes/${atribuicaoId}/confirmar`, ana)
+    const daqui45 = new Date(Date.now() + 45 * 86_400_000).toISOString().slice(0, 10)
+    expect(
+      (await req('PUT', `/disponibilidade/${daqui45}`, ana, { disponivel: false })).statusCode,
+    ).toBe(200)
+    const pelaOrganizacao = (await req('GET', `/membros/${v['ana']}/perfil`, org)).json()
+    expect(pelaOrganizacao.serve).toContainEqual(
+      expect.objectContaining({ eventoId, titulo: 'Sábado', funcoes: ['violão'], confirmou: true }),
+    )
+    expect(pelaOrganizacao.sabeFazer).toContain('violão')
+    expect(pelaOrganizacao.naoPode).toEqual([expect.objectContaining({ data: daqui45 })])
+    // Outro membro vê onde ela serve, mas não os dias dela.
+    const pelaBia = (await req('GET', `/membros/${v['ana']}/perfil`, bia)).json()
+    expect(pelaBia.serve.map((s: { eventoId: string }) => s.eventoId)).toContain(eventoId)
+    expect(pelaBia.naoPode).toEqual([])
+    // A própria pessoa vê os dela.
+    expect((await req('GET', `/membros/${v['ana']}/perfil`, ana)).json().naoPode).toHaveLength(1)
+    // Id que não é desta comunidade: 404.
+    expect(
+      (await req('GET', '/membros/00000000-0000-4000-8000-000000000000/perfil', org)).statusCode,
+    ).toBe(404)
+  })
+
+  it('rascunho não entra em "Serve em": ninguém foi chamado de verdade ainda', async () => {
+    const rascunho = (
+      await req('POST', '/eventos', org, {
+        titulo: 'Rascunho do sábado',
+        categoria: 'Programação de sábado',
+        inicio: new Date(Date.now() + 3 * 86_400_000).toISOString(),
+      })
+    ).json().id
+    expect(
+      (
+        await req('POST', `/eventos/${rascunho}/atribuicoes`, org, {
+          vinculoId: v['ana'],
+          funcao: 'violão',
+        })
+      ).statusCode,
+    ).toBe(200)
+    const perfil = (await req('GET', `/membros/${v['ana']}/perfil`, org)).json()
+    expect(perfil.serve.map((s: { eventoId: string }) => s.eventoId)).not.toContain(rascunho)
+  })
+})
+
 describe('disponibilidade', () => {
   it('cada um informa a sua; membro vê só a sua, organizador vê a de todos', async () => {
     expect(

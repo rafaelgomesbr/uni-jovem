@@ -23,6 +23,8 @@ export interface PropsDoCabecalhoDeTela {
    * chips do detalhe do evento (quadro 03).
    */
   abaixoDoTitulo?: ReactNode
+  /** O que a tela é, 4 acima do título ("Ministério", com o ícone): a etiqueta da versão C. */
+  acimaDoTitulo?: ReactNode
   /** Raiz: a linha de 44 com a pílula e o status. */
   linhaDoTopo?: ReactNode
   /** Raiz: só ícone de 44 à direita do título ("+", "Convidar"). */
@@ -67,6 +69,7 @@ export function CabecalhoDeTela({
   titulo,
   subtitulo,
   abaixoDoTitulo,
+  acimaDoTitulo,
   linhaDoTopo,
   acaoDoTitulo,
   acoes,
@@ -143,13 +146,16 @@ export function CabecalhoDeTela({
     <View>
       {linha}
       {passos ? <Passos {...passos} margem={espacoAteOTitulo} /> : null}
+      {acimaDoTitulo && !passos ? (
+        <View style={{ marginTop: espacoAteOTitulo }}>{acimaDoTitulo}</View>
+      ) : null}
       {titulo ? (
         <View
           style={{
             flexDirection: 'row',
             alignItems: 'flex-start',
             gap: ESPACO.e12,
-            marginTop: passos ? ESPACO.e12 : espacoAteOTitulo,
+            marginTop: passos ? ESPACO.e12 : acimaDoTitulo ? ESPACO.e4 : espacoAteOTitulo,
           }}
         >
           <Texto

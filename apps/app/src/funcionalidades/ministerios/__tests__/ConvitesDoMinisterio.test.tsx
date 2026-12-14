@@ -107,6 +107,27 @@ afterEach(async () => {
   reiniciarDesfazer()
 })
 
+/** Na página do ministério, a linha que leva aos convites (D135). */
+const CONVIDAR = { name: /^Convidar para Música/ }
+
+/** "Convites abertos" mora na tela de convidar, junto da folha para a parede (D135). */
+function abrirConvites(extras: Record<string, () => { status: number; corpo: unknown }> = {}) {
+  return renderizarTela(
+    <>
+      <TelaConvidarParaOMinisterio />
+      <HospedeiroDeToast />
+    </>,
+    {
+      papel: 'organizador',
+      rotas: {
+        [`GET ${BASE}/ministerios/${MUSICA}`]: ok(detalhe()),
+        [`GET ${CONVITES}`]: ok([]),
+        ...extras,
+      },
+    },
+  )
+}
+
 function abrirPagina(
   papel: Papel,
   m: DetalheDoMinisterio,
@@ -214,7 +235,7 @@ describe('quem vê "Convidar para o ministério"', () => {
     ['membro', DETALHE_DO_LIDER, ANA_LIDERA],
   ] as const)('%s vê o botão, que abre a tela de convidar', async (papel, m, ministerios) => {
     await abrirPagina(papel, m, {}, [...ministerios])
-    const botao = await screen.findByRole('button', { name: 'Convidar para o ministério' })
+    const botao = await screen.findByRole('button', CONVIDAR)
     await userEvent.setup().press(botao)
     expect(router.push).toHaveBeenCalledWith({
       pathname: '/ministerios/[ministerioId]/convidar',
@@ -233,8 +254,8 @@ describe('quem vê "Convidar para o ministério"', () => {
         possoCriarEncontro: false,
       }),
     )
-    expect(await screen.findByText('Você participa')).toBeOnTheScreen()
-    expect(screen.queryByRole('button', { name: 'Convidar para o ministério' })).toBeNull()
+    expect(await screen.findByText('Bruno Lima')).toBeOnTheScreen()
+    expect(screen.queryByRole('button', CONVIDAR)).toBeNull()
     expect(pedidosPara(servidor, 'GET', CONVITES)).toHaveLength(0)
   })
 
@@ -250,21 +271,19 @@ describe('quem vê "Convidar para o ministério"', () => {
         possoConvidar: true,
       }),
     )
-    expect(
-      await screen.findByRole('button', { name: 'Convidar para o ministério' }),
-    ).toBeOnTheScreen()
+    expect(await screen.findByRole('button', CONVIDAR)).toBeOnTheScreen()
   })
 
   test('possoConvidar falso esconde o botão até do admin', async () => {
     await abrirPagina('admin', detalhe({ possoConvidar: false }))
     expect(await screen.findByText('Bruno Lima')).toBeOnTheScreen()
-    expect(screen.queryByRole('button', { name: 'Convidar para o ministério' })).toBeNull()
+    expect(screen.queryByRole('button', CONVIDAR)).toBeNull()
   })
 
   test('ministério arquivado: ninguém convida', async () => {
     await abrirPagina('admin', detalhe({ arquivado: true }))
     expect(await screen.findByText('Ministério arquivado')).toBeOnTheScreen()
-    expect(screen.queryByRole('button', { name: 'Convidar para o ministério' })).toBeNull()
+    expect(screen.queryByRole('button', CONVIDAR)).toBeNull()
   })
 })
 
@@ -430,15 +449,13 @@ describe('Convites abertos', () => {
   }
 
   test('sem convite aberto, a seção não aparece', async () => {
-    await abrirPagina('organizador', detalhe())
-    expect(
-      await screen.findByRole('button', { name: 'Convidar para o ministério' }),
-    ).toBeOnTheScreen()
+    await abrirConvites()
+    expect(await screen.findByRole('button', { name: /^Folha para a parede/ })).toBeOnTheScreen()
     expect(screen.queryByText('Convites abertos')).toBeNull()
   })
 
   test('cada convite diz a função, quantas pessoas usaram, até quando e se foi você quem criou', async () => {
-    await abrirPagina('organizador', detalhe(), { [`GET ${CONVITES}`]: ok({ convites: [ABERTO] }) })
+    await abrirConvites({ [`GET ${CONVITES}`]: ok({ convites: [ABERTO] }) })
     expect(await screen.findByText('Convites abertos')).toBeOnTheScreen()
     expect(screen.getByText('Convite de membro')).toBeOnTheScreen()
     expect(
@@ -447,7 +464,7 @@ describe('Convites abertos', () => {
   })
 
   test('cancelar: pergunta, some na hora e só chama a API depois da contagem', async () => {
-    const { servidor } = await abrirPagina('organizador', detalhe(), {
+    const { servidor } = await abrirConvites({
       [`GET ${CONVITES}`]: ok([ABERTO]),
       [`DELETE ${CONVITES}/cv-1`]: ok({ ok: true }),
     })
@@ -465,7 +482,7 @@ describe('Convites abertos', () => {
   })
 
   test('cancelar e desfazer: o convite volta e nada é cancelado', async () => {
-    const { servidor } = await abrirPagina('organizador', detalhe(), {
+    const { servidor } = await abrirConvites({
       [`GET ${CONVITES}`]: ok([ABERTO]),
       [`DELETE ${CONVITES}/cv-1`]: ok({ ok: true }),
     })
@@ -479,7 +496,7 @@ describe('Convites abertos', () => {
   })
 
   test('"Cancelar convite" é alcançável pelo leitor de tela: nenhuma linha em volta junta tudo num rótulo só', async () => {
-    await abrirPagina('organizador', detalhe(), { [`GET ${CONVITES}`]: ok([ABERTO]) })
+    await abrirConvites({ [`GET ${CONVITES}`]: ok([ABERTO]) })
     const botao = await screen.findByRole('button', { name: 'Cancelar o convite de membro' })
     // Um ancestral `accessible` vira um elemento só para o VoiceOver e o TalkBack: o botão sumiria.
     let pai = botao.parent
@@ -493,7 +510,7 @@ describe('Convites abertos', () => {
 
   test('respondeu "não" à pergunta: nada muda', async () => {
     jest.mocked(confirmar).mockResolvedValueOnce(false)
-    await abrirPagina('organizador', detalhe(), { [`GET ${CONVITES}`]: ok([ABERTO]) })
+    await abrirConvites({ [`GET ${CONVITES}`]: ok([ABERTO]) })
     await userEvent
       .setup()
       .press(await screen.findByRole('button', { name: 'Cancelar o convite de membro' }))

@@ -93,13 +93,20 @@ function ParteDoEncontro({
 
 /** Rota `/evento/[eventoId]/escala`: quem foi chamado, quem falta responder e "Chamar mais alguém". */
 export function TelaEscalaDoEncontro() {
-  const params = useLocalSearchParams<{ eventoId: string; funcao?: string; bloco?: string }>()
-  // "Convocar bateria" do Início (D78): a folha abre já no papel e no bloco.
+  const params = useLocalSearchParams<{
+    eventoId: string
+    funcao?: string
+    bloco?: string
+    pessoa?: string
+  }>()
+  // "Convocar bateria" do Início (D78): a folha abre já no papel e no bloco. "Chamar para servir"
+  // da tela da pessoa (D135): abre com ela marcada.
   const funcao = parametro(params.funcao)
+  const pessoa = parametro(params.pessoa)
   return (
     <EscalaDoEncontro
       eventoId={parametro(params.eventoId)}
-      convocarInicial={funcao ? { funcao, bloco: parametro(params.bloco) } : null}
+      convocarInicial={funcao || pessoa ? { funcao, bloco: parametro(params.bloco), pessoa } : null}
     />
   )
 }

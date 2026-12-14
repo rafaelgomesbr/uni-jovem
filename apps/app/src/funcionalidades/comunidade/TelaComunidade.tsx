@@ -449,10 +449,6 @@ function LadoDasPessoas({
   const ministerios = useMinisterios(comunidadeId, { ativo: pode('ministerio', 'ler') })
   const [busca, setBusca] = useState('')
   const cria = pode('ministerio', 'gerenciar')
-  const abre =
-    pode('vinculo', 'alterar_papel') ||
-    pode('vinculo', 'desativar') ||
-    pode('vinculo', 'designar_equipe_oracao')
 
   const ativos = (membros.data ?? []).filter((m) => m.estado === 'ativo')
   const organizacao = ativos.filter((m) => m.papel !== 'membro')
@@ -466,8 +462,9 @@ function LadoDasPessoas({
 
   function linha(m: Membro) {
     const ehVoce = m.contaId === conta?.id
-    // Ninguém mexe no próprio vínculo nem no do Criador (a API recusa os dois).
-    const editavel = abre && !ehVoce && !m.criador
+    // "Uma pessoa" abre para todos (D135): quem gerencia muda ali; os outros veem e podem bloquear.
+    // A própria pessoa se vê no Perfil.
+    const editavel = !ehVoce
     const papel = m.papel === 'membro' ? null : t(NOME_DO_PAPEL[m.papel])
     const grupo = resumoDosMinisterios(m.ministerios, 2, t)
     const descricao = [papel, grupo].filter(Boolean).join(', ') || t(NOME_DO_PAPEL[m.papel])

@@ -745,7 +745,7 @@ describe('caminho fixo para "Quem está sumido"', () => {
         ),
       },
     })
-    expect(await screen.findByText('Pessoas do ministério')).toBeOnTheScreen()
+    expect(await screen.findByText(/^Pessoas/)).toBeOnTheScreen()
     expect(screen.queryByText('Quem está sumido no ministério')).toBeNull()
   })
 })

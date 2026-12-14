@@ -2,7 +2,6 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { NOME_DO_PAPEL, PAPEIS, podeConcederPapel, type Papel } from '@uj/dominio'
 import { ESPACO } from '@uj/tokens'
 import { router, useLocalSearchParams } from 'expo-router'
-import { useState } from 'react'
 import { View } from 'react-native'
 
 import { CHAVES } from '@/estado/clienteDeConsulta'
@@ -15,8 +14,7 @@ import type { MinisterioDaPessoa } from '@/servicos/contratoDosMinisterios'
 import { ehErroDaApi } from '@/servicos/erros'
 import { Avatar } from '@/ui/Avatar'
 import { Aviso } from '@/ui/Aviso'
-import { BotaoIcone } from '@/ui/Botao'
-import { BotaoDoCabecalho } from '@/ui/BotaoDoCabecalho'
+import { Botao, BotaoIcone } from '@/ui/Botao'
 import { Cartao } from '@/ui/Cartao'
 import { Chip } from '@/ui/Chip'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
@@ -27,19 +25,19 @@ import { LinhaDeLista, Lista } from '@/ui/LinhaDeLista'
 import { ListaDeOpcoes } from '@/ui/ListaDeOpcoes'
 import { Secao } from '@/ui/Secao'
 import { Tela } from '@/ui/Tela'
-import { Texto } from '@/ui/Texto'
 import { mostrarToast } from '@/ui/Toast'
 import { abrirLink, copiarTexto } from '@/utilidades/compartilhar'
 import { confirmar } from '@/utilidades/confirmar'
-import { formatarData } from '@/utilidades/formatos'
 import { voltarOu } from '@/ui/navegacao'
 
 import { FrequenciaNaFicha } from '../frequencia/FrequenciaNaFicha'
 import { usePermissoesDaFrequencia } from '../frequencia/permissoes'
 import { chamadasDosMinisterios, useInvalidarMinisterios } from '../ministerios/consultas'
+import { EXPLICACAO_DO_BLOQUEIO, useBloquear } from '../denuncias/bloqueios'
 import { SemComunidade } from '../navegacao/SemComunidade'
 import { fotoDoMembro } from '../perfil/imagens'
-import { useMembros } from './consultas'
+import { useMembros, usePerfilDaPessoa } from './consultas'
+import { fraseDaPessoa, ServeESabe } from './ServeESabe'
 import {
   emOrdemDeLideranca,
   mensagemDaDesativacao,
@@ -48,13 +46,8 @@ import {
   textoDaLiderancaQueFica,
   textoDaVoltaAosMinisterios,
 } from './ministeriosDaPessoa'
-import {
-  CHIP_DO_ESTADO_DO_VINCULO,
-  CHIP_DO_PAPEL,
-  DESCRICAO_DO_PAPEL,
-  NOME_DO_ESTADO_DO_VINCULO,
-} from './nomes'
-import { usePode } from './permissoes'
+import { CHIP_DO_ESTADO_DO_VINCULO, DESCRICAO_DO_PAPEL, NOME_DO_ESTADO_DO_VINCULO } from './nomes'
+import { usePode, usePodeEmAlgumMinisterio } from './permissoes'
 
 export function TelaMembro() {
   const { t } = useIdioma()
@@ -112,10 +105,11 @@ interface Alteracao {
 }
 
 /**
- * Detalhe da pessoa (3.6.1): avatar de 72 com o papel em chip, "CONTATO"
- * com copiar e abrir o WhatsApp, "PAPEL" em lista de opções, o interruptor
- * "Equipe de oração", a situação com "Remover da comunidade" em vermelho e
- * "Salvar" (o papel) no cabeçalho, na linha do "Voltar".
+ * "Uma pessoa" (versão C, D135): o nome, o papel e o que lidera numa frase; "Chamar para servir"
+ * para quem monta escalas; "Serve em" (os próximos 60 dias) e "Sabe fazer"; para a organização, o
+ * contato, "Dias em que não pode" e "O que {nome} pode fazer no app" (muda ao tocar, com
+ * confirmação); os ministérios, a frequência, a equipe de oração e a situação, com "Tirar da
+ * comunidade". Quem não gerencia pessoas pode bloquear (esconde dela os pedidos e sugestões).
  */
 function EditarMembro({
   membro,
@@ -133,7 +127,9 @@ function EditarMembro({
   const { conta } = useSessao()
   const consultas = useQueryClient()
   const invalidarMinisterios = useInvalidarMinisterios(comunidade.id)
-  const [papel, setPapel] = useState<Papel>(membro.papel)
+  const podeEmAlgum = usePodeEmAlgumMinisterio()
+  const perfil = usePerfilDaPessoa(comunidade.id, membro.vinculoId)
+  const bloquear = useBloquear(comunidade.id)
   const nome = membro.nome
   const ehVoce = membro.contaId === conta?.id
 
@@ -210,7 +206,8 @@ function EditarMembro({
   const oracao = membro.designacoes.includes('equipe_oracao')
   const whatsapp = membro.whatsapp?.replace(/\D/g, '') ?? ''
 
-  function salvarPapel() {
+  function mudarPapel(papel: Papel) {
+    if (papel === membro.papel) return
     const liderancaQueFica = papel === 'membro' ? textoDaLiderancaQueFica(membro, t) : null
     const novo = t(NOME_DO_PAPEL[papel])
     void pedir(
@@ -227,26 +224,26 @@ function EditarMembro({
     )
   }
 
+  async function pedirBloqueio() {
+    const ok = await confirmar({
+      titulo: t('Bloquear {{nome}}?', { nome }),
+      mensagem: t(EXPLICACAO_DO_BLOQUEIO),
+      confirmar: t('Bloquear'),
+      destrutivo: true,
+    })
+    if (!ok) return
+    bloquear.mutate(
+      { vinculoId: membro.vinculoId },
+      { onSuccess: (r) => mostrarToast({ texto: r.mensagem }) },
+    )
+  }
+
+  const chamar = podeEmAlgum('escala', 'atribuir') && membro.estado === 'ativo'
+  const gerencia = pode('vinculo', 'desativar') || pode('vinculo', 'alterar_papel')
+  const primeiro = nome.split(' ')[0] ?? nome
+
   return (
-    <Tela
-      pilha
-      titulo={nome}
-      descricao={t('Na comunidade desde {{data}}', { data: formatarData(membro.desde, idioma) })}
-      {...(podeMudarPapel
-        ? {
-            acao: (
-              <BotaoDoCabecalho
-                titulo={t('Salvar')}
-                rotuloAcessivel={t('Salvar papel')}
-                desabilitado={papel === membro.papel}
-                motivo={t('Escolha um papel diferente do atual.')}
-                carregando={alterar.isPending && alterar.variables?.corpo.papel !== undefined}
-                aoPressionar={salvarPapel}
-              />
-            ),
-          }
-        : {})}
-    >
+    <Tela pilha titulo={nome} descricao={fraseDaPessoa(membro, t, idioma)}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e16 }}>
         <Avatar
           nome={nome}
@@ -256,7 +253,7 @@ function EditarMembro({
           decorativo
         />
         <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: ESPACO.e8 }}>
-          <Chip texto={t(NOME_DO_PAPEL[membro.papel])} tom={CHIP_DO_PAPEL[membro.papel].tom} />
+          {/* O papel já está na linha embaixo do nome (D98): o chip só diz o que é exceção. */}
           {membro.estado !== 'ativo' ? (
             <Chip
               texto={t(NOME_DO_ESTADO_DO_VINCULO[membro.estado])}
@@ -266,6 +263,17 @@ function EditarMembro({
           {oracao ? <Chip texto={t('Oração')} tom="neutro" /> : null}
         </View>
       </View>
+      {chamar && !ehVoce ? (
+        <Botao
+          titulo={t('Chamar para servir')}
+          tamanho="grande"
+          larguraTotal
+          aoPressionar={() =>
+            router.push({ pathname: '/chamar', params: { pessoa: membro.vinculoId } })
+          }
+        />
+      ) : null}
+      <ServeESabe perfil={perfil} nome={primeiro} mostrarDias={chamar && !ehVoce} />
 
       {ultimoAdmin ? (
         <Aviso tipo="alerta" titulo={t('A comunidade precisa de um administrador')} anunciar>
@@ -336,9 +344,9 @@ function EditarMembro({
 
       {podeMudarPapel ? (
         <ListaDeOpcoes
-          rotulo={t('Papel')}
-          valor={papel}
-          aoMudar={setPapel}
+          rotulo={t('O que {{nome}} pode fazer no app', { nome: primeiro })}
+          valor={membro.papel}
+          aoMudar={mudarPapel}
           opcoes={PAPEIS.map((p) => {
             const permitido = podeConcederPapel(comunidade.papel, p)
             return {
@@ -347,7 +355,7 @@ function EditarMembro({
               descricao: permitido
                 ? t(DESCRICAO_DO_PAPEL[p])
                 : t('Acima do seu papel: você só concede papéis até o seu nível.'),
-              desabilitada: !permitido,
+              desabilitada: !permitido || alterar.isPending,
             }
           })}
         />
@@ -437,7 +445,7 @@ function EditarMembro({
               {pode('vinculo', 'remover') && membro.estado !== 'removido' ? (
                 <LinhaDeLista
                   icone="excluir"
-                  titulo={t('Remover da comunidade')}
+                  titulo={t('Tirar da comunidade')}
                   destrutivo
                   dica={t('Para voltar, a pessoa vai precisar de um convite novo.')}
                   aoPressionar={() =>
@@ -460,11 +468,20 @@ function EditarMembro({
             </Lista>
           </Cartao>
         </Secao>
-      ) : (
-        <Texto variante="legenda" cor="textoSuave">
-          {t('A comunidade sempre precisa de pelo menos uma pessoa administradora ativa.')}
-        </Texto>
-      )}
+      ) : null}
+      {!gerencia && !ehVoce && !membro.criador ? (
+        <Botao
+          titulo={t('Bloquear esta pessoa')}
+          variante="terciario"
+          alinhado
+          carregando={bloquear.isPending}
+          dica={t('Ela não é avisada.')}
+          aoPressionar={() => void pedirBloqueio()}
+        />
+      ) : null}
+      {bloquear.error ? (
+        <AvisoDeFalha erro={bloquear.error} titulo={t('Não deu para bloquear')} />
+      ) : null}
     </Tela>
   )
 }

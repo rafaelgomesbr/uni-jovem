@@ -70,6 +70,8 @@ interface Pessoa {
   avatar_icone: string | null
   avatar_cor: string | null
   foto_versao: string | null
+  /** O que a pessoa mais fez nos encontros deste ministério no último ano (D135). */
+  funcao_mais_feita?: string | null
 }
 
 const pessoa = (p: Pessoa) => ({
@@ -81,6 +83,7 @@ const pessoa = (p: Pessoa) => ({
   avatar: avatarDaLinha(p),
   temFoto: p.foto_versao !== null,
   fotoVersao: p.foto_versao,
+  funcaoMaisFeita: p.funcao_mais_feita ?? null,
 })
 
 /** Teto de usos de um link de convite (o mesmo CHECK de `uj.convites`). */
@@ -226,8 +229,19 @@ export function registrarRotasDeMinisterios(
       const m = await exigirMinisterio(c, pedido, ministerioId)
       const pessoas = (
         await c.query<Pessoa>(
+          // A versão C (D135) diz ao lado do nome o que a pessoa faz aqui: a função que ela mais
+          // confirmou nos encontros deste ministério no último ano ("Vocal", "Violão").
           `select p.vinculo_id, p.nome, p.papel, x.funcao, x.desde, p.avatar_icone, p.avatar_cor,
-                  p.foto_versao
+                  p.foto_versao,
+                  (select a.funcao
+                     from uj.atribuicoes a
+                     join uj.eventos e on e.id = a.evento_id
+                    where a.vinculo_id = x.vinculo_id and e.ministerio_id = x.ministerio_id
+                      and a.estado = 'confirmada' and a.funcao not in ('integrante', 'responsável')
+                      and e.inicio > now() - interval '12 months'
+                    group by a.funcao
+                    order by count(*) desc, max(e.inicio) desc
+                    limit 1) as funcao_mais_feita
              from uj.ministerio_participantes x
              join uj.pessoas_da_comunidade() p on p.vinculo_id = x.vinculo_id and p.estado = 'ativo'
             where x.ministerio_id = $1
@@ -238,8 +252,15 @@ export function registrarRotasDeMinisterios(
       // Os encontros que ainda não terminaram (a RLS só mostra rascunho a quem pode).
       const proximos = (
         await c.query(
-          `select e.id, e.titulo, e.inicio, e.duracao_min as "duracaoMin", e.status
+          // O cartão do próximo encontro (D135) diz onde é e se todos já responderam.
+          `select e.id, e.titulo, e.inicio, e.duracao_min as "duracaoMin", e.status,
+                  l.nome as "localNome",
+                  (select count(*)::int from uj.atribuicoes a
+                    where a.evento_id = e.id and a.estado <> 'recusada') as "escalados",
+                  (select count(*)::int from uj.atribuicoes a
+                    where a.evento_id = e.id and a.estado = 'pendente') as "semResposta"
              from uj.eventos e
+             left join uj.locais l on l.id = e.local_id
             where e.comunidade_id = $1 and e.ministerio_id = $2
               and e.inicio + make_interval(mins => e.duracao_min) > now()
               and e.status <> 'cancelado'
@@ -257,6 +278,17 @@ export function registrarRotasDeMinisterios(
           [pedido.comunidade!.id, ministerioId],
         )
       ).rows[0]!.n
+      // D135: o ministério que toca e canta leva às músicas da comunidade, com quantas são.
+      const tocaOuCanta = (m.areas as string[] | null)?.some((a) => a.startsWith('musica_'))
+      const musicas = tocaOuCanta
+        ? (
+            await c.query<{ n: number }>(
+              `select count(*)::int as n from uj.musicas
+                where comunidade_id = $1 and not arquivada`,
+              [pedido.comunidade!.id],
+            )
+          ).rows[0]!.n
+        : null
       const eu = await meuVinculo(c)
       const lidero = pedido.comunidade!.ministeriosQueLidera.includes(ministerioId)
       // 0038: participações guardadas de quem está desativado (não valem até a reativação), para
@@ -312,6 +344,7 @@ export function registrarRotasDeMinisterios(
         guardados,
         proximosEncontros: proximos,
         encontrosFuturos,
+        musicas,
         minhaFuncao: pessoas.find((p) => p.vinculo_id === eu)?.funcao ?? null,
         // Para o app mostrar os botões (a API e o banco conferem de novo).
         possoGerenciar: podeEmTodos(pedido, 'ministerio', 'gerenciar'),

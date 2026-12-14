@@ -53,9 +53,9 @@ export const CHIP_DO_ESTADO_DO_VINCULO: Readonly<
 }
 
 export const DESCRICAO_DO_PAPEL: Readonly<Record<Papel, string>> = {
-  admin: paraTraduzir('Configura a comunidade, convida pessoas e altera papéis.'),
-  organizador: paraTraduzir('Monta os encontros, convoca as pessoas e cuida das tarefas.'),
-  membro: paraTraduzir('Participa, vê a agenda, responde às convocações e faz inscrições.'),
+  admin: paraTraduzir('Também aceita pessoas e muda os ajustes'),
+  organizador: paraTraduzir('Também marca encontros e monta escalas'),
+  membro: paraTraduzir('Vê a agenda e responde aos convites'),
 }
 
 /** Papel em chip (quadro 08): a palavra diz o papel, e a cor não disputa com os botões (D119). */

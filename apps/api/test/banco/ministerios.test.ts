@@ -605,6 +605,63 @@ describe('encontros do ministério', () => {
   })
 })
 
+describe('a página do ministério da versão C (D135)', () => {
+  it('o próximo encontro diz onde é e quem falta responder; cada pessoa, o que costuma fazer', async () => {
+    const local = (
+      await b.su.query<{ id: string }>(
+        `insert into uj.locais (comunidade_id, nome, tipo) values ($1, 'Salão da igreja', 'interno')
+         returning id`,
+        [com],
+      )
+    ).rows[0]!.id
+    const proximo = await criado(p['olga']!, {
+      ministerioId: musica,
+      inicio: '2027-01-10T19:30:00-03:00',
+    })
+    const passado = await criado(p['olga']!, { ministerioId: musica })
+    await b.su.query('update uj.eventos set local_id = $2 where id = $1', [proximo.id, local])
+    await b.su.query(
+      "update uj.eventos set inicio = now() - interval '30 days', status = 'encerrado' where id = $1",
+      [passado.id],
+    )
+    const escalar = (evento: string, vinculo: string, funcao: string, estado: string) =>
+      b.su.query(
+        `insert into uj.atribuicoes (comunidade_id, evento_id, vinculo_id, funcao, estado)
+         values ($1, $2, $3, $4, $5)`,
+        [com, evento, vinculo, funcao, estado],
+      )
+    await escalar(proximo.id, v['caio']!, 'Violão', 'pendente')
+    await escalar(proximo.id, v['lia']!, 'Vocal', 'confirmada')
+    await escalar(passado.id, v['caio']!, 'Violão', 'confirmada')
+    await escalar(passado.id, v['caio']!, 'integrante', 'confirmada')
+    for (const [titulo, arquivada] of [
+      ['Hino da manhã', false],
+      ['Canção antiga', true],
+    ] as const) {
+      await b.su.query(
+        `insert into uj.musicas (comunidade_id, titulo, arquivada, criado_por) values ($1, $2, $3, $4)`,
+        [com, titulo, arquivada, p['olga']!.id],
+      )
+    }
+
+    const d = (await req('GET', `/ministerios/${musica}`, p['olga']!)).json()
+    expect(d.proximosEncontros[0]).toMatchObject({
+      id: proximo.id,
+      localNome: 'Salão da igreja',
+      escalados: 2,
+      semResposta: 1,
+    })
+    const caio = d.membros.find((x: { nome: string }) => x.nome === 'Caio')
+    // "integrante" não é função de etiqueta; o encontro passado conta, o futuro sem resposta não.
+    expect(caio.funcaoMaisFeita).toBe('Violão')
+    // Lia já confirmou Teclado em outro encontro deste arquivo: a etiqueta é a mais feita.
+    expect(typeof d.lideres[0].funcaoMaisFeita).toBe('string')
+    expect(d.musicas).toBe(1)
+    // A Recepção não toca nem canta: nada de músicas.
+    expect((await req('GET', `/ministerios/${recepcao}`, p['olga']!)).json().musicas).toBeNull()
+  })
+})
+
 describe('repetições (séries) do ministério (D92)', () => {
   const amanha = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)
   const serie = (extra: object = {}) => ({
