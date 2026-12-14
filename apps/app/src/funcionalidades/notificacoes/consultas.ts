@@ -3,10 +3,18 @@ import type { TipoDeNotificacao } from '@uj/dominio'
 
 import { CHAVES } from '@/estado/clienteDeConsulta'
 import { useSessao } from '@/estado/sessao'
+import { paraTraduzir } from '@/i18n'
 import { api } from '@/servicos/api'
 import type { PreferenciasDaComunidade, PreferenciasDaConta } from '@/servicos/contratoDosModulos'
 
 import { naComunidade } from '../eventos/consultas'
+
+/** O nome de cada nível de "Quanto avisar" (D139), na escolha e na linha do Perfil. */
+export const NOME_DO_NIVEL: Readonly<Record<NonNullable<PreferenciasDaConta['nivel']>, string>> = {
+  resposta: paraTraduzir('Só o que pede a minha resposta'),
+  essencial: paraTraduzir('O essencial'),
+  tudo: paraTraduzir('Tudo'),
+}
 
 /** Preferências da conta (versículo) e se ESTE aparelho já tem token de push na API. */
 export function usePreferenciasDaConta() {

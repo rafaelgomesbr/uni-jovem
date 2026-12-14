@@ -116,6 +116,11 @@ export interface PropsDaLinhaDeLista {
   valor?: string
   /** À direita: chip ou outro elemento curto. */
   extra?: ReactNode
+  /**
+   * Embaixo da descrição, na coluna do texto: a situação em chip quando a linha tem título longo
+   * (à direita ela espremeria o título). Entra no rótulo falado só se `rotuloAcessivel` a disser.
+   */
+  abaixo?: ReactNode
   aoPressionar?: () => void
   rotuloAcessivel?: string
   dica?: string
@@ -161,6 +166,7 @@ export function LinhaDeLista({
   inicio,
   valor,
   extra,
+  abaixo,
   aoPressionar,
   rotuloAcessivel,
   dica,
@@ -247,6 +253,9 @@ export function LinhaDeLista({
           <Texto variante="apoio" cor="textoSuave" numberOfLines={limiteDaDescricao}>
             {descricao}
           </Texto>
+        ) : null}
+        {abaixo ? (
+          <View style={{ alignItems: 'flex-start', marginTop: ESPACO.e4 }}>{abaixo}</View>
         ) : null}
       </View>
       {valor ? (

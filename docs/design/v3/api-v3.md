@@ -189,6 +189,10 @@ Cada item da caixa ganhou dois campos (os de antes não mudaram):
 
 `nao-lidas` agora devolve `{ naoLidas, avisos, convocacoes, pedidosDeEntrada }`. As três quebras são partes do mesmo conjunto de `naoLidas` (convocações = "Nova convocação" e "Falta responder"). Agrupar ("4 avisos novos") é do app.
 
+## `DELETE /c/:id/disponibilidade/:data` (D140)
+
+Desmarca um dia da própria pessoa em "Minha escala": a linha some e o dia volta ao neutro (nem "posso", nem "não posso"). Marcar continua sendo `PUT .../disponibilidade/:data` com `{ disponivel: false }`. A política de gravação só deixa apagar a linha do próprio vínculo; dia que não existe responde 200 (já está neutro); data inválida, 400.
+
 ## `POST /api/auth/codigo/previa` (pública)
 
 Corpo: `{ codigo }` (como a pessoa digita: minúsculo, com espaço ou traço). Sem sessão (`autenticado: false` no cliente).

@@ -7,7 +7,8 @@ import { Pressable, View } from 'react-native'
 
 import { CHAVES } from '@/estado/clienteDeConsulta'
 import { useSessao } from '@/estado/sessao'
-import { useIdioma } from '@/i18n'
+import { paraTraduzir, useIdioma } from '@/i18n'
+import { participacoesAtivas } from '@/servicos/contratoDasPontas'
 import type { ComunidadeDoVinculo } from '@/servicos/contrato'
 import { Avatar } from '@/ui/Avatar'
 import { Botao } from '@/ui/Botao'
@@ -15,9 +16,9 @@ import { Cartao } from '@/ui/Cartao'
 import { Chip } from '@/ui/Chip'
 import { EstadoVazio } from '@/ui/EstadoVazio'
 import { AvisoDeFalha } from '@/ui/Falha'
-import { Folha } from '@/ui/Folha'
 import { LinhaDeLista, Lista } from '@/ui/LinhaDeLista'
 import { Radio } from '@/ui/ListaDeOpcoes'
+import { Tela } from '@/ui/Tela'
 import { Texto } from '@/ui/Texto'
 import { useTema } from '@/ui/tema'
 import { mostrarToast } from '@/ui/Toast'
@@ -26,49 +27,39 @@ import { voltarOu } from '@/ui/navegacao'
 import { useEstaOnline } from '../offline/ProvedorOffline'
 import { logoDaComunidade } from '../perfil/imagens'
 import { CHIP_DO_ESTADO_DA_COMUNIDADE, NOME_DO_ESTADO_DA_COMUNIDADE } from './nomes'
-import { useComunidadesEmExclusao, useDesfazerExclusao } from './consultas'
+import { useComunidadesEmExclusao, useDesfazerExclusao, useDetalheDaComunidade } from './consultas'
 import { dataDoApagamento } from './dataDoApagamento'
 import { useSairDaComunidade } from './sairDaComunidade'
 import { useTemAjustesDaComunidade } from './TelaAjustesDaComunidade'
 
-/** Fecha a folha: volta para quem abriu ou, aberta por link, para o Início. */
-function fechar() {
-  voltarOu('/')
-}
-
 /**
- * Folha "Trocar de comunidade" (3.7.9): lista de opções com o avatar de 40
- * (logotipo ou iniciais na cor) no lugar do rádio, que fica à direita; o anel
- * do avatar e o rádio marcado mostram a atual. O toque troca, fecha a folha e
- * confirma com o toast "Agora em ...". Entrar em outra, criar e sair da atual também moram
- * aqui (D70): a linha "Comunidades" do Perfil abre esta folha.
+ * "Suas comunidades" (versão C, D140): a lista em rádio, cada uma com o que a pessoa é nela; tocar
+ * troca, volta e confirma com "Agora em ...". Embaixo, "Entrar em outra", os ajustes da atual para
+ * quem cuida dela, as que estão em exclusão e, no fim, denunciar e sair da atual. A pílula do
+ * cabeçalho continua como atalho de troca para quem tem mais de uma comunidade.
  */
 export function TelaTrocarComunidade() {
   const { t } = useIdioma()
-  const { comunidades, comunidadeAtiva, trocarComunidade, conta } = useSessao()
+  const { comunidades, comunidadeAtiva, trocarComunidade } = useSessao()
   const consultas = useQueryClient()
   const sair = useSairDaComunidade(comunidadeAtiva)
   const temAjustes = useTemAjustesDaComunidade(comunidadeAtiva?.estado === 'ativa')
-
-  async function escolher(c: ComunidadeDoVinculo) {
-    const jaEra = c.id === comunidadeAtiva?.id
-    await trocarComunidade(c.id)
-    fechar()
-    if (!jaEra) mostrarToast({ texto: t('Agora em {{nome}}', { nome: c.nome }) })
-  }
-
-  // Sem `flex: 1` na raiz: a folha nativa tem a altura do conteúdo (`opcoesDaFolha`). O fundo vem
-  // do `contentStyle` da rota.
+  const idPublico = useDetalheDaComunidade(comunidadeAtiva?.id ?? null).data?.idPublico ?? null
+  // ADR 0013: a comunidade de cada igreja nasce pela Plataforma; só a política aberta cria aqui.
   const criaSozinha = podeCriarComunidade(POLITICAS.comunidade, {
     criador: false,
     emailConfirmado: true,
   })
 
+  async function escolher(c: ComunidadeDoVinculo) {
+    const jaEra = c.id === comunidadeAtiva?.id
+    await trocarComunidade(c.id)
+    voltarOu('/')
+    if (!jaEra) mostrarToast({ texto: t('Agora em {{nome}}', { nome: c.nome }) })
+  }
+
   return (
-    <Folha titulo={t('Trocar de comunidade')} aoFechar={fechar}>
-      <Texto variante="corpo" cor="textoSuave">
-        {t('O que você vê e faz no app vale para a comunidade escolhida.')}
-      </Texto>
+    <Tela pilha titulo={t('Suas comunidades')} rolar>
       {comunidades.length === 0 ? (
         <EstadoVazio
           icone="comunidade"
@@ -81,9 +72,8 @@ export function TelaTrocarComunidade() {
           }}
         />
       ) : (
-        // Cartão com o padding de 18 dele: o texto das linhas fica na coluna do cartão (x=38).
         <Cartao intervalo={0} style={{ paddingVertical: ESPACO.e4 }}>
-          <View accessibilityRole="radiogroup" aria-label={t('Suas comunidades')}>
+          <View accessibilityRole="radiogroup" aria-label={t('Comunidade em uso')}>
             {comunidades.map((c, i) => (
               <Fragment key={c.id}>
                 {i > 0 ? <Separador /> : null}
@@ -100,65 +90,61 @@ export function TelaTrocarComunidade() {
       <Cartao lista>
         <Lista>
           <LinhaDeLista
-            icone="link"
-            titulo={t('Entrar em outra comunidade')}
-            descricao={t('Código, convite ou busca pelo nome.')}
+            titulo={t('Entrar em outra')}
+            descricao={t('Com um código, o QR da parede ou pelo nome')}
             aoPressionar={() => router.push('/comece-por-aqui')}
           />
-          {conta?.criador ? (
+          {criaSozinha ? (
             <LinhaDeLista
-              icone="adicionar"
-              titulo={t('Criar comunidade')}
-              descricao={t('Pela Plataforma, com o convite para quem vai administrar.')}
-              aoPressionar={() => router.push('/plataforma/nova')}
-            />
-          ) : criaSozinha ? (
-            <LinhaDeLista
-              icone="adicionar"
               titulo={t('Criar comunidade')}
               descricao={t('Você vira o administrador.')}
               aoPressionar={() => router.push('/criar-comunidade')}
             />
-          ) : (
-            // ADR 0013: a comunidade de cada igreja nasce pela Plataforma, a pedido.
+          ) : null}
+          {comunidadeAtiva && temAjustes ? (
             <LinhaDeLista
-              icone="adicionar"
-              titulo={t('Levar para a minha igreja')}
-              descricao={t('Veja como funciona e peça o acesso para a sua igreja.')}
-              aoPressionar={() => router.push('/levar-para-a-igreja')}
-            />
-          )}
-        </Lista>
-      </Cartao>
-      {comunidadeAtiva && temAjustes ? (
-        <Cartao lista>
-          <Lista>
-            <LinhaDeLista
-              icone="ajustes"
               titulo={t('Ajustes de {{nome}}', { nome: comunidadeAtiva.nome })}
-              descricao={t('Pedidos, lugares, modelos, relatórios e configurações.')}
+              descricao={t('Nome, lugares, modelos e resumo do mês')}
               aoPressionar={() => router.push('/ajustes-da-comunidade')}
             />
-          </Lista>
-        </Cartao>
-      ) : null}
+          ) : null}
+        </Lista>
+      </Cartao>
       {sair.erro ? (
         <AvisoDeFalha erro={sair.erro} titulo={t('Você continua na comunidade')} />
       ) : null}
       <ComunidadesEmExclusao />
       {comunidadeAtiva ? (
-        <Cartao lista>
-          <LinhaDeLista
-            icone="sair"
+        <View style={{ alignItems: 'center', gap: ESPACO.e4 }}>
+          {idPublico ? (
+            <Botao
+              titulo={t('Denunciar {{nome}}', { nome: comunidadeAtiva.nome })}
+              variante="terciario"
+              tamanho="compacto"
+              style={{ alignSelf: 'center' }}
+              dica={t('Algo errado nesta comunidade? A equipe do app olha.')}
+              aoPressionar={() =>
+                router.push({
+                  pathname: '/denunciar-comunidade',
+                  params: { idPublico, nome: comunidadeAtiva.nome },
+                })
+              }
+            />
+          ) : null}
+          <Botao
             titulo={t('Sair de {{nome}}', { nome: comunidadeAtiva.nome })}
-            {...(sair.saindo ? { descricao: t('Saindo da comunidade') } : {})}
-            destrutivo
+            // Link no fim, como no protótipo; sair ainda pergunta antes (pedirParaSair).
+            variante="terciario"
+            tamanho="compacto"
+            style={{ alignSelf: 'center' }}
+            carregando={sair.saindo}
+            tituloCarregando={t('Saindo da comunidade')}
             dica={t('Apaga só o seu vínculo com esta comunidade. Sua conta continua existindo.')}
-            {...(sair.saindo ? {} : { aoPressionar: () => void sair.pedirParaSair() })}
+            aoPressionar={() => void sair.pedirParaSair()}
           />
-        </Cartao>
+        </View>
       ) : null}
-    </Folha>
+    </Tela>
   )
 }
 
@@ -227,6 +213,13 @@ function Separador() {
   )
 }
 
+/** O que a pessoa é na comunidade, em frase (o app não sabe o gênero de quem lê). */
+const FRASE_DO_PAPEL: Readonly<Record<ComunidadeDoVinculo['papel'], string>> = {
+  admin: paraTraduzir('Você administra'),
+  organizador: paraTraduzir('Você organiza'),
+  membro: paraTraduzir('Você participa'),
+}
+
 function OpcaoDeComunidade({
   comunidade,
   ativa,
@@ -239,6 +232,14 @@ function OpcaoDeComunidade({
   const { t } = useIdioma()
   const { cores } = useTema()
   const papel = t(NOME_DO_PAPEL[comunidade.papel])
+  // Quem é membro diz onde serve ("Você serve em Música"); quem cuida, o que faz.
+  const ondeServe = participacoesAtivas(comunidade.ministerios)
+    .map((m) => m.nome)
+    .join(', ')
+  const oQueVoceE =
+    comunidade.papel === 'membro' && ondeServe
+      ? t('Você serve em {{onde}}', { onde: ondeServe })
+      : t(FRASE_DO_PAPEL[comunidade.papel])
   const estado = t(NOME_DO_ESTADO_DA_COMUNIDADE[comunidade.estado])
   return (
     <Pressable
@@ -276,7 +277,7 @@ function OpcaoDeComunidade({
       <View style={{ flex: 1, gap: ESPACO.e4 }}>
         <Texto variante="tituloItem">{comunidade.nome}</Texto>
         <Texto variante="meta" cor="textoSuave">
-          {ativa ? t('{{papel}} · em uso agora', { papel }) : papel}
+          {ativa ? t('{{papel}} · em uso agora', { papel: oQueVoceE }) : oQueVoceE}
         </Texto>
         {comunidade.estado !== 'ativa' ? (
           <Chip

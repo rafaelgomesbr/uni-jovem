@@ -10,7 +10,7 @@ import { Alert, Dimensions } from 'react-native'
 
 import type { MinhaEscala, ResumoDoEvento } from '@/servicos/contratoDosEventos'
 import { EVENTO_ID } from '@/testes/fixturas'
-import { BASE, FUSO, MEU_VINCULO, pedidosPara, renderizarTela } from '@/testes/telas'
+import { BASE, FUSO, pedidosPara, renderizarTela } from '@/testes/telas'
 import { linkDoEncontroNoApp, linkParaBaixarOApp } from '@/servicos/enderecos'
 import * as Toast from '@/ui/Toast'
 import { confirmarAgora, desfazerAgora, haDesfazerPendente } from '@/ui/ToastComDesfazer'
@@ -247,7 +247,7 @@ describe('Agenda', () => {
     expect(screen.queryByText('8 de 9 confirmaram')).toBeNull()
   })
 
-  test('"Só o que é meu" mostra só os encontros com parte; o vazio oferece "Dias em que posso ajudar"', async () => {
+  test('"Só o que é meu" mostra só os encontros com parte', async () => {
     const usuario = userEvent.setup()
     await renderizarTela(<TelaAgenda />, {
       papel: 'membro',
@@ -268,10 +268,18 @@ describe('Agenda', () => {
     expect(
       await screen.findByText('Você não tem nenhuma parte nos próximos encontros.'),
     ).toBeOnTheScreen()
-    expect(screen.getByText('Se quiser ajudar, diga em quais dias você pode.')).toBeOnTheScreen()
-    await userEvent.setup().press(screen.getByRole('button', { name: 'Dias em que posso ajudar' }))
-    // A folha do calendário abre já no modo de marcar os dias.
-    expect(await screen.findByRole('switch', { name: /Dias em que posso ajudar/ })).toBeChecked()
+    expect(
+      screen.getByText('A liderança chama quem pode. Diga antes os dias em que você não pode.'),
+    ).toBeOnTheScreen()
+    // Os dias em que a pessoa não pode moram em "Minha escala" (D140).
+    await userEvent.setup().press(screen.getByRole('button', { name: 'Dias em que não posso' }))
+    expect(router.push).toHaveBeenLastCalledWith('/minha-escala')
+  })
+
+  test('o link antigo `?vista=disponibilidade` leva a "Minha escala" (D140)', async () => {
+    jest.mocked(useLocalSearchParams).mockReturnValue({ vista: 'disponibilidade' })
+    await renderizarTela(<TelaAgenda />, { papel: 'membro', rotas: rotas([E1], []) })
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith('/minha-escala'))
   })
 
   describe('responder direto na linha (D69, sem "tem certeza?")', () => {
@@ -452,50 +460,17 @@ describe('Agenda', () => {
       expect(await cabecalhoNaTela(SABADO_DA_PROXIMA)).toBeOnTheScreen()
     })
 
-    test('"Dias em que posso ajudar": tocar num dia marca com check e texto, e grava na hora', async () => {
+    test('o calendário só leva aos dias: marcar disponibilidade saiu daqui (D140)', async () => {
       const usuario = userEvent.setup()
-      // O servidor guarda o que a pessoa marcou: depois de gravar, a lista volta com o dia.
-      const gravados: {
-        vinculo_id: string
-        data: string
-        disponivel: boolean
-        observacao: null
-        nome: string
-      }[] = []
-      const { servidor } = await renderizarTela(<TelaAgenda />, {
-        papel: 'membro',
-        rotas: rotas([E1], [], {
-          [`GET ${BASE}/disponibilidade`]: () => ({
-            status: 200,
-            corpo: { disponibilidade: gravados },
-          }),
-          [`PUT ${BASE}/disponibilidade/${SABADO_DESTA}`]: () => {
-            gravados.push({
-              vinculo_id: MEU_VINCULO,
-              data: SABADO_DESTA,
-              disponivel: true,
-              observacao: null,
-              nome: 'Ana Souza',
-            })
-            return { status: 200, corpo: {} }
-          },
-        }),
-      })
+      await renderizarTela(<TelaAgenda />, { papel: 'membro', rotas: rotas([E1], []) })
       await usuario.press(await screen.findByRole('button', { name: /^Calendário de / }))
-      await usuario.press(await screen.findByRole('switch', { name: /Dias em que posso ajudar/ }))
-      const dia = await screen.findByRole('checkbox', {
-        name: new RegExp(`^${primeiroDiaPorExtenso(SABADO_DESTA)}`),
-      })
-      await usuario.press(dia)
-      // O texto diz o que foi marcado (a cor nunca é o único sinal).
-      expect(await screen.findByText(/^Posso ajudar: /)).toBeOnTheScreen()
-      await waitFor(() =>
-        expect(
-          pedidosPara(servidor, 'PUT', `${BASE}/disponibilidade/${SABADO_DESTA}`)[0]?.corpo,
-        ).toEqual({
-          disponivel: true,
+      expect(
+        await screen.findByRole('button', {
+          name: new RegExp(`^${primeiroDiaPorExtenso(SABADO_DESTA)}`),
         }),
-      )
+      ).toBeOnTheScreen()
+      expect(screen.queryByRole('switch', { name: /Dias em que posso ajudar/ })).toBeNull()
+      expect(screen.queryByRole('checkbox')).toBeNull()
     })
   })
 

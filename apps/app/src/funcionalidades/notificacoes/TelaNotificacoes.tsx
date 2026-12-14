@@ -19,6 +19,7 @@ import { Tela } from '@/ui/Tela'
 import { Texto } from '@/ui/Texto'
 
 import {
+  NOME_DO_NIVEL,
   usePreferenciasDaComunidade,
   usePreferenciasDaConta,
   useSalvarPreferenciasDaComunidade,
@@ -116,15 +117,19 @@ function AjustesDaConta({ prefs }: { prefs: PreferenciasDaConta }) {
         opcoes={[
           {
             valor: 'resposta',
-            rotulo: t('Só o que pede a minha resposta'),
+            rotulo: t(NOME_DO_NIVEL.resposta),
             descricao: t('Convocações, lembretes e pedidos de troca'),
           },
           {
             valor: 'essencial',
-            rotulo: t('O essencial'),
+            rotulo: t(NOME_DO_NIVEL.essencial),
             descricao: t('Também encontros novos, ministérios e inscrições'),
           },
-          { valor: 'tudo', rotulo: t('Tudo'), descricao: t('Também os avisos do Mural') },
+          {
+            valor: 'tudo',
+            rotulo: t(NOME_DO_NIVEL.tudo),
+            descricao: t('Também os avisos do Mural'),
+          },
         ]}
       />
       <Cartao intervalo={0}>

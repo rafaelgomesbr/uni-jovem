@@ -9,9 +9,6 @@ import { RAIO } from '@uj/tokens'
 import { StyleSheet, Text, View } from 'react-native'
 import type { ReactTestRendererJSON } from 'react-test-renderer'
 
-import { TelaTrocarComunidade } from '@/funcionalidades/comunidade/TelaTrocarComunidade'
-import { renderizarTela, respostaEu } from '@/testes/telas'
-
 import { Folha } from '../Folha'
 import { FolhaNaTela, MenuDeAcoes } from '../FolhaNaTela'
 import { alturaMaximaDaFolha, opcoesDaFolhaNativa } from '../opcoesDaFolha'
@@ -133,31 +130,6 @@ describe('o conteúdo da folha renderiza visível', () => {
     expect(screen.getByRole('button', { name: 'Fechar' })).toBeVisible()
     semOpacidadeZero(toJSON() as No)
     semAlturaDoPai(toJSON() as No)
-  })
-
-  test('Comunidades (a folha que abriu em branco): lista e ações visíveis, sem altura do pai', async () => {
-    const { toJSON } = await renderizarTela(<TelaTrocarComunidade />, {
-      rotas: { 'GET /api/v1/eu': () => ({ status: 200, corpo: respostaEu('membro') }) },
-    })
-    expect(await screen.findByRole('radio', { name: /^Jovens Centro/ })).toBeVisible()
-    expect(screen.getByText('Trocar de comunidade')).toBeVisible()
-    expect(screen.getByRole('button', { name: /^Entrar em outra comunidade/ })).toBeVisible()
-    expect(screen.getByRole('button', { name: /^Levar para a minha igreja/ })).toBeVisible()
-    semOpacidadeZero(toJSON() as unknown as No[])
-    semAlturaDoPai(toJSON() as unknown as No[])
-  })
-
-  test('Comunidades sem nenhuma comunidade: o vazio com ação aparece (nunca um corpo vazio)', async () => {
-    await renderizarTela(<TelaTrocarComunidade />, {
-      rotas: {
-        'GET /api/v1/eu': () => ({
-          status: 200,
-          corpo: { ...respostaEu('membro'), comunidades: [] },
-        }),
-      },
-    })
-    expect(await screen.findByText('Nenhuma comunidade ainda')).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Verificar de novo' })).toBeVisible()
   })
 
   test('FolhaNaTela e o menu de ações: conteúdo visível, sem opacidade zero', async () => {

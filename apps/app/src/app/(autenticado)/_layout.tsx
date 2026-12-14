@@ -54,7 +54,7 @@ export default function LayoutAutenticado() {
         screenLayout={leiauteDaTelaNaPilha}
       >
         <Stack.Screen name="(abas)" options={{ headerShown: false, title: t('Início') }} />
-        <Stack.Screen name="trocar-comunidade" options={{ title: t('Comunidade'), ...folha }} />
+        <Stack.Screen name="trocar-comunidade" options={{ title: t('Suas comunidades') }} />
         <Stack.Screen
           name="como-conseguir-convite"
           options={{ title: t('Como conseguir um convite'), ...folha }}
@@ -200,6 +200,7 @@ export default function LayoutAutenticado() {
         />
         <Stack.Screen name="privacidade" options={{ title: t('Privacidade') }} />
         <Stack.Screen name="pendencias" options={{ title: t('Uso sem internet') }} />
+        <Stack.Screen name="minha-escala" options={{ title: t('Minha escala') }} />
         {/* Antiga aba Programas (D57): redireciona para a Agenda no modo Lista. */}
         <Stack.Screen name="programacoes" options={{ title: t('Agenda') }} />
         {/* Antiga aba Escalas (D68): redireciona para a Agenda, "Só o que é meu". */}

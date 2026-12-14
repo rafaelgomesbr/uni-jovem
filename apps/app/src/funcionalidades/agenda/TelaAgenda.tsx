@@ -1,6 +1,6 @@
 import { ESPACO } from '@uj/tokens'
 import { router, useLocalSearchParams } from 'expo-router'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
@@ -81,15 +81,15 @@ export function TelaAgenda() {
 }
 
 /**
- * Agenda (D69, seção 3.3; D79, D119, D126): ao lado do título, o mês, que abre o Calendário (com
- * "Dias em que posso ajudar"); a faixa dos 7 dias, com o ponto nos que têm encontro (tocar mostra
+ * Agenda (D69, seção 3.3; D79, D119, D126): ao lado do título, o mês, que abre o Calendário; a faixa dos 7 dias, com o ponto nos que têm encontro (tocar mostra
  * só aquele dia); a chave "Só o que é meu"; "Pedem ajuda"; e a lista por DIA ("Amanhã", "Terça"),
  * os encontros por horário, com a parte da pessoa na linha e a resposta ali mesmo. Quem monta a
  * escala vê como ela está em cada linha ("8 de 9 confirmaram"). Dois encontros que se encostam
  * ganham "Ao mesmo tempo que ...". Marcar um encontro é o "Novo" da barra: aqui não há outro.
  * Com ministérios na igreja, o filtro "Todos os ministérios / Meus ministérios / um ministério": o
  * padrão mostra tudo, nada se esconde sem a pessoa pedir. Links de fora: `?filtro=meu`,
- * `?vista=calendario`, `?vista=disponibilidade` e `?dia=AAAA-MM-DD`.
+ * `?vista=calendario` e `?dia=AAAA-MM-DD`; o antigo `?vista=disponibilidade` leva a "Minha escala"
+ * (D140), onde a pessoa diz os dias em que não pode.
  */
 function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
   const { t, idioma } = useIdioma()
@@ -117,8 +117,7 @@ function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
   const [filtro, setFiltro] = useState<FiltroDaAgenda>(filtroPedido ?? 'todos')
   const [ultimoFiltro, setUltimoFiltro] = useState(filtroPedido)
   const [calendario, setCalendario] = useState({
-    aberto: vistaPedida === 'calendario' || vistaPedida === 'disponibilidade',
-    ajuda: vistaPedida === 'disponibilidade',
+    aberto: vistaPedida === 'calendario',
     chave: 0,
   })
   const [ultimaVista, setUltimaVista] = useState(vistaPedida)
@@ -130,14 +129,14 @@ function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
     setUltimoFiltro(filtroPedido)
     if (filtroPedido) setFiltro(filtroPedido)
   }
+  // Link antigo ("Avisar que não posso num dia"): os dias agora moram em "Minha escala" (D140).
+  useEffect(() => {
+    if (vistaPedida === 'disponibilidade') router.push('/minha-escala')
+  }, [vistaPedida])
   if (vistaPedida !== ultimaVista) {
     setUltimaVista(vistaPedida)
-    if (vistaPedida === 'calendario' || vistaPedida === 'disponibilidade') {
-      setCalendario((c) => ({
-        aberto: true,
-        ajuda: vistaPedida === 'disponibilidade',
-        chave: c.chave + 1,
-      }))
+    if (vistaPedida === 'calendario') {
+      setCalendario((c) => ({ aberto: true, chave: c.chave + 1 }))
     }
   }
   if (diaPedido !== ultimoDia) {
@@ -232,8 +231,7 @@ function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
 
   const abrir = (e: ResumoDoEvento) =>
     router.push({ pathname: '/evento/[eventoId]', params: { eventoId: e.id } })
-  const abrirCalendario = (ajuda: boolean) =>
-    setCalendario((c) => ({ aberto: true, ajuda, chave: c.chave + 1 }))
+  const abrirCalendario = () => setCalendario((c) => ({ aberto: true, chave: c.chave + 1 }))
 
   const linha = (e: ResumoDoEvento, doMesmoDia: readonly ResumoDoEvento[]) => (
     <LinhaDoEncontro
@@ -306,7 +304,7 @@ function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
           icone="agenda"
           texto={nomeDoMes}
           rotulo={t('Calendário de {{mes}}', { mes })}
-          aoPressionar={() => abrirCalendario(false)}
+          aoPressionar={abrirCalendario}
         />
       }
     >
@@ -441,7 +439,7 @@ function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
               aoVerTodosOsMinisterios={() => setFiltroDoMinisterio('todos')}
               dia={dia}
               podeCriar={podeCriar}
-              aoAjudar={() => abrirCalendario(true)}
+              aoAjudar={() => router.push('/minha-escala')}
               aoVerTodos={() => {
                 setDia(null)
                 setFiltro('todos')
@@ -506,7 +504,6 @@ function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
         comunidadeId={comunidadeId}
         fuso={fuso}
         hoje={hoje}
-        modoDeAjudaInicial={calendario.ajuda}
         aoEscolherDia={(d) => {
           setCalendario((c) => ({ ...c, aberto: false }))
           setDia(d)
@@ -692,8 +689,8 @@ function Vazio({
         <EstadoVazio
           icone="agenda"
           titulo={t('Você não tem nenhuma parte nos próximos encontros.')}
-          descricao={t('Se quiser ajudar, diga em quais dias você pode.')}
-          acao={{ titulo: t('Dias em que posso ajudar'), aoPressionar: aoAjudar }}
+          descricao={t('A liderança chama quem pode. Diga antes os dias em que você não pode.')}
+          acao={{ titulo: t('Dias em que não posso'), aoPressionar: aoAjudar }}
         />
       </View>
     )

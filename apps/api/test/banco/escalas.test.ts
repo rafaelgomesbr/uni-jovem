@@ -16,7 +16,7 @@ let bia: Pessoa
 let caio: Pessoa
 const v: Record<string, string> = {}
 
-type Metodo = 'GET' | 'POST' | 'PUT'
+type Metodo = 'GET' | 'POST' | 'PUT' | 'DELETE'
 const req = (metodo: Metodo, caminho: string, p: Pessoa, corpo?: object) =>
   app.inject({
     method: metodo,
@@ -264,5 +264,17 @@ describe('disponibilidade', () => {
     expect(
       (await req('PUT', '/disponibilidade/2026-02-30', ana, { disponivel: true })).statusCode,
     ).toBe(400)
+  })
+
+  it('desmarcar apaga só o dia da própria pessoa (D140)', async () => {
+    await req('PUT', '/disponibilidade/2026-12-12', ana, { disponivel: false })
+    await req('PUT', '/disponibilidade/2026-12-12', bia, { disponivel: false })
+    expect((await req('DELETE', '/disponibilidade/2026-12-12', ana)).statusCode).toBe(200)
+    const doOrg = (await req('GET', '/disponibilidade?de=2026-12-12&ate=2026-12-12', org)).json()
+      .disponibilidade as { nome: string }[]
+    expect(doOrg.map((d) => d.nome)).toEqual(['Bia'])
+    // Apagar o que não existe não é erro: o dia já está neutro.
+    expect((await req('DELETE', '/disponibilidade/2026-12-12', ana)).statusCode).toBe(200)
+    expect((await req('DELETE', '/disponibilidade/2026-13-01', ana)).statusCode).toBe(400)
   })
 })

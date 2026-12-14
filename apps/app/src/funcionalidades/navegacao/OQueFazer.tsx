@@ -67,7 +67,7 @@ export function acoesDoNovo(t: Traduzir, pode: Pode, podeEmAlgum: PodeEmAlgum): 
       icone: 'agenda',
       titulo: t('Avisar que não posso num dia'),
       descricao: t('A liderança vê antes de montar a escala'),
-      destino: '/agenda?vista=disponibilidade',
+      destino: '/minha-escala',
     },
     pode('sugestao', 'criar') && {
       icone: 'musica',

@@ -8,8 +8,6 @@ import { BotaoIcone } from '@/ui/Botao'
 import { Esqueleto, BlocoDeEsqueleto } from '@/ui/Esqueleto'
 import { AvisoDeFalha } from '@/ui/Falha'
 import { FolhaNaTela } from '@/ui/FolhaNaTela'
-import { Icone } from '@/ui/Icone'
-import { Interruptor } from '@/ui/Interruptor'
 import { LinhaDeLista, Lista } from '@/ui/LinhaDeLista'
 import { Texto } from '@/ui/Texto'
 import { useTema } from '@/ui/tema'
@@ -22,14 +20,9 @@ import {
   type DataLocal,
 } from '@/utilidades/datas'
 
-import { useMeuVinculo } from '../comunidade/consultas'
-import { MOTIVO_SO_PARA_CONSULTA, useSoParaConsulta } from '../comunidade/permissoes'
-import { useDisponibilidade } from '../escalas/consultas'
 import { useEventosNoPeriodo } from '../eventos/consultas'
 import { agruparPorDia, contarEventos, intervaloDoModo, limitesParaApi } from './calendario'
-import { useInformarDisponibilidade } from './consultas'
 import { CALENDARIO } from './medidas'
-import { diaEMesCurto } from './semanas'
 
 const INICIAIS_DOS_DIAS: Readonly<Record<Idioma, readonly string[]>> = {
   'pt-BR': ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'],
@@ -45,17 +38,13 @@ interface Props {
   comunidadeId: string
   fuso: string
   hoje: DataLocal
-  /** Abre já no modo "Dias em que posso ajudar" (o vazio de "Só o que é meu" leva direto). */
-  modoDeAjudaInicial?: boolean
-  /** Tocar num dia (fora do modo de ajuda) fecha a folha e leva a lista a esse dia. */
+  /** Tocar num dia fecha a folha e leva a lista a esse dia. */
   aoEscolherDia: (dia: DataLocal) => void
 }
 
 /**
- * Calendário numa FOLHA (D69, seção 3.3): o mês, com o encontro de cada dia marcado, e um
- * interruptor "Dias em que posso ajudar" (a antiga Disponibilidade da aba Escalas). Com o
- * interruptor desligado, tocar num dia leva a Agenda a ele; ligado, tocar marca ou desmarca
- * "Posso ajudar" (ícone de check e texto, cor nunca é o único sinal), e o app responde na hora.
+ * Calendário numa FOLHA (D69, seção 3.3): o mês, com o encontro de cada dia marcado; tocar num dia
+ * leva a Agenda a ele. Os dias em que a pessoa não pode moram em "Minha escala" (D140), não aqui.
  */
 export function CalendarioEmFolha({
   aberta,
@@ -63,58 +52,15 @@ export function CalendarioEmFolha({
   comunidadeId,
   fuso,
   hoje,
-  modoDeAjudaInicial = false,
   aoEscolherDia,
 }: Props) {
   const { fontScale } = useWindowDimensions()
   const { t, idioma } = useIdioma()
-  const eu = useMeuVinculo()
   const [referencia, setReferencia] = useState<DataLocal>(hoje)
-  // O que o pedido de fora quer (o vazio de "Só o que é meu"): vale ao abrir.
-  const [modoDeAjudaPedido, setModoDeAjuda] = useState(modoDeAjudaInicial)
-  // ADR 0011: só para consulta, marcar dia é gravar. O calendário continua, sem o modo de marcar,
-  // e o interruptor diz o porquê (nada marca na tela para depois voltar atrás).
-  const soConsulta = useSoParaConsulta()
-  const modoDeAjuda = modoDeAjudaPedido && !soConsulta
-  const [otimista, setOtimista] = useState<Readonly<Record<string, boolean>>>({})
   const intervalo = intervaloDoModo('mes', referencia)
   const { de, ate } = limitesParaApi(intervalo, fuso)
   const eventos = useEventosNoPeriodo(aberta ? comunidadeId : null, de, ate)
-  const disponibilidade = useDisponibilidade(
-    aberta ? comunidadeId : null,
-    intervalo.inicio,
-    intervalo.fim,
-  )
-  const informar = useInformarDisponibilidade(comunidadeId)
   const porDia = agruparPorDia(eventos.data ?? [])
-  const minhas = new Map(
-    (disponibilidade.data ?? [])
-      .filter((d) => eu === null || d.vinculo_id === eu)
-      .map((d) => [d.data, d.disponivel]),
-  )
-  const posso = (dia: DataLocal) => otimista[dia] ?? minhas.get(dia) === true
-  // Todos os dias da grade, inclusive os do mês vizinho que aparecem nela (eles também são
-  // marcáveis): no fim do mês, o sábado desta semana pode ser do mês seguinte.
-  const marcados = gradeDoMes(referencia)
-    .filter((d) => posso(d))
-    .map((d) => diaEMesCurto(d, idioma))
-
-  function tocar(dia: DataLocal) {
-    if (!modoDeAjuda) {
-      aoEscolherDia(dia)
-      return
-    }
-    if (dia < hoje) return
-    const disponivel = !posso(dia)
-    setOtimista((o) => ({ ...o, [dia]: disponivel }))
-    informar.mutate(
-      { data: dia, disponivel },
-      {
-        onSettled: () =>
-          setOtimista((o) => Object.fromEntries(Object.entries(o).filter(([d]) => d !== dia))),
-      },
-    )
-  }
 
   // O mês está no título da folha: quem ouve a tela precisa saber que ele mudou.
   useAnunciar(aberta ? nomeDoMesEAno(referencia, idioma) : null, { soMudancas: true })
@@ -140,27 +86,20 @@ export function CalendarioEmFolha({
           aoPressionar={() => setReferencia((r) => somarMeses(r, 1))}
         />
       </View>
-      {eventos.isPending || disponibilidade.isPending ? (
+      {eventos.isPending ? (
         <Esqueleto rotulo={t('Carregando o calendário')}>
           <BlocoDeEsqueleto altura={280} raio={RAIO.cartao} />
         </Esqueleto>
-      ) : eventos.error || disponibilidade.error ? (
+      ) : eventos.error ? (
         <AvisoDeFalha
-          erro={eventos.error ?? disponibilidade.error}
+          erro={eventos.error}
           titulo={t('Não deu para carregar o calendário')}
-          aoTentarDeNovo={() => {
-            void eventos.refetch()
-            void disponibilidade.refetch()
-          }}
+          aoTentarDeNovo={() => void eventos.refetch()}
         />
       ) : emLista ? (
         <Lista>
           {dias
-            .filter(
-              (d) =>
-                d.startsWith(mes) &&
-                (modoDeAjuda ? d >= hoje : (porDia.get(d)?.length ?? 0) > 0 || d === hoje),
-            )
+            .filter((d) => d.startsWith(mes) && ((porDia.get(d)?.length ?? 0) > 0 || d === hoje))
             .map((dia) => (
               <LinhaDeLista
                 key={dia}
@@ -170,16 +109,9 @@ export function CalendarioEmFolha({
                     ? t('{{data}} (hoje)', { data: formatarDataPorExtenso(dia, false, idioma) })
                     : formatarDataPorExtenso(dia, false, idioma)
                 }
-                descricao={
-                  modoDeAjuda && posso(dia)
-                    ? t('Posso ajudar. {{encontros}}', {
-                        encontros: contarEventos(porDia.get(dia)?.length ?? 0, idioma),
-                      })
-                    : contarEventos(porDia.get(dia)?.length ?? 0, idioma)
-                }
+                descricao={contarEventos(porDia.get(dia)?.length ?? 0, idioma)}
                 semSeta
-                {...(modoDeAjuda ? { marcada: posso(dia) } : {})}
-                aoPressionar={() => tocar(dia)}
+                aoPressionar={() => aoEscolherDia(dia)}
               />
             ))}
         </Lista>
@@ -211,37 +143,14 @@ export function CalendarioEmFolha({
                   hoje={hoje}
                   doMes={dia.startsWith(mes)}
                   encontros={porDia.get(dia)?.length ?? 0}
-                  posso={posso(dia)}
-                  modoDeAjuda={modoDeAjuda}
                   passado={dia < hoje}
-                  aoTocar={tocar}
+                  aoTocar={aoEscolherDia}
                 />
               ))}
             </View>
           ))}
         </View>
       )}
-      <Interruptor
-        rotulo={t('Dias em que posso ajudar')}
-        descricao={
-          soConsulta
-            ? t(MOTIVO_SO_PARA_CONSULTA)
-            : modoDeAjuda
-              ? t('Ligado: toque nos dias em que você pode')
-              : t('Toque nos dias para marcar')
-        }
-        ligado={modoDeAjuda}
-        desabilitado={soConsulta}
-        aoMudar={setModoDeAjuda}
-      />
-      {informar.error ? <AvisoDeFalha erro={informar.error} /> : null}
-      {modoDeAjuda ? (
-        <Texto variante="meta" cor="textoSuave">
-          {marcados.length > 0
-            ? t('Posso ajudar: {{dias}}.', { dias: marcados.join(', ') })
-            : t('Nenhum dia marcado. A organização vê isso ao montar o encontro.')}
-        </Texto>
-      ) : null}
     </FolhaNaTela>
   )
 }
@@ -251,8 +160,6 @@ function CelulaDoCalendario({
   hoje,
   doMes,
   encontros,
-  posso,
-  modoDeAjuda,
   passado,
   aoTocar,
 }: {
@@ -260,30 +167,23 @@ function CelulaDoCalendario({
   hoje: DataLocal
   doMes: boolean
   encontros: number
-  posso: boolean
-  modoDeAjuda: boolean
   passado: boolean
   aoTocar: (dia: DataLocal) => void
 }) {
   const { cores } = useTema()
   const { t, idioma } = useIdioma()
   const ehHoje = dia === hoje
-  const bloqueada = modoDeAjuda && passado
   const rotulo = [
     formatarDataPorExtenso(dia, true, idioma),
     ehHoje ? t('hoje') : null,
     contarEventos(encontros, idioma),
-    posso ? t('posso ajudar') : null,
   ]
     .filter(Boolean)
     .join(', ')
   return (
     <Pressable
-      accessibilityRole={modoDeAjuda ? 'checkbox' : 'button'}
+      accessibilityRole="button"
       accessibilityLabel={rotulo}
-      accessibilityState={{ disabled: bloqueada, ...(modoDeAjuda ? { checked: posso } : {}) }}
-      aria-checked={modoDeAjuda ? posso : undefined}
-      disabled={bloqueada}
       onPress={() => aoTocar(dia)}
       style={({ pressed }) => ({
         flex: 1,
@@ -291,9 +191,7 @@ function CelulaDoCalendario({
         alignItems: 'center',
         justifyContent: 'center',
         borderRadius: RAIO.celula,
-        backgroundColor: pressed ? cores.pressionado : posso ? cores.sucessoFundo : 'transparent',
-        borderWidth: posso ? 1 : 0,
-        borderColor: cores.sucesso,
+        backgroundColor: pressed ? cores.pressionado : 'transparent',
       })}
     >
       <View
@@ -309,7 +207,7 @@ function CelulaDoCalendario({
         <Texto
           variante="corpo"
           peso={ehHoje ? 'forte' : 'medio'}
-          cor={ehHoje ? 'sobrePrimaria' : doMes && !bloqueada && !passado ? 'texto' : 'textoSuave'}
+          cor={ehHoje ? 'sobrePrimaria' : doMes && !passado ? 'texto' : 'textoSuave'}
           centralizado
           tabular
           maxFontSizeMultiplier={ESCALA_DA_LISTA}
@@ -327,11 +225,6 @@ function CelulaDoCalendario({
               backgroundColor: ehHoje ? cores.sobrePrimaria : cores.primaria,
             }}
           />
-        ) : null}
-        {posso ? (
-          <View style={{ position: 'absolute', top: 0, right: 0 }}>
-            <Icone nome="check" cor={cores.sucesso} tamanho={14} peso="forte" />
-          </View>
         ) : null}
       </View>
     </Pressable>

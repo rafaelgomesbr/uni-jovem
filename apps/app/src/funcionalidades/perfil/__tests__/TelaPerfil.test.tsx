@@ -63,109 +63,96 @@ beforeEach(() => {
   reiniciarAcordeoesDaSessao()
 })
 
-describe('Perfil: o cartão da pessoa e cinco linhas (D70)', () => {
-  test('o cartão mostra a pessoa e a função, e abre Editar perfil; a comunidade vem no topo', async () => {
+describe('Perfil da versão C: a pessoa e três grupos (D140)', () => {
+  test('a pessoa, a função e "Editar"; a foto não é outro botão para o mesmo lugar', async () => {
     await renderizarTela(<TelaPerfil />, { papel: 'admin' })
-    const cartao = await screen.findByRole('button', {
-      name: 'Editar perfil. Ana Souza, Administração',
-    })
-    expect(screen.getByText('Administração')).toBeOnTheScreen()
+    expect(await screen.findByText('Administração')).toBeOnTheScreen()
     expect(screen.getByLabelText('Comunidade Jovens Centro, Administrador.')).toBeOnTheScreen()
-    await userEvent.setup().press(cartao)
+    await userEvent.setup().press(screen.getByRole('button', { name: 'Editar o perfil' }))
     expect(router.push).toHaveBeenLastCalledWith('/editar-perfil')
-    // Uma porta só para os dados: nada de "Editar dados", nada de avatar solto no cartão.
-    expect(screen.queryByText('Editar dados')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Trocar avatar' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Editar perfil\. / })).toBeNull()
   })
 
-  test('as cinco linhas, cada uma para o seu destino, e nenhum módulo da comunidade', async () => {
+  test('VOCÊ, AJUSTES e AJUDA, cada linha para o seu destino, e nenhum módulo da comunidade', async () => {
     await renderizarTela(<TelaPerfil />, { papel: 'admin' })
+    for (const grupo of ['VOCÊ', 'AJUSTES', 'AJUDA']) {
+      expect(await screen.findByText(grupo)).toBeOnTheScreen()
+    }
     const usuario = userEvent.setup()
     for (const [nome, destino] of [
+      ['Minha escala e dias em que não posso', '/minha-escala'],
+      ['Suas comunidades. Agora em Jovens Centro', '/trocar-comunidade'],
       ['Quando o app me avisa', '/notificacoes'],
       ['Segurança', '/conta/seguranca'],
+      ['Sem internet', '/pendencias'],
+      ['Dúvidas e contato', '/ajuda'],
       ['Privacidade e dados', '/privacidade'],
-      ['Comunidades', '/trocar-comunidade'],
-      ['Ajuda', '/ajuda'],
     ] as const) {
       await usuario.press(await screen.findByRole('button', { name: new RegExp(`^${nome}`) }))
       expect(router.push).toHaveBeenLastCalledWith(destino)
     }
+    await usuario.press(screen.getByRole('button', { name: /^Rever o passeio/ }))
+    expect(router.push).toHaveBeenLastCalledWith({ pathname: '/passeio', params: { rever: '1' } })
     for (const nome of DA_COMUNIDADE) {
       expect(screen.queryByRole('button', { name: new RegExp(`^${nome}[.]`) })).toBeNull()
     }
-    // A palavra "escala" saiu da interface, e "Pendências" já era "Uso sem internet".
-    expect(screen.queryByRole('button', { name: /^Minhas escalas/ })).toBeNull()
-    expect(screen.queryByText(/Ajuda e sobre/)).toBeNull()
-    // Só o Criador vê a Plataforma.
-    expect(screen.queryByRole('button', { name: /^Plataforma do Criador/ })).toBeNull()
+    // Só o Criador vê o grupo dele; "Mais opções" e a versão saíram daqui.
+    expect(screen.queryByText('SÓ PARA VOCÊ, CRIADOR')).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Mais opções/ })).toBeNull()
+    expect(screen.queryByText(/^Blesseven \d/)).toBeNull()
   })
 
-  test('"Comunidades" diz onde a pessoa está e não promete criar a quem não cria (ADR 0013)', async () => {
+  test('a linha da comunidade tem o nome dela; entrar, sair e denunciar moram em "Suas comunidades"', async () => {
+    await renderizarTela(<TelaPerfil />, { papel: 'membro', rotas: { [`GET ${BASE}`]: DETALHE } })
+    expect(
+      await screen.findByText('Trocar de comunidade, entrar em outra ou sair'),
+    ).toBeOnTheScreen()
+    // O nome está no cabeçalho e na linha.
+    expect(screen.getAllByText('Jovens Centro').length).toBeGreaterThanOrEqual(2)
+    expect(screen.queryByRole('button', { name: /^Entrar em outra/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Criar comunidade/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Sair de Jovens/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Denunciar/ })).toBeNull()
+    expect(screen.getAllByRole('button', { name: /^Segurança/ })).toHaveLength(1)
+  })
+
+  test('"Quando o app me avisa" diz o nível escolhido', async () => {
+    await renderizarTela(<TelaPerfil />, {
+      papel: 'membro',
+      rotas: {
+        'GET /api/v1/eu/notificacoes': () => ({
+          status: 200,
+          corpo: {
+            versiculo: { ativo: false, hora: '07:00' },
+            nivel: 'essencial',
+            silencioNoturno: true,
+            silencioNoEncontro: true,
+            aparelhoAtual: false,
+          },
+        }),
+      },
+    })
+    expect(await screen.findByText('O essencial')).toBeOnTheScreen()
+  })
+
+  test('"Sem internet" mostra o que falta enviar, em texto', async () => {
     await renderizarTela(<TelaPerfil />, { papel: 'membro' })
     expect(
       await screen.findByRole('button', {
-        name: 'Comunidades. Agora em Jovens Centro. Trocar, entrar ou sair',
+        name: 'Sem internet. O que está guardado neste aparelho',
       }),
     ).toBeOnTheScreen()
-    expect(screen.getByText('Jovens Centro · trocar, entrar, sair')).toBeOnTheScreen()
-    expect(screen.queryByText(/criar/i)).toBeNull()
-  })
-
-  test('para o Criador, "Comunidades" continua dizendo criar', async () => {
-    await renderizarTela(<TelaPerfil />, { rotas: { 'GET /api/v1/eu': euComoCriador() } })
-    expect(
-      await screen.findByRole('button', {
-        name: 'Comunidades. Agora em Jovens Centro. Trocar, entrar, criar ou sair',
-      }),
-    ).toBeOnTheScreen()
-    expect(screen.getByText('Jovens Centro · trocar, entrar, criar, sair')).toBeOnTheScreen()
-  })
-
-  test('sem duplicações: entrar, criar e sair de comunidade não aparecem aqui (moram na folha)', async () => {
-    await renderizarTela(<TelaPerfil />, { papel: 'membro', rotas: { [`GET ${BASE}`]: DETALHE } })
-    await userEvent.setup().press(await screen.findByRole('button', { name: /^Mais opções/ }))
-    expect(screen.queryByRole('button', { name: /^Entrar em outra comunidade/ })).toBeNull()
-    expect(screen.queryByRole('button', { name: /^Criar comunidade/ })).toBeNull()
-    expect(screen.queryByRole('button', { name: /^Sair de Jovens/ })).toBeNull()
-    expect(screen.getAllByRole('button', { name: /^Segurança/ })).toHaveLength(1)
-  })
-})
-
-describe('"Mais opções" dobrado', () => {
-  test('fechado esconde o resto; aberto leva a uso sem internet e denunciar', async () => {
-    await renderizarTela(<TelaPerfil />, { papel: 'membro', rotas: { [`GET ${BASE}`]: DETALHE } })
-    const usuario = userEvent.setup()
-    const mais = await screen.findByRole('button', {
-      name: 'Mais opções. Recolhido, toque para ver.',
-    })
-    expect(screen.queryByRole('button', { name: /^Uso sem internet/ })).toBeNull()
-    await usuario.press(mais)
-    await usuario.press(await screen.findByRole('button', { name: /^Uso sem internet/ }))
-    expect(router.push).toHaveBeenLastCalledWith('/pendencias')
-    // Sem repetir (pedido do dono, 30/11/2026): o versículo mora em "Quando o app me avisa" e as
-    // pessoas bloqueadas em Privacidade e dados, e as duas linhas do Perfil dizem isso.
-    expect(screen.queryByRole('button', { name: /^Versículo do dia/ })).toBeNull()
-    expect(screen.queryByRole('button', { name: /^Pessoas bloqueadas/ })).toBeNull()
-    expect(screen.getByText('Encontros, convocações e avisos')).toBeOnTheScreen()
-    expect(
-      screen.getByText('Exportar dados, pessoas bloqueadas, excluir a conta'),
-    ).toBeOnTheScreen()
-    await usuario.press(screen.getByRole('button', { name: /^Privacidade e dados/ }))
-    expect(router.push).toHaveBeenLastCalledWith('/privacidade')
-    await usuario.press(await screen.findByRole('button', { name: /^Denunciar comunidade/ }))
-    expect(router.push).toHaveBeenLastCalledWith({
-      pathname: '/denunciar-comunidade',
-      params: { idPublico: 'publico-123', nome: 'Jovens Centro' },
-    })
   })
 })
 
 describe('Plataforma, só do Criador', () => {
-  test('o Criador vê a Plataforma do Criador, e criar comunidade vai pela folha', async () => {
+  test('o Criador vê o grupo dele, com a Plataforma e a transferência', async () => {
     await renderizarTela(<TelaPerfil />, { rotas: { 'GET /api/v1/eu': euComoCriador() } })
-    await fireEvent.press(await screen.findByRole('button', { name: /^Plataforma do Criador/ }))
+    expect(await screen.findByText('SÓ PARA VOCÊ, CRIADOR')).toBeOnTheScreen()
+    await fireEvent.press(screen.getByRole('button', { name: /^Plataforma/ }))
     expect(router.push).toHaveBeenLastCalledWith('/plataforma')
+    await fireEvent.press(screen.getByRole('button', { name: /^Transferência de propriedade/ }))
+    expect(router.push).toHaveBeenLastCalledWith('/plataforma/transferencia')
     expect(screen.queryByRole('button', { name: 'Criar comunidade' })).toBeNull()
   })
 })

@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native'
 import { router } from 'expo-router'
 
-import { renderizarTela, respostaEu } from '@/testes/telas'
+import { BASE, COMUNIDADE, renderizarTela, respostaEu } from '@/testes/telas'
 import { mostrarToast } from '@/ui/Toast'
 
 import { TelaTrocarComunidade } from '../TelaTrocarComunidade'
@@ -47,28 +47,57 @@ describe('trocar de comunidade (3.7.9)', () => {
     ).toBeChecked()
   })
 
-  test('fechar existe sempre (nada só em gesto)', async () => {
+  test('cada uma diz o que a pessoa é nela, em frase', async () => {
     await renderizarTela(<TelaTrocarComunidade />, {
       rotas: { 'GET /api/v1/eu': () => ({ status: 200, corpo: euComDuas() }) },
     })
-    await fireEvent.press(await screen.findByRole('button', { name: 'Fechar' }))
-    expect(router.back).toHaveBeenCalled()
+    // A escolhida no teste anterior continua em uso (a sessão guarda): vale só a frase.
+    expect(await screen.findByText(/^Você administra/)).toBeOnTheScreen()
+    expect(screen.getByText(/^Você participa/)).toBeOnTheScreen()
   })
 
-  test('a folha também entra em outra, leva o app para a igreja e sai da atual (a linha "Comunidades" do Perfil abre esta folha, D70)', async () => {
+  test('"Entrar em outra", denunciar e sair da atual moram aqui; criar vai pela Plataforma (D140)', async () => {
     await renderizarTela(<TelaTrocarComunidade />, {
-      rotas: { 'GET /api/v1/eu': () => ({ status: 200, corpo: euComDuas() }) },
+      rotas: {
+        [`GET ${BASE}`]: () => ({
+          status: 200,
+          corpo: {
+            id: COMUNIDADE,
+            idPublico: 'publico-123',
+            nome: 'Jovens Centro',
+            cor: '#5B4BDB',
+            fuso: 'America/Sao_Paulo',
+            estado: 'ativa',
+            validadeOfflineDias: 14,
+            retencaoInscricoesDias: 90,
+            versao: 1,
+            meuPapel: 'membro',
+          },
+        }),
+      },
     })
-    await fireEvent.press(
-      await screen.findByRole('button', { name: /^Entrar em outra comunidade/ }),
-    )
+    await fireEvent.press(await screen.findByRole('button', { name: /^Entrar em outra/ }))
     expect(router.push).toHaveBeenLastCalledWith('/comece-por-aqui')
-    // ADR 0013: quem não é o Criador pede o acesso para a igreja em vez de criar sozinho.
-    await fireEvent.press(screen.getByRole('button', { name: /^Levar para a minha igreja/ }))
-    expect(router.push).toHaveBeenLastCalledWith('/levar-para-a-igreja')
     expect(screen.queryByRole('button', { name: /^Criar comunidade/ })).toBeNull()
-    // Sair da atual: destrutivo, com a consequência escrita para o leitor de tela.
-    await screen.findByRole('radio', { name: /Comunidade ativa agora/ })
-    expect(await screen.findByRole('button', { name: /^Sair de Jovens/ })).toBeOnTheScreen()
+    expect(screen.queryByRole('button', { name: /^Levar para a minha igreja/ })).toBeNull()
+    await fireEvent.press(await screen.findByRole('button', { name: /^Denunciar Jovens Centro/ }))
+    expect(router.push).toHaveBeenLastCalledWith({
+      pathname: '/denunciar-comunidade',
+      params: { idPublico: 'publico-123', nome: 'Jovens Centro' },
+    })
+    expect(screen.getByRole('button', { name: /^Sair de Jovens Centro/ })).toBeOnTheScreen()
+  })
+
+  test('sem nenhuma comunidade: o vazio com ação aparece (nunca um corpo vazio)', async () => {
+    await renderizarTela(<TelaTrocarComunidade />, {
+      rotas: {
+        'GET /api/v1/eu': () => ({
+          status: 200,
+          corpo: { ...respostaEu('membro'), comunidades: [] },
+        }),
+      },
+    })
+    expect(await screen.findByText('Nenhuma comunidade ainda')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Verificar de novo' })).toBeVisible()
   })
 })

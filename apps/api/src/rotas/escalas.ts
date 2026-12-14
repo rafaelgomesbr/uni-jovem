@@ -231,4 +231,21 @@ export function registrarRotasDeEscalas(app: FastifyInstance, api: pg.Pool): voi
       return { ok: true }
     })
   })
+
+  // "Minha escala" (D140): desmarcar um dia volta ao neutro, sem dizer "posso" nem "não posso".
+  // A política de gravação da tabela só deixa apagar a linha da própria pessoa.
+  app.delete(`${base}/disponibilidade/:data`, naCom, async (pedido) => {
+    exigir(pedido, 'disponibilidade', 'informar', { proprio: true })
+    const data = (pedido.params as { data?: string }).data ?? ''
+    if (!dataValida(data)) throw new ErroHttp('dados_invalidos', 400, 'Data no formato AAAA-MM-DD.')
+    return tx(pedido, async (c) => {
+      await c.query(
+        `delete from uj.disponibilidades
+          where comunidade_id = $1 and data = $2
+            and vinculo_id = (select uj.vinculo_da_conta_no_contexto())`,
+        [pedido.comunidade!.id, data],
+      )
+      return { ok: true }
+    })
+  })
 }

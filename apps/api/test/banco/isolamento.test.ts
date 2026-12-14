@@ -144,6 +144,7 @@ const CASOS: Record<string, Record<string, unknown> | undefined> = {
   'POST /api/v1/c/:comunidadeId/substituicoes/:substituicaoId/cancelar': undefined,
   'GET /api/v1/c/:comunidadeId/disponibilidade': undefined,
   'PUT /api/v1/c/:comunidadeId/disponibilidade/:data': { disponivel: true },
+  'DELETE /api/v1/c/:comunidadeId/disponibilidade/:data': undefined,
   // D85: "Tenho interesse"
   'GET /api/v1/c/:comunidadeId/interesses': undefined,
   'GET /api/v1/c/:comunidadeId/interesses/meus': undefined,

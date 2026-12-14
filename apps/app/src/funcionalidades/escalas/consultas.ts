@@ -76,6 +76,22 @@ export function useDisponibilidade(
   })
 }
 
+/**
+ * "Dias em que não posso" (D140): marcar grava `disponivel: false`; desmarcar apaga o dia, que volta
+ * ao neutro (nem "posso", nem "não posso"). A liderança vê ao montar o encontro.
+ */
+export function useNaoPossoNoDia(comunidadeId: string) {
+  const consultas = useQueryClient()
+  return useMutation({
+    mutationFn: ({ data, naoPosso }: { data: DataLocal; naoPosso: boolean }) =>
+      naoPosso
+        ? api.put(`${naComunidade(comunidadeId)}/disponibilidade/${data}`, { disponivel: false })
+        : api.delete(`${naComunidade(comunidadeId)}/disponibilidade/${data}`),
+    onSettled: () =>
+      consultas.invalidateQueries({ queryKey: ['c', comunidadeId, 'disponibilidade'] }),
+  })
+}
+
 /** Tudo que mostra escala depende destas três listas, mais o Início, o resumo e o evento. */
 export function useInvalidarEscalas(comunidadeId: string) {
   const consultas = useQueryClient()

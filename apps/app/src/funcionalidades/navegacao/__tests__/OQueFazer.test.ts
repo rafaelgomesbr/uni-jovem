@@ -52,7 +52,7 @@ describe('acoesDoNovo', () => {
     expect(titulos(ator('membro'))).toEqual([
       'Pedir oração -> /oracao/novo',
       'Agradecer -> /oracao/novo?tipo=agradecimento',
-      'Avisar que não posso num dia -> /agenda?vista=disponibilidade',
+      'Avisar que não posso num dia -> /minha-escala',
       'Sugerir uma música -> /sugestoes/nova?sobre=musica',
     ])
   })
