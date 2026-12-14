@@ -5,7 +5,8 @@ Como mover um ambiente do Uni Jovem para um domínio novo sem quebrar links já 
 - **Escrito em:** 14/11/2026, a partir do plano aprovado.
 - **Ensaiado:** ainda não. Parte do que este runbook usa (páginas públicas, `.well-known`, app nas lojas, compose de produção) só existe a partir das F12 e F19. Ensaiar em homologação antes do primeiro uso real e registrar a data aqui.
 - **Domínios atuais:** produção `unijovem.solerte.com.br`; homologação `unijovem-hml.solerte.com.br`.
-- **Primeira troca real, em andamento desde 13/12/2026 (D125):** produção para `blesseven.com.br`. O passo 2.1 e o 2.2 estão no código (F26-E24); o passo 1 espera o DNS e o painel do servidor (PH-34).
+- **Primeira troca real, em andamento desde 13/12/2026 (D125):** produção para `blesseven.com.br`. Passos 1, 2 e 3 feitos em 13/12/2026 (F26-E24 e F26-E25); o passo 4 (redirecionar o antigo) fica para quando as versões antigas do app sumirem.
+- **Armadilha do painel do servidor (13/12/2026):** ele só cria o CNAME do túnel se o nome não tiver nenhum outro registro no Cloudflare. Numa zona recém-importada, apague antes os registros de estacionamento (A e `www`) e tire por um instante o MX e o TXT da raiz; salve o site no painel (ou use "Sincronizar Cloudflare") e recoloque o MX nulo e o SPF. A zona também precisa estar ativa, senão o painel não a encontra.
 
 ## Por que a troca é possível
 
