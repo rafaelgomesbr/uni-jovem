@@ -565,8 +565,8 @@ describe('Início do líder: o cartão do momento (3.2 do UX)', () => {
     await comoLider(momentoDeTeste({ lider: lider({ lembraveis: 0 }) }))
     await userEvent.setup().press(await screen.findByText('Convocar bateria'))
     expect(router.push).toHaveBeenCalledWith({
-      pathname: '/evento/[eventoId]',
-      params: { eventoId: 'e1', aba: 'convocados', funcao: 'Bateria', bloco: 'Louvor' },
+      pathname: '/evento/[eventoId]/escala',
+      params: { eventoId: 'e1', funcao: 'Bateria', bloco: 'Louvor' },
     })
   })
 
@@ -592,8 +592,8 @@ describe('Início do líder: o cartão do momento (3.2 do UX)', () => {
     expect(screen.queryByText('O repertório está vazio.')).toBeNull()
     await userEvent.setup().press(screen.getByRole('button', { name: 'Montar a escala' }))
     expect(router.push).toHaveBeenCalledWith({
-      pathname: '/evento/[eventoId]',
-      params: { eventoId: 'e1', aba: 'convocados' },
+      pathname: '/evento/[eventoId]/escala',
+      params: { eventoId: 'e1' },
     })
   })
 

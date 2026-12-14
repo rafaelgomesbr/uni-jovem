@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { View } from 'react-native'
 
 import { CHAVES } from '@/estado/clienteDeConsulta'
+import { voltarOu } from '@/ui/navegacao'
 import { useIdioma } from '@/i18n'
 import { api } from '@/servicos/api'
 import type { DetalheDoEvento, Etapa } from '@/servicos/contratoDosEventos'
@@ -46,8 +47,8 @@ import { useUsarModelo } from './UsarModelo'
 interface Props {
   evento: DetalheDoEvento
   comunidadeId: string
-  /** Estado vazio de quem não monta etapas: volta para o resumo. */
-  aoVerVisaoGeral: () => void
+  /** Estado vazio de quem não monta etapas: volta para o encontro. Padrão: voltar. */
+  aoVerVisaoGeral?: () => void
 }
 
 /**
@@ -58,7 +59,11 @@ interface Props {
  * Descer, com todas as etapas à vista) e "Apagar o roteiro inteiro" (D115). O encontro
  * novo nasce sem etapas (D81): o estado vazio oferece "Começar do zero" e "Usar um modelo".
  */
-export function SecaoEtapas({ evento, comunidadeId, aoVerVisaoGeral }: Props) {
+export function SecaoEtapas({
+  evento,
+  comunidadeId,
+  aoVerVisaoGeral = () => voltarOu('/agenda'),
+}: Props) {
   const { t } = useIdioma()
   const pode = usePode()
   const gerenciar = pode('etapa', 'gerenciar')
@@ -99,7 +104,7 @@ export function SecaoEtapas({ evento, comunidadeId, aoVerVisaoGeral }: Props) {
                   aoPressionar: () => setAdicionando(true),
                 }
               : {
-                  titulo: t('Ver o resumo'),
+                  titulo: t('Voltar ao encontro'),
                   variante: 'secundario',
                   aoPressionar: aoVerVisaoGeral,
                 }

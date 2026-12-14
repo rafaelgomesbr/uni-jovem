@@ -26,6 +26,7 @@ import { confirmarAgora, desfazerAgora, reiniciarDesfazer } from '@/ui/ToastComD
 
 import { reiniciarRespostas } from '../../escalas/respostasOtimistas'
 import { DetalheDoEvento } from '../DetalheDoEvento'
+import { EscalaDoEncontro, RoteiroDoEncontroPorId } from '../TelasDoEncontro'
 
 jest.mock('expo-router', () => ({
   router: {
@@ -47,6 +48,15 @@ jest.mock('@/ui/Toast', () => ({
 
 const CAMINHO = `${BASE}/eventos/${EVENTO_ID}`
 
+/** A parte do encontro que o próximo `montar` abre na tela dela (D126: não há mais abas). */
+let parteAberta: 'roteiro' | 'escala' | null = null
+const abrirNa = (parte: 'roteiro' | 'escala') => {
+  parteAberta = parte
+}
+beforeEach(() => {
+  parteAberta = null
+})
+
 function montar(
   papel: 'organizador' | 'membro',
   rotasExtras = {},
@@ -55,7 +65,13 @@ function montar(
 ) {
   return renderizarTela(
     <>
-      <DetalheDoEvento comunidadeId={COMUNIDADE} eventoId={EVENTO_ID} {...props} />
+      {parteAberta === 'roteiro' ? (
+        <RoteiroDoEncontroPorId eventoId={EVENTO_ID} />
+      ) : parteAberta === 'escala' ? (
+        <EscalaDoEncontro eventoId={EVENTO_ID} />
+      ) : (
+        <DetalheDoEvento comunidadeId={COMUNIDADE} eventoId={EVENTO_ID} {...props} />
+      )}
       <HospedeiroDeToast />
     </>,
     {
@@ -95,14 +111,30 @@ describe('Encontro: a organização', () => {
     reiniciarDesfazer()
   })
 
-  test('três abas no lugar de quatro: Resumo, Roteiro e Escala', async () => {
+  test('uma página só, sem abas (D126): o preparo, o roteiro, "Quando e onde" e "Organizar"', async () => {
     await montar('organizador')
-    expect(await screen.findByRole('radio', { name: 'Resumo' })).toBeChecked()
-    expect(screen.getByRole('radio', { name: 'Roteiro' })).toBeOnTheScreen()
-    expect(screen.getByRole('radio', { name: 'Escala' })).toBeOnTheScreen()
-    expect(screen.queryByRole('radio', { name: 'Convocados' })).toBeNull()
-    expect(screen.queryByRole('radio', { name: 'Visão geral' })).toBeNull()
-    expect(screen.queryByRole('radio', { name: 'Preparação' })).toBeNull()
+    expect(await screen.findByRole('header', { name: 'Quando e onde' })).toBeOnTheScreen()
+    expect(screen.queryByRole('radio')).toBeNull()
+    expect(screen.getByRole('header', { name: 'Roteiro' })).toBeOnTheScreen()
+    expect(screen.getByRole('header', { name: 'Organizar' })).toBeOnTheScreen()
+    expect(screen.getByTestId('linha-do-tempo')).toBeOnTheScreen()
+    // O cartão do preparo: as partes que fazem o encontro acontecer, com "Pronto" escrito.
+    expect(screen.getByRole('button', { name: /^Roteiro\. .*Pronto$/ })).toBeOnTheScreen()
+  })
+
+  test('"Mudar o roteiro" e a linha da Escala abrem as telas delas', async () => {
+    const usuario = userEvent.setup()
+    await montar('organizador')
+    await usuario.press(await screen.findByRole('button', { name: 'Mudar o roteiro' }))
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: '/evento/[eventoId]/roteiro',
+      params: { eventoId: EVENTO_ID },
+    })
+    await usuario.press(screen.getByRole('button', { name: /^Escala\. / }))
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: '/evento/[eventoId]/escala',
+      params: { eventoId: EVENTO_ID },
+    })
   })
 
   test('Resumo: o dia e o lugar, a linha da Escala, as inscrições e a Preparação dobrada', async () => {
@@ -110,8 +142,10 @@ describe('Encontro: a organização', () => {
     await montar('organizador')
     expect(await screen.findByText('16:00 às 16:30')).toBeOnTheScreen()
     expect(screen.getByText('Local a definir')).toBeOnTheScreen()
-    // Bruno aceitou: a linha da Escala conta quem confirmou e leva à aba.
-    expect(screen.getByRole('button', { name: 'Escala. 1 de 1 confirmou' })).toBeOnTheScreen()
+    // Bruno aceitou: a linha da Escala conta quem confirmou e diz que está pronta.
+    expect(
+      screen.getByRole('button', { name: 'Escala. 1 de 1 confirmou. Pronto' }),
+    ).toBeOnTheScreen()
     expect(await screen.findByText('12 de 20 vagas preenchidas')).toBeOnTheScreen()
     expect(screen.getByText('Inscrições')).toBeOnTheScreen()
     // A Preparação é uma linha fechada com o resumo; abrir mostra as tarefas.
@@ -131,18 +165,15 @@ describe('Encontro: a organização', () => {
     expect(await screen.findByRole('button', { name: /^Inscrições/ })).toBeOnTheScreen()
   })
 
-  test('Resumo: "Como chegar" não aparece sem endereço; tocar em Escala abre a aba', async () => {
-    const usuario = userEvent.setup()
+  test('"Como chegar" não aparece sem endereço', async () => {
     await montar('organizador')
-    await screen.findByRole('radio', { name: 'Resumo' })
+    await screen.findByRole('header', { name: 'Quando e onde' })
     expect(screen.queryByRole('button', { name: /^Como chegar/ })).toBeNull()
-    await usuario.press(screen.getByRole('button', { name: /^Escala\./ }))
-    expect(await screen.findByRole('radio', { name: 'Escala' })).toBeChecked()
   })
 
   test('Roteiro: etapas com hora e quem cuida, lidas por inteiro pelo leitor de tela', async () => {
+    abrirNa('roteiro')
     await montar('organizador')
-    await userEvent.setup().press(await screen.findByRole('radio', { name: 'Roteiro' }))
     expect(
       await screen.findByLabelText(
         'Etapa 2 de 3: Louvor. Das 16:05 a 16:20, 15 min. Com Bruno Lima (responsável). Recolhida, toque para ver.',
@@ -153,9 +184,9 @@ describe('Encontro: a organização', () => {
   })
 
   test('Roteiro: cada etapa é um acordeão e nada leva a outra tela (D78)', async () => {
+    abrirNa('roteiro')
     const usuario = userEvent.setup()
     await montar('organizador')
-    await usuario.press(await screen.findByRole('radio', { name: 'Roteiro' }))
     // Recolhida: sem campos nem botões da etapa.
     expect(screen.queryByRole('button', { name: 'Remover a etapa Louvor' })).toBeNull()
     await usuario.press(await screen.findByRole('button', { name: /^Etapa 2 de 3: Louvor/ }))
@@ -168,11 +199,11 @@ describe('Encontro: a organização', () => {
   })
 
   test('Roteiro: muda o nome e a duração ali mesmo e "Salvar etapa" manda só isso', async () => {
+    abrirNa('roteiro')
     const usuario = userEvent.setup()
     const { servidor } = await montar('organizador', {
       [`PATCH ${CAMINHO}/etapas/${ETAPAS[0]}`]: () => ({ status: 200, corpo: { ok: true } }),
     })
-    await usuario.press(await screen.findByRole('radio', { name: 'Roteiro' }))
     await usuario.press(await screen.findByRole('button', { name: /^Etapa 1 de 3: Boas-vindas/ }))
     const salvar = await screen.findByRole('button', { name: 'Salvar a etapa Boas-vindas' })
     // Nada mudou: o botão espera.
@@ -196,11 +227,11 @@ describe('Encontro: a organização', () => {
   })
 
   test('Roteiro: quem conduz sem ter o app entra pelo campo e sai no resumo da etapa (D122)', async () => {
+    abrirNa('roteiro')
     const usuario = userEvent.setup()
     const { servidor } = await montar('organizador', {
       [`PATCH ${CAMINHO}/etapas/${ETAPAS[0]}`]: () => ({ status: 200, corpo: { ok: true } }),
     })
-    await usuario.press(await screen.findByRole('radio', { name: 'Roteiro' }))
     await usuario.press(await screen.findByRole('button', { name: /^Etapa 1 de 3: Boas-vindas/ }))
     const campo = await screen.findByLabelText('Quem conduz, de fora do app (opcional)')
     await usuario.type(campo, 'Pr. Sérgio')
@@ -213,13 +244,13 @@ describe('Encontro: a organização', () => {
   })
 
   test('Roteiro: o membro vê quem é de fora junto da escala, por escrito e pelo leitor de tela', async () => {
+    abrirNa('roteiro')
     const usuario = userEvent.setup()
     const base = eventoDeTeste()
     const etapas = base.etapas.map((e, i) =>
       i === 1 ? { ...e, responsavelDeFora: 'Equipe de Louvor' } : e,
     )
     await montar('membro', {}, { ...base, etapas })
-    await usuario.press(await screen.findByRole('radio', { name: 'Roteiro' }))
     expect(await screen.findByText('15 min, com Bruno e Equipe de Louvor')).toBeOnTheScreen()
     const etapa = screen.getByRole('button', {
       name: /^Etapa 2 de 3: Louvor\..*Com Bruno Lima \(responsável\), Equipe de Louvor\./,
@@ -230,11 +261,11 @@ describe('Encontro: a organização', () => {
   })
 
   test('Roteiro: "Remover etapa" é um botão com texto, pergunta e apaga', async () => {
+    abrirNa('roteiro')
     const usuario = userEvent.setup()
     const { servidor } = await montar('organizador', {
       [`DELETE ${CAMINHO}/etapas/${ETAPAS[2]}`]: () => ({ status: 200, corpo: { ok: true } }),
     })
-    await usuario.press(await screen.findByRole('radio', { name: 'Roteiro' }))
     await usuario.press(await screen.findByRole('button', { name: /^Etapa 3 de 3: Encerramento/ }))
     await usuario.press(await screen.findByRole('button', { name: 'Remover a etapa Encerramento' }))
     expect(confirmar).toHaveBeenCalledWith(
@@ -250,9 +281,9 @@ describe('Encontro: a organização', () => {
   })
 
   test('Roteiro: "Chamar alguém" abre a folha de convocar na própria tela', async () => {
+    abrirNa('roteiro')
     const usuario = userEvent.setup()
     await montar('organizador')
-    await usuario.press(await screen.findByRole('radio', { name: 'Roteiro' }))
     await usuario.press(await screen.findByRole('button', { name: /^Etapa 1 de 3: Boas-vindas/ }))
     await usuario.press(
       await screen.findByRole('button', { name: 'Chamar alguém para Boas-vindas' }),
@@ -262,12 +293,11 @@ describe('Encontro: a organização', () => {
   })
 
   test('o link do Início ("Convocar bateria") abre a folha JÁ na função e uma vez só', async () => {
+    abrirNa('escala')
     const usuario = userEvent.setup()
     await renderizarTela(
-      <DetalheDoEvento
-        comunidadeId={COMUNIDADE}
+      <EscalaDoEncontro
         eventoId={EVENTO_ID}
-        abaInicial="convocados"
         convocarInicial={{ funcao: 'Bateria', bloco: 'louvor' }}
       />,
       {
@@ -293,19 +323,17 @@ describe('Encontro: a organização', () => {
       },
     )
     expect(await screen.findByText('Convocar para Bateria')).toBeOnTheScreen()
-    // Fechar e trocar de aba e voltar não reabre a folha.
+    // Fechar não reabre a folha.
     await usuario.press(screen.getByRole('button', { name: 'Fechar' }))
-    await usuario.press(screen.getByRole('radio', { name: 'Resumo' }))
-    await usuario.press(await screen.findByRole('radio', { name: 'Escala' }))
     await waitFor(() => expect(screen.queryByText('Convocar para Bateria')).toBeNull())
   })
 
   test('Roteiro: "Mudar a ordem" mostra todas as etapas com as setas, e "Pronto" volta ao roteiro', async () => {
+    abrirNa('roteiro')
     const { servidor } = await montar('organizador', {
       [`PUT ${CAMINHO}/etapas/ordem`]: () => ({ status: 200, corpo: { ok: true } }),
     })
     const usuario = userEvent.setup()
-    await usuario.press(await screen.findByRole('radio', { name: 'Roteiro' }))
     // Sem pedir, a ordem não se mexe por engano.
     expect(screen.queryByRole('button', { name: 'Descer Boas-vindas' })).toBeNull()
     await usuario.press(await screen.findByRole('button', { name: 'Mudar a ordem' }))
@@ -323,11 +351,11 @@ describe('Encontro: a organização', () => {
   })
 
   test('Roteiro: "Apagar o roteiro inteiro" pergunta, diz o que fica e apaga de uma vez (D115)', async () => {
+    abrirNa('roteiro')
     const usuario = userEvent.setup()
     const { servidor } = await montar('organizador', {
       [`DELETE ${CAMINHO}/etapas`]: () => ({ status: 200, corpo: { apagadas: 3 } }),
     })
-    await usuario.press(await screen.findByRole('radio', { name: 'Roteiro' }))
     await usuario.press(await screen.findByRole('button', { name: 'Apagar o roteiro inteiro' }))
     expect(confirmar).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -343,17 +371,17 @@ describe('Encontro: a organização', () => {
   })
 
   test('Roteiro, para o membro: sem "Mudar a ordem" nem "Apagar o roteiro inteiro"', async () => {
+    abrirNa('roteiro')
     await montar('membro')
-    await userEvent.setup().press(await screen.findByRole('radio', { name: 'Roteiro' }))
     expect(await screen.findByText('Louvor')).toBeOnTheScreen()
     expect(screen.queryByRole('button', { name: 'Mudar a ordem' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Apagar o roteiro inteiro' })).toBeNull()
   })
 
   test('roteiro vazio (o encontro novo nasce sem etapas): duas portas, "Começar do zero" e "Usar um modelo" (D81)', async () => {
+    abrirNa('roteiro')
     const usuario = userEvent.setup()
     await montar('organizador', {}, eventoDeTeste({ etapas: [], atribuicoes: [] }))
-    await usuario.press(await screen.findByRole('radio', { name: 'Roteiro' }))
     expect(await screen.findByText('Monte o roteiro do dia')).toBeOnTheScreen()
     // Nenhum formato é presumido: nada de etapas prontas na tela.
     expect(screen.queryByText('Boas-vindas')).toBeNull()
@@ -363,13 +391,13 @@ describe('Encontro: a organização', () => {
   })
 
   test('"Usar um modelo" mostra as etapas antes e monta o roteiro só em "Usar este modelo" (D116)', async () => {
+    abrirNa('roteiro')
     const usuario = userEvent.setup()
     const { servidor } = await montar(
       'organizador',
       { [`POST ${CAMINHO}/etapas/modelo`]: () => ({ status: 200, corpo: { etapas: 3 } }) },
       eventoDeTeste({ etapas: [], atribuicoes: [] }),
     )
-    await usuario.press(await screen.findByRole('radio', { name: 'Roteiro' }))
     await usuario.press(await screen.findByRole('button', { name: 'Usar um modelo' }))
     expect(await screen.findByRole('button', { name: /^Encontro completo/ })).toBeOnTheScreen()
     expect(screen.getByRole('button', { name: /^Reunião curta/ })).toBeOnTheScreen()
@@ -397,8 +425,8 @@ describe('Encontro: a organização', () => {
   })
 
   test('roteiro vazio, para o membro: a frase diz o que houve, sem ação', async () => {
+    abrirNa('roteiro')
     await montar('membro', {}, eventoDeTeste({ etapas: [], atribuicoes: [] }))
-    await userEvent.setup().press(await screen.findByRole('radio', { name: 'Roteiro' }))
     expect(await screen.findByText('O roteiro ainda não foi montado.')).toBeOnTheScreen()
     expect(screen.queryByRole('button', { name: 'Usar um modelo' })).toBeNull()
   })
@@ -535,28 +563,6 @@ describe('Encontro: a organização', () => {
       expect(await screen.findByDisplayValue('Sábado com a juventude')).toBeOnTheScreen()
     })
 
-    test('trocar de aba com algo digitado pergunta; recusando fica, confirmando o texto some', async () => {
-      const usuario = userEvent.setup()
-      await montar('organizador', ROTAS_DA_EDICAO, eventoDeTeste(), { editarInicial: true })
-      await fireEvent.changeText(await screen.findByLabelText('Título'), 'Sábado especial')
-      ;(confirmar as jest.Mock).mockResolvedValueOnce(false)
-      await usuario.press(screen.getByRole('radio', { name: 'Roteiro' }))
-      expect(confirmar).toHaveBeenCalledWith(
-        expect.objectContaining({ titulo: 'Descartar o que você escreveu?' }),
-      )
-      expect(screen.getByRole('radio', { name: 'Resumo' })).toBeChecked()
-      expect(screen.getByDisplayValue('Sábado especial')).toBeOnTheScreen()
-
-      await usuario.press(screen.getByRole('radio', { name: 'Roteiro' }))
-      expect(await screen.findByRole('radio', { name: 'Roteiro' })).toBeChecked()
-      await usuario.press(screen.getByRole('radio', { name: 'Resumo' }))
-      // Voltou ao Resumo: a seção está recolhida e o que se digitou não existe mais.
-      expect(await screen.findByRole('button', { name: CABECALHO })).toBeOnTheScreen()
-      expect(screen.queryByDisplayValue('Sábado especial')).toBeNull()
-      await usuario.press(screen.getByRole('button', { name: CABECALHO }))
-      expect(await screen.findByDisplayValue('Sábado com a juventude')).toBeOnTheScreen()
-    })
-
     test('recarga do encontro com a seção aberta e limpa: o formulário parte da versão nova e o primeiro salvar não dá conflito', async () => {
       const usuario = userEvent.setup()
       let versao = 3
@@ -655,11 +661,11 @@ describe('Encontro: a organização', () => {
 
     test('quem só participa, e o encontro cancelado, não têm a seção', async () => {
       const { unmount } = await montar('membro', ROTAS_DA_EDICAO)
-      await screen.findByRole('radio', { name: 'Resumo' })
+      await screen.findByRole('header', { name: 'Quando e onde' })
       expect(screen.queryByRole('button', { name: /^Dados do encontro/ })).toBeNull()
       await unmount()
       await montar('organizador', ROTAS_DA_EDICAO, eventoDeTeste({ status: 'cancelado' }))
-      await screen.findByRole('radio', { name: 'Resumo' })
+      await screen.findByRole('header', { name: 'Quando e onde' })
       expect(screen.queryByRole('button', { name: /^Dados do encontro/ })).toBeNull()
     })
   })
@@ -826,6 +832,7 @@ describe('Encontro: a organização', () => {
     })
 
     test('quem não respondeu: "Lembrar Carla" na Escala, com Desfazer, e depois "Lembrete enviado"', async () => {
+      abrirNa('escala')
       const usuario = userEvent.setup()
       const { servidor } = await montar(
         'organizador',
@@ -849,7 +856,6 @@ describe('Encontro: a organização', () => {
         }),
       )
       // D119: o lembrete mora na aba Escala, não na barra.
-      await usuario.press(await screen.findByRole('radio', { name: 'Escala' }))
       await usuario.press(await screen.findByRole('button', { name: /^Lembrar Carla/ }))
       expect(
         await screen.findByText('Lembrando 1 pessoa que ainda não respondeu.'),
@@ -865,17 +871,20 @@ describe('Encontro: a organização', () => {
       ).toBeOnTheScreen()
     })
 
-    test('a véspera: sem "Ver a escala" na barra; a linha "Escala" do Resumo abre a aba', async () => {
+    test('a véspera: sem "Ver a escala" na barra; a linha "Escala" do preparo leva lá', async () => {
       const amanha = new Date(Date.now() + 26 * 3_600_000).toISOString()
       await montar('organizador', {}, eventoDeTeste({ inicio: amanha }))
       await screen.findByText('Outras coisas')
-      // A aba e a linha do Resumo já levam lá (pedido do dono, 30/11/2026, sem redundância).
+      // A linha do preparo já leva lá (pedido do dono, 30/11/2026, sem redundância).
       expect(screen.queryByRole('button', { name: 'Ver a escala' })).toBeNull()
       await userEvent.setup().press(screen.getByRole('button', { name: /^Escala\./ }))
-      expect(await screen.findByRole('radio', { name: 'Escala' })).toBeChecked()
+      expect(router.push).toHaveBeenCalledWith({
+        pathname: '/evento/[eventoId]/escala',
+        params: { eventoId: EVENTO_ID },
+      })
     })
 
-    test('a véspera com quem não respondeu: "Lembrar Carla" só na aba Escala (D119)', async () => {
+    test('a véspera com quem não respondeu: "Lembrar Carla" uma vez só, no cartão do preparo (D126)', async () => {
       const amanha = new Date(Date.now() + 26 * 3_600_000).toISOString()
       const usuario = userEvent.setup()
       await montar(
@@ -895,17 +904,13 @@ describe('Encontro: a organização', () => {
           ],
         }),
       )
-      await screen.findByRole('radio', { name: 'Resumo' })
-      expect(screen.queryByRole('button', { name: /^Lembrar/ })).toBeNull()
-      await usuario.press(screen.getByRole('radio', { name: 'Escala' }))
-      // O cartão tem o botão; a barra não repete enquanto a aba aberta é "Escala".
+      // O cartão do preparo diz o que falta e tem o botão; a barra não repete (D98).
       expect(
         await screen.findByRole('button', { name: 'Lembrar Carla Dias de responder' }),
       ).toBeOnTheScreen()
       expect(screen.getAllByRole('button', { name: /^Lembrar/ })).toHaveLength(1)
-      // Voltando ao Resumo, a barra traz o lembrete de novo (lá não há o cartão).
-      await usuario.press(screen.getByRole('radio', { name: 'Resumo' }))
-      await waitFor(() => expect(screen.queryByRole('button', { name: /^Lembrar/ })).toBeNull())
+      expect(screen.getByText('Falta Carla')).toBeOnTheScreen()
+      void usuario
     })
 
     test('até 2 h antes: "Marcar quem chegou" é o primário e "Abrir ao vivo" o secundário', async () => {
@@ -922,11 +927,11 @@ describe('Encontro: a organização', () => {
       expect(screen.getAllByRole('button', { name: /^Marcar quem chegou/ })).toHaveLength(1)
     })
 
-    test('no período do check-in sem o botão na barra, a linha do Resumo continua', async () => {
+    test('no período do check-in sem o botão na barra, a linha "Presença" de Organizar continua', async () => {
       const daqui1h = new Date(Date.now() + 3_600_000).toISOString()
-      // Encerrado: a barra não oferece o check-in, a linha do Resumo sim.
+      // Encerrado: a barra não oferece o check-in, a linha de Organizar sim.
       await montar('organizador', {}, eventoDeTeste({ inicio: daqui1h, status: 'encerrado' }))
-      expect(await screen.findByRole('button', { name: /^Marcar quem chegou/ })).toBeOnTheScreen()
+      expect(await screen.findByRole('button', { name: /^Presença/ })).toBeOnTheScreen()
     })
 
     test('acontecendo: "Conduzir ao vivo" é o primário e o check-in fica ao lado', async () => {
@@ -960,9 +965,11 @@ describe('Encontro: o membro', () => {
     await act(async () => desfazerAgora())
   })
 
-  test('as mesmas abas (D119), sem barra de ação nem controles de organização', async () => {
+  test('a mesma página (D126), sem barra de ação nem controles de organização', async () => {
     await montar('membro')
-    expect(await screen.findByRole('radio', { name: 'Resumo' })).toBeChecked()
+    expect(await screen.findByRole('header', { name: 'Quando e onde' })).toBeOnTheScreen()
+    expect(screen.queryByRole('header', { name: 'Organizar' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Mudar o roteiro' })).toBeNull()
     expect(screen.getByText('16:00 às 16:30')).toBeOnTheScreen()
     expect(screen.queryByRole('radio', { name: 'Convocados' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Mais ações' })).toBeNull()
@@ -985,6 +992,7 @@ describe('Encontro: o membro', () => {
   })
 
   test('o roteiro inteiro na aba Roteiro, também para o membro', async () => {
+    abrirNa('roteiro')
     const sete = Array.from({ length: 7 }, (_, i) => ({
       id: `44444444-4444-4444-8444-0000000001${i}0`,
       ordem: i,
@@ -995,16 +1003,14 @@ describe('Encontro: o membro', () => {
       inicioPrevisto: minutos(i * 5),
       fimPrevisto: minutos(i * 5 + 5),
     }))
-    const usuario = userEvent.setup()
     await montar('membro', {}, eventoDeTeste({ etapas: sete, atribuicoes: [] }))
-    await usuario.press(await screen.findByRole('radio', { name: 'Roteiro' }))
     expect(await screen.findByText('Etapa 1')).toBeOnTheScreen()
     expect(screen.getByText('Etapa 7')).toBeOnTheScreen()
   })
 
   test('sem roteiro: "O roteiro ainda não foi montado."', async () => {
+    abrirNa('roteiro')
     await montar('membro', {}, eventoDeTeste({ etapas: [], atribuicoes: [] }))
-    await userEvent.setup().press(await screen.findByRole('radio', { name: 'Roteiro' }))
     expect(await screen.findByText('O roteiro ainda não foi montado.')).toBeOnTheScreen()
   })
 
@@ -1063,10 +1069,9 @@ describe('Encontro: o membro', () => {
     })
   })
 
-  test('quem serve: a aba Escala com a pessoa', async () => {
-    const usuario = userEvent.setup()
+  test('quem serve: a tela da Escala com a pessoa', async () => {
+    abrirNa('escala')
     await montar('membro')
-    await usuario.press(await screen.findByRole('radio', { name: 'Escala' }))
     expect(await screen.findByText('Bruno Lima')).toBeOnTheScreen()
   })
 
@@ -1076,7 +1081,7 @@ describe('Encontro: o membro', () => {
       {},
       eventoDeTeste({ visibilidade: 'interna', capacidade: null, comInscricao: false }),
     )
-    expect(await screen.findByRole('button', { name: /^Escala\./ })).toBeOnTheScreen()
+    expect(await screen.findByRole('button', { name: /^Quem serve/ })).toBeOnTheScreen()
     expect(screen.queryByText(/[Ii]nscri/)).toBeNull()
     expect(screen.queryByRole('button', { name: 'Inscrever-me' })).toBeNull()
   })

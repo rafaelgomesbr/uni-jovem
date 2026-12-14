@@ -13,7 +13,6 @@ import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { EstadoVazio } from '@/ui/EstadoVazio'
 import { AvisoDeFalha } from '@/ui/Falha'
 import { voltarOu } from '@/ui/navegacao'
-import { Segmentos, type Segmento } from '@/ui/Segmentos'
 import { Tela } from '@/ui/Tela'
 import { Texto } from '@/ui/Texto'
 import { mostrarToast } from '@/ui/Toast'
@@ -36,9 +35,8 @@ import {
 } from './BarraDoEvento'
 import { useEvento } from './consultas'
 import { MetaDoEvento } from './MetaDoEvento'
-import { QuemVai, type PedidoDeConvocacao } from './QuemVai'
-import { ResumoDoEncontro } from './ResumoDoEncontro'
-import { SecaoEtapas } from './SecaoEtapas'
+import { CartaoDoPreparo } from './CartaoDoPreparo'
+import { PaginaDoEncontro } from './ResumoDoEncontro'
 import { SuaParte } from './SuaParte'
 import { useLembrete } from './useLembrete'
 
@@ -52,9 +50,6 @@ export function textoDoEncontroInterno(
   return `${linha}\n${linkDoEncontroNoApp(eventoId)}\n${lojas}`
 }
 
-/** As três partes do encontro (D69), as mesmas para quem organiza e para quem participa (D119). */
-export type Visao = 'resumo' | 'roteiro' | 'convocados'
-
 interface Props {
   comunidadeId: string
   eventoId: string
@@ -62,10 +57,6 @@ interface Props {
   aoSair?: () => void
   /** No painel da direita (web larga): sem tela própria nem barra fixa. */
   painel?: boolean
-  /** A aba que abre primeiro ("Faltam: Bruno e Camila" do Início abre os Quem vai). */
-  abaInicial?: Visao | undefined
-  /** "Convocar bateria": abre a folha de convocar já na função e no bloco (D78). */
-  convocarInicial?: PedidoDeConvocacao | undefined
   /** Acabou de publicar em outra tela ("Igual ao último encontro"): quantas pessoas foram avisadas. */
   avisadasAoPublicar?: number | undefined
   /** "Editar" de fora (Início, links): abre já a seção "Dados do encontro" do Resumo. */
@@ -73,10 +64,10 @@ interface Props {
 }
 
 /**
- * O encontro (D119), na tela própria (celular) e no painel da direita (web larga): o nome, quando é e
- * três partes (Resumo, Roteiro, Escala), iguais para quem organiza e para quem participa. Quem foi chamado
- * e ainda não respondeu vê "Sua parte" antes delas; respondida, ela desce para o Resumo. Quem organiza
- * tem o botão do momento na barra. Busca o encontro e escolhe a moldura; separado da rota para ser
+ * O encontro (D119, D126), na tela própria (celular) e no painel da direita (web larga): o nome, quando
+ * é e uma página só, sem abas (ver `PaginaDoEncontro`). Quem foi chamado e ainda não respondeu vê "Sua
+ * parte" no alto; quem organiza vê o cartão do preparo e tem o botão do momento na barra. A escala e o
+ * roteiro para mudar abrem nas telas deles. Busca o encontro e escolhe a moldura; separado da rota para ser
  * testável sem navegação.
  */
 export function DetalheDoEvento({
@@ -84,8 +75,6 @@ export function DetalheDoEvento({
   eventoId,
   aoSair = () => voltarOu('/agenda'),
   painel = false,
-  abaInicial,
-  convocarInicial,
   avisadasAoPublicar,
   editarInicial,
 }: Props) {
@@ -112,8 +101,6 @@ export function DetalheDoEvento({
           comunidadeId={comunidadeId}
           aoSair={aoSair}
           painel={painel}
-          abaInicial={abaInicial}
-          convocarInicial={convocarInicial}
           avisadasAoPublicar={avisadasAoPublicar}
           editarInicial={editarInicial}
           edicaoSuja={edicaoSuja}
@@ -181,8 +168,6 @@ export function DetalheDoEvento({
         comunidadeId={comunidadeId}
         aoSair={aoSair}
         painel={painel}
-        abaInicial={abaInicial}
-        convocarInicial={convocarInicial}
         avisadasAoPublicar={avisadasAoPublicar}
         editarInicial={editarInicial}
         edicaoSuja={edicaoSuja}
@@ -230,8 +215,6 @@ function Conteudo({
   comunidadeId,
   aoSair,
   painel,
-  abaInicial,
-  convocarInicial,
   avisadasAoPublicar,
   editarInicial,
   edicaoSuja,
@@ -242,8 +225,6 @@ function Conteudo({
   comunidadeId: string
   aoSair: () => void
   painel: boolean
-  abaInicial: Visao | undefined
-  convocarInicial: PedidoDeConvocacao | undefined
   avisadasAoPublicar: number | undefined
   editarInicial: boolean | undefined
   edicaoSuja: boolean
@@ -256,9 +237,6 @@ function Conteudo({
   const eu = useMeuVinculo()
   const pode = usePode()
   const otimistas = useRespostasOtimistas()
-  const [aba, setAba] = useState<Visao>(abaInicial ?? 'resumo')
-  // O pedido de convocar vale uma vez: voltar à aba Quem vai depois não reabre a folha.
-  const [pedidoDeConvocar, setPedidoDeConvocar] = useState(convocarInicial ?? null)
   // "Dados do encontro" aberto: começa assim quando a tela vem de um "Editar" (`editar=1`).
   const [editando, setEditando] = useState(editarInicial ?? false)
   const lembrete = useLembrete(e, comunidadeId)
@@ -271,16 +249,6 @@ function Conteudo({
       confirmar: t('Descartar'),
       destrutivo: true,
     })
-  }
-
-  async function irParaAba(nova: Visao) {
-    if (nova === aba) return
-    if (aba === 'resumo' && editando) {
-      if (!(await perderOQueFoiDigitado())) return
-      // Sair do Resumo desmonta o formulário: ao voltar, a seção está recolhida.
-      setEditando(false)
-    }
-    setAba(nova)
   }
 
   async function alternarEdicao(abrir: boolean) {
@@ -325,11 +293,6 @@ function Conteudo({
   // O encontro vai ser usado por quem organiza, conduz ou serve: baixa sozinho quando faz sentido.
   useBaixarSozinho(e, acoes.organiza || pode('ao_vivo', 'conduzir') || temParte)
 
-  const abas: Segmento<Visao>[] = [
-    { valor: 'resumo', rotulo: t('Resumo') },
-    { valor: 'roteiro', rotulo: t('Roteiro') },
-    { valor: 'convocados', rotulo: t('Escala') },
-  ]
   const publicado = e.status === 'publicado'
   const mensagemFinal =
     acoes.mensagemFinal ??
@@ -384,45 +347,34 @@ function Conteudo({
             : mensagemFinal}
         </Aviso>
       ) : null}
-      {minhaParte === 'pendente' ? <SuaParte evento={e} comunidadeId={comunidadeId} /> : null}
-      <Segmentos
-        rotulo={t('Partes do encontro')}
-        segmentos={abas}
-        valor={aba}
-        aoMudar={(v) => void irParaAba(v)}
+      <PaginaDoEncontro
+        evento={e}
+        comunidadeId={comunidadeId}
+        topo={
+          <>
+            {minhaParte === 'pendente' ? <SuaParte evento={e} comunidadeId={comunidadeId} /> : null}
+            {acoes.organiza ? (
+              <CartaoDoPreparo evento={e} comunidadeId={comunidadeId} lembrete={lembrete} />
+            ) : null}
+            {minhaParte === 'respondida' && !acoes.organiza ? (
+              <SuaParte evento={e} comunidadeId={comunidadeId} />
+            ) : null}
+          </>
+        }
+        depoisDoLugar={
+          minhaParte === 'respondida' && acoes.organiza ? (
+            <SuaParte evento={e} comunidadeId={comunidadeId} />
+          ) : null
+        }
+        outrasCoisas={acoes.organiza ? acoes.itens : []}
+        checkinNaBarra={acoes.checkinNaBarra && barraVisivel}
+        edicao={{
+          aberta: editando,
+          aoAlternar: (abrir) => void alternarEdicao(abrir),
+          aoSalvar: () => setEditando(false),
+          aoMudarSujo,
+        }}
       />
-      {aba === 'resumo' ? (
-        <ResumoDoEncontro
-          evento={e}
-          comunidadeId={comunidadeId}
-          aoVerConvocados={() => void irParaAba('convocados')}
-          outrasCoisas={acoes.organiza ? acoes.itens : []}
-          checkinNaBarra={acoes.checkinNaBarra && barraVisivel}
-          suaParte={
-            minhaParte === 'respondida' ? <SuaParte evento={e} comunidadeId={comunidadeId} /> : null
-          }
-          edicao={{
-            aberta: editando,
-            aoAlternar: (abrir) => void alternarEdicao(abrir),
-            aoSalvar: () => setEditando(false),
-            aoMudarSujo,
-          }}
-        />
-      ) : aba === 'roteiro' ? (
-        <SecaoEtapas
-          evento={e}
-          comunidadeId={comunidadeId}
-          aoVerVisaoGeral={() => setAba('resumo')}
-        />
-      ) : (
-        <QuemVai
-          evento={e}
-          comunidadeId={comunidadeId}
-          lembrete={lembrete}
-          convocarInicial={pedidoDeConvocar}
-          aoUsarPedido={() => setPedidoDeConvocar(null)}
-        />
-      )}
       {acoes.menu}
     </>
   )

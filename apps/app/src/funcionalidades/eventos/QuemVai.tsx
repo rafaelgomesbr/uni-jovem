@@ -14,6 +14,7 @@ import { Chip } from '@/ui/Chip'
 import { EstadoVazio } from '@/ui/EstadoVazio'
 import { MenuDeAcoes } from '@/ui/FolhaNaTela'
 import { LinhaDeLista, Lista } from '@/ui/LinhaDeLista'
+import { Secao } from '@/ui/Secao'
 import { Texto } from '@/ui/Texto'
 import { juntarFrases } from '@/utilidades/frases'
 
@@ -125,7 +126,13 @@ export function LinhaDaPessoaNaEquipe({
 }
 
 /** "Lembrar Davi" e o que vem depois: "Lembrando Davi" (dá para desfazer) e "Davi foi lembrado". */
-function BotaoDeLembrar({ lembrete, online }: { lembrete: LembreteDoEncontro; online: boolean }) {
+export function BotaoDeLembrar({
+  lembrete,
+  online,
+}: {
+  lembrete: LembreteDoEncontro
+  online: boolean
+}) {
   const { t, idioma } = useIdioma()
   // Quem falta muda quando a lista se refaz depois do envio: os nomes são os do toque.
   const [chamados, setChamados] = useState<readonly string[]>([])
@@ -193,11 +200,28 @@ export function etapaDoBloco(
 /**
  * Escala (D74, D118, D119): UMA lista do encontro, só de quem foi chamado para uma função. Quem se
  * inscreveu para participar fica em Inscrições. No alto, "8 de 9 confirmaram", quem falta e "Lembrar
- * Davi" (com Desfazer). Depois, todo mundo numa lista só: primeiro o que pede cuidado (a função da banda
- * sem ninguém, quem não respondeu, quem não pode), depois quem confirmou; cada pessoa uma vez, com todos
- * os papéis. Embaixo, "Convocar pessoas". No rascunho, um aviso lembra que ninguém recebe nada antes de
- * publicar.
+ * Davi" (com Desfazer). Depois, a equipe em grupos com a contagem (versão C, D126): a função da banda
+ * sem ninguém, "Falta responder", "Pediram troca", "Não podem ir" e "Confirmaram"; cada pessoa uma vez,
+ * com todos os papéis. Embaixo, "Chamar mais alguém". No rascunho, um aviso lembra que ninguém recebe
+ * nada antes de publicar.
  */
+/** Os grupos da escala, na ordem do que pede cuidado primeiro (como `montarListaUnica` ordena). */
+const GRUPOS_DA_ESCALA: readonly (readonly [Atribuicao['estado'], string])[] = [
+  ['pendente', paraTraduzir('Falta responder')],
+  ['substituicao_pedida', paraTraduzir('Pediram troca')],
+  ['recusada', paraTraduzir('Não podem ir')],
+  ['confirmada', paraTraduzir('Confirmaram')],
+]
+
+/** O número ao lado do título do grupo: lido junto com ele, sem depender da cor. */
+function Contagem({ n }: { n: number }) {
+  return (
+    <Texto variante="apoio" cor="textoSuave" tabular>
+      {String(n)}
+    </Texto>
+  )
+}
+
 export function QuemVai({
   evento,
   comunidadeId,
@@ -330,10 +354,11 @@ export function QuemVai({
               </View>
             ) : null}
           </Cartao>
-          <Cartao lista>
-            <Lista>
-              {atribuir
-                ? faltaNaBanda.map((f) => (
+          {atribuir && faltaNaBanda.length > 0 ? (
+            <Secao titulo={t('Falta na banda')} acao={<Contagem n={faltaNaBanda.length} />}>
+              <Cartao lista>
+                <Lista>
+                  {faltaNaBanda.map((f) => (
                     <LinhaDeLista
                       key={`falta-${f}`}
                       icone="avisoAlerta"
@@ -349,30 +374,43 @@ export function QuemVai({
                         />
                       }
                     />
-                  ))
-                : null}
-              {pessoas.map((p) => (
-                <LinhaDaPessoaNaEquipe
-                  key={p.vinculoId}
-                  pessoa={p}
-                  aoTirar={atribuir ? (papeis) => tirar(p, papeis) : undefined}
-                />
-              ))}
-            </Lista>
-          </Cartao>
+                  ))}
+                </Lista>
+              </Cartao>
+            </Secao>
+          ) : null}
+          {GRUPOS_DA_ESCALA.map(([estado, titulo]) => {
+            const doGrupo = pessoas.filter((p) => p.estado === estado)
+            if (doGrupo.length === 0) return null
+            return (
+              <Secao key={estado} titulo={t(titulo)} acao={<Contagem n={doGrupo.length} />}>
+                <Cartao lista>
+                  <Lista>
+                    {doGrupo.map((p) => (
+                      <LinhaDaPessoaNaEquipe
+                        key={p.vinculoId}
+                        pessoa={p}
+                        aoTirar={atribuir ? (papeis) => tirar(p, papeis) : undefined}
+                      />
+                    ))}
+                  </Lista>
+                </Cartao>
+              </Secao>
+            )
+          })}
         </>
       )}
 
       {atribuir && !semConvocados ? (
-        <Botao
-          titulo={t('Convocar pessoas')}
-          icone="adicionar"
-          variante="secundario"
-          larguraTotal
-          desabilitado={!online}
-          {...(!online ? { motivo: t('Precisa de internet para avisar as pessoas.') } : {})}
-          aoPressionar={() => abrirFolha()}
-        />
+        <View style={{ alignItems: 'center' }}>
+          <Botao
+            titulo={t('Chamar mais alguém')}
+            variante="terciario"
+            desabilitado={!online}
+            {...(!online ? { motivo: t('Precisa de internet para avisar as pessoas.') } : {})}
+            aoPressionar={() => abrirFolha()}
+          />
+        </View>
       ) : null}
 
       {atribuir ? (

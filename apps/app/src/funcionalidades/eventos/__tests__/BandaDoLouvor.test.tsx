@@ -8,6 +8,7 @@ import { BASE, COMUNIDADE, PESSOAS, renderizarTela } from '@/testes/telas'
 import { desfazerAgora } from '@/ui/ToastComDesfazer'
 
 import { DetalheDoEvento } from '../DetalheDoEvento'
+import { EscalaDoEncontro } from '../TelasDoEncontro'
 
 jest.mock('expo-router', () => ({
   router: {
@@ -44,8 +45,15 @@ function montar(
   atribuicoes: Atribuicao[],
   rotas: object = {},
   evento = eventoDeTeste(),
+  tela: 'escala' | 'encontro' = 'escala',
 ) {
-  return renderizarTela(<DetalheDoEvento comunidadeId={COMUNIDADE} eventoId={EVENTO_ID} />, {
+  const conteudo =
+    tela === 'escala' ? (
+      <EscalaDoEncontro eventoId={EVENTO_ID} />
+    ) : (
+      <DetalheDoEvento comunidadeId={COMUNIDADE} eventoId={EVENTO_ID} />
+    )
+  return renderizarTela(conteudo, {
     papel,
     rotas: {
       [`GET ${CAMINHO}`]: () => ({ status: 200, corpo: { ...evento, atribuicoes } }),
@@ -68,7 +76,6 @@ describe('banda do encontro na Escala (D61, D74, D119)', () => {
       pessoa(2, 'violao', 'confirmada', 'Carla Dias'),
       pessoa(3, 'Bateria', 'recusada', 'Ana Souza'),
     ])
-    await userEvent.setup().press(await screen.findByRole('radio', { name: 'Escala' }))
     // D119: a banda é a própria Escala. O texto original ("violao") vira a função da lista
     // padrão ("Violão"); quem recusou deixa a função sem ninguém, com o seu "Convocar".
     expect(await screen.findByText('2 de 3 confirmaram')).toBeOnTheScreen()
@@ -83,7 +90,6 @@ describe('banda do encontro na Escala (D61, D74, D119)', () => {
       pessoa(1, 'Vocal', 'confirmada', 'Bruno Lima'),
       pessoa(2, 'Bateria', 'confirmada', 'Carla Dias'),
     ])
-    await userEvent.setup().press(await screen.findByRole('radio', { name: 'Escala' }))
     expect(await screen.findByText('2 de 2 confirmaram')).toBeOnTheScreen()
     expect(screen.queryByText('Ninguém ainda')).toBeNull()
     expect(screen.queryByRole('button', { name: /^Convocar para / })).toBeNull()
@@ -91,14 +97,12 @@ describe('banda do encontro na Escala (D61, D74, D119)', () => {
 
   test('quem ainda não respondeu tem a palavra no nome', async () => {
     await montar('organizador', [pessoa(1, 'Vocal', 'pendente', 'Bruno Lima')])
-    await userEvent.setup().press(await screen.findByRole('radio', { name: 'Escala' }))
     expect(await screen.findByLabelText(/^Bruno Lima. Vocal. Aguardando/)).toBeOnTheScreen()
   })
 
   test('folha de convocar no Louvor: a função vem da lista da banda, num campo só, e é preciso escolher uma', async () => {
     await montar('organizador', [])
     const usuario = userEvent.setup()
-    await usuario.press(await screen.findByRole('radio', { name: 'Escala' }))
     // Sem ninguém convocado, o vazio convida; a folha mostra a função da banda num campo de
     // escolha (as nove pílulas quebravam em três linhas), sem "Onde".
     await usuario.press(screen.getByRole('button', { name: 'Convocar pessoas' }))
@@ -124,7 +128,7 @@ describe('banda do encontro na Escala (D61, D74, D119)', () => {
   })
 })
 
-describe('repertório no Resumo do encontro (D61, D119)', () => {
+describe('repertório no encontro (D61, D119, D126)', () => {
   beforeEach(() => jest.clearAllMocks())
 
   const ITENS = [
@@ -162,10 +166,14 @@ describe('repertório no Resumo do encontro (D61, D119)', () => {
     },
   ]
 
-  test('organizador: a linha "Repertório" do Resumo conta as músicas e leva a elas', async () => {
-    await montar('organizador', [], {
-      [`GET ${CAMINHO}/repertorio`]: () => ({ status: 200, corpo: { itens: ITENS } }),
-    })
+  test('organizador: a linha "Repertório" do preparo conta as músicas e leva a elas', async () => {
+    await montar(
+      'organizador',
+      [],
+      { [`GET ${CAMINHO}/repertorio`]: () => ({ status: 200, corpo: { itens: ITENS } }) },
+      eventoDeTeste(),
+      'encontro',
+    )
     await userEvent
       .setup()
       .press(await screen.findByRole('button', { name: /^Repertório\. 2 músicas/ }))
@@ -175,12 +183,23 @@ describe('repertório no Resumo do encontro (D61, D119)', () => {
     })
   })
 
-  test('organizador sem músicas ainda: a linha convida a montar', async () => {
-    await montar('organizador', [])
+  test('organizador sem músicas ainda: o preparo diz que falta escolher', async () => {
+    await montar('organizador', [], {}, eventoDeTeste(), 'encontro')
     expect(
       await screen.findByRole('button', {
-        name: /^Repertório\. Nenhuma música ainda\. Toque para montar\./,
+        name: 'Repertório. Nenhuma música ainda. Falta escolher',
       }),
     ).toBeOnTheScreen()
+  })
+
+  test('membro: a linha "Repertório" em "Quando e onde" leva às músicas', async () => {
+    await montar(
+      'membro',
+      [],
+      { [`GET ${CAMINHO}/repertorio`]: () => ({ status: 200, corpo: { itens: ITENS } }) },
+      eventoDeTeste(),
+      'encontro',
+    )
+    expect(await screen.findByRole('button', { name: /^Repertório\. 2 músicas/ })).toBeOnTheScreen()
   })
 })

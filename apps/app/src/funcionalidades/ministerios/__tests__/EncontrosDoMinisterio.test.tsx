@@ -34,6 +34,7 @@ import { TelaAgenda } from '../../agenda/TelaAgenda'
 import { reiniciarRespostas } from '../../escalas/respostasOtimistas'
 import { reiniciarConvocadosEmEspera } from '../../eventos/convocadosOtimistas'
 import { DetalheDoEvento } from '../../eventos/DetalheDoEvento'
+import { EscalaDoEncontro } from '../../eventos/TelasDoEncontro'
 import { TelaNovoEvento } from '../../eventos/TelaNovoEvento'
 import { FolhaOQueFazer } from '../../navegacao/OQueFazer'
 
@@ -340,11 +341,11 @@ function abrirEncontro(
 ) {
   return renderizarTela(
     <>
-      <DetalheDoEvento
-        comunidadeId={COMUNIDADE}
-        eventoId={EVENTO_ID}
-        {...(abaInicial ? { abaInicial } : {})}
-      />
+      {abaInicial ? (
+        <EscalaDoEncontro eventoId={EVENTO_ID} />
+      ) : (
+        <DetalheDoEvento comunidadeId={COMUNIDADE} eventoId={EVENTO_ID} />
+      )}
       <HospedeiroDeToast />
     </>,
     {
@@ -366,7 +367,7 @@ function abrirEncontro(
 }
 
 describe('o líder do ministério que é membro da igreja', () => {
-  test('no encontro do ministério dele: as abas de organizar, a barra e a etiqueta', async () => {
+  test('no encontro do ministério dele: o preparo, o roteiro para mudar, a barra e a etiqueta', async () => {
     await abrirEncontro(
       LIDER_DA_MUSICA,
       eventoDeTeste({
@@ -374,8 +375,10 @@ describe('o líder do ministério que é membro da igreja', () => {
         possoOrganizar: true,
       }),
     )
-    expect(await screen.findByRole('radio', { name: 'Roteiro' })).toBeOnTheScreen()
-    expect(screen.getByRole('radio', { name: 'Escala' })).toBeOnTheScreen()
+    expect(
+      await screen.findByRole('button', { name: /^(Mudar|Montar) o roteiro$/ }),
+    ).toBeOnTheScreen()
+    expect(screen.getByRole('button', { name: /^Escala\. / })).toBeOnTheScreen()
     expect(screen.getByRole('button', { name: /^Copiar este encontro/ })).toBeOnTheScreen()
     expect(screen.getByLabelText('Ministério Música')).toBeOnTheScreen()
   })

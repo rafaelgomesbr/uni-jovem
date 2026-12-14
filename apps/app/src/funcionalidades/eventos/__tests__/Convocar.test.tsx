@@ -11,7 +11,7 @@ import { AccessibilityInfo, Share } from 'react-native'
 import type { Atribuicao } from '@/servicos/contratoDosEventos'
 import { escolherNaLista, escolhidaEm, opcoesDe, seletorDe } from '@/testes/escolha'
 import { ETAPAS, EVENTO_ID, eventoDeTeste } from '@/testes/fixturas'
-import { BASE, COMUNIDADE, PESSOAS, pedidosPara, renderizarTela } from '@/testes/telas'
+import { BASE, PESSOAS, pedidosPara, renderizarTela } from '@/testes/telas'
 import { HospedeiroDeToast } from '@/ui/Toast'
 import {
   aoMudarEstadoDoApp,
@@ -23,7 +23,7 @@ import {
 import { reiniciarRespostas } from '../../escalas/respostasOtimistas'
 import { reiniciarConvocadosEmEspera } from '../convocadosOtimistas'
 import { ondeJaEsta, pessoasDistintas, quantasPessoas, rotuloDaFuncao } from '../Convocacao'
-import { DetalheDoEvento } from '../DetalheDoEvento'
+import { EscalaDoEncontro } from '../TelasDoEncontro'
 import { contarRespostas, juntarNomes } from '../respostas'
 
 jest.mock('expo-router', () => ({
@@ -95,7 +95,7 @@ function montar(
 ) {
   return renderizarTela(
     <>
-      <DetalheDoEvento comunidadeId={COMUNIDADE} eventoId={EVENTO_ID} abaInicial="convocados" />
+      <EscalaDoEncontro eventoId={EVENTO_ID} />
       <HospedeiroDeToast />
     </>,
     {
@@ -199,7 +199,7 @@ describe('resumo do Quem vai e "Lembrar os N"', () => {
     convocacao(3, CARLA, 'Teclado', 'pendente'),
   ]
 
-  test('"0 de 3 confirmaram", quem falta e a aba se chama "Escala"', async () => {
+  test('"0 de 3 confirmaram" e quem falta, na tela da Escala', async () => {
     await montar([...DOIS_PENDENTES, convocacao(4, ANA, 'Bateria', 'pendente')])
     // Ana aceitou o violão mas ainda não respondeu a bateria: não respondeu a tudo, conta uma vez.
     expect(await screen.findByText('0 de 3 confirmaram')).toBeOnTheScreen()
@@ -207,8 +207,7 @@ describe('resumo do Quem vai e "Lembrar os N"', () => {
     expect(
       screen.getByLabelText('Ana Souza. Violão (aceitou), Bateria (aguardando). Aguardando'),
     ).toBeOnTheScreen()
-    expect(screen.getByRole('radio', { name: 'Escala' })).toBeChecked()
-    expect(screen.queryByRole('radio', { name: 'Convocados' })).toBeNull()
+    expect(screen.queryByRole('radio')).toBeNull()
   })
 
   test('"Lembrar os 2": vira "Enviando em 5 s" com Desfazer e só então chama a API', async () => {
@@ -281,18 +280,15 @@ describe('resumo do Quem vai e "Lembrar os N"', () => {
 
   test('em rascunho não há lembrete (ninguém recebeu a convocação)', async () => {
     jest.mocked(useLocalSearchParams).mockReturnValue({})
-    await renderizarTela(
-      <DetalheDoEvento comunidadeId={COMUNIDADE} eventoId={EVENTO_ID} abaInicial="convocados" />,
-      {
-        rotas: {
-          [`GET ${CAMINHO}`]: () => ({
-            status: 200,
-            corpo: eventoDeTeste({ status: 'rascunho', atribuicoes: DOIS_PENDENTES }),
-          }),
-          [`GET ${CAMINHO}/repertorio`]: () => ({ status: 200, corpo: { itens: [] } }),
-        },
+    await renderizarTela(<EscalaDoEncontro eventoId={EVENTO_ID} />, {
+      rotas: {
+        [`GET ${CAMINHO}`]: () => ({
+          status: 200,
+          corpo: eventoDeTeste({ status: 'rascunho', atribuicoes: DOIS_PENDENTES }),
+        }),
+        [`GET ${CAMINHO}/repertorio`]: () => ({ status: 200, corpo: { itens: [] } }),
       },
-    )
+    })
     expect(await screen.findByText('1 de 3 confirmou')).toBeOnTheScreen()
     expect(screen.queryByRole('button', { name: /^Lembrar/ })).toBeNull()
     expect(
@@ -312,9 +308,9 @@ describe('resumo do Quem vai e "Lembrar os N"', () => {
     expect(await screen.findByText('Convocar para Bateria')).toBeOnTheScreen()
   })
 
-  test('para o membro, a aba nem existe: só quem convoca vê o botão de lembrar', async () => {
+  test('para o membro, só quem convoca vê o botão de lembrar', async () => {
     await montar(DOIS_PENDENTES, {}, 'membro')
-    await screen.findByRole('radio', { name: 'Escala' })
+    await screen.findByText('1 de 3 confirmou')
     expect(screen.queryByRole('button', { name: /^Lembrar/ })).toBeNull()
   })
 })
@@ -387,6 +383,20 @@ describe('Escala: uma lista, a mesma pessoa com vários papéis, "Tirar" na linh
     expect(pedidosPara(servidor, 'DELETE', `${CAMINHO}/atribuicoes/atr-1`)).toHaveLength(0)
   })
 
+  test('versão C: a equipe em grupos com a contagem, e "Chamar mais alguém" no fim', async () => {
+    await montar([
+      convocacao(1, ANA, 'Vocal', 'pendente'),
+      convocacao(2, BRUNO, 'Violão', 'confirmada'),
+      convocacao(3, CARLA, 'Teclado', 'confirmada'),
+    ])
+    expect(await screen.findByText('Falta responder')).toBeOnTheScreen()
+    expect(screen.getByText('Confirmaram')).toBeOnTheScreen()
+    expect(screen.queryByText('Não podem ir')).toBeNull()
+    expect(screen.getAllByText('2')).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Chamar mais alguém' })).toBeOnTheScreen()
+    expect(screen.queryByRole('button', { name: 'Convocar pessoas' })).toBeNull()
+  })
+
   test('vazio: "Ninguém na escala ainda." com a ação "Convocar pessoas"', async () => {
     await montar([])
     expect(await screen.findByText('Ninguém na escala ainda.')).toBeOnTheScreen()
@@ -409,7 +419,7 @@ describe('a folha "Convocar" em lote', () => {
     const usuario = userEvent.setup()
     const montagem = await montar(NO_LOUVOR, { ...ROTA_DO_LOTE, ...rotas }, 'organizador', evento)
     // D119: a Escala só lista as funções de quem já foi convocado; as outras vêm pela folha.
-    await usuario.press(await screen.findByRole('button', { name: 'Convocar pessoas' }))
+    await usuario.press(await screen.findByRole('button', { name: 'Chamar mais alguém' }))
     await escolherNaBanda('Bateria')
     await screen.findByText('Convocar para Bateria')
     // Espera a lista de pessoas chegar: sob carga (suíte inteira) ela passa de 1 s e o primeiro
@@ -495,7 +505,7 @@ describe('a folha "Convocar" em lote', () => {
         corpo: { ...SUGESTOES, sugeridas: [], indisponiveis: [] },
       }),
     })
-    await usuario.press(await screen.findByRole('button', { name: 'Convocar pessoas' }))
+    await usuario.press(await screen.findByRole('button', { name: 'Chamar mais alguém' }))
     await escolherNaBanda('Bateria')
     await buscar(usuario, 'bruno')
     // Bruno já toca violão no Louvor: para a bateria ele pode ser convocado também.
@@ -515,7 +525,7 @@ describe('a folha "Convocar" em lote', () => {
         },
       }),
     })
-    await usuario.press(await screen.findByRole('button', { name: 'Convocar pessoas' }))
+    await usuario.press(await screen.findByRole('button', { name: 'Chamar mais alguém' }))
     await escolherNaBanda('Bateria')
     // Sem sugeridas e sem busca, nenhuma lista: a frase diz para digitar e quantas pessoas há.
     await waitFor(() =>
@@ -648,7 +658,7 @@ describe('a folha "Convocar" em lote', () => {
         corpo: { ...SUGESTOES, indisponiveis: [] },
       }),
     })
-    await usuario.press(await screen.findByRole('button', { name: 'Convocar pessoas' }))
+    await usuario.press(await screen.findByRole('button', { name: 'Chamar mais alguém' }))
     await escolherNaBanda('Bateria')
     await buscar(usuario, 'bruno')
     await usuario.press(await screen.findByRole('checkbox', { name: /^Bruno Lima/ }))
@@ -673,7 +683,7 @@ describe('a folha "Convocar" em lote', () => {
           : { status: 200, corpo: { criadas: [], jaConvocadas: [] } }
       },
     })
-    await usuario.press(await screen.findByRole('button', { name: 'Convocar pessoas' }))
+    await usuario.press(await screen.findByRole('button', { name: 'Chamar mais alguém' }))
     await escolherNaBanda('Bateria')
     await usuario.press(await screen.findByRole('checkbox', { name: /^Carla Dias/ }))
     await usuario.press(
@@ -694,7 +704,7 @@ describe('a folha "Convocar" em lote', () => {
   test('o toque geral abre em "Quem ajuda" e mostra a equipe e a banda; "Outra função" pede o nome', async () => {
     const usuario = userEvent.setup()
     await montar(NO_LOUVOR)
-    await usuario.press(await screen.findByRole('button', { name: 'Convocar pessoas' }))
+    await usuario.press(await screen.findByRole('button', { name: 'Chamar mais alguém' }))
     expect(await screen.findByRole('radio', { name: 'Quem ajuda' })).toBeChecked()
     expect(screen.getByRole('radio', { name: 'Quem conduz' })).toBeOnTheScreen()
     expect(screen.getByRole('radio', { name: 'Outra função' })).toBeOnTheScreen()
@@ -705,10 +715,10 @@ describe('a folha "Convocar" em lote', () => {
     expect(screen.getByLabelText(/^Nome da função/)).toBeOnTheScreen()
   })
 
-  test('"Convocar pessoas" abre em "Quem ajuda"; a banda fica por escolher', async () => {
+  test('"Chamar mais alguém" abre em "Quem ajuda"; a banda fica por escolher', async () => {
     const usuario = userEvent.setup()
     await montar(NO_LOUVOR)
-    await usuario.press(await screen.findByRole('button', { name: 'Convocar pessoas' }))
+    await usuario.press(await screen.findByRole('button', { name: 'Chamar mais alguém' }))
     expect(await screen.findByText('Convocar para ajudar')).toBeOnTheScreen()
     expect(screen.getByRole('radio', { name: 'Quem ajuda' })).toBeChecked()
     expect(screen.getByRole('button', { name: 'Marque quem convocar' })).toBeDisabled()
@@ -745,7 +755,7 @@ describe('convocar quem já serve o encontro: o bloqueio é só da mesma combina
   test('no encontro inteiro como "quem ajuda": ela aparece travada, com o motivo', async () => {
     const usuario = userEvent.setup()
     await montar([ANA_NO_ENCONTRO], ROTAS)
-    await usuario.press(await screen.findByRole('button', { name: 'Convocar pessoas' }))
+    await usuario.press(await screen.findByRole('button', { name: 'Chamar mais alguém' }))
     await buscar(usuario, 'ana')
     const ana = await screen.findByLabelText(/^Ana Souza\. Já está como Quem ajuda/)
     expect(ana).toBeDisabled()
@@ -754,7 +764,7 @@ describe('convocar quem já serve o encontro: o bloqueio é só da mesma combina
   test('para o Louvor, violão: ela aparece marcável ("Já está em: Encontro inteiro") e o lote sai certo', async () => {
     const usuario = userEvent.setup()
     const { servidor } = await montar([ANA_NO_ENCONTRO], ROTAS)
-    await usuario.press(await screen.findByRole('button', { name: 'Convocar pessoas' }))
+    await usuario.press(await screen.findByRole('button', { name: 'Chamar mais alguém' }))
     // O papel da banda está à vista, sem "Onde": o app leva a convocação para o Louvor sozinho.
     await escolherNaBanda('Violão')
     expect(await screen.findByText('Convocar para Violão')).toBeOnTheScreen()
@@ -798,7 +808,7 @@ describe('convocar quem já serve o encontro: o bloqueio é só da mesma combina
       nome: ANA.nome,
     }
     const { servidor } = await montar([ANA_NO_ENCONTRO, violao], ROTAS)
-    await usuario.press(await screen.findByRole('button', { name: 'Convocar pessoas' }))
+    await usuario.press(await screen.findByRole('button', { name: 'Chamar mais alguém' }))
     await escolherNaBanda('Vocal')
     await buscar(usuario, 'ana')
     const ana = await screen.findByLabelText(/^Ana Souza\. Já está em: /)
@@ -822,7 +832,7 @@ describe('convocar quem já serve o encontro: o bloqueio é só da mesma combina
     const { servidor } = await montar([ANA_NO_ENCONTRO], ROTAS, 'organizador', {
       etapas: eventoDeTeste().etapas.filter((e) => e.titulo !== 'Louvor'),
     })
-    await usuario.press(await screen.findByRole('button', { name: 'Convocar pessoas' }))
+    await usuario.press(await screen.findByRole('button', { name: 'Chamar mais alguém' }))
     await escolherNaBanda('Bateria')
     await buscar(usuario, 'carla')
     await usuario.press(await screen.findByRole('checkbox', { name: /^Carla Dias/ }))
@@ -847,7 +857,7 @@ describe('convocar quem já serve o encontro: o bloqueio é só da mesma combina
         corpo: { ...SUGESTOES, sugeridas: [], indisponiveis: [], jaConvocadas: [CARLA.vinculoId] },
       }),
     })
-    await usuario.press(await screen.findByRole('button', { name: 'Convocar pessoas' }))
+    await usuario.press(await screen.findByRole('button', { name: 'Chamar mais alguém' }))
     await buscar(usuario, 'carla')
     const carla = await screen.findByLabelText(/^Carla Dias\. Já está nesta função/)
     expect(carla).toBeDisabled()

@@ -1,4 +1,4 @@
-import { ehEtapaDeLouvor, resumoDaBanda, type Idioma } from '@uj/dominio'
+import type { Idioma } from '@uj/dominio'
 import { ESPACO } from '@uj/tokens'
 import { router } from 'expo-router'
 import { useState, type ReactNode } from 'react'
@@ -7,6 +7,7 @@ import { View } from 'react-native'
 import { idiomaAtivo, traduzirPara, useIdioma } from '@/i18n'
 import type { DetalheDoEvento } from '@/servicos/contratoDosEventos'
 import { Acordeao } from '@/ui/Acordeao'
+import { Botao } from '@/ui/Botao'
 import { Cartao } from '@/ui/Cartao'
 import { type AcaoDoMenu } from '@/ui/FolhaNaTela'
 import { Icone } from '@/ui/Icone'
@@ -40,28 +41,8 @@ import {
   temPreparacao,
 } from './PartesDaPagina'
 import { faseDoEncontro, pedeInscricao, podeIrAoVivo } from './regras'
-import { contarRespostas } from './respostas'
+import { LinhaDoTempoDoRoteiro } from './LinhaDoTempoDoRoteiro'
 import { SecaoDadosDoEncontro, type EdicaoNoResumo } from './SecaoDadosDoEncontro'
-
-/** "8 de 9 confirmaram": a linha da Escala no Resumo, com o papel da banda que ainda está vago. */
-function resumoDaEscala(evento: DetalheDoEvento, idioma: Idioma): string {
-  const r = contarRespostas(evento.atribuicoes)
-  if (r.convocados === 0) return traduzirPara(idioma, 'Ninguém na escala ainda.')
-  const louvor = evento.etapas.find((e) => ehEtapaDeLouvor(e.titulo))
-  const faltam = louvor
-    ? resumoDaBanda(evento.atribuicoes.filter((a) => a.etapaId === louvor.id)).faltam
-    : []
-  const confirmaram = traduzirPara(idioma, '{{n}} de {{total}} confirmou', {
-    n: r.confirmados,
-    total: r.convocados,
-    plural: '{{n}} de {{total}} confirmaram',
-  })
-  return faltam.length > 0
-    ? `${confirmaram}. ${traduzirPara(idioma, 'Falta: {{funcoes}}.', {
-        funcoes: faltam.map((f) => traduzirPara(idioma, f).toLocaleLowerCase()).join(', '),
-      })}`
-    : confirmaram
-}
 
 /** "3 tarefas, 1 atrasada": o que a Preparação diz fechada. */
 export function resumoDaPreparacao(
@@ -204,28 +185,31 @@ function LinhaDoLugar({ evento }: { evento: DetalheDoEvento }) {
 }
 
 /**
- * A aba Resumo (D119), igual para quem organiza e para quem participa: o dia, o lugar, o repertório e
- * a escala numa lista só, cada linha levando aonde se resolve. Depois vem o que é de cada um: a inscrição
- * de quem participa; "Dados do encontro", a Preparação dobrada e as "Outras coisas" de quem organiza.
+ * O encontro numa página só (D126, versão C do Amanhecer), igual para quem organiza e para quem
+ * participa, sem abas: no alto, o que é de cada um (o cartão "Falta 1 coisa para ficar pronto" de
+ * quem organiza, ou a parte da pessoa); depois o roteiro em linha do tempo, "Quando e onde" e, para
+ * quem organiza, "Organizar" (dados, presença, inscrições), a Preparação e as "Outras
+ * coisas". A escala, o roteiro para mudar e o repertório abrem cada um na sua tela.
  */
-export function ResumoDoEncontro({
+export function PaginaDoEncontro({
   evento,
   comunidadeId,
-  aoVerConvocados,
+  topo = null,
+  depoisDoLugar = null,
   outrasCoisas = [],
   checkinNaBarra = false,
-  suaParte = null,
   edicao,
 }: {
   evento: DetalheDoEvento
   comunidadeId: string
-  aoVerConvocados: () => void
+  /** O que vem antes do roteiro: o cartão do preparo (quem organiza) ou a parte da pessoa. */
+  topo?: ReactNode
+  /** Depois de "Quando e onde": as partes já respondidas de quem organiza (o alto é do preparo). */
+  depoisDoLugar?: ReactNode
   /** As ações que antes moravam no "Mais": aparecem aqui, sempre visíveis e com texto (D74). */
   outrasCoisas?: readonly AcaoDoMenu[]
-  /** A barra já mostra "Marcar quem chegou": a linha igual do Resumo não aparece. */
+  /** A barra já mostra "Marcar quem chegou": a linha igual não aparece. */
   checkinNaBarra?: boolean
-  /** "Sua parte" já respondida: logo depois da lista (pendente, ela fica no alto da tela). */
-  suaParte?: ReactNode
   /** A seção "Dados do encontro" (só para quem edita, e com o encontro ainda vivo). */
   edicao?: EdicaoNoResumo
 }) {
@@ -237,50 +221,127 @@ export function ResumoDoEncontro({
   const registraPresenca = pode('presenca', 'registrar') && podeIrAoVivo(evento.status)
   const noPeriodoDoCheckin = fase === 'checkin' || fase === 'acontecendo'
   const params = { eventoId: evento.id }
-  // Cancelado e encerrado não se editam (a API também recusa): sem a seção, sem convite a editar.
   const organiza = pode('evento', 'editar')
+  const gerencia = pode('etapa', 'gerenciar')
   const repertorio = useLinhaDoRepertorio(evento, comunidadeId)
-  const podeEditar =
-    pode('evento', 'editar') && evento.status !== 'cancelado' && evento.status !== 'encerrado'
+  // Cancelado e encerrado não se editam (a API também recusa): sem a seção, sem convite a editar.
+  const podeEditar = organiza && evento.status !== 'cancelado' && evento.status !== 'encerrado'
+  const editando = !!(edicao && podeEditar && edicao.aberta)
+  const acompanha =
+    !organiza &&
+    fase === 'acontecendo' &&
+    evento.status === 'publicado' &&
+    pode('ao_vivo', 'acompanhar')
+  const servem = new Set(
+    evento.atribuicoes.filter((a) => a.estado !== 'recusada').map((a) => a.vinculoId),
+  ).size
+  const linhaDoCheckin =
+    registraPresenca && noPeriodoDoCheckin && !checkinNaBarra ? (
+      <LinhaDeLista
+        key="checkin"
+        icone="qr"
+        titulo={t('Presença')}
+        descricao={t('Marcar quem chegou, pelo nome ou pelo QR')}
+        aoPressionar={() => router.push({ pathname: '/evento/[eventoId]/checkin', params })}
+      />
+    ) : null
+  const linhaDaInscricao =
+    organiza && pode('inscricao', 'ler_lista') && pedeInscricao(evento) ? (
+      <LinhaDeInscricoes key="inscricoes" evento={evento} comunidadeId={comunidadeId} />
+    ) : null
+  const organizar = [linhaDoCheckin, linhaDaInscricao].filter((l) => l !== null)
   return (
     <>
       <AvisoDeStatus evento={evento} />
-      {/* Com "Dados do encontro" aberto, o dia, a hora e o local já estão nos campos: não repete. */}
-      {edicao && podeEditar && edicao.aberta ? null : (
-        <Cartao lista>
-          <Lista>
-            <LinhaDoDia evento={evento} comunidadeId={comunidadeId} />
-            <LinhaDoLugar evento={evento} />
-            {repertorio}
-            <LinhaDeLista
-              icone="pessoas"
-              titulo={t('Escala')}
-              descricao={resumoDaEscala(evento, idioma)}
-              linhasDaDescricao={0}
-              aoPressionar={aoVerConvocados}
-            />
-            {/* Com o botão na barra, a linha seria o mesmo caminho duas vezes (pedido do dono,
-                30/11/2026, sem redundância). Sem a barra (encerrado), fica. */}
-            {registraPresenca && noPeriodoDoCheckin && !checkinNaBarra ? (
-              <LinhaDeLista
-                icone="qr"
-                titulo={t('Marcar quem chegou')}
-                descricao={t('Pelo nome ou pelo QR')}
-                aoPressionar={() => router.push({ pathname: '/evento/[eventoId]/checkin', params })}
-              />
-            ) : null}
-            {organiza && pode('inscricao', 'ler_lista') && pedeInscricao(evento) ? (
-              <LinhaDeInscricoes evento={evento} comunidadeId={comunidadeId} />
-            ) : null}
-          </Lista>
-        </Cartao>
-      )}
-      {suaParte}
-      {organiza ? null : <InscricaoDoMembro evento={evento} comunidadeId={comunidadeId} />}
-      <SobreOEncontro evento={evento} />
-      {edicao && podeEditar ? (
-        <SecaoDadosDoEncontro evento={evento} comunidadeId={comunidadeId} edicao={edicao} />
+      {acompanha ? (
+        <Botao
+          titulo={t('Acompanhar ao vivo')}
+          icone="aoVivo"
+          larguraTotal
+          aoPressionar={() => router.push({ pathname: '/evento/[eventoId]/ao-vivo', params })}
+        />
       ) : null}
+      {topo}
+      {organiza ? null : <InscricaoDoMembro evento={evento} comunidadeId={comunidadeId} />}
+
+      <Secao
+        titulo={t('Roteiro')}
+        {...(evento.etapas.length > 0
+          ? {
+              acao: (
+                <Texto variante="apoio" cor="textoSuave">
+                  {formatarDuracao(evento.duracaoMin)}
+                </Texto>
+              ),
+            }
+          : {})}
+      >
+        {evento.etapas.length > 0 ? (
+          <Cartao>
+            <LinhaDoTempoDoRoteiro evento={evento} />
+          </Cartao>
+        ) : (
+          <Texto variante="corpo" cor="textoSuave">
+            {gerencia
+              ? t('O roteiro ainda não tem etapas.')
+              : t('O roteiro ainda não foi montado.')}
+          </Texto>
+        )}
+        {gerencia ? (
+          <View style={{ alignItems: 'center' }}>
+            <Botao
+              titulo={evento.etapas.length > 0 ? t('Mudar o roteiro') : t('Montar o roteiro')}
+              variante="terciario"
+              aoPressionar={() => router.push({ pathname: '/evento/[eventoId]/roteiro', params })}
+            />
+          </View>
+        ) : null}
+      </Secao>
+
+      {/* Com "Dados do encontro" aberto, o dia, a hora e o local já estão nos campos: não repete. */}
+      {editando ? null : (
+        <Secao titulo={t('Quando e onde')}>
+          <Cartao lista>
+            <Lista>
+              <LinhaDoDia evento={evento} comunidadeId={comunidadeId} />
+              <LinhaDoLugar evento={evento} />
+              {organiza ? null : repertorio}
+              {organiza ? null : (
+                <LinhaDeLista
+                  icone="pessoas"
+                  titulo={t('Quem serve')}
+                  descricao={
+                    servem === 0
+                      ? t('Ninguém na escala ainda.')
+                      : t('{{n}} pessoa', { n: servem, plural: '{{n}} pessoas' })
+                  }
+                  aoPressionar={() =>
+                    router.push({ pathname: '/evento/[eventoId]/escala', params })
+                  }
+                />
+              )}
+            </Lista>
+          </Cartao>
+        </Secao>
+      )}
+
+      {depoisDoLugar}
+
+      <SobreOEncontro evento={evento} />
+
+      {organiza ? (
+        <Secao titulo={t('Organizar')}>
+          {edicao && podeEditar ? (
+            <SecaoDadosDoEncontro evento={evento} comunidadeId={comunidadeId} edicao={edicao} />
+          ) : null}
+          {organizar.length > 0 ? (
+            <Cartao lista>
+              <Lista>{organizar}</Lista>
+            </Cartao>
+          ) : null}
+        </Secao>
+      ) : null}
+
       {guardado ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e8 }}>
           <Icone nome="confirmado" cor={cores.sucesso} tamanho={18} />

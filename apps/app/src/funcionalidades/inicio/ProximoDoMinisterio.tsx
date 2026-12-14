@@ -140,12 +140,7 @@ export function ProximoDoMinisterio({
           icone="convidar"
           variante="secundario"
           rotuloAcessivel={t('Convocar pessoas para {{encontro}}', { encontro: encontro.titulo })}
-          aoPressionar={() =>
-            router.push({
-              pathname: '/evento/[eventoId]',
-              params: { ...params, aba: 'convocados' },
-            })
-          }
+          aoPressionar={() => router.push({ pathname: '/evento/[eventoId]/escala', params })}
         />
       </ParDeBotoes>
     </Cartao>

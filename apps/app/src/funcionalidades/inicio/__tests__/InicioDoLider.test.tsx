@@ -124,8 +124,8 @@ describe('Início do líder do ministério', () => {
     expect(screen.getByText('Rascunho: ainda não publicado')).toBeOnTheScreen()
     await userEvent.setup().press(screen.getByRole('button', { name: /^Convocar pessoas para/ }))
     expect(router.push).toHaveBeenCalledWith({
-      pathname: '/evento/[eventoId]',
-      params: { eventoId: 'e-musica', aba: 'convocados' },
+      pathname: '/evento/[eventoId]/escala',
+      params: { eventoId: 'e-musica' },
     })
   })
 

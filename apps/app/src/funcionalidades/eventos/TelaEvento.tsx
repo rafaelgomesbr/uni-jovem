@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router'
+import { Redirect, useLocalSearchParams } from 'expo-router'
 
 import { useSessao } from '@/estado/sessao'
 import { parametro } from '@/utilidades/parametros'
@@ -20,17 +20,25 @@ export function TelaEvento() {
     editar?: string
   }>()
   const eventoId = parametro(params.eventoId)
-  // Links internos: "Ver quem falta responder" (Quem vai), o antigo link de uma etapa (Roteiro) e
-  // "Convocar bateria" (`?funcao=Bateria&bloco=louvor`), que abre a folha já no papel (D78).
+  // Links antigos das abas (D126: o encontro é uma página só): "Ver quem falta responder" e
+  // "Convocar bateria" (`?funcao=Bateria&bloco=louvor`, D78) vão para a Escala; o roteiro, para a
+  // tela dele.
   const funcao = parametro(params.funcao)
-  const convocarInicial = funcao ? { funcao, bloco: parametro(params.bloco) } : null
   const aba = parametro(params.aba)
-  const abaInicial =
-    convocarInicial || aba === 'convocados'
-      ? 'convocados'
-      : aba === 'roteiro'
-        ? 'roteiro'
-        : undefined
+  if (eventoId && (funcao || aba === 'convocados')) {
+    const bloco = parametro(params.bloco)
+    return (
+      <Redirect
+        href={{
+          pathname: '/evento/[eventoId]/escala',
+          params: { eventoId, ...(funcao ? { funcao } : {}), ...(bloco ? { bloco } : {}) },
+        }}
+      />
+    )
+  }
+  if (eventoId && aba === 'roteiro') {
+    return <Redirect href={{ pathname: '/evento/[eventoId]/roteiro', params: { eventoId } }} />
+  }
   // "Editar" do Início e do próprio encontro (`?editar=1`): abre já a seção "Dados do encontro".
   const editarInicial = parametro(params.editar) === '1'
   // Veio de "Igual ao último encontro" depois de publicar: quantas pessoas foram avisadas.
@@ -52,8 +60,6 @@ export function TelaEvento() {
       <DetalheDoEvento
         comunidadeId={comunidadeAtiva.id}
         eventoId={eventoId}
-        {...(abaInicial ? { abaInicial } : {})}
-        {...(convocarInicial ? { convocarInicial } : {})}
         avisadasAoPublicar={avisadasAoPublicar}
         {...(editarInicial ? { editarInicial } : {})}
       />

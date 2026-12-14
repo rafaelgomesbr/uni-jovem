@@ -57,7 +57,7 @@ async function abrir(papel: 'organizador' | 'membro', evento: ReturnType<typeof 
     </ProvedorOffline>,
     { papel, rotas: rotas(evento) },
   )
-  await screen.findByRole('radio', { name: 'Resumo' })
+  await screen.findByRole('header', { name: 'Quando e onde' })
   return montagem
 }
 

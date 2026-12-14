@@ -8,10 +8,10 @@ import { MODELO_CULTO, calcularHorarios } from '@uj/dominio'
 import { Share } from 'react-native'
 
 import { EVENTO_ID, eventoDeTeste } from '@/testes/fixturas'
-import { BASE, COMUNIDADE, renderizarTela } from '@/testes/telas'
+import { BASE, renderizarTela } from '@/testes/telas'
 import { HospedeiroDeToast } from '@/ui/Toast'
 
-import { DetalheDoEvento } from '../DetalheDoEvento'
+import { RoteiroDoEncontroPorId } from '../TelasDoEncontro'
 import { textoDoRoteiro } from '../textoDoRoteiro'
 
 jest.mock('expo-router', () => ({
@@ -143,7 +143,7 @@ describe('aba Roteiro: Compartilhar o roteiro', () => {
   function montar(papel: 'organizador' | 'membro') {
     return renderizarTela(
       <>
-        <DetalheDoEvento comunidadeId={COMUNIDADE} eventoId={EVENTO_ID} abaInicial="roteiro" />
+        <RoteiroDoEncontroPorId eventoId={EVENTO_ID} />
         <HospedeiroDeToast />
       </>,
       {

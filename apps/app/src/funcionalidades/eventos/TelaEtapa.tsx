@@ -46,9 +46,7 @@ export function TelaEtapa() {
     )
   }
   if (etapaId !== EQUIPE_GERAL) {
-    return (
-      <Redirect href={{ pathname: '/evento/[eventoId]', params: { eventoId, aba: 'roteiro' } }} />
-    )
+    return <Redirect href={{ pathname: '/evento/[eventoId]/roteiro', params: { eventoId } }} />
   }
   if (evento.isPending) {
     return (

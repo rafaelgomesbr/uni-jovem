@@ -171,19 +171,15 @@ export function useDestinosDoEncontro(
   const abrirEncontro = () => router.push({ pathname: '/evento/[eventoId]', params: alvo })
   return {
     abrirEncontro,
-    verConvocados: () =>
-      router.push({
-        pathname: '/evento/[eventoId]',
-        params: { ...alvo, aba: 'convocados' },
-      }),
+    verConvocados: () => router.push({ pathname: '/evento/[eventoId]/escala', params: alvo }),
     /**
-     * "Convocar bateria": abre Quem vai já na função da banda (`funcao` e `bloco`, que a tela do
-     * encontro entende para abrir a folha de convocar escolhida).
+     * "Convocar bateria": abre a Escala já na função da banda (`funcao` e `bloco`, que a tela da
+     * escala entende para abrir a folha de convocar escolhida).
      */
     convocarFuncao: (funcao: string) =>
       router.push({
-        pathname: '/evento/[eventoId]',
-        params: { ...alvo, aba: 'convocados', funcao, bloco: 'Louvor' },
+        pathname: '/evento/[eventoId]/escala',
+        params: { ...alvo, funcao, bloco: 'Louvor' },
       }),
     /** Abre o mapa do sistema; sem endereço (local interno), abre o encontro na linha "Onde". */
     comoChegar: () => {

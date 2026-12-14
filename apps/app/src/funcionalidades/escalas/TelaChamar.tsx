@@ -62,10 +62,7 @@ export function TelaChamar() {
               evento={e}
               fuso={e.fuso}
               aoPressionar={() =>
-                router.push({
-                  pathname: '/evento/[eventoId]',
-                  params: { eventoId: e.id, aba: 'convocados' },
-                })
+                router.push({ pathname: '/evento/[eventoId]/escala', params: { eventoId: e.id } })
               }
             />
           ))}
