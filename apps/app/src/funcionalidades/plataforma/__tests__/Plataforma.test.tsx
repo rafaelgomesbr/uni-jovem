@@ -37,14 +37,14 @@ function euCriador() {
 }
 
 describe('Plataforma do Criador', () => {
-  test('"Criar comunidade" aparece mesmo antes do código; a lista pede o código', async () => {
+  test('"Criar uma igreja agora" aparece mesmo antes do código; a lista pede o código', async () => {
     await renderizarTela(<TelaPlataforma />, {
       rotas: {
         'GET /api/v1/eu': euCriador(),
         [`GET ${CRIAR}`]: () => PEDE_CODIGO,
       },
     })
-    expect(await screen.findByRole('button', { name: 'Criar comunidade' })).toBeOnTheScreen()
+    expect(await screen.findByRole('button', { name: 'Criar uma igreja agora' })).toBeOnTheScreen()
     expect(await screen.findByLabelText('Código do app autenticador')).toBeOnTheScreen()
   })
 

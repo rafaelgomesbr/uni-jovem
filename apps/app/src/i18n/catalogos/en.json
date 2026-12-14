@@ -5706,5 +5706,11 @@
   "Leva um minuto": "It takes a minute",
   "Qual é o código?": "What is the code?",
   "Ele vem no convite e também está escrito debaixo do QR da parede.": "It comes in the invite and is also written under the QR on the wall.",
-  "A programação da sua igreja e a sua parte nela.": "Your church's schedule and your part in it."
+  "A programação da sua igreja e a sua parte nela.": "Your church's schedule and your part in it.",
+  "Criar uma igreja agora": "Create a church now",
+  "Esperando você": "Waiting for you",
+  "Os abertos e os já decididos, com o contato de quem pediu": "Open and decided ones, with the requester's contact",
+  "Todos os pedidos de acesso": "All access requests",
+  "{{igreja}} pediu acesso": "{{igreja}} asked for access",
+  "{{nome}}, em {{data}}": "{{nome}}, on {{data}}"
 }

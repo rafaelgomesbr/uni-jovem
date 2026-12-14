@@ -6,7 +6,7 @@ import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
 import { paraTraduzir, useIdioma, type Traduzir } from '@/i18n'
-import { Botao, BotaoIcone } from '@/ui/Botao'
+import { Botao } from '@/ui/Botao'
 import { CampoDeBusca } from '@/ui/Campo'
 import { Cartao } from '@/ui/Cartao'
 import { Chip } from '@/ui/Chip'
@@ -34,7 +34,12 @@ import {
   ROTA_DO_PAINEL_DE_ASSINATURAS,
   TITULO_DO_PAINEL_DE_ASSINATURAS,
 } from './assinaturas'
-import { ROTA_DOS_PEDIDOS_DE_ACESSO, TITULO_DOS_PEDIDOS_DE_ACESSO } from './pedidosDeAcesso'
+import {
+  estaAberto,
+  ROTA_DOS_PEDIDOS_DE_ACESSO,
+  TITULO_DOS_PEDIDOS_DE_ACESSO,
+  useFilaDePedidosDeAcesso,
+} from './pedidosDeAcesso'
 import { exigeProvaDeSegundoFator, ProvaDeSegundoFator } from './ProvaDeSegundoFator'
 
 /** Espera de digitação antes de buscar na API. */
@@ -57,16 +62,16 @@ function useValorComPausa(valor: string, ms: number): string {
 }
 
 /**
- * Plataforma do Criador (3.6.3 e ADR 0007): as pílulas "Novas",
- * "Verificadas" e "Todas", a busca por nome ou cidade, a lista paginada e o
- * "+" no cabeçalho para criar. Cada linha: nome, cidade, quem criou, pessoas,
- * denúncias abertas e a data. Quando a API pede a prova do segundo fator, o
- * destaque é o pedido do código.
+ * Plataforma do Criador (3.6.3, ADR 0007, versão C na D142): no alto, os pedidos de acesso
+ * que esperam decisão; depois as igrejas ("Todas" primeiro, com "Novas" e "Verificadas"), a busca
+ * por nome ou cidade e a lista paginada; no fim, "Criar uma igreja agora". Cada linha: nome,
+ * cidade, quem criou, pessoas, denúncias abertas e a data. Quando a API pede a prova do segundo
+ * fator, o destaque é o pedido do código.
  */
 export function TelaPlataforma() {
   const { conta } = useSessao()
   const { t, idioma } = useIdioma()
-  const [filtro, setFiltro] = useState<FiltroDaPlataforma>('nova')
+  const [filtro, setFiltro] = useState<FiltroDaPlataforma>('todas')
   const [busca, setBusca] = useState('')
   const termo = useValorComPausa(busca.trim(), ESPERA_DA_BUSCA_MS)
   const lista = useListaDaPlataforma(filtro, termo)
@@ -86,18 +91,8 @@ export function TelaPlataforma() {
 
   const comunidades = lista.data?.pages.flatMap((p) => p.comunidades) ?? []
   return (
-    <Tela
-      pilha
-      titulo={t('Plataforma')}
-      descricao={t('Ações aqui ficam registradas na auditoria')}
-      acoes={
-        <BotaoIcone
-          icone="adicionar"
-          rotulo={t('Criar comunidade')}
-          aoPressionar={() => router.push('/plataforma/nova')}
-        />
-      }
-    >
+    <Tela pilha titulo={t('Plataforma')} descricao={t('Ações aqui ficam registradas na auditoria')}>
+      <PedidosAbertos />
       <PilulasDeFiltro
         rotulo={t('Mostrar comunidades')}
         pilulas={FILTROS.map((f) => ({ ...f, rotulo: t(f.rotulo) }))}
@@ -128,7 +123,7 @@ export function TelaPlataforma() {
       ) : comunidades.length === 0 ? (
         <Vazio filtro={filtro} buscando={termo.length > 0} aoLimpar={() => setBusca('')} />
       ) : (
-        <Secao titulo={t('Comunidades')}>
+        <Secao titulo={t('Igrejas')}>
           <Cartao lista>
             <Lista>{comunidades.map((c) => linhaDaComunidade(c, t, idioma))}</Lista>
           </Cartao>
@@ -154,8 +149,8 @@ export function TelaPlataforma() {
         <Cartao lista>
           <LinhaDeLista
             icone="pessoas"
-            titulo={t('Ver os pedidos de acesso')}
-            descricao={t('Igrejas que pediram o app, com o contato de quem pediu')}
+            titulo={t('Todos os pedidos de acesso')}
+            descricao={t('Os abertos e os já decididos, com o contato de quem pediu')}
             aoPressionar={() => router.push(ROTA_DOS_PEDIDOS_DE_ACESSO)}
           />
         </Cartao>
@@ -173,17 +168,51 @@ export function TelaPlataforma() {
         </Cartao>
       </Secao>
 
-      <Secao titulo={t('Propriedade')}>
-        <Cartao lista>
-          <LinhaDeLista
-            icone="chave"
-            titulo={t('Transferir a propriedade')}
-            descricao={t('Passar o papel de Criador para outra conta, com espera de 72 horas')}
-            aoPressionar={() => router.push('/plataforma/transferencia')}
-          />
-        </Cartao>
-      </Secao>
+      {/* D142: transferir a propriedade mora em Perfil, no grupo do Criador (D98, um lugar só). */}
+      <Botao
+        titulo={t('Criar uma igreja agora')}
+        variante="terciario"
+        tamanho="compacto"
+        style={{ alignSelf: 'center' }}
+        aoPressionar={() => router.push('/plataforma/nova')}
+      />
     </Tela>
+  )
+}
+
+/**
+ * Os pedidos de acesso ainda abertos no alto da Plataforma (versão C, D142): é o que espera uma
+ * decisão do Criador. Sem nenhum aberto, nada aparece; a lista completa fica em "Pedidos de acesso".
+ */
+function PedidosAbertos() {
+  const { t, idioma } = useIdioma()
+  const fila = useFilaDePedidosDeAcesso()
+  const abertos = (fila.data ?? []).filter(estaAberto)
+  if (abertos.length === 0) return null
+  return (
+    <Secao titulo={t('Esperando você')} contagem={abertos.length}>
+      <Cartao lista>
+        <Lista>
+          {abertos.slice(0, 5).map((p) => (
+            <LinhaDeLista
+              key={p.id}
+              icone="inicio"
+              titulo={t('{{igreja}} pediu acesso', { igreja: p.igreja })}
+              descricao={t('{{nome}}, em {{data}}', {
+                nome: p.nome,
+                data: formatarData(p.criadoEm, idioma),
+              })}
+              aoPressionar={() =>
+                router.push({
+                  pathname: '/plataforma/pedido-de-acesso/[pedidoId]',
+                  params: { pedidoId: p.id },
+                })
+              }
+            />
+          ))}
+        </Lista>
+      </Cartao>
+    </Secao>
   )
 }
 
@@ -212,11 +241,6 @@ function Vazio({
         pose="pleno"
         titulo={t('Nenhuma comunidade esperando verificação')}
         descricao={t('Quando alguém criar uma comunidade, ela aparece aqui até você verificar.')}
-        acao={{
-          titulo: t('Criar comunidade'),
-          variante: 'secundario',
-          aoPressionar: () => router.push('/plataforma/nova'),
-        }}
       />
     )
   }
@@ -228,7 +252,6 @@ function Vazio({
       descricao={t(
         'Crie uma comunidade e entre como administrador, ou mande o convite para quem vai cuidar dela.',
       )}
-      acao={{ titulo: t('Criar comunidade'), aoPressionar: () => router.push('/plataforma/nova') }}
     />
   )
 }
@@ -274,8 +297,9 @@ function linhaDaComunidade(c: ComunidadeNaPlataforma, t: Traduzir, idioma: Idiom
       titulo={c.nome}
       descricao={descricao}
       linhasDaDescricao={3}
-      extra={
-        <View style={{ alignItems: 'flex-end', gap: ESPACO.e4 }}>
+      // Embaixo da descrição, como em "Minha escala": ao lado, o chip espremia o nome da igreja.
+      abaixo={
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: ESPACO.e4 }}>
           {verificada ? <Chip texto={t('Verificada')} tom="sucesso" icone="confirmado" /> : null}
           {c.verificacao === 'nova' ? <Chip texto={t('Nova')} tom="neutro" /> : null}
           {abertas > 0 ? <Chip texto={denuncias} tom="alerta" icone="denuncia" /> : null}

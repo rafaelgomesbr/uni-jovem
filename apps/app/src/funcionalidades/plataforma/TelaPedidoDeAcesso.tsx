@@ -117,7 +117,13 @@ function Pedido({ pedido }: { pedido: PedidoDeAcessoNaPlataforma }) {
   }
 
   return (
-    <Tela pilha titulo={pedido.igreja}>
+    <Tela
+      pilha
+      titulo={
+        // Versão C (D142): o aberto diz o que espera ("Igreja da Vila pediu acesso").
+        aberto ? t('{{igreja}} pediu acesso', { igreja: pedido.igreja }) : pedido.igreja
+      }
+    >
       {decidir.error ? (
         <AvisoDeFalha erro={decidir.error} titulo={t('O pedido não mudou')} />
       ) : null}

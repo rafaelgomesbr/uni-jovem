@@ -2,7 +2,7 @@ import { BARRA_DE_ABAS, RAIO } from '@uj/tokens'
 import { useSegments } from 'expo-router'
 import { TabTrigger, type TabTriggerSlotProps } from 'expo-router/ui'
 import { useState } from 'react'
-import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native'
+import { Platform, StyleSheet, useWindowDimensions } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
 import { useIdioma, type Traduzir } from '@/i18n'
@@ -117,13 +117,14 @@ const ANTES_DO_NOVO = 2
 
 /**
  * O botão Novo (D126) com a folha "O que você quer fazer?". Sem nenhuma ação possível (sem
- * comunidade ou só para consulta), ocupa o mesmo lugar vazio: as abas não pulam de posição.
+ * comunidade ou só para consulta), não aparece e as quatro abas ocupam a barra inteira: o lugar
+ * vazio no meio parecia um defeito (pedido do dono, 14/12/2026).
  */
 function NovoDaBarra() {
   const { t } = useIdioma()
   const [aberta, setAberta] = useState(false)
   const acoes = useAcoesDoNovo()
-  if (!acoes.length) return <View style={{ width: BARRA_DE_ABAS.larguraDoNovo }} />
+  if (!acoes.length) return null
   return (
     <>
       <BotaoNovo
@@ -177,9 +178,10 @@ export function itensDaBarraNaPilha(
   ]
 }
 
-/** Onde a gota fica atrás da aba `posicao` (0 a 3), pulando o espaço do Novo. */
-export function posicaoDaGota(posicao: number, larguraDaTela: number) {
-  const { preenchimento, larguraDoNovo } = BARRA_DE_ABAS
+/** Onde a gota fica atrás da aba `posicao` (0 a 3), pulando o espaço do Novo quando ele está lá. */
+export function posicaoDaGota(posicao: number, larguraDaTela: number, comNovo = true) {
+  const { preenchimento } = BARRA_DE_ABAS
+  const larguraDoNovo = comNovo ? BARRA_DE_ABAS.larguraDoNovo : 0
   const larguraDoItem =
     (larguraDaBarra(larguraDaTela) - 2 * preenchimento - larguraDoNovo) / ABAS.length
   return {
@@ -199,10 +201,12 @@ function FundoDasAbas() {
 /** O vidro da cápsula e a gota atrás da aba aberta. */
 function FundoDaBarra({ ativa }: { ativa: DefinicaoDaAba['rota'] }) {
   const { width } = useWindowDimensions()
+  const comNovo = useAcoesDoNovo().length > 0
   const { altura, preenchimento } = BARRA_DE_ABAS
   const { x, largura } = posicaoDaGota(
     ABAS.findIndex((a) => a.rota === ativa),
     width,
+    comNovo,
   )
   return (
     <>

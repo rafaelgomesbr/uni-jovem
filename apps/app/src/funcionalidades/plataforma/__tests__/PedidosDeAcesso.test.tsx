@@ -81,8 +81,29 @@ describe('Fila de pedidos de acesso (ADR 0013)', () => {
         'GET /api/v1/plataforma/comunidades': () => ({ status: 200, corpo: { comunidades: [] } }),
       },
     })
-    await fireEvent.press(await screen.findByRole('button', { name: /^Ver os pedidos de acesso/ }))
+    await fireEvent.press(
+      await screen.findByRole('button', { name: /^Todos os pedidos de acesso/ }),
+    )
     expect(router.push).toHaveBeenCalledWith('/plataforma/pedidos-de-acesso')
+  })
+
+  test('os pedidos abertos aparecem no alto da Plataforma; tocar abre o pedido (D142)', async () => {
+    await renderizarTela(<TelaPlataforma />, {
+      rotas: {
+        'GET /api/v1/eu': eu(true),
+        'GET /api/v1/plataforma/comunidades': () => ({ status: 200, corpo: { comunidades: [] } }),
+        [`GET ${FILA}`]: fila([NOVO, ENCERRADO]),
+      },
+    })
+    const linha = await screen.findByRole('button', {
+      name: new RegExp(`^${NOVO.igreja} pediu acesso`),
+    })
+    expect(screen.queryByText(`${ENCERRADO.igreja} pediu acesso`)).toBeNull()
+    await fireEvent.press(linha)
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: '/plataforma/pedido-de-acesso/[pedidoId]',
+      params: { pedidoId: NOVO.id },
+    })
   })
 
   test('mostra os pedidos em aberto; o filtro troca para os encerrados; tocar abre', async () => {

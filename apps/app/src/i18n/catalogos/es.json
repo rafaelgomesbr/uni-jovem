@@ -5706,5 +5706,11 @@
   "Leva um minuto": "Toma un minuto",
   "Qual é o código?": "¿Cuál es el código?",
   "Ele vem no convite e também está escrito debaixo do QR da parede.": "Viene en la invitación y también está escrito debajo del QR de la pared.",
-  "A programação da sua igreja e a sua parte nela.": "La programación de tu iglesia y tu parte en ella."
+  "A programação da sua igreja e a sua parte nela.": "La programación de tu iglesia y tu parte en ella.",
+  "Criar uma igreja agora": "Crear una iglesia ahora",
+  "Esperando você": "Esperándote",
+  "Os abertos e os já decididos, com o contato de quem pediu": "Los abiertos y los ya decididos, con el contacto de quien pidió",
+  "Todos os pedidos de acesso": "Todas las solicitudes de acceso",
+  "{{igreja}} pediu acesso": "{{igreja}} pidió acceso",
+  "{{nome}}, em {{data}}": "{{nome}}, el {{data}}"
 }

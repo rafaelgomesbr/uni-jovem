@@ -152,7 +152,7 @@ describe('Plataforma do Criador: estados vazios com o sol', () => {
     })
   }
 
-  test('nenhuma comunidade esperando verificação: tudo em dia, com a ação de criar', async () => {
+  test('nenhuma igreja ainda: o sol e um só "Criar uma igreja agora" (D98, D143)', async () => {
     await renderizarTela(<TelaPlataforma />, {
       rotas: {
         'GET /api/v1/eu': euCriador(),
@@ -162,10 +162,11 @@ describe('Plataforma do Criador: estados vazios com o sol', () => {
         }),
       },
     })
-    expect(await screen.findByText('Nenhuma comunidade esperando verificação')).toBeOnTheScreen()
+    // A Plataforma abre em "Todas" (D143).
+    expect(await screen.findByText('Nenhuma comunidade ainda')).toBeOnTheScreen()
     expect(screen.getByTestId('sol-corpo', { includeHiddenElements: true })).toBeOnTheScreen()
-    // Dois "Criar comunidade": o "+" do cabeçalho e a ação do vazio.
-    const criar = screen.getAllByRole('button', { name: 'Criar comunidade' })
-    expect(criar.length).toBeGreaterThanOrEqual(2)
+    // Criar aparece uma vez só, no fim: o "+" do cabeçalho e o botão do vazio saíram.
+    expect(screen.getAllByRole('button', { name: 'Criar uma igreja agora' })).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: 'Criar comunidade' })).toBeNull()
   })
 })
