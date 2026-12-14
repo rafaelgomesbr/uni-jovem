@@ -46,6 +46,8 @@ export const CHAVES = {
   substituicoes: (id: string) => ['c', id, 'substituicoes'] as const,
   disponibilidade: (id: string, de: string, ate: string) =>
     ['c', id, 'disponibilidade', de, ate] as const,
+  /** "Todo domingo de manhã" (D141); o prefixo `disponibilidade` recarrega junto com os dias. */
+  regrasDaSemana: (id: string) => ['c', id, 'disponibilidade', 'semanal'] as const,
   /** Prefixo do "Tenho interesse" (D85): salvar recarrega o próprio e a lista da liderança. */
   interesses: (id: string) => ['c', id, 'interesses'] as const,
   meusInteresses: (id: string) => ['c', id, 'interesses', 'meus'] as const,

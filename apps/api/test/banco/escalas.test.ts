@@ -278,3 +278,51 @@ describe('disponibilidade', () => {
     expect((await req('DELETE', '/disponibilidade/2026-13-01', ana)).statusCode).toBe(400)
   })
 })
+
+describe('"Todo domingo de manhã" (D141)', () => {
+  it('a pessoa liga e desliga a própria regra; outra pessoa não vê', async () => {
+    const regra = { diaSemana: 0, periodo: 'manha', naoPosso: true }
+    expect((await req('PUT', '/disponibilidade/semanal', ana, regra)).statusCode).toBe(200)
+    // Ligar de novo não duplica.
+    expect((await req('PUT', '/disponibilidade/semanal', ana, regra)).statusCode).toBe(200)
+    expect((await req('GET', '/disponibilidade/semanal', ana)).json().regras).toEqual([
+      { diaSemana: 0, periodo: 'manha' },
+    ])
+    expect((await req('GET', '/disponibilidade/semanal', bia)).json().regras).toEqual([])
+    await req('PUT', '/disponibilidade/semanal', ana, { ...regra, naoPosso: false })
+    expect((await req('GET', '/disponibilidade/semanal', ana)).json().regras).toEqual([])
+  })
+
+  it('dia ou período fora do lugar é recusado', async () => {
+    for (const corpo of [
+      { diaSemana: 7, periodo: 'manha', naoPosso: true },
+      { diaSemana: 1, periodo: 'madrugada', naoPosso: true },
+      { diaSemana: 1, periodo: 'manha' },
+    ]) {
+      expect((await req('PUT', '/disponibilidade/semanal', ana, corpo)).statusCode).toBe(400)
+    }
+  })
+
+  it('os horários vêm dos encontros da comunidade, no fuso dela', async () => {
+    const { eventoId } = await escalaDaAna()
+    const esperado = (
+      await b.su.query<{ diaSemana: number; periodo: string }>(
+        `select extract(dow from inicio at time zone fuso)::int as "diaSemana",
+                uj.periodo_no_fuso(inicio, fuso) as periodo
+           from uj.eventos where id = $1`,
+        [eventoId],
+      )
+    ).rows[0]
+    const { horarios } = (await req('GET', '/disponibilidade/semanal', caio)).json()
+    expect(horarios).toContainEqual(esperado)
+  })
+
+  it('o período segue a hora no fuso: manhã antes das 12h, tarde até as 18h, noite depois', async () => {
+    const { rows } = await b.su.query<{ m: string; t: string; n: string }>(
+      `select uj.periodo_no_fuso('2026-12-13 14:59:00+00', 'America/Sao_Paulo') as m,
+              uj.periodo_no_fuso('2026-12-13 15:00:00+00', 'America/Sao_Paulo') as t,
+              uj.periodo_no_fuso('2026-12-13 21:00:00+00', 'America/Sao_Paulo') as n`,
+    )
+    expect(rows[0]).toEqual({ m: 'manha', t: 'tarde', n: 'noite' })
+  })
+})

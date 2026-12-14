@@ -663,7 +663,18 @@ export function registrarRotasDeComunidade(app: FastifyInstance, d: Dependencias
           order by data limit 30`,
         [vinculoId],
       )
-      return { serve: serve.rows, sabeFazer: sabe.rows.map((r) => r.funcao), naoPode: naoPode.rows }
+      // "Todo domingo de manhã" (D141): a RLS só mostra à organização e à própria pessoa.
+      const naoPodeNaSemana = await c.query(
+        `select dia_semana as "diaSemana", periodo from uj.indisponibilidades_semanais
+          where vinculo_id = $1 order by dia_semana, periodo`,
+        [vinculoId],
+      )
+      return {
+        serve: serve.rows,
+        sabeFazer: sabe.rows.map((r) => r.funcao),
+        naoPode: naoPode.rows,
+        naoPodeNaSemana: naoPodeNaSemana.rows,
+      }
     })
   })
 

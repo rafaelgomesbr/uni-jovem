@@ -13,6 +13,7 @@ import { Chip, type PropsDoChip } from '@/ui/Chip'
 import { BlocoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { EstadoVazio } from '@/ui/EstadoVazio'
 import { AvisoDeFalha } from '@/ui/Falha'
+import { Interruptor } from '@/ui/Interruptor'
 import { LinhaDeLista, Lista } from '@/ui/LinhaDeLista'
 import { Secao } from '@/ui/Secao'
 import { Tela } from '@/ui/Tela'
@@ -35,7 +36,14 @@ import { diaEMesCurto, nomeDaParte } from '../agenda/semanas'
 import { useFusoDaComunidade, useMeuVinculo } from '../comunidade/consultas'
 import { MOTIVO_SO_PARA_CONSULTA, useSoParaConsulta } from '../comunidade/permissoes'
 import { SemComunidade } from '../navegacao/SemComunidade'
-import { useDisponibilidade, useMinhasEscalas, useNaoPossoNoDia } from './consultas'
+import {
+  useDisponibilidade,
+  useMinhasEscalas,
+  useNaoPossoNaSemana,
+  useNaoPossoNoDia,
+  useRegrasDaSemana,
+} from './consultas'
+import { chaveDaRegra, nomeDaRegra, opcoesDaSemana, type RegraDaSemana } from './regrasDaSemana'
 
 const INICIAIS_DOS_DIAS: Readonly<Record<Idioma, readonly string[]>> = {
   'pt-BR': ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'],
@@ -203,6 +211,7 @@ function MinhaEscalaNaComunidade({ comunidadeId }: { comunidadeId: string }) {
         </Cartao>
       )}
       <DiasEmQueNaoPosso comunidadeId={comunidadeId} hoje={hojeNoFuso(fuso)} />
+      <TodaSemana comunidadeId={comunidadeId} />
     </Tela>
   )
 }
@@ -349,6 +358,62 @@ function DiasEmQueNaoPosso({ comunidadeId, hoje }: { comunidadeId: string; hoje:
 }
 
 /** O que o leitor de tela diz de um dia, na grade e na lista: "segunda-feira, 14 de dezembro, hoje, não posso". */
+/**
+ * "Todo domingo de manhã" (D141): para quem tem um compromisso que se repete. Oferece os horários
+ * em que a comunidade se encontra e os que a pessoa já marcou; ligado quer dizer "não posso".
+ */
+function TodaSemana({ comunidadeId }: { comunidadeId: string }) {
+  const { t } = useIdioma()
+  const soConsulta = useSoParaConsulta()
+  const semana = useRegrasDaSemana(comunidadeId)
+  const marcar = useNaoPossoNaSemana(comunidadeId)
+  const [otimista, setOtimista] = useState<Readonly<Record<string, boolean>>>({})
+  if (!semana.data) return null
+  const minhas = new Set(semana.data.regras.map(chaveDaRegra))
+  const opcoes = opcoesDaSemana(semana.data.regras, semana.data.horarios)
+
+  function mudar(r: RegraDaSemana, naoPosso: boolean) {
+    const chave = chaveDaRegra(r)
+    setOtimista((o) => ({ ...o, [chave]: naoPosso }))
+    marcar.mutate(
+      { ...r, naoPosso },
+      {
+        onSettled: () =>
+          setOtimista((o) => Object.fromEntries(Object.entries(o).filter(([c]) => c !== chave))),
+      },
+    )
+  }
+
+  return (
+    <Secao titulo={t('Toda semana')} estilo="titulo">
+      <Texto variante="corpo" cor="textoSuave">
+        {t('Para quem tem um compromisso que se repete. Ligado quer dizer que você não pode.')}
+      </Texto>
+      <Cartao intervalo={0}>
+        <Lista>
+          {opcoes.map((r) => {
+            const chave = chaveDaRegra(r)
+            const ligado = otimista[chave] ?? minhas.has(chave)
+            return (
+              <Interruptor
+                key={chave}
+                rotulo={nomeDaRegra(r, t)}
+                descricao={ligado ? t('Não posso') : t('Posso')}
+                ligado={ligado}
+                desabilitado={soConsulta}
+                aoMudar={(v) => mudar(r, v)}
+              />
+            )
+          })}
+        </Lista>
+      </Cartao>
+      {marcar.error ? (
+        <AvisoDeFalha erro={marcar.error} titulo={t('A escolha não foi guardada')} />
+      ) : null}
+    </Secao>
+  )
+}
+
 function rotuloDoDia(
   dia: DataLocal,
   hoje: DataLocal,

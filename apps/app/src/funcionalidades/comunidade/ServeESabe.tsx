@@ -22,6 +22,7 @@ import { juntarNomes } from '../eventos/respostas'
 import { useFusoDaComunidade, type PerfilDaPessoa } from './consultas'
 import { ministeriosQueLidera } from './ministeriosDaPessoa'
 import { etiquetaDaFuncao } from '../eventos/Convocacao'
+import { chaveDaRegra, nomeDaRegra } from '../escalas/regrasDaSemana'
 
 /** "Organização. Lidera Música." · "Membro. Na Música e na Recepção." · "Membro." */
 export function fraseDaPessoa(
@@ -99,6 +100,7 @@ export function ServeESabe({
     )
   }
   const { serve, sabeFazer, naoPode } = perfil.data
+  const naSemana = perfil.data.naoPodeNaSemana ?? []
   const meses = nomesDosMeses(idioma)
   return (
     <>
@@ -153,6 +155,11 @@ export function ServeESabe({
       {mostrarDias ? (
         <Secao titulo={t('Dias em que não pode')} estilo="titulo">
           <Cartao intervalo={ESPACO.e4}>
+            {naSemana.map((r) => (
+              <Texto key={chaveDaRegra(r)} variante="corpo" peso="forte">
+                {nomeDaRegra(r, t)}
+              </Texto>
+            ))}
             {naoPode.length ? (
               <>
                 {diasPorMes(
@@ -176,7 +183,7 @@ export function ServeESabe({
                   })}
                 </Texto>
               </>
-            ) : (
+            ) : naSemana.length ? null : (
               <Texto variante="corpo" cor="textoSuave">
                 {t('{{nome}} não avisou nenhum dia.', { nome })}
               </Texto>

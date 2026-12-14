@@ -18,6 +18,7 @@ import { dataDoInstante, type DataLocal } from '@/utilidades/datas'
 import { diaEMesCurto } from '../agenda/semanas'
 import { useSoParaConsulta } from '../comunidade/permissoes'
 import { naComunidade, textoDeConsulta } from '../eventos/consultas'
+import type { RegraDaSemana } from './regrasDaSemana'
 import { textoDoAceite } from '../inicio/momento'
 import { definirResposta, limparResposta } from './respostasOtimistas'
 
@@ -89,6 +90,26 @@ export function useNaoPossoNoDia(comunidadeId: string) {
         : api.delete(`${naComunidade(comunidadeId)}/disponibilidade/${data}`),
     onSettled: () =>
       consultas.invalidateQueries({ queryKey: ['c', comunidadeId, 'disponibilidade'] }),
+  })
+}
+
+/** As regras da semana da pessoa e os horários em que a comunidade se encontra (D141). */
+export function useRegrasDaSemana(comunidadeId: string) {
+  return useQuery({
+    queryKey: CHAVES.regrasDaSemana(comunidadeId),
+    queryFn: () =>
+      api.get<{ regras: RegraDaSemana[]; horarios: RegraDaSemana[] }>(
+        `${naComunidade(comunidadeId)}/disponibilidade/semanal`,
+      ),
+  })
+}
+
+export function useNaoPossoNaSemana(comunidadeId: string) {
+  const consultas = useQueryClient()
+  return useMutation({
+    mutationFn: (r: RegraDaSemana & { naoPosso: boolean }) =>
+      api.put(`${naComunidade(comunidadeId)}/disponibilidade/semanal`, r),
+    onSettled: () => consultas.invalidateQueries({ queryKey: CHAVES.regrasDaSemana(comunidadeId) }),
   })
 }
 

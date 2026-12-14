@@ -199,6 +199,10 @@ describe('exclusão de comunidade ao fim da carência', () => {
       [x, vMembro],
     )
     await b.dono.query(
+      "insert into uj.indisponibilidades_semanais (comunidade_id, vinculo_id, dia_semana, periodo) values ($1, $2, 0, 'manha')",
+      [x, vMembro],
+    )
+    await b.dono.query(
       "insert into uj.interesses (comunidade_id, vinculo_id, areas) values ($1, $2, '{cozinha}')",
       [x, vMembro],
     )

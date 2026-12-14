@@ -137,6 +137,20 @@ describe('uma pessoa (D135)', () => {
     expect(screen.getByText('Bruno não avisou nenhum dia.')).toBeOnTheScreen()
   })
 
+  test('a regra da semana (D141) aparece nos dias em que não pode', async () => {
+    await renderizarTela(<TelaMembro />, {
+      papel: 'admin',
+      rotas: rotas({
+        serve: [],
+        sabeFazer: [],
+        naoPode: [],
+        naoPodeNaSemana: [{ diaSemana: 0, periodo: 'manha' }],
+      }),
+    })
+    expect(await screen.findByText('Todo domingo de manhã')).toBeOnTheScreen()
+    expect(screen.queryByText('Bruno não avisou nenhum dia.')).toBeNull()
+  })
+
   test('frases puras', () => {
     expect(
       fraseDaPessoa({

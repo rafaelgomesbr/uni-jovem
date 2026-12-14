@@ -145,6 +145,13 @@ const CASOS: Record<string, Record<string, unknown> | undefined> = {
   'GET /api/v1/c/:comunidadeId/disponibilidade': undefined,
   'PUT /api/v1/c/:comunidadeId/disponibilidade/:data': { disponivel: true },
   'DELETE /api/v1/c/:comunidadeId/disponibilidade/:data': undefined,
+  // D141: "Todo domingo de manhã".
+  'GET /api/v1/c/:comunidadeId/disponibilidade/semanal': undefined,
+  'PUT /api/v1/c/:comunidadeId/disponibilidade/semanal': {
+    diaSemana: 0,
+    periodo: 'manha',
+    naoPosso: true,
+  },
   // D85: "Tenho interesse"
   'GET /api/v1/c/:comunidadeId/interesses': undefined,
   'GET /api/v1/c/:comunidadeId/interesses/meus': undefined,
@@ -638,6 +645,7 @@ async function estadoDeB() {
             (select json_agg(row(estado, assumida_por) order by id) from uj.substituicoes where comunidade_id = $1) as sb,
             (select json_agg(row(estado, vinculo_id) order by id) from uj.atribuicoes where comunidade_id = $1) as at,
             (select count(*) from uj.disponibilidades where comunidade_id = $1) as d,
+            (select count(*) from uj.indisponibilidades_semanais where comunidade_id = $1) as ds,
             (select json_agg(row(areas, observacao, acompanhamento, acompanhado_por, fora_da_lista_em, avisos_por_area) order by id) from uj.interesses where comunidade_id = $1) as it,
             (select json_agg(row(estado) order by id) from uj.inscricoes where comunidade_id = $1) as i,
             (select count(*) from uj.presencas where comunidade_id = $1) as p,

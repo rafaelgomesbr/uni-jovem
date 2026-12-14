@@ -193,6 +193,10 @@ Cada item da caixa ganhou dois campos (os de antes não mudaram):
 
 Desmarca um dia da própria pessoa em "Minha escala": a linha some e o dia volta ao neutro (nem "posso", nem "não posso"). Marcar continua sendo `PUT .../disponibilidade/:data` com `{ disponivel: false }`. A política de gravação só deixa apagar a linha do próprio vínculo; dia que não existe responde 200 (já está neutro); data inválida, 400.
 
+## `GET` e `PUT /c/:id/disponibilidade/semanal` (D141)
+
+"Todo domingo de manhã" de "Minha escala". `GET` responde `{ regras, horarios }`: as regras da própria pessoa (`{ diaSemana, periodo }`, com `diaSemana` de 0, domingo, a 6 e `periodo` `manha`, `tarde` ou `noite`) e até três horários em que a comunidade costuma se encontrar (encontros publicados ou encerrados das últimas e das próximas 8 semanas, no fuso de cada um, do mais comum ao menos). `PUT` recebe `{ diaSemana, periodo, naoPosso }`: `true` grava a regra (repetir não duplica), `false` apaga; fora do lugar, 400. A política só deixa gravar e apagar as do próprio vínculo; a organização lê as de todos. A montagem do encontro conta a regra como "não pode" no dia, salvo dia marcado como "posso"; `GET /c/:id/membros/:vinculoId/perfil` devolve `naoPodeNaSemana`; a exportação de dados traz `regrasDaSemana`.
+
 ## `POST /api/auth/codigo/previa` (pública)
 
 Corpo: `{ codigo }` (como a pessoa digita: minúsculo, com espaço ou traço). Sem sessão (`autenticado: false` no cliente).

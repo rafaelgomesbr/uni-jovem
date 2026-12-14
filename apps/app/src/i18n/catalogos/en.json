@@ -5682,5 +5682,18 @@
   "Você serve em {{onde}}": "You serve in {{onde}}",
   "não posso": "can't make it",
   "{{titulo}}. Aberto, toque para recolher.": "{{titulo}}. Expanded, tap to collapse.",
-  "{{titulo}}. Recolhido, toque para ver os passos.": "{{titulo}}. Collapsed, tap to see the steps."
+  "{{titulo}}. Recolhido, toque para ver os passos.": "{{titulo}}. Collapsed, tap to see the steps.",
+  "A escolha não foi guardada": "Your choice was not saved",
+  "Para quem tem um compromisso que se repete. Ligado quer dizer que você não pode.": "For anyone with a recurring commitment. On means you can't.",
+  "Posso": "I can",
+  "Todo domingo": "Every Sunday",
+  "Toda segunda": "Every Monday",
+  "Toda terça": "Every Tuesday",
+  "Toda quarta": "Every Wednesday",
+  "Toda quinta": "Every Thursday",
+  "Toda sexta": "Every Friday",
+  "Todo sábado": "Every Saturday",
+  "{{dia}} de manhã": "{{dia}} morning",
+  "{{dia}} à tarde": "{{dia}} afternoon",
+  "{{dia}} à noite": "{{dia}} evening"
 }

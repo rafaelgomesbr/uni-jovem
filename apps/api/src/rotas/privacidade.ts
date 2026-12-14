@@ -64,6 +64,10 @@ export function registrarRotasDePrivacidade(
         const tudo = (
           await c.query<{ d: Record<string, unknown> }>('select uj.exportar_meus_dados() as d')
         ).rows[0]!.d
+        // "Todo domingo de manhã" (D141) vem de uma função própria, junto do resto.
+        tudo['regrasDaSemana'] = (
+          await c.query<{ r: unknown }>('select uj.minhas_regras_semanais() as r')
+        ).rows[0]!.r
         const avatar = (
           await c.query<{
             icone: string | null

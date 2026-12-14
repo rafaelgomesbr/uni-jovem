@@ -12,6 +12,7 @@ import {
 } from '@/utilidades/datas'
 
 import { encontrosDaEscala, resumoDosDias, TelaMinhaEscala } from '../TelaMinhaEscala'
+import { nomeDaRegra, opcoesDaSemana } from '../regrasDaSemana'
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => true) },
@@ -67,11 +68,49 @@ describe('regras de "Minha escala" (D140)', () => {
   })
 })
 
+describe('"Todo domingo de manhã" (D141)', () => {
+  test('o nome da regra, por dia e período', () => {
+    expect(nomeDaRegra({ diaSemana: 0, periodo: 'manha' }, t)).toBe('Todo domingo de manhã')
+    expect(nomeDaRegra({ diaSemana: 6, periodo: 'tarde' }, t)).toBe('Todo sábado à tarde')
+    expect(nomeDaRegra({ diaSemana: 3, periodo: 'noite' }, t)).toBe('Toda quarta à noite')
+  })
+
+  test('oferece os horários dos encontros e os já marcados, sem repetir, na ordem da semana', () => {
+    expect(
+      opcoesDaSemana(
+        [{ diaSemana: 3, periodo: 'noite' }],
+        [
+          { diaSemana: 6, periodo: 'tarde' },
+          { diaSemana: 3, periodo: 'noite' },
+          { diaSemana: 3, periodo: 'manha' },
+        ],
+      ),
+    ).toEqual([
+      { diaSemana: 3, periodo: 'manha' },
+      { diaSemana: 3, periodo: 'noite' },
+      { diaSemana: 6, periodo: 'tarde' },
+    ])
+    // Sem encontros nem regras, o exemplo do protótipo.
+    expect(opcoesDaSemana([], [])).toEqual([{ diaSemana: 0, periodo: 'manha' }])
+  })
+})
+
 describe('tela "Minha escala"', () => {
   function rotas(inicial: { data: string; disponivel: boolean; vinculo_id?: string }[] = []) {
     // O servidor guarda o que a pessoa marca: depois de gravar, a lista volta com o dia.
     let dias = [...inicial]
+    let regras: { diaSemana: number; periodo: string }[] = []
     return {
+      [`GET ${BASE}/disponibilidade/semanal`]: () => ({
+        status: 200,
+        corpo: { regras, horarios: [{ diaSemana: 6, periodo: 'tarde' }] },
+      }),
+      [`PUT ${BASE}/disponibilidade/semanal`]: (p: { corpo?: unknown }) => {
+        const c = p.corpo as { diaSemana: number; periodo: string; naoPosso: boolean }
+        regras = regras.filter((r) => r.diaSemana !== c.diaSemana || r.periodo !== c.periodo)
+        if (c.naoPosso) regras.push({ diaSemana: c.diaSemana, periodo: c.periodo })
+        return { status: 200, corpo: { ok: true } }
+      },
       [`GET ${BASE}/minhas-escalas`]: () => ({ status: 200, corpo: { escalas: ESCALAS } }),
       [`GET ${BASE}/disponibilidade`]: () => ({
         status: 200,
@@ -159,5 +198,27 @@ describe('tela "Minha escala"', () => {
       name: formatarDataPorExtenso(ontem, false, 'pt-BR'),
     })
     if (passado) expect(passado).toBeDisabled()
+  })
+
+  test('"Toda semana": ligar o horário do encontro grava a regra e o interruptor fica ligado', async () => {
+    const { servidor } = await renderizarTela(<TelaMinhaEscala />, {
+      papel: 'membro',
+      rotas: rotas(),
+    })
+    const chave = await screen.findByRole('switch', { name: /Todo sábado à tarde/ })
+    expect(chave).not.toBeChecked()
+    await fireEvent.press(chave)
+    await waitFor(() =>
+      expect(pedidosPara(servidor, 'PUT', `${BASE}/disponibilidade/semanal`)).toHaveLength(1),
+    )
+    expect(pedidosPara(servidor, 'PUT', `${BASE}/disponibilidade/semanal`)[0]?.corpo).toEqual({
+      diaSemana: 6,
+      periodo: 'tarde',
+      naoPosso: true,
+    })
+    await waitFor(() =>
+      expect(screen.getByRole('switch', { name: /Todo sábado à tarde/ })).toBeChecked(),
+    )
+    expect(screen.getByText('Não posso')).toBeOnTheScreen()
   })
 })

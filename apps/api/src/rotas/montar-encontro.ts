@@ -308,9 +308,17 @@ export function registrarRotasDeMontarEncontro(app: FastifyInstance, api: pg.Poo
       const indisponiveisIds = new Set(
         (
           await c.query<{ vinculo_id: string }>(
+            // O dia avulso e a regra da semana (D141); quem marcou "posso" no dia vence a regra.
             `select vinculo_id from uj.disponibilidades
-              where comunidade_id = $1 and data = $2 and not disponivel`,
-            [comunidadeId, data],
+              where comunidade_id = $1 and data = $2 and not disponivel
+             union
+             select s.vinculo_id from uj.indisponibilidades_semanais s
+              where s.comunidade_id = $1
+                and s.dia_semana = extract(dow from $3::timestamptz at time zone $4)
+                and s.periodo = uj.periodo_no_fuso($3, $4)
+                and not exists (select 1 from uj.disponibilidades d
+                                 where d.vinculo_id = s.vinculo_id and d.data = $2 and d.disponivel)`,
+            [comunidadeId, data, inicio, origem.fuso],
           )
         ).rows.map((r) => r.vinculo_id),
       )
@@ -495,6 +503,18 @@ export function registrarRotasDeMontarEncontro(app: FastifyInstance, api: pg.Poo
           .filter((d) => nomes.has(d.vinculo_id))
           .map((d) => [d.vinculo_id, d.disponivel]),
       )
+      // A regra da semana (D141) conta como "não pode" quando o dia não diz nada.
+      const naSemana = await c.query<{ vinculo_id: string }>(
+        `select vinculo_id from uj.indisponibilidades_semanais
+          where comunidade_id = $1 and dia_semana = extract(dow from $2::timestamptz at time zone $3)
+            and periodo = uj.periodo_no_fuso($2, $3)`,
+        [comunidadeId, evento.inicio, evento.fuso],
+      )
+      for (const r of naSemana.rows) {
+        if (nomes.has(r.vinculo_id) && !disponibilidade.has(r.vinculo_id)) {
+          disponibilidade.set(r.vinculo_id, false)
+        }
+      }
       const jaConvocadas = (
         await c.query<{ vinculoId: string; funcao: string; etapaId: string | null }>(
           `select vinculo_id as "vinculoId", funcao, etapa_id as "etapaId" from uj.atribuicoes

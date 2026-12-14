@@ -438,6 +438,16 @@ describe('exportar meus dados', () => {
       visibilidade: 'comunidade',
     })
     await req('POST', `/api/v1/c/${com}/oracao/${daVizinha.json().id}/orando`, titular)
+    await req('PUT', `/api/v1/c/${com}/disponibilidade/semanal`, titular, {
+      diaSemana: 0,
+      periodo: 'manha',
+      naoPosso: true,
+    })
+    await req('PUT', `/api/v1/c/${com}/disponibilidade/semanal`, vizinha, {
+      diaSemana: 3,
+      periodo: 'noite',
+      naoPosso: true,
+    })
     await req('POST', `/api/v1/c/${com}/sugestoes`, titular, {
       titulo: 'Minha sugestão anônima',
       texto: 'Texto',
@@ -454,6 +464,9 @@ describe('exportar meus dados', () => {
     expect(d.pedidosDeOracao[0].textoCifrado).toBeUndefined()
     expect(d.intercessoes).toHaveLength(1)
     expect(d.sugestoes.map((s: { titulo: string }) => s.titulo)).toEqual(['Minha sugestão anônima'])
+    expect(d.regrasDaSemana).toEqual([
+      expect.objectContaining({ comunidadeId: com, diaDaSemana: 0, periodo: 'manha' }),
+    ])
     const bruto = r.body
     for (const alheio of [
       'Pedido da vizinha',
@@ -486,6 +499,12 @@ describe('sair da comunidade e remoção pelo administrador', () => {
       visibilidade: 'comunidade',
     })
     await req('PUT', `/api/v1/c/${com}/disponibilidade/2030-02-02`, s, { disponivel: false })
+    const semanal = await req('PUT', `/api/v1/c/${com}/disponibilidade/semanal`, s, {
+      diaSemana: 6,
+      periodo: 'noite',
+      naoPosso: true,
+    })
+    expect(semanal.statusCode).toBe(200)
     await req('POST', `/api/v1/c/${com}/sugestoes`, s, { titulo: 'Ideia do Saulo', texto: 'Texto' })
     const futuro = (
       await b.dono.query<{ id: string }>(
@@ -506,6 +525,10 @@ describe('sair da comunidade e remoção pelo administrador', () => {
     ).toEqual([])
     expect(
       (await b.su.query('select 1 from uj.disponibilidades where vinculo_id = $1', [vs])).rows,
+    ).toEqual([])
+    expect(
+      (await b.su.query('select 1 from uj.indisponibilidades_semanais where vinculo_id = $1', [vs]))
+        .rows,
     ).toEqual([])
     expect(
       (await b.su.query('select 1 from uj.atribuicoes where vinculo_id = $1', [vs])).rows,

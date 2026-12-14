@@ -5682,5 +5682,18 @@
   "Você serve em {{onde}}": "Sirves en {{onde}}",
   "não posso": "no puedo",
   "{{titulo}}. Aberto, toque para recolher.": "{{titulo}}. Abierto, toca para cerrar.",
-  "{{titulo}}. Recolhido, toque para ver os passos.": "{{titulo}}. Cerrado, toca para ver los pasos."
+  "{{titulo}}. Recolhido, toque para ver os passos.": "{{titulo}}. Cerrado, toca para ver los pasos.",
+  "A escolha não foi guardada": "Tu elección no se guardó",
+  "Para quem tem um compromisso que se repete. Ligado quer dizer que você não pode.": "Para quien tiene un compromiso que se repite. Encendido quiere decir que no puedes.",
+  "Posso": "Puedo",
+  "Todo domingo": "Todos los domingos",
+  "Toda segunda": "Todos los lunes",
+  "Toda terça": "Todos los martes",
+  "Toda quarta": "Todos los miércoles",
+  "Toda quinta": "Todos los jueves",
+  "Toda sexta": "Todos los viernes",
+  "Todo sábado": "Todos los sábados",
+  "{{dia}} de manhã": "{{dia}} por la mañana",
+  "{{dia}} à tarde": "{{dia}} por la tarde",
+  "{{dia}} à noite": "{{dia}} por la noche"
 }

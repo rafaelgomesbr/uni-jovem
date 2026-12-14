@@ -17,6 +17,7 @@ import type {
   PedidoDeEntrada,
 } from '@/servicos/contrato'
 import { fusoDoAparelho } from '@/utilidades/datas'
+import type { RegraDaSemana } from '../escalas/regrasDaSemana'
 
 /** O mural vive sob `['c', id]`: o que invalida a comunidade invalida o mural. */
 export const chaveDoMural = (comunidadeId: string) =>
@@ -48,6 +49,8 @@ export interface PerfilDaPessoa {
   sabeFazer: string[]
   /** Só a organização (e a própria pessoa) recebe os dias; para os demais, a lista vem vazia. */
   naoPode: { data: string; observacao: string | null; avisouEm: string }[]
+  /** "Todo domingo de manhã" (D141); API antiga não manda. */
+  naoPodeNaSemana?: RegraDaSemana[]
 }
 
 export function usePerfilDaPessoa(comunidadeId: string, vinculoId: string) {

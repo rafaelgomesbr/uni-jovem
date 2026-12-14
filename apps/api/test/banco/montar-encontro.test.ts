@@ -669,6 +669,27 @@ describe('sugestões por função', () => {
     ])
   })
 
+  it('a regra da semana (D141) tira quem não pode, mas o "posso" do dia vence', async () => {
+    await b.dono.query(
+      `insert into uj.indisponibilidades_semanais (comunidade_id, vinculo_id, dia_semana, periodo)
+       select $1, x.v, extract(dow from e.inicio at time zone e.fuso)::int,
+              uj.periodo_no_fuso(e.inicio, e.fuso)
+         from uj.eventos e, unnest(array[$3::uuid, $4::uuid]) as x(v) where e.id = $2`,
+      [comA, alvo, v['leo'], v['davi']],
+    )
+    const j = (
+      await req('GET', comA, `/eventos/${alvo}/sugestoes-de-convocacao?funcao=Bateria`, orgA)
+    ).json()
+    const nomes = (l: { nome: string }[]) => l.map((s) => s.nome)
+    expect(nomes(j.sugeridas)).toContain('Léo')
+    expect(nomes(j.sugeridas)).not.toContain('Davi')
+    expect(nomes(j.indisponiveis)).toEqual(expect.arrayContaining(['Marcos', 'Davi']))
+    expect(nomes(j.indisponiveis)).not.toContain('Léo')
+    await b.dono.query('delete from uj.indisponibilidades_semanais where comunidade_id = $1', [
+      comA,
+    ])
+  })
+
   it('quem já está convocado na função não é sugerido de novo', async () => {
     await req('POST', comA, `/eventos/${alvo}/atribuicoes/lote`, orgA, {
       funcao: 'Bateria',

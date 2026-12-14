@@ -13,7 +13,8 @@ type Sistema = {
 }
 
 const PASTAS = ['eventos', 'escalas'] as const
-const DE_FORA = new Set(['nomes.ts'])
+// `regrasDaSemana.ts` (D141) também é uma tabela com os sete dias ("Todo domingo" a "Todo sábado").
+const DE_FORA = new Set(['nomes.ts', 'regrasDaSemana.ts'])
 
 function arquivosDeCodigo(pasta: string): string[] {
   const fs = require('node:fs') as Sistema

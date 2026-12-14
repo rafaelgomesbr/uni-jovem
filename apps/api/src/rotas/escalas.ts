@@ -232,6 +232,65 @@ export function registrarRotasDeEscalas(app: FastifyInstance, api: pg.Pool): voi
     })
   })
 
+  // "Todo domingo de manhã" (D141): as regras da semana da própria pessoa e os horários em que a
+  // comunidade costuma se encontrar, para a tela oferecer os que importam.
+  app.get(`${base}/disponibilidade/semanal`, naCom, async (pedido) => {
+    exigir(pedido, 'disponibilidade', 'ler', { proprio: true })
+    return tx(pedido, async (c) => {
+      const regras = (
+        await c.query<{ diaSemana: number; periodo: string }>(
+          `select dia_semana as "diaSemana", periodo from uj.indisponibilidades_semanais
+            where comunidade_id = $1 and vinculo_id = (select uj.vinculo_da_conta_no_contexto())
+            order by dia_semana, periodo`,
+          [pedido.comunidade!.id],
+        )
+      ).rows
+      // Os horários dos encontros das últimas e das próximas 8 semanas, do mais comum ao menos.
+      const horarios = (
+        await c.query<{ diaSemana: number; periodo: string }>(
+          `select extract(dow from e.inicio at time zone e.fuso)::int as "diaSemana",
+                  uj.periodo_no_fuso(e.inicio, e.fuso) as periodo
+             from uj.eventos e
+            where e.comunidade_id = $1 and e.status in ('publicado', 'encerrado')
+              and e.inicio between now() - interval '8 weeks' and now() + interval '8 weeks'
+            group by 1, 2 order by count(*) desc, 1, 2 limit 3`,
+          [pedido.comunidade!.id],
+        )
+      ).rows
+      return { regras, horarios }
+    })
+  })
+
+  app.put(`${base}/disponibilidade/semanal`, naCom, async (pedido) => {
+    exigir(pedido, 'disponibilidade', 'informar', { proprio: true })
+    const p = validar(
+      z.object({
+        diaSemana: z.number().int().min(0).max(6),
+        periodo: z.enum(['manha', 'tarde', 'noite']),
+        naoPosso: z.boolean(),
+      }),
+      pedido.body,
+    )
+    return tx(pedido, async (c) => {
+      if (p.naoPosso) {
+        await c.query(
+          `insert into uj.indisponibilidades_semanais (comunidade_id, vinculo_id, dia_semana, periodo)
+           values ($1, (select uj.vinculo_da_conta_no_contexto()), $2, $3)
+           on conflict (vinculo_id, dia_semana, periodo) do nothing`,
+          [pedido.comunidade!.id, p.diaSemana, p.periodo],
+        )
+      } else {
+        await c.query(
+          `delete from uj.indisponibilidades_semanais
+            where comunidade_id = $1 and dia_semana = $2 and periodo = $3
+              and vinculo_id = (select uj.vinculo_da_conta_no_contexto())`,
+          [pedido.comunidade!.id, p.diaSemana, p.periodo],
+        )
+      }
+      return { ok: true }
+    })
+  })
+
   // "Minha escala" (D140): desmarcar um dia volta ao neutro, sem dizer "posso" nem "não posso".
   // A política de gravação da tabela só deixa apagar a linha da própria pessoa.
   app.delete(`${base}/disponibilidade/:data`, naCom, async (pedido) => {
