@@ -7,18 +7,19 @@ import { useSessao } from '@/estado/sessao'
 import { useIdioma } from '@/i18n'
 import type { MinhaEscala, ResumoDoEvento } from '@/servicos/contratoDosEventos'
 import { Aviso } from '@/ui/Aviso'
-import { Botao, BotaoIcone, ParDeBotoes } from '@/ui/Botao'
+import { Botao, BotaoIcone } from '@/ui/Botao'
 import { Cartao } from '@/ui/Cartao'
 import { EntradaEmCascata } from '@/ui/primitivasDeMovimento'
 import { EstadoVazio } from '@/ui/EstadoVazio'
 import { ErroDaTela } from '@/ui/Falha'
 import { LinhaDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
+import { FaixaDeDias } from '@/ui/FaixaDeDias'
 import { MenuDeAcoes } from '@/ui/FolhaNaTela'
 import type { NomeDoIcone } from '@/ui/Icone'
+import { Interruptor } from '@/ui/Interruptor'
 import { Lista } from '@/ui/LinhaDeLista'
 import { Secao } from '@/ui/Secao'
 import { PilulasDeFiltro } from '@/ui/PilulasDeFiltro'
-import { Segmentos } from '@/ui/Segmentos'
 import { Sol } from '@/ui/Sol'
 import { Texto } from '@/ui/Texto'
 import { mostrarToast } from '@/ui/Toast'
@@ -30,6 +31,7 @@ import {
   hojeNoFuso,
   instanteDeDataEHora,
   formatarHora,
+  nomesDosMeses,
   somarDias,
   type DataLocal,
 } from '@/utilidades/datas'
@@ -40,7 +42,6 @@ import { usePode, usePodeEmAlgumMinisterio } from '../comunidade/permissoes'
 import { useResponderComDesfazer, useMinhasEscalas } from '../escalas/consultas'
 import { useRespostasOtimistas } from '../escalas/respostasOtimistas'
 import { useEventosNoPeriodo } from '../eventos/consultas'
-import { FolhaNovaProgramacao } from '../eventos/FolhaNovaProgramacao'
 import { useMinisterios } from '../ministerios/consultas'
 import {
   filtrarPorMinisterio,
@@ -54,6 +55,7 @@ import { TelaDoApp } from '../navegacao/TelaDoApp'
 import { useEstaOnline } from '../offline/ProvedorOffline'
 import { CalendarioEmFolha } from './CalendarioEmFolha'
 import { useMinhasInscricoesDaAgenda } from './consultas'
+import { diasDaFaixa } from './faixaDaSemana'
 import { convocacaoPendente, LinhaDoEncontro } from './LinhaDoEncontro'
 import { PedemAjuda } from './PedemAjuda'
 import { agruparEncontrosPorDia, avisoDeHorario, cabecalhoDoDia, type GrupoDoDia } from './dias'
@@ -63,9 +65,6 @@ export type FiltroDaAgenda = 'todos' | 'meu'
 
 /** Quanto do passado "Ver encontros passados" mostra (o histórico completo fica nos relatórios). */
 const DIAS_DO_PASSADO = 180
-
-/** "Novo encontro" com o ícone, na fonte padrão: abaixo disto os dois botões empilham. */
-const LARGURA_DO_PAR = 160
 
 export function TelaAgenda() {
   const { comunidadeAtiva } = useSessao()
@@ -82,11 +81,12 @@ export function TelaAgenda() {
 }
 
 /**
- * Agenda (D69, seção 3.3; D79, D119): a lista por DIA ("Amanhã", "Terça"), os encontros do
- * dia por horário, com a parte de cada um na linha e a resposta ali mesmo; dois encontros que se
- * encostam ganham "Ao mesmo tempo que ..."; o filtro "Todos / Só o que é meu" (o que sobrou
- * da aba Escalas); "Pedem ajuda" no alto; o Calendário numa folha, ao lado do título, com "Dias em que posso
- * ajudar"; e "Novo encontro" para quem cria (a organização e quem lidera um ministério, ADR 0010).
+ * Agenda (D69, seção 3.3; D79, D119, D126): ao lado do título, o mês, que abre o Calendário (com
+ * "Dias em que posso ajudar"); a faixa dos 7 dias, com o ponto nos que têm encontro (tocar mostra
+ * só aquele dia); a chave "Só o que é meu"; "Pedem ajuda"; e a lista por DIA ("Amanhã", "Terça"),
+ * os encontros por horário, com a parte da pessoa na linha e a resposta ali mesmo. Quem monta a
+ * escala vê como ela está em cada linha ("8 de 9 confirmaram"). Dois encontros que se encostam
+ * ganham "Ao mesmo tempo que ...". Marcar um encontro é o "Novo" da barra: aqui não há outro.
  * Com ministérios na igreja, o filtro "Todos os ministérios / Meus ministérios / um ministério": o
  * padrão mostra tudo, nada se esconde sem a pessoa pedir. Links de fora: `?filtro=meu`,
  * `?vista=calendario`, `?vista=disponibilidade` e `?dia=AAAA-MM-DD`.
@@ -145,7 +145,6 @@ function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
     if (diaPedido && /^\d{4}-\d{2}-\d{2}$/.test(diaPedido)) setDia(diaPedido)
   }
   const [filtrando, setFiltrando] = useState(false)
-  const [novoAberto, setNovoAberto] = useState(false)
   const [menuDe, setMenuDe] = useState<ResumoDoEvento | null>(null)
   const [verPassados, setVerPassados] = useState(false)
   // "Rascunhos (N)" é um filtro de verdade (pílula que se marca), não um falso botão (D79).
@@ -253,6 +252,10 @@ function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
       inscrito={inscritos.has(e.id)}
       otimistas={otimistas}
       semInternet={!online}
+      organiza={pode('escala', 'atribuir', {
+        proprio: false,
+        ministerioId: e.ministerio?.id ?? null,
+      })}
       aoAbrir={() => abrir(e)}
       aoSegurar={() => setMenuDe(e)}
       aoAceitar={(p) =>
@@ -285,14 +288,24 @@ function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
       ? formatarHora(new Date(proximos.dataUpdatedAt).toISOString(), fuso)
       : null
 
+  // Os pontos da faixa: o que há em cada dia dos próximos 7 (sem os cancelados).
+  const porDia = new Map<DataLocal, number>()
+  for (const e of porMinisterio(proximos.data ?? [])) {
+    if (e.status === 'cancelado' || (filtro === 'meu' && !minha(e))) continue
+    const d = dataDoInstante(e.inicio, e.fuso)
+    porDia.set(d, (porDia.get(d) ?? 0) + 1)
+  }
+  const mes = nomesDosMeses(idioma)[Number(hoje.slice(5, 7)) - 1] ?? ''
+  const nomeDoMes = mes.charAt(0).toLocaleUpperCase(idioma) + mes.slice(1)
+
   return (
     <TelaDoApp
       titulo={t('Agenda')}
       acaoComTexto={
         <BotaoIcone
           icone="agenda"
-          texto={t('Calendário')}
-          rotulo={t('Calendário')}
+          texto={nomeDoMes}
+          rotulo={t('Calendário de {{mes}}', { mes })}
           aoPressionar={() => abrirCalendario(false)}
         />
       }
@@ -309,35 +322,25 @@ function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
       ) : null}
       <EntradaEmCascata ordem={1}>
         <View style={{ gap: ESPACO.e12 }}>
-          <Segmentos
-            rotulo={t('Filtrar encontros')}
-            valor={filtro}
-            aoMudar={setFiltro}
-            segmentos={[
-              { valor: 'todos', rotulo: t('Todos') },
-              { valor: 'meu', rotulo: t('Só o que é meu') },
-            ]}
+          <FaixaDeDias
+            dias={diasDaFaixa(hoje, (d) => porDia.get(d) ?? 0, idioma)}
+            escolhido={dia ?? hoje}
+            aoEscolher={(d) => setDia(d)}
           />
-          {podeCriar || temFiltroDeMinisterio ? (
-            <ParDeBotoes larguraMinima={LARGURA_DO_PAR}>
-              {temFiltroDeMinisterio ? (
-                <Botao
-                  titulo={t('Filtrar')}
-                  icone="filtro"
-                  variante="secundario"
-                  rotuloAcessivel={t('Filtrar: {{escolhido}}', { escolhido: nomeDoFiltro })}
-                  aoPressionar={() => setFiltrando(true)}
-                />
-              ) : null}
-              {podeCriar ? (
-                <Botao
-                  titulo={t('Novo encontro')}
-                  icone="adicionar"
-                  variante="secundario"
-                  aoPressionar={() => setNovoAberto(true)}
-                />
-              ) : null}
-            </ParDeBotoes>
+          <Interruptor
+            rotulo={t('Só o que é meu')}
+            descricao={t('Esconde os encontros sem a minha parte')}
+            ligado={filtro === 'meu'}
+            aoMudar={(ligado) => setFiltro(ligado ? 'meu' : 'todos')}
+          />
+          {temFiltroDeMinisterio ? (
+            <Botao
+              titulo={t('Filtrar')}
+              icone="filtro"
+              variante="secundario"
+              rotuloAcessivel={t('Filtrar: {{escolhido}}', { escolhido: nomeDoFiltro })}
+              aoPressionar={() => setFiltrando(true)}
+            />
           ) : null}
           {rascunhos > 0 ? (
             <PilulasDeFiltro
@@ -382,8 +385,7 @@ function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
           <Texto variante="rotulo" style={{ flex: 1 }}>
             {t('Só o dia {{data}}', { data: formatarDataPorExtenso(dia, false, idioma) })}
           </Texto>
-          {/* Sem "Novo encontro neste dia": o "Novo encontro" do topo já abre a folha com este dia.
-              E, com o vazio na tela, o "Ver todos os encontros" dele faz o mesmo que "Ver todos"
+          {/* Com o vazio na tela, o "Ver todos os encontros" dele faz o mesmo que "Ver todos"
               (pedido do dono, 30/11/2026, sem redundância). */}
           {vazioNaTela ? null : (
             <Botao
@@ -461,13 +463,14 @@ function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
 
       {!dia ? (
         <View style={{ gap: ESPACO.e12 }}>
-          <Botao
-            titulo={verPassados ? t('Esconder encontros passados') : t('Ver encontros passados')}
-            variante="secundario"
-            icone="relogio"
-            expandido={verPassados}
-            aoPressionar={() => setVerPassados((v) => !v)}
-          />
+          <View style={{ alignItems: 'center' }}>
+            <Botao
+              titulo={verPassados ? t('Esconder encontros passados') : t('Ver encontros passados')}
+              variante="terciario"
+              expandido={verPassados}
+              aoPressionar={() => setVerPassados((v) => !v)}
+            />
+          </View>
           {verPassados ? (
             passados.isPending ? (
               <Esqueleto rotulo={t('Carregando os encontros passados')}>
@@ -496,13 +499,6 @@ function AgendaDaComunidade({ comunidadeId }: { comunidadeId: string }) {
         </View>
       ) : null}
 
-      {podeCriar ? (
-        <FolhaNovaProgramacao
-          aberta={novoAberto}
-          aoFechar={() => setNovoAberto(false)}
-          {...(dia ? { data: dia } : {})}
-        />
-      ) : null}
       <CalendarioEmFolha
         key={calendario.chave}
         aberta={calendario.aberto}
@@ -605,7 +601,7 @@ function EncontrosDoGrupo({
 
 /**
  * Os vazios da Agenda, com os textos do documento (seção 3.3) e uma ação sempre que a pessoa pode
- * agir. Quando a ação é o "Novo encontro" do topo, o vazio só aponta para ele (um botão só).
+ * agir. Quando a ação é o "Novo" da barra, o vazio só aponta para ele (um botão só).
  */
 function Vazio({
   filtro,
@@ -708,13 +704,11 @@ function Vazio({
       <EstadoVazio
         icone="agenda"
         titulo={t('Nenhum encontro marcado.')}
-        // Sem botão aqui: o "Novo encontro" do topo é o mesmo caminho, e o texto aponta para ele
-        // (pedido do dono, 30/11/2026, sem redundância).
+        // Sem botão aqui: o "Novo" da barra é o mesmo caminho, e o texto aponta para ele
+        // (pedido do dono, 30/11/2026, sem redundância; D126).
         descricao={
           podeCriar
-            ? t(
-                'Toque em "Novo encontro", no alto da tela, para marcar o próximo. A comunidade vê e responde.',
-              )
+            ? t('Toque em "Novo" para marcar o próximo. A comunidade vê e responde.')
             : t('Quando a liderança marcar o próximo, ele aparece aqui.')
         }
       />

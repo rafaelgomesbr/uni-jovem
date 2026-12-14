@@ -1,6 +1,6 @@
 import { ALTURA, BARRA_DE_ABAS, ESPACO, RAIO, TIPO } from '@uj/tokens'
 import { useEffect, type ReactNode } from 'react'
-import { Platform, Pressable, useWindowDimensions, type GestureResponderEvent } from 'react-native'
+import { Platform, Pressable, type GestureResponderEvent } from 'react-native'
 import Animated, {
   cancelAnimation,
   ReduceMotion,
@@ -42,13 +42,33 @@ export function escalaDoRotuloDaBarra(
   const teto = Math.min(fontScale, TIPO.aba.teto ?? fontScale, ESCALA_MAXIMA_PELA_ALTURA)
   const util =
     Math.min(larguraDaTela - 2 * BARRA_DE_ABAS.margemLateral, BARRA_DE_ABAS.larguraMaxima) -
-    2 * BARRA_DE_ABAS.preenchimento
+    2 * BARRA_DE_ABAS.preenchimento -
+    BARRA_DE_ABAS.larguraDoNovo
   // Estimativa por excesso: conta 2 de cada lado como folga, embora o item não tenha recuo lateral
   // (D79: a web não encolhe o rótulo sozinha, e em 375 "Comunidade" perdia 2 pt e virava "Comunida...").
   const disponivel = util / itens - 2 * ESPACO.e2
   const maiorEm1 = Math.max(...rotulos.map((r) => larguraEstimada(r, TIPO.aba.tamanho)))
   if (maiorEm1 <= 0) return Math.max(1, teto)
   return Math.max(1, Math.min(teto, disponivel / maiorEm1))
+}
+
+/**
+ * O navegador não encolhe o texto sozinho (`adjustsFontSizeToFit` é só do celular): com o Novo no
+ * meio (D126) sobram 4 itens mais estreitos, e "Comunidade" saía cortado a 390. Devolve quanto o
+ * rótulo da web encolhe para a palavra mais longa caber, entre 0,8 e 1.
+ */
+export function encolhimentoDoRotuloNaWeb(
+  rotulos: readonly string[],
+  itens: number,
+  larguraDaTela: number,
+): number {
+  const util =
+    Math.min(larguraDaTela - 2 * BARRA_DE_ABAS.margemLateral, BARRA_DE_ABAS.larguraMaxima) -
+    2 * BARRA_DE_ABAS.preenchimento -
+    BARRA_DE_ABAS.larguraDoNovo
+  const maior = Math.max(...rotulos.map((r) => larguraEstimada(r, TIPO.aba.tamanho)))
+  if (maior <= 0) return 1
+  return Math.max(0.8, Math.min(1, (util / itens - 2 * ESPACO.e2) / maior))
 }
 
 /** Os rótulos cabem nos itens na escala do sistema (a de `escalaDoRotuloDaBarra` chega a ela)? */
@@ -70,6 +90,8 @@ export interface PropsDoItemDaBarra {
   nomeAcessivel?: string
   /** Até quanto o rótulo cresce com a fonte do sistema (`escalaDoRotuloDaBarra`). */
   escalaDoRotulo?: number
+  /** Na web, quanto o rótulo encolhe para caber (`encolhimentoDoRotuloNaWeb`). */
+  encolherNaWeb?: number
   onPress?: ((e: GestureResponderEvent) => void) | undefined
   onLongPress?: ((e: GestureResponderEvent) => void) | undefined
 }
@@ -89,12 +111,12 @@ export function ItemDaBarraDeAbas({
   ativo,
   nomeAcessivel,
   escalaDoRotulo,
+  encolherNaWeb = 1,
   onPress,
   onLongPress,
 }: PropsDoItemDaBarra) {
   const { cores } = useTema()
   const web = Platform.OS === 'web'
-  const { width } = useWindowDimensions()
   return (
     <Pressable
       accessibilityRole={web ? 'link' : 'tab'}
@@ -122,7 +144,9 @@ export function ItemDaBarraDeAbas({
       <IconeQueSobe ativo={ativo}>
         <IconeDeTraco
           nome={icone}
-          cor={ativo ? cores.destaque : cores.textoSuave}
+          // A aba aberta tem o traço na cor do texto e o sol aceso (D126); a fechada, tudo suave.
+          cor={ativo ? cores.texto : cores.textoSuave}
+          {...(ativo ? { corDoSol: cores.solDoIcone } : {})}
           tamanho={BARRA_DE_ABAS.tamanhoDoIcone}
           traco={ativo ? 2.1 : 1.75}
         />
@@ -137,8 +161,8 @@ export function ItemDaBarraDeAbas({
         {...(escalaDoRotulo !== undefined ? { maxFontSizeMultiplier: escalaDoRotulo } : {})}
         style={{
           color: ativo ? cores.texto : cores.textoSuave,
-          // O navegador não encolhe o texto sozinho: em tela de 320, "Comunidade" sairia cortado.
-          ...(web && width < 350 ? { fontSize: TIPO.aba.tamanho * 0.85 } : null),
+          // O navegador não encolhe o texto sozinho: o rótulo já vem no tamanho que cabe.
+          ...(web && encolherNaWeb < 1 ? { fontSize: TIPO.aba.tamanho * encolherNaWeb } : null),
         }}
       >
         {rotulo}

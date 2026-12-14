@@ -2,18 +2,24 @@ import { BARRA_DE_ABAS, RAIO } from '@uj/tokens'
 import { useSegments } from 'expo-router'
 import { TabTrigger, type TabTriggerSlotProps } from 'expo-router/ui'
 import { useState } from 'react'
-import { Platform, StyleSheet, useWindowDimensions } from 'react-native'
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
 import { useIdioma, type Traduzir } from '@/i18n'
+import { BotaoNovo } from '@/ui/BotaoNovo'
 import { Gota } from '@/ui/Gota'
 import type { NomeDoTraco } from '@/ui/IconeDeTraco'
-import { escalaDoRotuloDaBarra, ItemDaBarraDeAbas } from '@/ui/ItemDaBarraDeAbas'
+import {
+  encolhimentoDoRotuloNaWeb,
+  escalaDoRotuloDaBarra,
+  ItemDaBarraDeAbas,
+} from '@/ui/ItemDaBarraDeAbas'
 import { useTecladoAberto } from '@/ui/teclado'
 import { Vidro } from '@/ui/Vidro'
 import { soNaWeb } from '@/ui/web'
 
 import { ABAS, type DefinicaoDaAba } from './abas'
+import { FolhaOQueFazer, useAcoesDoNovo } from './OQueFazer'
 import { abaDosSegmentos } from './rotasDaBarra'
 
 /** Altura da cápsula. */
@@ -60,6 +66,7 @@ function ItemDaBarra({ rotulo, icone, isFocused, onPress, onLongPress }: PropsDo
     <ItemDaBarraDeAbas
       rotulo={texto}
       escalaDoRotulo={escalaDoRotuloDaBarra(escritos, ABAS.length, width, fontScale)}
+      encolherNaWeb={encolhimentoDoRotuloNaWeb(escritos, ABAS.length, width)}
       icone={icone}
       ativo={!!isFocused}
       nomeAcessivel={
@@ -105,15 +112,42 @@ export function propsDaBarra(
   }
 }
 
-/** O fundo e os quatro gatilhos (filhos diretos da `TabList`). */
+/** As abas antes do Novo (Início e Agenda); as outras duas vêm depois dele. */
+const ANTES_DO_NOVO = 2
+
+/**
+ * O botão Novo (D126) com a folha "O que você quer fazer?". Sem nenhuma ação possível (sem
+ * comunidade ou só para consulta), ocupa o mesmo lugar vazio: as abas não pulam de posição.
+ */
+function NovoDaBarra() {
+  const { t } = useIdioma()
+  const [aberta, setAberta] = useState(false)
+  const acoes = useAcoesDoNovo()
+  if (!acoes.length) return <View style={{ width: BARRA_DE_ABAS.larguraDoNovo }} />
+  return (
+    <>
+      <BotaoNovo
+        rotulo={t('Novo')}
+        nomeAcessivel={t('Novo: o que você quer fazer?')}
+        aoPressionar={() => setAberta(true)}
+      />
+      <FolhaOQueFazer aberta={aberta} aoFechar={() => setAberta(false)} />
+    </>
+  )
+}
+
+/** O fundo, os quatro gatilhos e o Novo no meio (filhos diretos da `TabList`). */
 export function itensDaBarra() {
+  const gatilhos = ABAS.map((aba) => (
+    <TabTrigger key={aba.rota} name={aba.rota} href={aba.href} asChild>
+      <ItemDaBarra rotulo={aba.rotulo} icone={aba.icone} />
+    </TabTrigger>
+  ))
   return [
     <FundoDasAbas key="fundo" />,
-    ...ABAS.map((aba) => (
-      <TabTrigger key={aba.rota} name={aba.rota} href={aba.href} asChild>
-        <ItemDaBarra rotulo={aba.rotulo} icone={aba.icone} />
-      </TabTrigger>
-    )),
+    ...gatilhos.slice(0, ANTES_DO_NOVO),
+    <NovoDaBarra key="novo" />,
+    ...gatilhos.slice(ANTES_DO_NOVO),
   ]
 }
 
@@ -126,18 +160,32 @@ export function itensDaBarraNaPilha(
   abaMarcada: DefinicaoDaAba['rota'],
   aoEscolher: (aba: DefinicaoDaAba) => void,
 ) {
+  const itens = ABAS.map((aba) => (
+    <ItemDaBarra
+      key={aba.rota}
+      rotulo={aba.rotulo}
+      icone={aba.icone}
+      isFocused={aba.rota === abaMarcada}
+      onPress={() => aoEscolher(aba)}
+    />
+  ))
   return [
     <FundoDaBarra key="fundo" ativa={abaMarcada} />,
-    ...ABAS.map((aba) => (
-      <ItemDaBarra
-        key={aba.rota}
-        rotulo={aba.rotulo}
-        icone={aba.icone}
-        isFocused={aba.rota === abaMarcada}
-        onPress={() => aoEscolher(aba)}
-      />
-    )),
+    ...itens.slice(0, ANTES_DO_NOVO),
+    <NovoDaBarra key="novo" />,
+    ...itens.slice(ANTES_DO_NOVO),
   ]
+}
+
+/** Onde a gota fica atrás da aba `posicao` (0 a 3), pulando o espaço do Novo. */
+export function posicaoDaGota(posicao: number, larguraDaTela: number) {
+  const { preenchimento, larguraDoNovo } = BARRA_DE_ABAS
+  const larguraDoItem =
+    (larguraDaBarra(larguraDaTela) - 2 * preenchimento - larguraDoNovo) / ABAS.length
+  return {
+    x: preenchimento + posicao * larguraDoItem + (posicao >= ANTES_DO_NOVO ? larguraDoNovo : 0),
+    largura: larguraDoItem,
+  }
 }
 
 /** Nas abas, quem está aberta sai da rota; com outra tela por cima, vale a última. */
@@ -152,19 +200,16 @@ function FundoDasAbas() {
 function FundoDaBarra({ ativa }: { ativa: DefinicaoDaAba['rota'] }) {
   const { width } = useWindowDimensions()
   const { altura, preenchimento } = BARRA_DE_ABAS
-  const larguraDoItem = (larguraDaBarra(width) - 2 * preenchimento) / ABAS.length
-  const posicao = ABAS.findIndex((a) => a.rota === ativa)
+  const { x, largura } = posicaoDaGota(
+    ABAS.findIndex((a) => a.rota === ativa),
+    width,
+  )
   return (
     <>
       <Vidro tipo="barra" raio={RAIO.barra} style={StyleSheet.absoluteFill} />
       <Gota
         raio={RAIO.aba}
-        alvo={{
-          x: preenchimento + posicao * larguraDoItem,
-          y: preenchimento,
-          largura: larguraDoItem,
-          altura: altura - 2 * preenchimento,
-        }}
+        alvo={{ x, y: preenchimento, largura, altura: altura - 2 * preenchimento }}
       />
     </>
   )

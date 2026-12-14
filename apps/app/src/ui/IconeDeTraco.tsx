@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Platform, type ColorValue } from 'react-native'
 import Svg, { Circle, Path, Rect } from 'react-native-svg'
 
@@ -6,6 +7,14 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg'
  * pontas e junções redondas. O app fica igual ao desenho, sem depender da fonte de símbolos do
  * sistema.
  */
+/**
+ * A gramática da casa (D126, versão C): em cada ícone, uma meia-lua cheia (o sol nascendo) pousada
+ * numa linha. Na aba aberta o sol acende (`corDoSol`); no resto, tem a cor do traço.
+ */
+function meiaLua(cx: number, cy: number, r: number, cor: ColorValue) {
+  return <Path d={`M${cx - r} ${cy}a${r} ${r} 0 0 1 ${2 * r} 0z`} fill={cor} stroke="none" />
+}
+
 export const TRACOS = {
   pessoa: (c: ColorValue) => (
     <>
@@ -17,32 +26,42 @@ export const TRACOS = {
   confirmado: (c: ColorValue) => <Path d="M5 12l5 5L20 7" stroke={c} strokeWidth={2.5} />,
   check: (c: ColorValue) => <Path d="M5 12l5 5L20 7" stroke={c} strokeWidth={2.5} />,
   /* Daqui para baixo, os nomes são os de `ICONES` (quem chama `Icone` recebe estes desenhos). */
-  sol: (c: ColorValue) => (
-    <Path
-      d="M3 18h18M7 18a5 5 0 0 1 10 0M12 4v4M4.9 9.9l1.8 1.8M19.1 9.9l-1.8 1.8M8 21.5h8"
-      stroke={c}
-    />
+  sol: (c: ColorValue, s: ColorValue = c) => (
+    <>
+      <Path d="M3 17h18M12 5.5v3M5.4 9.4l2 2M18.6 9.4l-2 2M8.5 20.5h7" stroke={c} />
+      {meiaLua(12, 17, 4.5, s)}
+    </>
   ),
-  agenda: (c: ColorValue) => (
-    <Path
-      d="M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3 10h18M8 3v4M16 3v4"
-      stroke={c}
-    />
+  agenda: (c: ColorValue, s: ColorValue = c) => (
+    <>
+      <Path
+        d="M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM8 3v4M16 3v4M7 16.5h10"
+        stroke={c}
+      />
+      {meiaLua(12, 16.5, 3.3, s)}
+    </>
   ),
-  pessoas: (c: ColorValue) => (
-    <Path
-      d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.3a3.5 3.5 0 0 1 0 6.4M18 14.2a6.5 6.5 0 0 1 3.5 5.8"
-      stroke={c}
-    />
+  pessoas: (c: ColorValue, s: ColorValue = c) => (
+    <>
+      <Path d="M2.5 19.5h19M3.5 19.5a3 3 0 0 1 6 0M14.5 19.5a3 3 0 0 1 6 0" stroke={c} />
+      <Circle cx={6.5} cy={12.8} r={1.8} stroke={c} />
+      <Circle cx={17.5} cy={12.8} r={1.8} stroke={c} />
+      <Circle cx={12} cy={8} r={2.4} stroke={c} />
+      {meiaLua(12, 19.5, 4, s)}
+    </>
   ),
-  perfil: (c: ColorValue) => (
-    <Path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5a7.5 7.5 0 0 1 15 0" stroke={c} />
+  perfil: (c: ColorValue, s: ColorValue = c) => (
+    <>
+      <Path d="M3.5 20.5h17" stroke={c} />
+      <Circle cx={12} cy={8} r={3.6} stroke={c} />
+      {meiaLua(12, 20.5, 6.5, s)}
+    </>
   ),
-  sino: (c: ColorValue) => (
-    <Path
-      d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9zM10 20a2.2 2.2 0 0 0 4 0"
-      stroke={c}
-    />
+  sino: (c: ColorValue, s: ColorValue = c) => (
+    <>
+      <Path d="M4 17h16M12 5v2.5M10.2 20.2a1.9 1.9 0 0 0 3.6 0" stroke={c} />
+      {meiaLua(12, 17, 6.2, s)}
+    </>
   ),
   voltar: (c: ColorValue) => <Path d="M15 5l-7 7 7 7" stroke={c} />,
   avancar: (c: ColorValue) => <Path d="M9 5l7 7-7 7" stroke={c} />,
@@ -63,18 +82,59 @@ export const TRACOS = {
   relogio: (c: ColorValue) => (
     <Path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3.2 2" stroke={c} />
   ),
-  local: (c: ColorValue) => (
-    <Path
-      d="M12 21s7-6.1 7-11.5a7 7 0 0 0-14 0C5 14.9 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"
-      stroke={c}
-    />
+  local: (c: ColorValue, s: ColorValue = c) => (
+    <>
+      <Path
+        d="M12 21.5s6.5-5.7 6.5-11.2a6.5 6.5 0 0 0-13 0c0 5.5 6.5 11.2 6.5 11.2zM9 11.5h6"
+        stroke={c}
+      />
+      {meiaLua(12, 11.5, 2.5, s)}
+    </>
   ),
   avisoAlerta: (c: ColorValue) => <Path d="M12 4l9 16H3zM12 10v4.5M12 17.3v.1" stroke={c} />,
-  musica: (c: ColorValue) => (
-    <Path
-      d="M9 18V6l11-2v12M9 18a2.8 2.8 0 1 1-5.6 0A2.8 2.8 0 0 1 9 18zM20 16a2.8 2.8 0 1 1-5.6 0 2.8 2.8 0 0 1 5.6 0z"
-      stroke={c}
-    />
+  musica: (c: ColorValue, s: ColorValue = c) => (
+    <>
+      <Path
+        d="M9.5 18V6l9.5-2v11.5M3.8 18h6.2M13.3 15.5h6.2M13.8 15.5a2.6 2.6 0 0 1 5.2 0"
+        stroke={c}
+      />
+      {meiaLua(6.9, 18, 2.6, s)}
+    </>
+  ),
+  /** Roteiro: as etapas em linhas, com o sol na de agora. */
+  roteiro: (c: ColorValue, s: ColorValue = c) => (
+    <>
+      <Path d="M11 7h9.5M11 12.5h9.5M11 18h9.5M2.8 12.5h6.4M5 7h2M5 18h2" stroke={c} />
+      {meiaLua(6, 12.5, 2.7, s)}
+    </>
+  ),
+  /** Aguardando: o sol ainda debaixo da linha. */
+  espera: (c: ColorValue, s: ColorValue = c) => (
+    <>
+      <Path d="M3.5 12h17M12 5v2.5M6 7l1.5 1.8M18 7l-1.5 1.8" stroke={c} />
+      <Path d="M7.5 12a4.5 4.5 0 0 0 9 0z" fill={s} stroke="none" />
+    </>
+  ),
+  /** Oração: as mãos em concha segurando o sol. */
+  orar: (c: ColorValue, s: ColorValue = c) => (
+    <>
+      <Path d="M4 13.5a8 8 0 0 0 16 0M8.2 11.5h7.6M12 4v2" stroke={c} />
+      {meiaLua(12, 11.5, 3.3, s)}
+    </>
+  ),
+  /** Cronômetro de quem conduz: o arco do dia com o ponteiro. */
+  tempo: (c: ColorValue, s: ColorValue = c) => (
+    <>
+      <Path d="M3 18h18M5 18a7 7 0 0 1 14 0M12 18l4-5M12 7.5V9" stroke={c} />
+      {meiaLua(12, 18, 2.6, s)}
+    </>
+  ),
+  /** Ação social: a cesta com o sol dentro. */
+  cesta: (c: ColorValue, s: ColorValue = c) => (
+    <>
+      <Path d="M3 11h18M5.5 11l1.4 9h10.2l1.4-9M9.5 15v2M14.5 15v2" stroke={c} />
+      {meiaLua(12, 11, 3.6, s)}
+    </>
   ),
   compartilhar: (c: ColorValue) => (
     <Path d="M12 15V3.5M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" stroke={c} />
@@ -239,11 +299,11 @@ export const TRACOS = {
       stroke={c}
     />
   ),
-  oracao: (c: ColorValue) => (
-    <Path
-      d="M12 20S3.5 15 3.5 9A4.5 4.5 0 0 1 12 6.8 4.5 4.5 0 0 1 20.5 9C20.5 15 12 20 12 20z"
-      stroke={c}
-    />
+  oracao: (c: ColorValue, s: ColorValue = c) => (
+    <>
+      <Path d="M4 13.5a8 8 0 0 0 16 0M8.2 11.5h7.6M12 4v2" stroke={c} />
+      {meiaLua(12, 11.5, 3.3, s)}
+    </>
   ),
   escalas: (c: ColorValue) => (
     <Path
@@ -401,11 +461,14 @@ export const TRACOS = {
       stroke={c}
     />
   ),
-  comunidade: (c: ColorValue) => (
-    <Path
-      d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.3a3.5 3.5 0 0 1 0 6.4M18 14.2a6.5 6.5 0 0 1 3.5 5.8"
-      stroke={c}
-    />
+  comunidade: (c: ColorValue, s: ColorValue = c) => (
+    <>
+      <Path d="M2.5 19.5h19M3.5 19.5a3 3 0 0 1 6 0M14.5 19.5a3 3 0 0 1 6 0" stroke={c} />
+      <Circle cx={6.5} cy={12.8} r={1.8} stroke={c} />
+      <Circle cx={17.5} cy={12.8} r={1.8} stroke={c} />
+      <Circle cx={12} cy={8} r={2.4} stroke={c} />
+      {meiaLua(12, 19.5, 4, s)}
+    </>
   ),
   jovens: (c: ColorValue) => (
     <Path
@@ -444,11 +507,11 @@ export const TRACOS = {
     />
   ),
   filtro: (c: ColorValue) => <Path d="M4 7h16M7.5 12h9M10.5 17h3" stroke={c} />,
-  inicio: (c: ColorValue) => (
-    <Path
-      d="M4 11l8-7 8 7v8a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19zM9.5 20.5v-6h5v6"
-      stroke={c}
-    />
+  inicio: (c: ColorValue, s: ColorValue = c) => (
+    <>
+      <Path d="M3 17h18M12 5.5v3M5.4 9.4l2 2M18.6 9.4l-2 2M8.5 20.5h7" stroke={c} />
+      {meiaLua(12, 17, 4.5, s)}
+    </>
   ),
   mais: (c: ColorValue) => (
     <>
@@ -476,9 +539,12 @@ export function IconeDeTraco({
   cor,
   tamanho = 22,
   traco = 1.75,
+  corDoSol,
 }: {
   nome: NomeDoTraco
   cor: ColorValue
+  /** Cor da meia-lua dos ícones da casa (a aba aberta acende o sol); sem ela, a do traço. */
+  corDoSol?: ColorValue
   tamanho?: number
   /** Espessura do traço (1,75; 2,1 na aba ativa, o sinal de peso além da cor). */
   traco?: number
@@ -495,7 +561,7 @@ export function IconeDeTraco({
       // Decorativo: na web só `aria-hidden` (as props do celular viram atributos soltos no DOM).
       {...ESCONDIDO_DO_LEITOR}
     >
-      {TRACOS[nome](cor)}
+      {(TRACOS[nome] as (c: ColorValue, s?: ColorValue) => ReactNode)(cor, corDoSol ?? cor)}
     </Svg>
   )
 }

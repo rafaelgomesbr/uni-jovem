@@ -467,6 +467,12 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
                   e.status, e.visibilidade, e.serie_id as "serieId", e.versao,
                   l.nome as "localNome", l.tipo as "localTipo",
                   (select count(*)::int from uj.etapas t where t.evento_id = e.id) as "quantidadeDeEtapas",
+                  -- Como está a escala (D126): a Agenda da liderança mostra "8 de 9 confirmaram" ou
+                  -- "Falta montar a escala" sem abrir cada encontro. Só contagens, nunca nomes.
+                  (select count(*)::int from uj.atribuicoes a
+                    where a.evento_id = e.id and a.estado <> 'recusada') as convocados,
+                  (select count(*)::int from uj.atribuicoes a
+                    where a.evento_id = e.id and a.estado = 'confirmada') as confirmados,
                   ${MINISTERIO_DO_ENCONTRO} as ministerio
              from uj.eventos e left join uj.locais l on l.id = e.local_id
              left join uj.ministerios mi on mi.id = e.ministerio_id

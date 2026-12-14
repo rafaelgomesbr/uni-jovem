@@ -29,6 +29,8 @@ declare const __dirname: string
 
 // A barra só precisa do nome e do avatar da conta; a sessão inteira fica de fora.
 jest.mock('@/estado/sessao', () => ({ useSessao: () => ({ conta: null }) }))
+// O botão Novo (D126) tem teste próprio; aqui ele fica no lugar, sem ações (sem comunidade).
+jest.mock('../OQueFazer', () => ({ useAcoesDoNovo: () => [], FolhaOQueFazer: () => null }))
 
 /** Marcador de tela: o nome e o espaço da barra que ela recebeu da pilha. */
 function marcador(nome: string) {

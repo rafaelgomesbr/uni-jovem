@@ -1,11 +1,13 @@
 import { BARRA_DE_ABAS, BORDA, ESPACO, RAIO } from '@uj/tokens'
 import { router } from 'expo-router'
 import { TabList, TabSlot, TabTrigger, Tabs, type TabTriggerSlotProps } from 'expo-router/ui'
+import { useState } from 'react'
 import { Pressable, useWindowDimensions, View } from 'react-native'
 
 import { LARGURA_DA_BARRA_LATERAL, LARGURA_DA_LATERAL, NOME_DO_APP } from '@/constantes'
 import { useSessao } from '@/estado/sessao'
 import { useIdioma } from '@/i18n'
+import { Botao } from '@/ui/Botao'
 import { Icone, type NomeDoIcone } from '@/ui/Icone'
 import { ALVO } from '@/ui/medidas'
 import { ContextoDaBarraDeAbas } from '@/ui/Tela'
@@ -16,6 +18,7 @@ import { soNaWeb } from '@/ui/web'
 import { ABAS } from './abas'
 import { espacoDaBarra, itensDaBarra, propsDaBarra } from './BarraDeAbas'
 import { useGruposDoMais } from './mais'
+import { FolhaOQueFazer, useAcoesDoNovo } from './OQueFazer'
 
 interface PropsDoItemLateral extends Omit<TabTriggerSlotProps, 'ref'> {
   rotulo: string
@@ -124,6 +127,26 @@ function MaisNaLateral() {
   )
 }
 
+/** O Novo da barra lateral (D126): o mesmo "O que você quer fazer?" da barra do celular. */
+function NovoNaLateral() {
+  const { t } = useIdioma()
+  const [aberta, setAberta] = useState(false)
+  const acoes = useAcoesDoNovo()
+  if (!acoes.length) return null
+  return (
+    <View style={{ paddingHorizontal: ESPACO.e4, paddingBottom: ESPACO.e12 }}>
+      <Botao
+        titulo={t('Novo')}
+        icone="sol"
+        rotuloAcessivel={t('Novo: o que você quer fazer?')}
+        aoPressionar={() => setAberta(true)}
+        larguraTotal
+      />
+      <FolhaOQueFazer aberta={aberta} aoFechar={() => setAberta(false)} />
+    </View>
+  )
+}
+
 const ID_DO_CONTEUDO = 'uj-conteudo'
 
 /**
@@ -219,6 +242,7 @@ export function AbasDoApp() {
             {NOME_DO_APP}
           </Texto>
         </View>
+        <NovoNaLateral key="novo" />
         {ABAS.map((aba) => (
           <TabTrigger key={aba.rota} name={aba.rota} href={aba.href} asChild>
             <ItemLateral rotulo={aba.rotulo} icone={aba.icone} />

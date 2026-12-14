@@ -28,6 +28,27 @@ export function convocacaoPendente(
   return partes.find((p) => estadoEfetivo(p.id, p.estado, otimistas) === 'pendente') ?? null
 }
 
+/**
+ * Como está a escala do encontro, para quem pode montá-la (D126): falta chamar gente, todos
+ * confirmaram, ou quantos de quantos. `null` quando não há o que dizer (rascunho, cancelado,
+ * encontro sem roteiro ou API anterior sem as contagens).
+ */
+export type EstadoDaEscala =
+  | { tipo: 'falta' }
+  | { tipo: 'todos' }
+  | { tipo: 'parcial'; confirmados: number; convocados: number }
+
+export function estadoDaEscala(
+  evento: Pick<ResumoDoEvento, 'status' | 'quantidadeDeEtapas' | 'convocados' | 'confirmados'>,
+): EstadoDaEscala | null {
+  if (evento.status !== 'publicado' && evento.status !== 'adiado') return null
+  const { convocados, confirmados } = evento
+  if (convocados === undefined || confirmados === undefined) return null
+  if (convocados === 0) return evento.quantidadeDeEtapas > 0 ? { tipo: 'falta' } : null
+  if (confirmados >= convocados) return { tipo: 'todos' }
+  return { tipo: 'parcial', confirmados, convocados }
+}
+
 export interface PropsDaLinhaDoEncontro {
   evento: ResumoDoEvento
   /** As convocações da própria pessoa neste encontro (a recusada fica de fora do "Você:"). */
@@ -40,6 +61,8 @@ export interface PropsDaLinhaDoEncontro {
   semInternet: boolean
   /** "Ao mesmo tempo que Culto (16:00)": o aviso discreto de encontros que se encostam no dia (D79). */
   aviso?: string | null
+  /** A pessoa pode montar a escala deste encontro: a linha mostra como ela está (D126). */
+  organiza?: boolean
   aoAbrir: () => void
   /** Pressionar e segurar: o menu da linha (o mesmo que o "Mais" do encontro). */
   aoSegurar: () => void
@@ -62,6 +85,7 @@ export function LinhaDoEncontro({
   otimistas,
   semInternet,
   aviso = null,
+  organiza = false,
   aoAbrir,
   aoSegurar,
   aoAceitar,
@@ -111,6 +135,7 @@ export function LinhaDoEncontro({
       confirmada={confirmada}
       inscrito={inscrito}
       aviso={aviso}
+      escala={organiza ? estadoDaEscala(evento) : null}
       aoAbrir={aoAbrir}
       aoSegurar={aoSegurar}
     />
@@ -123,6 +148,7 @@ function LinhaSimples({
   confirmada,
   inscrito,
   aviso,
+  escala,
   aoAbrir,
   aoSegurar,
 }: {
@@ -131,6 +157,7 @@ function LinhaSimples({
   confirmada: boolean
   inscrito: boolean
   aviso: string | null
+  escala: EstadoDaEscala | null
   aoAbrir: () => void
   aoSegurar: () => void
 }) {
@@ -144,12 +171,23 @@ function LinhaSimples({
     ) : evento.status === 'adiado' ? (
       <Chip texto={t(NOME_DO_STATUS.adiado)} tom="alerta" icone="relogio" />
     ) : null
+  const textoDaEscala = !escala
+    ? null
+    : escala.tipo === 'falta'
+      ? t('Falta montar a escala')
+      : escala.tipo === 'todos'
+        ? t('Todos confirmaram')
+        : t('{{confirmados}} de {{convocados}} confirmaram', {
+            confirmados: escala.confirmados,
+            convocados: escala.convocados,
+          })
   const falado = [
     evento.titulo,
     falarQuando(evento.inicio, evento.fuso, idioma),
     evento.localNome ? t('local: {{local}}', { local: evento.localNome }) : null,
     falaDoMinisterio(evento.ministerio),
     voce ?? (inscrito ? t('Você está inscrito') : null),
+    textoDaEscala,
     evento.status === 'publicado' ? null : t(NOME_DO_STATUS[evento.status]),
     aviso,
   ]
@@ -183,6 +221,13 @@ function LinhaSimples({
           <Texto variante="apoio" cor="textoSuave">
             {evento.localNome}
           </Texto>
+        ) : null}
+        {escala && textoDaEscala ? (
+          <Chip
+            texto={textoDaEscala}
+            tom={escala.tipo === 'todos' ? 'sucesso' : 'alerta'}
+            icone={escala.tipo === 'todos' ? 'check' : 'espera'}
+          />
         ) : null}
         {voce || inscrito || situacao || evento.ministerio ? (
           <View

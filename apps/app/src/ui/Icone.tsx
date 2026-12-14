@@ -128,6 +128,12 @@ export const ICONES = {
   },
   jovens: { ios: 'figure.2', android: 'diversity_3', web: 'diversity_3' },
   ensino: { ios: 'book', android: 'menu_book', web: 'menu_book' },
+  // Ícones da casa (D126): o sol pousado numa linha.
+  roteiro: { ios: 'list.bullet', android: 'format_list_bulleted', web: 'format_list_bulleted' },
+  espera: { ios: 'hourglass', android: 'hourglass_empty', web: 'hourglass_empty' },
+  orar: { ios: 'hands.sparkles', android: 'volunteer_activism', web: 'volunteer_activism' },
+  tempo: { ios: 'timer', android: 'timer', web: 'timer' },
+  cesta: { ios: 'basket', android: 'shopping_basket', web: 'shopping_basket' },
   bastidores: {
     ios: 'wrench.and.screwdriver',
     android: 'construction',

@@ -35,6 +35,7 @@ import { reiniciarRespostas } from '../../escalas/respostasOtimistas'
 import { reiniciarConvocadosEmEspera } from '../../eventos/convocadosOtimistas'
 import { DetalheDoEvento } from '../../eventos/DetalheDoEvento'
 import { TelaNovoEvento } from '../../eventos/TelaNovoEvento'
+import { FolhaOQueFazer } from '../../navegacao/OQueFazer'
 
 jest.mock('expo-router', () => ({
   router: {
@@ -317,13 +318,13 @@ describe('Agenda com ministérios', () => {
     expect(screen.queryByText('Culto')).toBeNull()
   })
 
-  test('o líder de um ministério (membro da igreja) tem "Novo encontro"', async () => {
-    await renderizarTela(<TelaAgenda />, {
+  test('o líder de um ministério (membro da igreja) marca encontros pelo Novo da barra (D126)', async () => {
+    await renderizarTela(<FolhaOQueFazer aberta aoFechar={() => undefined} />, {
       papel: 'membro',
       ministerios: LIDER_DA_MUSICA,
       rotas: rotasDaAgenda(),
     })
-    expect(await screen.findByRole('button', { name: 'Novo encontro' })).toBeOnTheScreen()
+    expect(await screen.findByRole('button', { name: /^Marcar um encontro/ })).toBeOnTheScreen()
   })
 })
 

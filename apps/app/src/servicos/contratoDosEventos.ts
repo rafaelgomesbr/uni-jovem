@@ -35,6 +35,10 @@ export interface ResumoDoEvento {
   quantidadeDeEtapas: number
   /** ADR 0010: o ministério do encontro; `null` é Geral (ausente em API anterior à 0034). */
   ministerio?: MinisterioDoEncontro | null
+  /** D126: quantos foram chamados na escala (sem os que recusaram); ausente em API anterior. */
+  convocados?: number
+  /** D126: quantos dos chamados já confirmaram. */
+  confirmados?: number
 }
 
 export interface Local {

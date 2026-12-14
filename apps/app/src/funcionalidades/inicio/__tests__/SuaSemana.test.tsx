@@ -1,4 +1,4 @@
-import { screen, userEvent, waitFor } from '@testing-library/react-native'
+import { screen, userEvent } from '@testing-library/react-native'
 import { versiculoDoDia } from '@uj/conteudo'
 import { router } from 'expo-router'
 
@@ -208,41 +208,11 @@ describe('Sua semana (D85, D113, D119)', () => {
       expect(screen.queryByRole('button', { name: /^19:00, Culto Jovem\./ })).toBeNull()
     })
 
-    test('quem organiza marca um encontro no dia tocado', async () => {
+    test('nem quem organiza tem "Novo encontro" aqui: é o Novo da barra (D126)', async () => {
       await renderizarTela(<TelaInicio />, {
         papel: 'organizador',
         rotas: rotasDeBase(comDestaque(SEMANA)),
       })
-      const usuario = userEvent.setup()
-      expect(await screen.findByRole('button', { name: 'Novo encontro: Hoje' })).toBeOnTheScreen()
-      await usuario.press(
-        screen.getByRole('button', { name: 'Sábado, 5 de dezembro, nenhum encontro' }),
-      )
-      expect(screen.getByText('Nada marcado para este dia.')).toBeOnTheScreen()
-      await usuario.press(
-        screen.getByRole('button', { name: 'Novo encontro: Sábado, 5 de dezembro' }),
-      )
-      await usuario.press(await screen.findByRole('button', { name: /^Em branco/ }))
-      // A folha fecha antes de navegar.
-      await waitFor(() =>
-        expect(router.push).toHaveBeenCalledWith({
-          pathname: '/evento/novo',
-          params: { data: '2026-12-05' },
-        }),
-      )
-    })
-
-    test('membro: sem "Novo encontro"', async () => {
-      await renderizarTela(<TelaInicio />, {
-        papel: 'membro',
-        rotas: rotasDeBase(comDestaque(SEMANA)),
-      })
-      await screen.findByText('Sua semana')
-      expect(screen.queryByRole('button', { name: /^Novo encontro/ })).toBeNull()
-    })
-
-    test('sem encontro marcado, o cartão do alto já diz "Marcar o próximo encontro": aqui, nada', async () => {
-      await renderizarTela(<TelaInicio />, { papel: 'organizador', rotas: rotasDeBase() })
       await screen.findByText('Sua semana')
       expect(screen.queryByRole('button', { name: /^Novo encontro/ })).toBeNull()
     })

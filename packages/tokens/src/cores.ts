@@ -26,6 +26,10 @@ export interface Paleta {
   solTopo: string
   solMeio: string
   solBase: string
+  /** O sol aceso dentro do ícone da aba aberta e os raios do botão Novo (D126). */
+  solDoIcone: string
+  /** Texto escrito sobre o disco do sol (o "Novo" da barra). */
+  textoSobreOSol: string
   /** Vidro: degradê claro (165 graus) sobre a tinta, por cima do desfoque. */
   vidroTopo: string
   vidroBase: string
@@ -143,6 +147,8 @@ export const ESCURO: Paleta = {
   solTopo: '#FFE7B8',
   solMeio: '#FFAE78',
   solBase: '#FF7B5E',
+  solDoIcone: '#FFAE78',
+  textoSobreOSol: '#3A1408',
   vidroTopo: 'rgba(255,255,255,0.13)',
   vidroBase: 'rgba(255,255,255,0.05)',
   vidroTinta: 'rgba(30,24,78,0.62)',
@@ -214,6 +220,8 @@ export const CLARO: Paleta = {
   solTopo: '#FFE2A6',
   solMeio: '#FFB27C',
   solBase: '#FF8A66',
+  solDoIcone: '#D4521F',
+  textoSobreOSol: '#3A1408',
   vidroTopo: 'rgba(255,255,255,0.78)',
   vidroBase: 'rgba(255,255,255,0.50)',
   vidroTinta: 'rgba(255,255,255,0.30)',

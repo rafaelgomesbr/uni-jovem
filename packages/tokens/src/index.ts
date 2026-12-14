@@ -198,9 +198,14 @@ export const BARRA_DE_ABAS = {
   descontoDaAreaSegura: 10,
   distanciaMinima: 16,
   larguraMinimaDoItem: 58,
-  /** Em tela larga a cápsula não estica. */
-  larguraMaxima: 480,
+  /**
+   * Em tela larga a cápsula não estica. 540 (era 480 antes do Novo, D126): com os 68 do Novo, cada
+   * aba ainda tem lugar para o rótulo crescer a 130% com a fonte do sistema (D75).
+   */
+  larguraMaxima: 540,
   tamanhoDoIcone: 24,
+  /** O botão Novo, no meio (D126): 68 de largura, com o sol de 60 que sobe 18 acima da cápsula. */
+  larguraDoNovo: 68,
 } as const
 
 /** A folha flutua a 8 das bordas da tela. */

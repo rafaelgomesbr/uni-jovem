@@ -1,6 +1,6 @@
 # Status do projeto
 
-Atualizado em 13/12/2026.
+Atualizado em 14/12/2026.
 
 ## Entrega comercial (F26): a igreja real no app, em 10/12/2026 (D105, F26-E01)
 
@@ -18,6 +18,14 @@ Atualizado em 13/12/2026.
 - **Feito:** a página inicial foi refeita no visual Amanhecer (`apps/api/src/publico/paginaInicial.ts`, estilo em `apps/api/src/publico/vitrine/inicio.css`, Figtree servida pelo site com a licença OFL ao lado). Abre com a dor ("Chega de escala em planilha e roteiro perdido no WhatsApp") e o celular com a tela Início; três passos, cada um com a peça do app que prova (roteiro, convocação e escala, ao vivo); o que mais a igreja ganha; para quem é; planos; e "Pedir acesso" com o que acontece depois. As peças são HTML e CSS (nítidas, nos dois temas, traduzidas). Só mostra o que o app já faz: a frase de avisos "para um ministério" do protótipo ficou de fora, porque aviso ainda não tem alvo por ministério. Abre em português; inglês e espanhol pelo rodapé (D127). Com "Reduzir transparência" ou "Aumentar contraste", o vidro vira fundo opaco e o céu some.
 - **Evidência (14/12/2026):** fotografada com Playwright a 1440 px nos dois temas, a 390 px e em inglês, sem erro de script nem estouro horizontal (o primeiro retrato acusou estouro a 390 px e iniciais apagadas nos avatares; corrigidos e fotografados de novo); `paginas-publicas` e `textos-do-servidor` 67 testes, `banco/pedidos-de-acesso` 12 testes, tipos da API, lint e formato sem erro.
 - **Não verificado:** no ar (a página só vai à produção com a próxima implantação); contraste medido par a par nas cores novas da página (são as do protótipo aprovado); leitor de tela.
+
+### F27-E02: versão C no app, barra com o sol "Novo" e Agenda, em 14/12/2026 (D126, D128)
+
+- **Feito (etapa a):** a barra ganhou o "Novo" no meio (disco de sol de 60, sem os três raios por cima, que o dono pediu para tirar em 14/12/2026); ele abre "O que você quer fazer?" com as ações do papel (quem marca encontros: Marcar um encontro, Chamar alguém para servir, Mandar um aviso, Convidar uma pessoa; o membro: Pedir oração, Agradecer, Avisar que não posso num dia, Sugerir uma música). Rota nova `/chamar` (escolhe o encontro e abre a escala). Ícones da casa redesenhados (meia-lua sobre a linha) e o sol aceso na aba aberta. Na web larga, o Novo fica na lateral. Saiu o "Novo" repetido da Sua semana.
+- **Feito (etapa b):** a Agenda no desenho do protótipo: o mês ao lado do título abre o Calendário, a faixa dos 7 dias (tocar mostra só aquele dia), a chave "Só o que é meu", sem o "Novo encontro" (é o Novo da barra) e "Ver encontros passados" como link. Quem monta a escala vê o estado dela em cada linha ("8 de 9 confirmaram", "Todos confirmaram", "Falta montar a escala"); a lista de encontros da API passou a trazer `convocados` e `confirmados`.
+- **Evidência (14/12/2026):** `npm run verificar` com formato, lint, tipos, API e domínio (97 arquivos, 1641 testes) e app (2116 testes, 1 falha num teste antigo que esperava o "Novo encontro" na Agenda: trocado para conferir a ação no Novo da barra e o arquivo passou inteiro, 13 testes) e `fumaca:web` sem erro. Fotos da prévia a 390 px: Agenda de quem organiza no escuro (estado da escala em cada linha) e do membro no claro, a barra sem os raios.
+- **Não verificado:** aparelho real; leitor de tela na faixa dos dias.
+- **Próximo passo:** etapa (c), o encontro numa página só (cartão "Falta 1 coisa para ficar pronto", roteiro em linha do tempo, "Quando e onde", "Organizar"), com a Escala e o Roteiro em telas próprias.
 
 ### Ponto de retomada: pausa pedida pelo dono em 13/12/2026 (ele precisava do computador)
 

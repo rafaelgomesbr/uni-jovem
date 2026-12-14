@@ -87,6 +87,27 @@ describe('escalas', () => {
     expect(ok.json()).toEqual({ estado: 'confirmada' })
   })
 
+  it('a lista de encontros diz quantos foram chamados e quantos confirmaram (D126)', async () => {
+    const { eventoId, atribuicaoId } = await escalaDaAna()
+    const etapa = (await req('GET', `/eventos/${eventoId}`, org)).json().etapas[1].id
+    const daBia = (
+      await req('POST', `/eventos/${eventoId}/atribuicoes`, org, {
+        vinculoId: v['bia'],
+        etapaId: etapa,
+        funcao: 'vocal',
+      })
+    ).json().id
+    const doEncontro = async (p: Pessoa) =>
+      (await req('GET', '/eventos', p))
+        .json()
+        .eventos.find((e: { id: string }) => e.id === eventoId)
+    expect(await doEncontro(org)).toMatchObject({ convocados: 2, confirmados: 0 })
+    await req('POST', `/atribuicoes/${atribuicaoId}/confirmar`, ana)
+    // Quem recusa sai da conta dos chamados; o membro vê as mesmas contagens (nunca os nomes).
+    await req('POST', `/atribuicoes/${daBia}/recusar`, bia, {})
+    expect(await doEncontro(caio)).toMatchObject({ convocados: 1, confirmados: 1 })
+  })
+
   it('substituição aberta: outra pessoa assume, e o registro diz quem substituiu quem', async () => {
     const { atribuicaoId } = await escalaDaAna()
     const pedido = await req('POST', `/atribuicoes/${atribuicaoId}/substituicao`, ana, {

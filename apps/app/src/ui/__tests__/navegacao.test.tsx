@@ -4,7 +4,12 @@ import { Text } from 'react-native'
 
 import { confirmar } from '@/utilidades/confirmar'
 
-import { escalaDoRotuloDaBarra, ItemDaBarraDeAbas, rotulosCabemNaBarra } from '../ItemDaBarraDeAbas'
+import {
+  encolhimentoDoRotuloNaWeb,
+  escalaDoRotuloDaBarra,
+  ItemDaBarraDeAbas,
+  rotulosCabemNaBarra,
+} from '../ItemDaBarraDeAbas'
 import { useConfirmarDescarte, useTravaDeEnvio, voltarOu } from '../navegacao'
 import { DURACAO_COM_ACAO, duracaoDoToast } from '../Toast'
 
@@ -125,6 +130,14 @@ describe('barra de abas com fonte grande (U-09, D75)', () => {
     expect(escalaDoRotuloDaBarra(rotulos, 4, 390, 2)).toBeLessThan(1.05)
     expect(rotulosCabemNaBarra(rotulos, 4, 390, 2)).toBe(false)
     expect(rotulosCabemNaBarra(rotulos, 4, 1024, 1.3)).toBe(true)
+  })
+
+  test('na web o rótulo encolhe até caber ao lado do Novo, nunca abaixo de 80% (D126)', () => {
+    expect(encolhimentoDoRotuloNaWeb(rotulos, 4, 1024)).toBe(1)
+    const em390 = encolhimentoDoRotuloNaWeb(rotulos, 4, 390)
+    expect(em390).toBeLessThan(1)
+    expect(em390).toBeGreaterThanOrEqual(0.8)
+    expect(encolhimentoDoRotuloNaWeb(rotulos, 4, 320)).toBe(0.8)
   })
 
   test('o rótulo escrito aparece com o nome para o leitor de tela e se ajusta ao item', async () => {

@@ -234,6 +234,11 @@ function paresDoCeu(tema: NomeDoTema): DefinicaoDePar[] {
     texto('D119: textoSuave na barra sobre o botão coral', 'textoSuave', 'primaria', barra),
     texto('D119: textoSuave na folha', 'textoSuave', 'fundo', folha),
     texto('D119: texto na folha sobre o cartão', 'texto', 'superficie', folha),
+    // O botão Novo (D126): o "Novo" escrito no disco do sol, nas três cores do degradê.
+    texto('D126: Novo no topo do sol', 'textoSobreOSol', 'solTopo'),
+    texto('D126: Novo no meio do sol', 'textoSobreOSol', 'solMeio'),
+    texto('D126: Novo na base do sol', 'textoSobreOSol', 'solBase'),
+    desenho('D126: sol aceso da aba aberta na barra', 'solDoIcone', 'superficie', barra),
     // Botão principal em degradê: as duas pontas.
     texto('D119: sobrePrimaria no topo do botão', 'sobrePrimaria', 'primariaTopo'),
     texto('D119: sobrePrimaria na base do botão', 'sobrePrimaria', 'primariaBase'),

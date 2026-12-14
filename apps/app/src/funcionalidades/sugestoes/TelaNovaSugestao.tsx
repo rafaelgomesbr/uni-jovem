@@ -1,4 +1,5 @@
 import { ESPACO } from '@uj/tokens'
+import { useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 
 import { useSessao } from '@/estado/sessao'
@@ -13,6 +14,7 @@ import { useConfirmarDescarte, useTravaDeEnvio, voltarOu } from '@/ui/navegacao'
 import { RolarAoTopoQuando, Tela } from '@/ui/Tela'
 import { Texto } from '@/ui/Texto'
 import { mostrarToast } from '@/ui/Toast'
+import { parametro } from '@/utilidades/parametros'
 
 import { useTravaDeGravacao } from '../comunidade/permissoes'
 import { SemComunidade } from '../navegacao/SemComunidade'
@@ -26,22 +28,24 @@ export const TEXTO_DO_ANONIMATO = paraTraduzir(
 /**
  * Rota `/sugestoes/nova` (3.7.2): Título, a ideia (multilinha) e o
  * interruptor de anonimato com o TC-08 por extenso; "Enviar sugestão" na
- * barra de ação.
+ * barra de ação. Com `?sobre=musica` (o "Sugerir uma música" do botão Novo, D126), pede o nome
+ * da música e o porquê fica opcional.
  */
 export function TelaNovaSugestao() {
   const { comunidadeAtiva } = useSessao()
   const { t } = useIdioma()
+  const musica = parametro(useLocalSearchParams<{ sobre?: string }>().sobre) === 'musica'
   if (!comunidadeAtiva) {
     return (
-      <Tela pilha titulo={t('Sugerir uma ideia')}>
+      <Tela pilha titulo={musica ? t('Sugerir uma música') : t('Sugerir uma ideia')}>
         <SemComunidade oQue={t('a nova sugestão')} />
       </Tela>
     )
   }
-  return <Formulario comunidadeId={comunidadeAtiva.id} />
+  return <Formulario comunidadeId={comunidadeAtiva.id} musica={musica} />
 }
 
-function Formulario({ comunidadeId }: { comunidadeId: string }) {
+function Formulario({ comunidadeId, musica }: { comunidadeId: string; musica: boolean }) {
   const { t } = useIdioma()
   const [titulo, setTitulo] = useState('')
   const [texto, setTexto] = useState('')
@@ -55,13 +59,18 @@ function Formulario({ comunidadeId }: { comunidadeId: string }) {
 
   function enviar() {
     const novos: typeof erros = {}
-    if (titulo.trim().length < 2) novos.titulo = t('Dê um título à sugestão.')
-    if (!texto.trim()) novos.texto = t('Escreva a sua sugestão.')
+    if (titulo.trim().length < 2)
+      novos.titulo = musica ? t('Escreva o nome da música.') : t('Dê um título à sugestão.')
+    if (!musica && !texto.trim()) novos.texto = t('Escreva a sua sugestão.')
     setErros(novos)
     if (novos.titulo || novos.texto) return
     if (!trava.pegar()) return
     criar.mutate(
-      { titulo: titulo.trim(), texto: texto.trim(), anonima },
+      {
+        titulo: musica ? t('Música: {{nome}}', { nome: titulo.trim() }) : titulo.trim(),
+        texto: texto.trim() || t('Sugiro esta música para os próximos encontros.'),
+        anonima,
+      },
       {
         onSuccess: () => {
           mostrarToast({ texto: t('Sugestão enviada') })
@@ -76,7 +85,7 @@ function Formulario({ comunidadeId }: { comunidadeId: string }) {
   return (
     <Tela
       pilha
-      titulo={t('Sugerir uma ideia')}
+      titulo={musica ? t('Sugerir uma música') : t('Sugerir uma ideia')}
       acao={
         <BotaoDoCabecalho
           titulo={t('Enviar')}
@@ -96,14 +105,14 @@ function Formulario({ comunidadeId }: { comunidadeId: string }) {
       ) : null}
       <Cartao intervalo={ESPACO.e16}>
         <Campo
-          rotulo={t('Título')}
+          rotulo={musica ? t('Nome da música') : t('Título')}
           value={titulo}
           onChangeText={setTitulo}
           erro={erros.titulo ?? null}
           maxLength={120}
         />
         <Campo
-          rotulo={t('Sua sugestão')}
+          rotulo={musica ? t('Por que esta música? (se quiser)') : t('Sua sugestão')}
           value={texto}
           onChangeText={setTexto}
           erro={erros.texto ?? null}
