@@ -19,6 +19,15 @@ Atualizado em 14/12/2026.
 - **Evidência (14/12/2026):** fotografada com Playwright a 1440 px nos dois temas, a 390 px e em inglês, sem erro de script nem estouro horizontal (o primeiro retrato acusou estouro a 390 px e iniciais apagadas nos avatares; corrigidos e fotografados de novo); `paginas-publicas` e `textos-do-servidor` 67 testes, `banco/pedidos-de-acesso` 12 testes, tipos da API, lint e formato sem erro.
 - **Não verificado:** no ar (a página só vai à produção com a próxima implantação); contraste medido par a par nas cores novas da página (são as do protótipo aprovado); leitor de tela.
 
+### F27-E18: versão C em produção e builds de loja, em 14/12/2026
+
+- **Autorização:** "se sim prossiga filho / sobe tudo" e, sobre o widget, "isso tem que entrar no build [...] agora faz" (dono, 14/12/2026). Nada vai à revisão das lojas.
+- **Produção (commit `c67b945`):** backup `backups/antes-da-f27.dump` (1,2 MB, 77 tabelas com dados no `pg_restore -l`); migrações `0055` a `0059` aplicadas (54 já estavam); API e tarefas recriadas; web publicada em `/app`. Conferido às 16:40: `/api/saude` 200 com `producao`, `/app`, `/app/entrar`, `/como-funciona`, `apple-app-site-association` e `assetlinks.json` 200; rota de comunidade sem sessão 401; nenhum erro no registro da API nos 3 minutos seguintes.
+- **iOS 1.0.3 (32) no TestFlight:** `VALID` e `IN_BETA_TESTING` no grupo interno, com a extensão dos widgets e o App Group `group.com.solerte.unijovem` (criado no portal com a sessão do dono, PH-36). O 31 fecha ao abrir e não deve ser usado: a pasta de build do Mac tinha uma rota velha (`(autenticado)/notificacoes.tsx`) que conflita com a nova; o 32 saiu de uma pasta limpa. Detalhes, perfis e a armadilha em `docs/lojas/estado-das-lojas.md`, seção 7.27.
+- **Android 1.0.3 (31):** `tmp/uni-jovem-1.0.3-31.aab` (SHA-256 `37c25c99...`), assinado com a chave de upload, com os dois widgets. No emulador, o app abriu e o sistema listou os widgets; o quadro na tela inicial não foi visto, porque o emulador caiu no hipervisor do Windows.
+- **Não verificado:** o widget desenhado num iPhone e num Android de verdade; o iOS 32 aberto no iPhone.
+- **Próximo passo (dono):** instalar o 32 pelo TestFlight e pôr o widget na tela de início; subir o AAB 31 no Play (teste interno); PH-35 e PH-33 seguem abertas.
+
 ### F27-E17: widgets da tela de início (versão C), em 14/12/2026 (D144)
 
 - **Pedido do dono:** "Widget do encontro na tela do celular: fica para depois [...] isso tem que entrar no build. Eu já falei que quero tudo. Agora faz." A produção e os builds esperaram o widget.

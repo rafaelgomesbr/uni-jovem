@@ -9,7 +9,9 @@
 #
 # Pré-requisitos no Mac:
 #   ~/srv/builds/saida-loja/<Esquema>.xcarchive  (archive sem assinatura)
-#   ~/srv/builds/assinatura/loja.mobileprovision (perfil IOS_APP_STORE)
+#   ~/srv/builds/assinatura/loja.mobileprovision (perfil IOS_APP_STORE do app)
+#   ~/srv/builds/assinatura/perfis/<bundle id>.mobileprovision, um para cada
+#     extensão em PlugIns (o quadro da tela de início, D144), também IOS_APP_STORE
 #   ~/.appstoreconnect/private_keys/AuthKey_<id>.p8 e ~/srv/builds/asc/issuer
 set -euo pipefail
 if [ "${UJ_CONFIRMO_TESTFLIGHT:-}" != "sim" ]; then
@@ -37,13 +39,18 @@ if [ -n "${UJ_NUMERO_BUILD:-}" ]; then
   [[ "$UJ_NUMERO_BUILD" =~ '^[1-9][0-9]*$' ]] || { echo "Número de build inválido." >&2; exit 1; }
   /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $UJ_NUMERO_BUILD" "$APP/Info.plist"
 fi
+# A Apple recusa extensão com número de build diferente do app.
+NUMERO=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")
+for EXT in "$APP"/PlugIns/*.appex(N); do
+  /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $NUMERO" "$EXT/Info.plist"
+done
 echo "Build: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")"
-echo "1/4 Perfil e permissões ($ESQUEMA)..."
-cp "$PERFIL" "$APP/embedded.mobileprovision"
-security cms -D -i "$PERFIL" > "$SAIDA/perfil.plist"
+echo "1/4 Perfis e permissões ($ESQUEMA)..."
 # Permissões = as do perfil da App Store mais as declaradas pelo projeto que o
-# perfil permite (domínios associados, Entrar com a Apple), sem get-task-allow.
-python3 - "$SAIDA/perfil.plist" "$APP_DIR/ios/$ESQUEMA/$ESQUEMA.entitlements" "$SAIDA/permissoes.plist" <<'PY'
+# perfil permite (domínios associados, Entrar com a Apple, App Group), sem
+# get-task-allow. Vale para o app e para cada extensão, cada uma com o seu perfil.
+permissoes() { # perfil decodificado, entitlements do projeto, saída
+python3 - "$1" "$2" "$3" <<'PY'
 import plistlib, sys, os
 perfil = plistlib.load(open(sys.argv[1], 'rb'))['Entitlements']
 projeto = plistlib.load(open(sys.argv[2], 'rb')) if os.path.exists(sys.argv[2]) else {}
@@ -57,6 +64,19 @@ final['get-task-allow'] = False
 plistlib.dump(final, open(sys.argv[3], 'wb'))
 print('permissoes:', ', '.join(sorted(final)))
 PY
+}
+security cms -D -i "$PERFIL" > "$SAIDA/perfil.plist"
+cp "$PERFIL" "$APP/embedded.mobileprovision"
+permissoes "$SAIDA/perfil.plist" "$APP_DIR/ios/$ESQUEMA/$ESQUEMA.entitlements" "$SAIDA/permissoes.plist"
+for EXT in "$APP"/PlugIns/*.appex(N); do
+  ALVO=$(basename "$EXT" .appex)
+  BUNDLE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$EXT/Info.plist")
+  PERFIL_EXT="$A/perfis/$BUNDLE.mobileprovision"
+  [ -f "$PERFIL_EXT" ] || { echo "Falta o perfil da extensão $BUNDLE em $PERFIL_EXT." >&2; exit 1; }
+  cp "$PERFIL_EXT" "$EXT/embedded.mobileprovision"
+  security cms -D -i "$PERFIL_EXT" > "$SAIDA/perfil-$ALVO.plist"
+  permissoes "$SAIDA/perfil-$ALVO.plist" "$APP_DIR/ios/$ALVO/$ALVO.entitlements" "$SAIDA/permissoes-$ALVO.plist"
+done
 
 echo "2/4 Assinando com o chaveiro de build..."
 security unlock-keychain -p "$(cat $A/senha-do-chaveiro)" "$KC"
@@ -67,7 +87,13 @@ security list-keychains -d user -s "${LISTA_ORIGINAL[@]}" "$KC"
 ID=$(security find-identity -v -p codesigning "$KC" | awk 'NR==1{print $2}')
 assinar() { codesign --force --sign "$ID" --keychain "$KC" --generate-entitlement-der "$@" >> "$LOG" 2>&1; }
 find "$APP" -depth \( -name "*.framework" -o -name "*.dylib" -o -name "*.appex" \) -print0 \
-  | while IFS= read -r -d '' alvo; do assinar "$alvo"; done
+  | while IFS= read -r -d '' alvo; do
+      if [[ "$alvo" == *.appex ]]; then
+        assinar --entitlements "$SAIDA/permissoes-$(basename "$alvo" .appex).plist" "$alvo"
+      else
+        assinar "$alvo"
+      fi
+    done
 assinar --entitlements "$SAIDA/permissoes.plist" "$APP"
 codesign --verify --deep --strict "$APP" && echo "assinatura conferida"
 restaurar
