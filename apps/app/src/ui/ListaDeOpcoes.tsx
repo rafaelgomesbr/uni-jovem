@@ -23,6 +23,11 @@ export interface PropsDaListaDeOpcoes<T extends string> {
   valor: T | null
   /** `origem` diz se veio de um toque (ou clique) ou das setas do teclado, na web. */
   aoMudar: (valor: T, origem: OrigemDaEscolha) => void
+  /**
+   * O título da tela já faz a pergunta ("O que vai ser?"): o rótulo fica só para o leitor de tela,
+   * no nome do grupo, sem repetir a frase em cima do cartão.
+   */
+  rotuloOculto?: boolean
 }
 
 /**
@@ -36,6 +41,7 @@ export function ListaDeOpcoes<T extends string>({
   opcoes,
   valor,
   aoMudar,
+  rotuloOculto = false,
 }: PropsDaListaDeOpcoes<T>) {
   const { superficie } = useTema()
   const propsDaOpcao = useSetasDoGrupo(opcoes, valor, aoMudar)
@@ -68,6 +74,7 @@ export function ListaDeOpcoes<T extends string>({
       </View>
     )
   }
+  if (rotuloOculto) return <Cartao lista>{linhas}</Cartao>
   return (
     <View style={{ gap: ESPACO.e8 }}>
       <Texto variante="sobrancelha">{rotulo}</Texto>

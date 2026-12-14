@@ -33,7 +33,6 @@ import {
   nomeDaParte,
   textoDaSuaParte,
 } from '../semanas'
-import { FolhaNovaProgramacao } from '../../eventos/FolhaNovaProgramacao'
 import { cabecalhoDoDia } from '../dias'
 import { TelaAgenda } from '../TelaAgenda'
 
@@ -500,63 +499,7 @@ describe('Agenda', () => {
     })
   })
 
-  describe('a folha "Novo encontro" e a faixa dos dias', () => {
-    test('a folha põe "Em branco" (recomendado) antes do modelo e da cópia', async () => {
-      const usuario = userEvent.setup()
-      await renderizarTela(<FolhaNovaProgramacao aberta aoFechar={() => undefined} />, {
-        papel: 'organizador',
-        rotas: rotas([E1], [], {
-          [`GET ${BASE}/eventos/anteriores-para-copiar`]: () => ({
-            status: 200,
-            corpo: {
-              opcoes: [
-                {
-                  eventoId: 'e0',
-                  titulo: 'Sábado Jovem',
-                  inicio: '2026-11-21T19:00:00.000Z',
-                  fuso: FUSO,
-                  duracaoMin: 60,
-                  etapas: 7,
-                  convocados: 11,
-                  musicas: 4,
-                  dataSugerida: '2026-11-28',
-                  horaSugerida: '16:00',
-                  inicioSugerido: '2026-11-28T19:00:00.000Z',
-                },
-              ],
-            },
-          }),
-        }),
-      })
-      const igual = await screen.findByRole('button', { name: /^Igual ao último encontro/ })
-      expect(igual).toBeEnabled()
-      // O recomendado é o encontro do zero; copiar o último é a última opção, sem o chip.
-      expect(screen.getAllByText('Recomendado')).toHaveLength(1)
-      const [primeira, segunda, terceira] = screen.getAllByRole('button', {
-        name: /^(Em branco|A partir de um modelo|Igual ao último)/,
-      })
-      expect(primeira).toHaveAccessibleName(/^Em branco/)
-      expect(segunda).toHaveAccessibleName(/^A partir de um modelo/)
-      expect(terceira).toHaveAccessibleName(/^Igual ao último/)
-      expect(igual).not.toHaveTextContent('Recomendado')
-      expect(screen.getByRole('button', { name: /^Em branco.*Recomendado/ })).toBeOnTheScreen()
-      // Nenhum roteiro é imposto (D81): não há mais "Encontro padrão" na folha.
-      expect(screen.queryByRole('button', { name: /^Encontro padrão/ })).toBeNull()
-      expect(screen.getByRole('button', { name: /^Em branco/ })).toBeOnTheScreen()
-      await usuario.press(igual)
-      await waitFor(() => expect(router.push).toHaveBeenCalledWith('/evento/igual-ao-ultimo'))
-    })
-
-    test('sem encontro realizado para copiar, a opção fica desabilitada com o motivo escrito', async () => {
-      await renderizarTela(<FolhaNovaProgramacao aberta aoFechar={() => undefined} />, {
-        papel: 'organizador',
-        rotas: rotas([E1]),
-      })
-      expect(
-        await screen.findByText('Ainda não há um encontro realizado para copiar.'),
-      ).toBeOnTheScreen()
-    })
-
+  describe('a faixa dos dias', () => {
     describe('com um dia escolhido (pedido do dono, 30/11/2026, sem redundância)', () => {
       beforeEach(() => {
         jest.mocked(useLocalSearchParams).mockReturnValue({ dia: SABADO_DESTA })

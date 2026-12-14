@@ -12,6 +12,7 @@
  */
 import { act, fireEvent, screen, userEvent, waitFor } from '@testing-library/react-native'
 import { router, useLocalSearchParams } from 'expo-router'
+import { MODELOS_EMBUTIDOS } from '@uj/dominio'
 import { Dimensions } from 'react-native'
 
 import type { ResumoDoEvento } from '@/servicos/contratoDosEventos'
@@ -40,10 +41,10 @@ import { TelaAgenda } from '../../agenda/TelaAgenda'
 import { reiniciarRespostas } from '../../escalas/respostasOtimistas'
 import { reiniciarConvocadosEmEspera } from '../../eventos/convocadosOtimistas'
 import { DetalheDoEvento } from '../../eventos/DetalheDoEvento'
-import { FolhaNovaProgramacao } from '../../eventos/FolhaNovaProgramacao'
 import { noMinisterio } from '../../eventos/noMinisterio'
 import { TelaEditarEvento } from '../../eventos/TelaEditarEvento'
 import { TelaIgualAoUltimo } from '../../eventos/TelaIgualAoUltimo'
+import { TelaNovoEncontro } from '../../eventos/TelaNovoEncontro'
 import { TelaNovoEvento } from '../../eventos/TelaNovoEvento'
 import { TelaSerie } from '../../eventos/TelaSerie'
 import { TelaInscricoes } from '../../inscricoes/TelaInscricoes'
@@ -519,13 +520,18 @@ describe('M10: trocar o ministério de um encontro com convocados', () => {
 })
 
 describe('B9: modelos de roteiro para o líder', () => {
-  test('a folha "Novo encontro" do líder oferece "A partir de um modelo"', async () => {
-    await renderizarTela(<FolhaNovaProgramacao aberta aoFechar={() => undefined} />, {
+  test('o Novo encontro do líder oferece os modelos (versão C, D130)', async () => {
+    await renderizarTela(<TelaNovoEncontro />, {
       papel: 'membro',
       ministerios: LIDER_DA_MUSICA,
-      rotas: { [`GET ${BASE}/eventos/anteriores-para-copiar`]: ok({ opcoes: [] }) },
+      rotas: {
+        ...ROTAS_DO_NOVO,
+        [`GET ${BASE}/modelos`]: ok({ embutidos: MODELOS_EMBUTIDOS, daComunidade: [] }),
+        [`GET ${BASE}/eventos/anteriores-para-copiar`]: ok({ opcoes: [] }),
+      },
     })
-    expect(await screen.findByRole('button', { name: /A partir de um modelo/ })).toBeOnTheScreen()
+    expect(await screen.findByRole('radio', { name: /^Culto/ })).toBeOnTheScreen()
+    expect(screen.getByRole('radio', { name: /^Ensaio/ })).toBeOnTheScreen()
   })
 
   test('no Novo encontro, o líder tem "Usar um modelo de roteiro" e o texto do rascunho fala dos líderes', async () => {

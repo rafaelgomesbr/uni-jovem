@@ -29,12 +29,15 @@ describe('programação', () => {
       'reuniao_curta',
       'so_louvor',
       'culto',
+      'ensaio',
+      'acao_social',
     ])
     expect(new Set(MODELOS_EMBUTIDOS.map((m) => m.nome)).size).toBe(MODELOS_EMBUTIDOS.length)
     for (const m of MODELOS_EMBUTIDOS) {
       expect(m.etapas.length).toBeGreaterThan(0)
-      // Só o culto passa de uma hora (D105).
-      expect(duracaoTotal(m.etapas)).toBeLessThanOrEqual(m.chave === 'culto' ? 90 : 60)
+      // Só o culto (D105) e a ação social (D130) passam de uma hora.
+      const teto = m.chave === 'culto' ? 90 : m.chave === 'acao_social' ? 120 : 60
+      expect(duracaoTotal(m.etapas)).toBeLessThanOrEqual(teto)
     }
     expect(ehModeloEmbutido('so_louvor')).toBe(true)
     expect(ehModeloEmbutido('inexistente')).toBe(false)

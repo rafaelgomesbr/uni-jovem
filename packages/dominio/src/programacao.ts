@@ -109,11 +109,48 @@ export const MODELO_CULTO: ModeloEmbutido = {
   ],
 }
 
+/**
+ * O ensaio da banda (versão C, D130): sem roteiro de culto, só o tempo da banda. A etapa se chama
+ * "Louvor" porque é esse nome que liga as funções da banda e o repertório (D61).
+ */
+export const MODELO_ENSAIO: ModeloEmbutido = {
+  chave: 'ensaio',
+  nome: 'Ensaio',
+  categoria: 'Ensaio',
+  descricao: 'Só a banda, com o repertório do próximo encontro.',
+  etapas: [{ titulo: 'Louvor', duracaoMin: 60, descricao: 'Ensaio da banda' }],
+  checklist: [{ tipo: 'preparacao', texto: 'Mandar as músicas e os tons para a banda' }],
+}
+
+/**
+ * A ação social (versão C, D130): o ponto de encontro, a ação e a oração no fim. É aberta a quem
+ * quiser ajudar (as pessoas se inscrevem) e o que levar vai nas informações úteis. Dura até duas
+ * horas, porque a ação na rua passa da hora de um encontro.
+ */
+export const MODELO_ACAO_SOCIAL: ModeloEmbutido = {
+  chave: 'acao_social',
+  nome: 'Ação social',
+  categoria: 'Ação social',
+  descricao: 'O ponto de encontro, a ação e uma oração no fim, em cerca de duas horas.',
+  etapas: [
+    { titulo: 'Encontro no ponto de partida', duracaoMin: 15 },
+    { titulo: 'Ação', duracaoMin: 90 },
+    { titulo: 'Oração e encerramento', duracaoMin: 15 },
+  ],
+  checklist: [
+    { tipo: 'preparacao', texto: 'Combinar o ponto de encontro' },
+    { tipo: 'preparacao', texto: 'Avisar o que cada um leva' },
+    { tipo: 'encerramento', texto: 'Agradecer a quem ajudou' },
+  ],
+}
+
 export const MODELOS_EMBUTIDOS: readonly ModeloEmbutido[] = [
   MODELO_SABADO_PADRAO,
   MODELO_REUNIAO_CURTA,
   MODELO_SO_LOUVOR,
   MODELO_CULTO,
+  MODELO_ENSAIO,
+  MODELO_ACAO_SOCIAL,
 ]
 
 /** A chave é de um modelo do app (e não de um modelo salvo pela comunidade)? */
