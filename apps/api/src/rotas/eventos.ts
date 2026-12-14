@@ -827,6 +827,7 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
                   e.status, e.motivo_status as "motivoStatus", e.visibilidade,
                   e.so_ministerio as "soMinisterio",
                   e.com_inscricao as "comInscricao", e.capacidade,
+                  e.aviso_da_vez_min as "avisoDaVezMin",
                   e.inscricao_ate as "inscricaoAte", e.lista_de_espera as "listaDeEspera",
                   e.informacoes_uteis as "informacoesUteis", e.serie_id as "serieId", e.versao,
                   e.id_publico as "idPublico",
@@ -963,6 +964,8 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
           visibilidade: campoEvento.visibilidade,
           soMinisterio: campoEvento.soMinisterio,
           comInscricao: campoEvento.comInscricao,
+          // Quantos minutos antes quem conduz a próxima etapa recebe o aviso da vez (D131).
+          avisoDaVezMin: z.union([z.literal(1), z.literal(2), z.literal(5)]).optional(),
           // Trocar o ministério (ADR 0010): o líder só entre os que lidera; Geral (null), só a
           // organização. A RLS confere a linha antiga e a nova.
           ministerioId: uuid.nullable().optional(),
@@ -1009,6 +1012,7 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
             visibilidade = coalesce($18, visibilidade),
             so_ministerio = coalesce($22, so_ministerio),
             com_inscricao = coalesce($23, com_inscricao),
+            aviso_da_vez_min = coalesce($24, aviso_da_vez_min),
             ministerio_id = case when $20::boolean then $21::uuid else ministerio_id end,
             editado_individualmente = editado_individualmente or serie_id is not null
           where id = $1 and comunidade_id = $2 and versao = $19
@@ -1037,6 +1041,7 @@ export function registrarRotasDeEventos(app: FastifyInstance, api: pg.Pool): voi
           m.ministerioId ?? null,
           m.soMinisterio ?? null,
           m.comInscricao ?? (m.visibilidade === 'publica' ? true : null),
+          m.avisoDaVezMin ?? null,
         ],
       )
       if (!rows[0]) throw conflito({ versao: atual.versao })

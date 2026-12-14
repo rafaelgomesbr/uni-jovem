@@ -33,6 +33,7 @@ const EN = {
   'Pedido de entrada respondido': 'Request to join answered',
   'Repertório atualizado': 'Song list updated',
   'Falta responder': 'Answer needed',
+  'Sua vez está chegando': 'Your turn is coming up',
   'Uma comunidade foi marcada para exclusão': 'A community was marked for deletion',
   'A exclusão foi desfeita': 'The deletion was undone',
   'Sobre o seu interesse': 'About your offer to help',
@@ -93,6 +94,8 @@ const EN = {
   'Você não faz mais parte do ministério {{ministerio}}.':
     'You are no longer part of the {{ministerio}} ministry.',
   'O ministério {{ministerio}} ficou sem líder.': 'The {{ministerio}} ministry has no leader now.',
+  'Em {{minutos}} min começa a sua parte no encontro. Abra o app para ver o cronômetro.':
+    'Your part starts in {{minutos}} min. Open the app to see the timer.',
   'Você não é mais líder do ministério {{ministerio}}.':
     'You are no longer a leader of the {{ministerio}} ministry.',
   'Um encontro com pessoas convocadas passou para o ministério {{ministerio}}.':
@@ -129,6 +132,7 @@ const ES: Readonly<Record<Frase, string>> = {
   'Pedido de entrada respondido': 'Solicitud para entrar respondida',
   'Repertório atualizado': 'Repertorio actualizado',
   'Falta responder': 'Falta responder',
+  'Sua vez está chegando': 'Ya casi es tu turno',
   'Uma comunidade foi marcada para exclusão': 'Una comunidad fue marcada para eliminación',
   'A exclusão foi desfeita': 'La eliminación se deshizo',
   'Sobre o seu interesse': 'Sobre tu interés en ayudar',
@@ -187,6 +191,8 @@ const ES: Readonly<Record<Frase, string>> = {
     'Ahora eres parte del ministerio {{ministerio}}.',
   'Você não faz mais parte do ministério {{ministerio}}.':
     'Ya no eres parte del ministerio {{ministerio}}.',
+  'Em {{minutos}} min começa a sua parte no encontro. Abra o app para ver o cronômetro.':
+    'Tu parte empieza en {{minutos}} min. Abre la app para ver el cronómetro.',
   'O ministério {{ministerio}} ficou sem líder.':
     'El ministerio {{ministerio}} se quedó sin líder.',
   'Você não é mais líder do ministério {{ministerio}}.':

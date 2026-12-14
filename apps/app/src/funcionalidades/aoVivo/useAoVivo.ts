@@ -105,7 +105,22 @@ export function useAoVivo(comunidadeId: string, eventoId: string) {
     },
   })
 
-  return { retrato, conexao, comandar }
+  // "Comecei agora" e "Terminei" (D131): quem conduz a etapa passa a vez; não leva a condução.
+  const passarAVez = useMutation({
+    mutationFn: (etapaId: string) => {
+      const versao = consultas.getQueryData<RetratoAoVivo>(chave)?.versao ?? 0
+      return api.post<RetratoAoVivo>(caminho, { comando: 'passar_a_vez', versao, etapaId })
+    },
+    onSuccess: (novo) => consultas.setQueryData(chave, carimbar(novo)),
+    onError: (erro) => {
+      if (ehErroDaApi(erro) && erro.status === 409 && erro.atual) {
+        consultas.setQueryData(chave, carimbar(erro.atual as RetratoAoVivo))
+        mostrarToast({ texto: t('O andamento já tinha mudado.'), tipo: 'info' })
+      }
+    },
+  })
+
+  return { retrato, conexao, comandar, passarAVez }
 }
 
 /** Relógio que anda de segundo em segundo (para o cronômetro). */

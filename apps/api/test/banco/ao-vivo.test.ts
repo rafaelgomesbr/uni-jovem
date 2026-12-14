@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { carregarConfig } from '../../src/config.ts'
 import { correioDesligado } from '../../src/correio/correio.ts'
+import { RelogioDaVez } from '../../src/notificacoes/relogioDaVez.ts'
 import { criarServidor } from '../../src/servidor.ts'
 import { criarComunidade, novoBanco, vincular, type BancoDeTeste } from '../apoio/banco.ts'
 import { envDeTeste } from '../apoio/config.ts'
@@ -13,8 +14,9 @@ let com: string
 let org1: Pessoa
 let org2: Pessoa
 let membro: Pessoa
+let vinculoDoMembro: string
 
-type Metodo = 'GET' | 'POST'
+type Metodo = 'GET' | 'POST' | 'PATCH'
 const req = (metodo: Metodo, caminho: string, p: Pessoa, corpo?: object) =>
   app.inject({
     method: metodo,
@@ -38,7 +40,7 @@ beforeAll(async () => {
   membro = await pessoaComSessao(b, app, config, 'Membro')
   await vincular(b, org1.id, com, 'organizador')
   await vincular(b, org2.id, com, 'organizador')
-  await vincular(b, membro.id, com, 'membro')
+  vinculoDoMembro = await vincular(b, membro.id, com, 'membro')
 })
 
 afterAll(async () => {
@@ -162,5 +164,119 @@ describe('ao vivo', () => {
     const r = await espera
     expect(r.json().versao).toBe(2)
     expect(Date.now() - inicio).toBeLessThan(5_000)
+  })
+
+  describe('a vez de quem conduz (D131)', () => {
+    /** Publica, escala o membro na 2ª etapa e começa; devolve as etapas. */
+    async function comAVezDoMembro(): Promise<{ id: string; etapas: string[] }> {
+      const id = await eventoPublicado()
+      const etapas = (await req('GET', `/eventos/${id}`, org1))
+        .json()
+        .etapas.map((e: { id: string }) => e.id) as string[]
+      const r = await req('POST', `/eventos/${id}/atribuicoes`, org1, {
+        vinculoId: vinculoDoMembro,
+        etapaId: etapas[1],
+      })
+      expect(r.statusCode).toBe(200)
+      await cmd(id, org1, { comando: 'iniciar', versao: 0 })
+      return { id, etapas }
+    }
+
+    it('o retrato diz quem conduz cada etapa, qual é a minha e o aviso escolhido', async () => {
+      const { id } = await comAVezDoMembro()
+      const r = (await req('GET', `/eventos/${id}/ao-vivo`, membro)).json()
+      expect(r.avisoDaVezMin).toBe(2)
+      expect(r.etapas[1]).toMatchObject({ pessoas: ['Membro'], minha: true })
+      expect(r.etapas[0]).toMatchObject({ pessoas: [], minha: false })
+    })
+
+    it('o aviso da vez sai uma vez, alguns minutos antes, só para quem conduz a seguinte', async () => {
+      const { id, etapas } = await comAVezDoMembro()
+      const contar = async () =>
+        (
+          await b.su.query<{ n: number }>(
+            `select count(*)::int as n from uj.notificacoes
+              where recurso_id = $1 and titulo = 'Sua vez está chegando'`,
+            [etapas[1]],
+          )
+        ).rows[0]!.n
+      // Ainda longe do fim da primeira etapa: nada.
+      await b.auth.query('select uj.avisar_a_vez()')
+      expect(await contar()).toBe(0)
+      // A primeira etapa "começou" há tempo: falta menos de 2 min para a vez do membro.
+      await b.su.query(
+        `update uj.andamentos a set etapa_iniciada_em = now()
+            - make_interval(mins => (select duracao_min from uj.etapas where id = a.etapa_atual_id) - 1)
+          where evento_id = $1`,
+        [id],
+      )
+      // O relógio da API (papel uj_auth) põe o aviso na fila e acorda o trabalhador do push.
+      let acordou = 0
+      expect(await new RelogioDaVez(b.auth, () => acordou++).umaVez()).toBe(1)
+      expect(acordou).toBe(1)
+      expect(await contar()).toBe(1)
+      const corpo = (
+        await b.su.query<{ corpo: string; conta_id: string }>(
+          'select corpo, conta_id from uj.notificacoes where recurso_id = $1',
+          [etapas[1]],
+        )
+      ).rows[0]!
+      expect(corpo.conta_id).toBe(membro.id)
+      expect(corpo.corpo).toBe(
+        'Em 2 min começa a sua parte no encontro. Abra o app para ver o cronômetro.',
+      )
+      // Uma vez só.
+      await b.auth.query('select uj.avisar_a_vez()')
+      expect(await contar()).toBe(1)
+    })
+
+    it('o roteiro escolhe 1, 2 ou 5 minutos; outro número é recusado', async () => {
+      const id = await eventoPublicado()
+      const versao = (await req('GET', `/eventos/${id}`, org1)).json().versao
+      const ok = await req('PATCH', `/eventos/${id}`, org1, { versao, avisoDaVezMin: 5 })
+      expect(ok.statusCode).toBe(200)
+      expect((await req('GET', `/eventos/${id}`, org1)).json().avisoDaVezMin).toBe(5)
+      const ruim = await req('PATCH', `/eventos/${id}`, org1, {
+        versao: versao + 1,
+        avisoDaVezMin: 3,
+      })
+      expect(ruim.statusCode).toBe(400)
+    })
+
+    it('"Comecei agora": quem conduz a seguinte passa a vez, sem tirar a condução de ninguém', async () => {
+      const { id, etapas } = await comAVezDoMembro()
+      const r = await cmd(id, membro, { comando: 'passar_a_vez', versao: 1, etapaId: etapas[0] })
+      expect(r.statusCode).toBe(200)
+      expect(r.json()).toMatchObject({
+        etapaAtualId: etapas[1],
+        versao: 2,
+        condutor: { nome: 'Org Um' },
+      })
+      // O segundo toque (ou o de outra pessoa) com a etapa velha não pula mais uma.
+      const de_novo = await cmd(id, membro, {
+        comando: 'passar_a_vez',
+        versao: 2,
+        etapaId: etapas[0],
+      })
+      expect(de_novo.statusCode).toBe(409)
+      expect(de_novo.json().atual.etapaAtualId).toBe(etapas[1])
+    })
+
+    it('"Terminei": quem conduz a de agora passa para a seguinte', async () => {
+      const { id, etapas } = await comAVezDoMembro()
+      await cmd(id, org1, { comando: 'avancar', versao: 1 })
+      const r = await cmd(id, membro, { comando: 'passar_a_vez', versao: 2, etapaId: etapas[1] })
+      expect(r.statusCode).toBe(200)
+      expect(r.json().etapaAtualId).toBe(etapas[2])
+    })
+
+    it('quem não está escalado nem na de agora nem na seguinte não passa a vez', async () => {
+      const { id, etapas } = await comAVezDoMembro()
+      await cmd(id, org1, { comando: 'avancar', versao: 1 })
+      await cmd(id, org1, { comando: 'avancar', versao: 2 })
+      // Agora é a 3ª; o membro está na 2ª.
+      const r = await cmd(id, membro, { comando: 'passar_a_vez', versao: 3, etapaId: etapas[2] })
+      expect(r.statusCode).toBe(403)
+    })
   })
 })

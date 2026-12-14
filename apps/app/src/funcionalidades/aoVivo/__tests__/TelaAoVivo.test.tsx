@@ -68,45 +68,100 @@ beforeEach(() => {
 afterEach(() => desfazerAgora())
 afterAll(() => onlineManager.setOnline(true))
 
-describe('ao vivo no visual A (D71)', () => {
+/** O retrato em que a pessoa que olha conduz a etapa de índice `i`. */
+const retratoComAMinha = (i: number, parcial = {}) =>
+  retratoDeTeste({
+    souCondutor: false,
+    etapas: retratoDeTeste().etapas.map((e, k) => ({
+      ...e,
+      pessoas: k === i ? ['Carla'] : [],
+      minha: k === i,
+    })),
+    ...parcial,
+  })
+
+describe('ao vivo na versão C (D131)', () => {
   describe('quem acompanha', () => {
-    test('vê a etapa de agora, o que vem depois, o atraso e a conexão, sem botões de condução', async () => {
+    test('vê "Acontecendo agora", a etapa, o cronômetro e o que vem depois, sem botões', async () => {
       const { servidor } = await montar('membro', rotas())
 
-      // A etapa de agora é o título do cartão do momento; a seguinte aparece em "A seguir".
       expect(await screen.findByRole('header', { name: 'Louvor' })).toBeOnTheScreen()
-      // "Agora" na etiqueta do cartão e no chip da linha do roteiro.
-      expect(screen.getAllByText('Agora')).toHaveLength(2)
-      expect(screen.getByText('A seguir')).toBeOnTheScreen()
-      expect(screen.getAllByText('Encerramento').length).toBeGreaterThan(0)
-      // A conexão em chip, com texto e ícone (não só a cor).
-      expect(screen.getByText('Conectado')).toBeOnTheScreen()
-      expect(screen.getByText(/Atraso acumulado: \d+ min de atraso/)).toBeOnTheScreen()
-      expect(screen.getByText('1 de 3 etapas concluídas')).toBeOnTheScreen()
-      // Até quando vai a etapa de agora.
-      expect(screen.getByText(/^Etapa 2 de 3 · até \d{2}:\d{2}$/)).toBeOnTheScreen()
-      expect(
-        screen.getByText('Você está acompanhando. Quem conduz o andamento é a organização.'),
-      ).toBeOnTheScreen()
-      expect(screen.queryByRole('button', { name: /Próxima etapa/ })).toBeNull()
-      expect(screen.queryByRole('button', { name: 'Voltar uma etapa' })).toBeNull()
+      expect(screen.getByText('Acontecendo agora')).toBeOnTheScreen()
+      expect(screen.getByText('Etapa 2 de 3')).toBeOnTheScreen()
+      expect(screen.getByText('para acabar, de 15 min')).toBeOnTheScreen()
+      // Embaixo, a etapa seguinte com a hora prevista pelo andamento real.
+      expect(screen.getByText('Depois')).toBeOnTheScreen()
+      expect(screen.getByText(/^Encerramento, às \d{2}:\d{2}$/)).toBeOnTheScreen()
+      // Conexão normal não vira chip (D98); nenhum botão de condução.
+      expect(screen.queryByText('Conectado')).toBeNull()
+      expect(screen.queryByRole('button', { name: /^Passar para/ })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Mais ações' })).toBeNull()
       await waitFor(() =>
         expect(servidor.pedidos.some((p) => p.url.endsWith('?depoisDaVersao=3'))).toBe(true),
       )
     })
 
-    test('o tempo que resta é o número grande, com o decorrido e o chip em texto', async () => {
+    test('o tempo que resta é o número grande, e a fala diz para que ele serve', async () => {
       await montar('membro', rotas())
-      expect(await screen.findByText(/^Restam 1[0-2] min$/)).toBeOnTheScreen()
-      expect(screen.getByText(/^\d{2}:\d{2} de 15 min$/)).toBeOnTheScreen()
-      expect(screen.getByLabelText(/^Faltam .*Tempo decorrido/)).toBeOnTheScreen()
+      expect(await screen.findByText(/^1[0-2]:\d{2}$/)).toBeOnTheScreen()
+      expect(screen.getByLabelText(/^Faltam .* para acabar a etapa\.$/)).toBeOnTheScreen()
     })
 
-    test('passou do previsto: "+", chip "Passou N min" e a fala diz que atrasou', async () => {
+    test('passou do tempo: "+" no número e o aviso em texto, não só na cor', async () => {
       await montar('membro', rotas(retratoDeTeste({ agora: minutos(30) })))
-      expect(await screen.findByText(/^Passou \d+ min$/)).toBeOnTheScreen()
+      expect(await screen.findByText('Passou do tempo, de 15 min')).toBeOnTheScreen()
       expect(screen.getByText(/^\+\d{2}:\d{2}$/)).toBeOnTheScreen()
-      expect(screen.getByLabelText(/^Atrasado\. Passou/)).toBeOnTheScreen()
+      expect(screen.getByLabelText(/^Passou .* do tempo da etapa\.$/)).toBeOnTheScreen()
+    })
+
+    test('quem conduz a próxima vê "A próxima etapa é sua" e marca "Comecei agora"', async () => {
+      const depois = retratoComAMinha(2, { versao: 4, etapaAtualId: ETAPAS[2] })
+      const { servidor } = await montar(
+        'membro',
+        rotas(retratoComAMinha(2), {
+          [`GET ${CAMINHO}?depoisDaVersao=4`]: pendurado,
+          [`POST ${CAMINHO}`]: () => ({ status: 200, corpo: depois }),
+        }),
+      )
+
+      expect(await screen.findByText('A próxima etapa é sua')).toBeOnTheScreen()
+      expect(screen.getByRole('header', { name: 'Encerramento' })).toBeOnTheScreen()
+      expect(screen.getByText(/^para a sua vez, às \d{2}:\d{2}$/)).toBeOnTheScreen()
+      // A etapa de agora fica embaixo, quieta.
+      expect(screen.getByText(/^Louvor, desde as \d{2}:\d{2}$/)).toBeOnTheScreen()
+
+      await userEvent.setup().press(screen.getByRole('button', { name: 'Comecei agora' }))
+      await waitFor(() =>
+        expect(pedidosPara(servidor, 'POST', CAMINHO)[0]?.corpo).toEqual({
+          comando: 'passar_a_vez',
+          versao: 3,
+          etapaId: ETAPAS[1],
+        }),
+      )
+    })
+
+    test('perto da vez (o aviso já saiu), "Prepare-se"', async () => {
+      await montar('membro', rotas(retratoComAMinha(2, { agora: minutos(21) })))
+      expect(await screen.findByText('Prepare-se')).toBeOnTheScreen()
+    })
+
+    test('quem conduz a de agora vê "Você conduz agora" e marca "Terminei"', async () => {
+      const { servidor } = await montar(
+        'membro',
+        rotas(retratoComAMinha(1), {
+          [`POST ${CAMINHO}`]: () => ({ status: 200, corpo: retratoComAMinha(1, { versao: 4 }) }),
+          [`GET ${CAMINHO}?depoisDaVersao=4`]: pendurado,
+        }),
+      )
+      expect(await screen.findByText('Você conduz agora')).toBeOnTheScreen()
+      expect(screen.getByText('do seu tempo, de 15 min')).toBeOnTheScreen()
+      await userEvent.setup().press(screen.getByRole('button', { name: 'Terminei' }))
+      await waitFor(() =>
+        expect(pedidosPara(servidor, 'POST', CAMINHO)[0]?.corpo).toMatchObject({
+          comando: 'passar_a_vez',
+          etapaId: ETAPAS[1],
+        }),
+      )
     })
   })
 
@@ -120,33 +175,53 @@ describe('ao vivo no visual A (D71)', () => {
           [`POST ${CAMINHO}`]: () => ({ status: 200, corpo: depois }),
         }),
       )
+      const usuario = userEvent.setup()
 
-      await userEvent
-        .setup()
-        .press(await screen.findByRole('button', { name: 'Próxima etapa: Louvor' }))
-
+      await usuario.press(await screen.findByRole('button', { name: 'Passar para Louvor' }))
       await waitFor(() =>
         expect(pedidosPara(servidor, 'POST', CAMINHO)[0]?.corpo).toEqual({
           comando: 'avancar',
           versao: 2,
         }),
       )
-      // Os controles dizem o que fazem em texto, não só em ícone.
-      expect(screen.getByRole('button', { name: 'Voltar uma etapa' })).toHaveTextContent(
-        'Etapa anterior',
+      // Voltar e pausar ficam em "Mais ações", com texto.
+      await usuario.press(screen.getByRole('button', { name: 'Mais ações' }))
+      expect(await screen.findByRole('button', { name: /^Etapa anterior/ })).toBeOnTheScreen()
+      expect(screen.getByRole('button', { name: /^Pausar/ })).toBeOnTheScreen()
+    })
+
+    test('o cartão diz quem recebe o aviso da vez e quando ele saiu', async () => {
+      const comCarla = (agora: string) =>
+        retratoDeTeste({
+          avisoDaVezMin: 2,
+          agora,
+          etapas: retratoDeTeste().etapas.map((e, k) => ({
+            ...e,
+            pessoas: k === 2 ? ['Carla'] : [],
+          })),
+        })
+      await montar('organizador', rotas(comCarla(minutos(10))))
+      expect(await screen.findByText('Carla recebe o aviso 2 min antes')).toBeOnTheScreen()
+      expect(screen.getByText('Com Carla')).toBeOnTheScreen()
+    })
+
+    test('o aviso já saiu: "Carla recebeu o aviso"', async () => {
+      await montar(
+        'organizador',
+        rotas(
+          retratoDeTeste({
+            agora: minutos(21),
+            etapas: retratoDeTeste().etapas.map((e, k) => ({
+              ...e,
+              pessoas: k === 2 ? ['Carla'] : [],
+            })),
+          }),
+        ),
       )
-      expect(screen.getByRole('button', { name: 'Pausar' })).toHaveTextContent('Pausar')
+      expect(await screen.findByText('Carla recebeu o aviso')).toBeOnTheScreen()
     })
 
-    test('na penúltima etapa o primário diz o nome da última; na última, "Encerrar o ao vivo"', async () => {
-      await montar('organizador', rotas())
-      // Louvor é a etapa 2 de 3: o primário nomeia "Encerramento".
-      expect(
-        await screen.findByRole('button', { name: 'Próxima etapa: Encerramento' }),
-      ).toBeOnTheScreen()
-    })
-
-    test('"Encerrar o ao vivo" mostra o resultado na hora e só envia depois dos 5 s', async () => {
+    test('na última, "Encerrar o encontro" mostra o resultado na hora e só envia depois dos 5 s', async () => {
       const ultima = retratoDeTeste({
         versao: 5,
         etapaAtualId: ETAPAS[2],
@@ -165,12 +240,13 @@ describe('ao vivo no visual A (D71)', () => {
       )
       const usuario = userEvent.setup()
 
-      await usuario.press(await screen.findByRole('button', { name: 'Encerrar o ao vivo' }))
+      expect(await screen.findByText('É a última etapa')).toBeOnTheScreen()
+      await usuario.press(await screen.findByRole('button', { name: 'Encerrar o encontro' }))
 
       // Já aparece encerrado, com o aviso e o Desfazer; nada foi enviado ainda.
       expect(await screen.findByText('Encontro encerrado.')).toBeOnTheScreen()
       expect(screen.getByText('Encerrando o ao vivo para quem acompanha.')).toBeOnTheScreen()
-      expect(screen.queryByRole('button', { name: 'Encerrar o ao vivo' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Encerrar o encontro' })).toBeNull()
       expect(pedidosPara(servidor, 'POST', CAMINHO)).toHaveLength(0)
 
       // Aos 5 s (ou ao sair da tela), o comando sai.
@@ -247,7 +323,7 @@ describe('ao vivo no visual A (D71)', () => {
 
       await userEvent
         .setup()
-        .press(await screen.findByRole('button', { name: 'Próxima etapa: Encerramento' }))
+        .press(await screen.findByRole('button', { name: 'Passar para Encerramento' }))
 
       expect(
         await screen.findByText('O andamento mudou. Outra pessoa está conduzindo agora.'),
@@ -255,8 +331,8 @@ describe('ao vivo no visual A (D71)', () => {
       expect(
         screen.getByText('Bruno Lima está conduzindo. Você está acompanhando.'),
       ).toBeOnTheScreen()
-      expect(screen.queryByRole('button', { name: /^Próxima etapa/ })).toBeNull()
-      expect(screen.queryByRole('button', { name: 'Encerrar o ao vivo' })).toBeNull()
+      expect(screen.queryByRole('button', { name: /^Passar para/ })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Encerrar o encontro' })).toBeNull()
       expect(screen.getByRole('button', { name: 'Assumir a condução' })).toBeOnTheScreen()
     })
 

@@ -57,15 +57,16 @@ function paraEstado(l: Linha | undefined): EstadoAoVivo & { versao: number } {
 
 export async function montarRetrato(c: pg.PoolClient, comunidadeId: string, eventoId: string) {
   const evento = (
-    await c.query<{ inicio: Date; titulo: string; status: string }>(
-      'select inicio, titulo, status from uj.eventos where id = $1 and comunidade_id = $2',
+    await c.query<{ inicio: Date; titulo: string; status: string; aviso_da_vez_min: number }>(
+      'select inicio, titulo, status, aviso_da_vez_min from uj.eventos where id = $1 and comunidade_id = $2',
       [eventoId, comunidadeId],
     )
   ).rows[0]
   if (!evento) throw NAO_ENCONTRADO()
   const etapas = (
-    await c.query<{ id: string; titulo: string; duracaoMin: number }>(
-      'select id, titulo, duracao_min as "duracaoMin" from uj.etapas where evento_id = $1 order by ordem',
+    await c.query<{ id: string; titulo: string; duracaoMin: number; deFora: string | null }>(
+      `select id, titulo, duracao_min as "duracaoMin", responsavel_de_fora as "deFora"
+         from uj.etapas where evento_id = $1 order by ordem`,
       [eventoId],
     )
   ).rows
@@ -89,6 +90,23 @@ export async function montarRetrato(c: pg.PoolClient, comunidadeId: string, even
   const indiceAtual = etapas.findIndex((e) => e.id === estado.etapaAtualId)
   const eu = (await c.query<{ v: string | null }>('select uj.vinculo_da_conta_no_contexto() as v'))
     .rows[0]?.v
+  // Quem conduz cada etapa (o primeiro nome, como no roteiro) e se é a pessoa que olha (D131):
+  // o cartão do ao vivo fala com ela e só ela vê "Comecei agora" e "Terminei".
+  const pessoas = new Map<string, string[]>()
+  const minhas = new Set<string>()
+  for (const l of (
+    await c.query<{ etapa_id: string; nome: string; vinculo_id: string }>(
+      `select t.etapa_id, p.nome, t.vinculo_id
+         from uj.atribuicoes t join uj.pessoas_da_comunidade() p on p.vinculo_id = t.vinculo_id
+        where t.evento_id = $1 and t.etapa_id is not null and t.estado <> 'recusada'
+        order by t.criado_em`,
+      [eventoId],
+    )
+  ).rows) {
+    const nome = l.nome.trim().split(/\s+/)[0] ?? l.nome
+    pessoas.set(l.etapa_id, [...(pessoas.get(l.etapa_id) ?? []), nome])
+    if (l.vinculo_id === eu) minhas.add(l.etapa_id)
+  }
   const condutorValido =
     linha?.condutor_vinculo_id && linha.condutor_ate && linha.condutor_ate > new Date()
       ? linha.condutor_vinculo_id
@@ -110,9 +128,13 @@ export async function montarRetrato(c: pg.PoolClient, comunidadeId: string, even
       ? { vinculoId: condutorValido, nome: condutorNome, ate: linha!.condutor_ate }
       : null,
     souCondutor: condutorValido !== null && condutorValido === eu,
+    avisoDaVezMin: evento.aviso_da_vez_min,
     atrasoMin: atrasoEmMinutos(estado, indiceAtual >= 0 ? horarios[indiceAtual]!.inicio : null),
-    etapas: etapas.map((e, i) => ({
+    etapas: etapas.map(({ deFora, ...e }, i) => ({
       ...e,
+      pessoas: pessoas.get(e.id) ?? [],
+      deFora: deFora?.trim() || null,
+      minha: minhas.has(e.id),
       inicioPrevisto: horarios[i]!.inicio,
       fimPrevisto: horarios[i]!.fim,
       inicioReal: reais.get(e.id) ?? null,
@@ -147,6 +169,13 @@ const comando = z.discriminatedUnion('comando', [
   z.object({ comando: z.literal('pausar'), versao: z.number().int().min(0) }),
   z.object({ comando: z.literal('retomar'), versao: z.number().int().min(0) }),
   z.object({ comando: z.literal('encerrar'), versao: z.number().int().min(0) }),
+  // "Comecei agora" e "Terminei" de quem conduz a etapa (D131): a etapa é a de agora que a pessoa
+  // viu; se já mudou, 409 com o estado atual.
+  z.object({
+    comando: z.literal('passar_a_vez'),
+    versao: z.number().int().min(0),
+    etapaId: z.uuid(),
+  }),
 ])
 
 export function registrarRotasAoVivo(app: FastifyInstance, api: pg.Pool): void {
@@ -174,9 +203,40 @@ export function registrarRotasAoVivo(app: FastifyInstance, api: pg.Pool): void {
   })
 
   app.post(url, naCom, async (pedido) => {
-    exigirEmAlgumMinisterio(pedido, 'ao_vivo', 'conduzir')
     const eventoId = idDoCaminho(pedido, 'eventoId')
     const cmd = validar(comando, pedido.body)
+    if (cmd.comando === 'passar_a_vez') {
+      // Quem só acompanha passa a vez da própria etapa; a função do banco confere a escala.
+      exigir(pedido, 'ao_vivo', 'acompanhar')
+      return naComunidade(api, pedido, async (c) => {
+        const comunidadeId = pedido.comunidade!.id
+        await montarRetrato(c, comunidadeId, eventoId) // 404 para o encontro que não se vê
+        const r = (
+          await c.query<{ r: string }>('select uj.passar_a_vez($1, $2) as r', [
+            eventoId,
+            cmd.etapaId,
+          ])
+        ).rows[0]!.r
+        if (r === 'nao_e_sua') {
+          throw new ErroHttp(
+            'proibido',
+            403,
+            'Só quem conduz a etapa de agora ou a seguinte marca a própria vez.',
+          )
+        }
+        if (r === 'mudou') {
+          const e = new ErroHttp(
+            'conflito',
+            409,
+            'O andamento já mudou. Confira a etapa de agora.',
+          ) as ErroHttp & { atual?: unknown }
+          e.atual = await montarRetrato(c, comunidadeId, eventoId)
+          throw e
+        }
+        return montarRetrato(c, comunidadeId, eventoId)
+      })
+    }
+    exigirEmAlgumMinisterio(pedido, 'ao_vivo', 'conduzir')
     return naComunidade(api, pedido, async (c) => {
       try {
         // ADR 0010: o líder conduz os encontros do ministério dele.

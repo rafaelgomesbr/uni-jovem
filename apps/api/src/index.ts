@@ -5,6 +5,7 @@ import { criarServidor } from './servidor.ts'
 import { conferirPaginasPublicas } from './publico/documentos.ts'
 import { criarTransporteDePush } from './notificacoes/configurar.ts'
 import { aoNotificar } from './notificacoes/ganchos.ts'
+import { RelogioDaVez } from './notificacoes/relogioDaVez.ts'
 import { TrabalhadorDePush } from './notificacoes/trabalhador.ts'
 
 let config: Config
@@ -38,10 +39,15 @@ const trabalhador = transporte
     })
   : null
 aoNotificar('aviso_publicado', () => trabalhador?.acordar())
+// Aviso da vez no ao vivo (D131): roda mesmo sem push, porque o aviso também vai para a caixa.
+const relogioDaVez = new RelogioDaVez(auth, () => trabalhador?.acordar(), {
+  aoRegistrar: (evento, detalhes) => app.log.warn(detalhes, evento),
+})
 
 const encerrar = async () => {
   await app.close()
   await app.emAndamento()
+  await relogioDaVez.parar()
   await trabalhador?.parar()
   await Promise.all([api.end(), auth.end()])
   process.exit(0)
@@ -62,3 +68,4 @@ try {
 
 await app.listen({ port: config.PORTA, host: config.HOST })
 trabalhador?.iniciar()
+relogioDaVez.iniciar()

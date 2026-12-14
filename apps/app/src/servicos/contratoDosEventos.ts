@@ -145,6 +145,8 @@ export interface DetalheDoEvento extends PermissoesDaSerie {
   soMinisterio?: boolean
   /** D118: as pessoas precisam se inscrever? Ausente em pacote antigo: ver `pedeInscricao`. */
   comInscricao?: boolean
+  /** D131: minutos antes da vez em que quem conduz a próxima etapa é avisado (1, 2 ou 5). */
+  avisoDaVezMin?: number
   capacidade: number | null
   inscricaoAte: string | null
   listaDeEspera: boolean
@@ -361,6 +363,12 @@ export interface EtapaAoVivo {
   fimPrevisto: string
   inicioReal: string | null
   situacao: SituacaoDaEtapaAoVivo
+  /** Primeiro nome de quem conduz pelo app (D131). Ausente na cópia antiga do aparelho. */
+  pessoas?: string[]
+  /** Quem conduz de fora do app (D122): só o nome, ninguém é avisado. */
+  deFora?: string | null
+  /** A pessoa que olha está escalada nesta etapa. */
+  minha?: boolean
 }
 
 export interface RetratoAoVivo extends EstadoAoVivo {
@@ -368,6 +376,8 @@ export interface RetratoAoVivo extends EstadoAoVivo {
   versao: number
   condutor: { vinculoId: string; nome: string | null; ate: string } | null
   souCondutor: boolean
+  /** Minutos antes da vez em que quem conduz a próxima etapa é avisado (1, 2 ou 5; D131). */
+  avisoDaVezMin?: number
   atrasoMin: number | null
   etapas: EtapaAoVivo[]
   /** Relógio do servidor no momento da resposta (corrige o relógio do aparelho). */
