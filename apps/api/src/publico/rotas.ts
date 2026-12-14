@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { gerarToken, hashDeToken } from '../autenticacao/cripto.ts'
 import { Limitador, truncarIp } from '../autenticacao/limitador.ts'
 import type { Config } from '../config.ts'
-import { idiomaDoPedido } from '../idiomas/traducao.ts'
+import { idiomaDoPedido, idiomaDoSite } from '../idiomas/traducao.ts'
 import {
   cabecalhosDoIdioma,
   CSP_PUBLICA,
@@ -366,7 +366,7 @@ export function registrarPaginasPublicas(app: FastifyInstance, o: OpcoesPublicas
   // "Pedir acesso" (ADR 0013): o formulário da página inicial. Sem conta: verificação humana,
   // campo-isca, limite por IP e teto por dia no banco. O recado nunca vai para log nem e-mail.
   app.post('/pedir-acesso', async (pedido, resposta) => {
-    const idioma = idiomaDoPedido(pedido)
+    const idioma = idiomaDoSite(pedido)
     const { t } = tradutoresDaPagina(idioma)
     resposta.headers(cabecalhosDoIdioma(idioma))
     const corpo = (pedido.body ?? {}) as Record<string, unknown>

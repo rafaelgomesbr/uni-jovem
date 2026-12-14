@@ -4,7 +4,7 @@ import type { Idioma } from '@uj/dominio'
 import type { FastifyInstance, FastifyReply } from 'fastify'
 import type { Ambiente, Config } from '../config.ts'
 import { registrarCompartilhamentoEBusca } from './compartilhar.ts'
-import { idiomaDoPedido } from '../idiomas/traducao.ts'
+import { idiomaDoPedido, idiomaDoSite } from '../idiomas/traducao.ts'
 import {
   cabecalhosDoIdioma,
   comTrechos,
@@ -16,7 +16,11 @@ import {
   tradutoresDaPagina,
 } from './html.ts'
 import { registrarPaginaDoCodigo } from './paginaDoCodigo.ts'
-import { paginaDoPedidoDeAcesso, paginaInicial } from './paginaInicial.ts'
+import {
+  paginaDoPedidoDeAcesso,
+  paginaInicial,
+  registrarArquivosDaVitrine,
+} from './paginaInicial.ts'
 import { registrarPaginasDeInstalacao } from './paginaDoConvite.ts'
 import { markdownParaHtml, semAnexos, semNotasInternas } from './markdown.ts'
 
@@ -184,6 +188,7 @@ export function registrarDocumentosPublicos(
 
   definirEnderecoDoSite(o.config.URL_PUBLICA)
   registrarCompartilhamentoEBusca(app, o.config)
+  registrarArquivosDaVitrine(app)
 
   // Link do código da comunidade (D58): `/entrar/:codigo`, sem consultar o banco.
   registrarPaginaDoCodigo(app, { config: o.config })
@@ -222,13 +227,13 @@ export function registrarDocumentosPublicos(
 
   // Página inicial do domínio (ADR 0013): o que a igreja ganha, os planos e "Pedir acesso".
   app.get('/', async (pedido, resposta) => {
-    const idioma = idiomaDoPedido(pedido)
+    const idioma = idiomaDoSite(pedido)
     return responder(resposta, idioma, 200, paginaInicial(idioma, o.config, formulario))
   })
 
   // Só o formulário: o endereço direto de "Pedir acesso" (o envio fica em `publico/rotas.ts`).
   app.get('/pedir-acesso', async (pedido, resposta) => {
-    const idioma = idiomaDoPedido(pedido)
+    const idioma = idiomaDoSite(pedido)
     return responder(resposta, idioma, 200, paginaDoPedidoDeAcesso(idioma, formulario))
   })
 

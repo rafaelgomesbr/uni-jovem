@@ -23,6 +23,22 @@ export function idiomaDoPedido(pedido: { headers: Record<string, unknown> }): Id
 }
 
 /**
+ * O idioma das páginas do site do produto (a página inicial e "Pedir acesso", D127): português,
+ * a não ser que o endereço peça outro (`?idioma=en`). O produto é de igrejas do Brasil; seguir o
+ * navegador abria em inglês para quem usa o computador em inglês. Convite, código e evento
+ * continuam no idioma do navegador (D102), porque vão para cada pessoa.
+ */
+export function idiomaDoSite(pedido: { query?: unknown }): Idioma {
+  const pedidoNaUrl = (pedido.query as Record<string, unknown> | undefined)?.['idioma']
+  return ehIdioma(pedidoNaUrl) ? pedidoNaUrl : IDIOMA_PADRAO
+}
+
+/** `?idioma=en` para os links e o formulário do site; nada em português. */
+export function sufixoDoIdioma(idioma: Idioma): string {
+  return idioma === IDIOMA_PADRAO ? '' : `?idioma=${idioma}`
+}
+
+/**
  * O idioma de quem recebe: o escolhido na conta; sem escolha ("seguir o celular"), a reserva (o
  * idioma do pedido ou do aparelho); sem nenhum, português.
  */

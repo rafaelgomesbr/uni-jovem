@@ -85,6 +85,11 @@ export interface OpcoesDaPagina {
   idioma?: Idioma
   /** Página de apresentação: a coluna abre até 920 px para as grades de cartões. */
   larga?: boolean
+  /**
+   * Vitrine (a página inicial): estilo próprio do Amanhecer (`/publico/inicio.css`, com a
+   * Figtree servida pelo site) e o corpo inteiro vem de quem chama, com o próprio rodapé.
+   */
+  vitrine?: boolean
 }
 
 // A prévia do link exige endereço completo; quem registra as páginas informa qual é o do site.
@@ -124,16 +129,39 @@ export function pagina(corpo: Seguro, o: OpcoesDaPagina): string {
         <meta property="og:title" content="${o.titulo}" />
         <meta property="og:description" content="${o.descricao ?? ''}" />
         ${o.urlCanonica ? html`<meta property="og:url" content="${o.urlCanonica}" />` : ''}
-        <meta name="theme-color" content="${o.cor ?? '#12102A'}" />
-        <link rel="stylesheet" href="/publico/estilo.css" />
+        <meta name="theme-color" content="${o.cor ?? (o.vitrine ? '#0F0C26' : '#12102A')}" />
+        ${
+          o.vitrine
+            ? html`<link
+                  rel="preload"
+                  href="/publico/figtree-400.woff2"
+                  as="font"
+                  type="font/woff2"
+                  crossorigin
+                />
+                <link
+                  rel="preload"
+                  href="/publico/figtree-600.woff2"
+                  as="font"
+                  type="font/woff2"
+                  crossorigin
+                />
+                <link rel="stylesheet" href="/publico/inicio.css" />`
+            : html`<link rel="stylesheet" href="/publico/estilo.css" />`
+        }
         ${(o.scripts ?? []).map((s) => html`<script src="${s}" defer></script>`)}
       </head>
       <body>
-        <main class="${o.larga ? 'folha larga' : 'folha'}">${corpo}</main>
-        <footer class="rodape">
-          <a href="/privacidade">${tx('Privacidade')}</a> · <a href="/termos">${tx('Termos')}</a> ·
-          <a href="/suporte">${tx('Suporte')}</a> · ${NOME_DO_APP}
-        </footer>
+        ${
+          o.vitrine
+            ? corpo
+            : html`<main class="${o.larga ? 'folha larga' : 'folha'}">${corpo}</main>
+                <footer class="rodape">
+                  <a href="/privacidade">${tx('Privacidade')}</a> ·
+                  <a href="/termos">${tx('Termos')}</a> · <a href="/suporte">${tx('Suporte')}</a> ·
+                  ${NOME_DO_APP}
+                </footer>`
+        }
       </body>
     </html>`.texto
 }

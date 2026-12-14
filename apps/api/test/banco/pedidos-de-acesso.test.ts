@@ -174,7 +174,7 @@ describe('pedido de acesso pelo site', () => {
     expect(r.statusCode).toBe(200)
     expect(r.body).toContain('Pedir acesso para a minha igreja')
     expect(r.body).toContain('action="/pedir-acesso"')
-    expect(r.body).toContain('R$ 149 por mês')
+    expect(r.body).toContain('R$ 149 <small>por mês</small>')
     expect(r.body).toContain('R$ 1.200 por ano')
     expect(r.body).toContain(`${DIAS_DE_TESTE_NO_SITE} dias para testar`)
     expect(r.body).not.toContain('crie uma comunidade')
@@ -249,17 +249,13 @@ describe('pedido de acesso pelo site', () => {
   it('em inglês, a página e a resposta saem em inglês e o idioma fica no pedido', async () => {
     const pagina = await app.inject({
       method: 'GET',
-      url: '/',
-      headers: { 'accept-language': 'en' },
+      url: '/?idioma=en',
     })
     expect(pagina.body).toContain('Ask for access for my church')
     const r = await app.inject({
       method: 'POST',
-      url: '/pedir-acesso',
-      headers: {
-        'content-type': 'application/x-www-form-urlencoded',
-        'accept-language': 'en',
-      },
+      url: '/pedir-acesso?idioma=en',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
       payload: new URLSearchParams(doSite('john@exemplo.test')).toString(),
     })
     expect(r.body).toContain('We got your request')

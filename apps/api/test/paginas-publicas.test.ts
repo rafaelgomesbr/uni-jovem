@@ -192,7 +192,10 @@ describe('página inicial e "não encontrado" (M3)', () => {
     expect(r.headers['content-type']).toContain('text/html')
     expect(r.headers['content-security-policy']).toContain("default-src 'self'")
     expect(r.headers['content-security-policy']).toContain("frame-ancestors 'none'")
-    expect(r.body).toContain('<h1>A liderança da sua igreja, organizada no celular</h1>')
+    expect(r.body).toContain('<h1>Chega de escala em planilha e roteiro perdido no WhatsApp</h1>')
+    // A CSP não aceita estilo embutido: nada de atributo style nem de bloco <style>.
+    expect(r.body).not.toMatch(/ style=|<style/)
+    expect(r.body).toContain('<link rel="stylesheet" href="/publico/inicio.css" />')
     expect(r.body).not.toContain('<script')
     expect(r.body).not.toContain('noindex')
     expect(r.body).toContain('<meta property="og:url" content="https://unijovem.exemplo.test/" />')
@@ -202,6 +205,29 @@ describe('página inicial e "não encontrado" (M3)', () => {
     expect(r.body).not.toContain('play.google.com')
     for (const caminho of PAGINAS_PUBLICAS.filter((c) => c !== '/')) {
       expect(r.body).toContain(`href="${caminho}"`)
+    }
+  })
+
+  it('a vitrine serve o próprio estilo e a Figtree, sem depender de outro site', async () => {
+    const app = servidorDasPaginas(producao, pastaCompleta)
+    const css = await app.inject({ method: 'GET', url: '/publico/inicio.css' })
+    expect(css.statusCode).toBe(200)
+    expect(css.headers['content-type']).toContain('text/css')
+    expect(css.body).toContain('url(/publico/figtree-400.woff2)')
+    expect(css.body).not.toMatch(/https?:\/\//)
+    // Os mesmos atalhos de acessibilidade do app: transparência, contraste e movimento.
+    for (const consulta of [
+      'prefers-reduced-transparency',
+      'prefers-contrast',
+      'prefers-reduced-motion',
+    ]) {
+      expect(css.body).toContain(consulta)
+    }
+    for (const peso of ['400', '600']) {
+      const fonte = await app.inject({ method: 'GET', url: `/publico/figtree-${peso}.woff2` })
+      expect(fonte.statusCode).toBe(200)
+      expect(fonte.headers['content-type']).toBe('font/woff2')
+      expect(fonte.rawPayload.subarray(0, 4).toString()).toBe('wOF2')
     }
   })
 
@@ -732,10 +758,17 @@ describe('páginas públicas no idioma do navegador (D102, F25-E02)', () => {
 
   it('/baixar, / e /suporte em inglês e espanhol; o link no meio da frase continua link', async () => {
     expect((await comIdioma('/baixar', 'en')).body).toContain('<h1>Download Blesseven</h1>')
-    const inicio = await comIdioma('/', 'en')
+    // O site do produto abre em português mesmo com o navegador em inglês (D127); o inglês vem
+    // pelo link do rodapé.
+    const naoMuda = await comIdioma('/', 'en')
+    expect(naoMuda.body).toContain('<html lang="pt-BR">')
+    expect(naoMuda.body).toContain('<a href="/?idioma=en" lang="en" hreflang="en"')
+    const inicio = await comIdioma('/?idioma=en', 'pt-BR')
     expect(inicio.body).toContain('<html lang="en">')
     expect(inicio.body).toContain('Ask for access for my church')
     expect(inicio.body).toContain('<a href="/privacidade">Privacy Policy</a>')
+    expect(inicio.body).toContain('action="/pedir-acesso?idioma=en"')
+    expect((await comIdioma('/?idioma=fr', 'en')).body).toContain('<html lang="pt-BR">')
     const suporte = await comIdioma('/suporte', 'es')
     expect(suporte.body).toContain('Cómo denunciar una comunidad')
     expect(suporte.body).toContain('<a href="/termos#administrador">Términos del Administrador</a>')

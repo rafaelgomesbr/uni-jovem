@@ -228,19 +228,106 @@ const EN = {
     'This page is not available right now. Try again in a few minutes.',
   'Abrir o {{app}} na web': 'Open {{app}} on the web',
   'Para igrejas e seus ministérios': 'For churches and their ministries',
-  'A liderança da sua igreja, organizada no celular':
-    'Your church leadership, organized on the phone',
-  'Roteiro do culto, escalas, repertório, avisos e pedidos de oração num só lugar. Cada pessoa recebe a sua convocação e responde com um toque.':
-    'Order of service, serving schedules, song lists, announcements and prayer requests in one place. Each person gets their call to serve and answers with one tap.',
+  '{{app}}': '{{app}}',
+  'Pular para o conteúdo': 'Skip to content',
+  '{{app}}: página inicial': '{{app}}: home page',
+  'Nesta página': 'On this page',
+  'Como funciona': 'How it works',
+  Entrar: 'Sign in',
+  Idioma: 'Language',
+  'Chega de escala em planilha e roteiro perdido no WhatsApp':
+    'No more rosters on spreadsheets and orders of service lost in WhatsApp',
+  'O {{app}} avisa cada pessoa da parte dela no culto. Ela responde com um toque e você vê na hora quem falta.':
+    '{{app}} tells each person their part in the service. They answer with one tap and you see right away who is missing.',
+  'Tela inicial do {{app}}: Sábado Jovem, amanhã às 16:00, com 8 de 9 pessoas confirmadas.':
+    '{{app}} home screen: Youth Saturday, tomorrow at 4:00 PM, with 8 of 9 people confirmed.',
+  Notificações: 'Notifications',
+  'Boa tarde,': 'Good afternoon,',
+  'Amanhã, às 16:00': 'Tomorrow at 4:00 PM',
+  'Sábado Jovem': 'Youth Saturday',
+  'Salão da igreja': 'Church hall',
+  '8 de 9': '8 of 9',
+  confirmaram: 'confirmed',
+  'Lembrar Davi': 'Remind Davi',
+  'Ver a escala': 'See the roster',
+  'Sua semana': 'Your week',
+  Sex: 'Fri',
+  Sáb: 'Sat',
+  Dom: 'Sun',
+  Seg: 'Mon',
+  Ter: 'Tue',
+  Qua: 'Wed',
+  Qui: 'Thu',
+  'Roteiro do Sábado Jovem: seis etapas, das 16:00 às 17:00, cada uma com quem conduz.':
+    'Youth Saturday order of service: six parts, from 4:00 to 5:00 PM, each with who leads it.',
+  'Boas-vindas': 'Welcome',
+  Louvor: 'Worship',
+  Oração: 'Prayer',
+  Dinâmica: 'Activity',
+  'Estudo da lição': 'Lesson study',
+  Encerramento: 'Closing',
+  '5 min, com Larissa': '5 min, with Larissa',
+  '18 min, com Carla, Bruno, Mateus e Thiago': '18 min, with Carla, Bruno, Mateus and Thiago',
+  '7 min, com Beatriz': '7 min, with Beatriz',
+  '10 min, com Davi': '10 min, with Davi',
+  '15 min, com Bruno': '15 min, with Bruno',
+  '5 min, com Júlia': '5 min, with Júlia',
+  'Convocação com os botões Aceitar e Não posso, e a escala com 8 de 9 confirmados.':
+    'A call to serve with the Accept and I cannot buttons, and the roster with 8 of 9 confirmed.',
+  'Pede resposta': 'Needs an answer',
+  'Júlia chamou você para o vocal': 'Júlia called you to sing',
+  'Noite de Louvor. Sexta, 25 de dezembro, às 20:00.':
+    'Worship Night. Friday, 25 December, at 8:00 PM.',
+  'Não posso': 'I cannot',
+  Aceitar: 'Accept',
+  '8 de 9 confirmaram': '8 of 9 confirmed',
+  Aguardando: 'Waiting',
+  Vocal: 'Vocals',
+  Confirmou: 'Confirmed',
+  'Encontro acontecendo: Louvor, etapa 2 de 6, faltam 6 minutos. Depois vem a Oração.':
+    'Gathering in progress: Worship, part 2 of 6, 6 minutes left. Prayer comes next.',
+  'Acontecendo agora': 'Happening now',
+  'Etapa 2 de 6, com Carla, Bruno, Mateus e Thiago':
+    'Part 2 of 6, with Carla, Bruno, Mateus and Thiago',
+  'Faltam 6 min': '6 min left',
+  'de 18 min': 'of 18 min',
+  Depois: 'Next',
+  'Oração, às 16:23': 'Prayer, at 4:23 PM',
+  'Com Beatriz': 'With Beatriz',
+  'Do roteiro pronto ao culto acontecendo': 'From the order of service to the service itself',
+  'Ninguém mais pergunta a que horas entra': 'Nobody asks again what time they go on',
+  'Você sabe hoje quem vem no sábado': 'You know today who is coming on Saturday',
+  'Na hora do culto, todos veem o que vem agora':
+    'During the service, everyone sees what comes now',
+  'A etapa de agora e a seguinte, no celular de quem serve. Ninguém precisa fazer sinal do fundo do salão.':
+    'The part happening now and the next one, on the phone of each person who serves. Nobody needs to wave from the back of the hall.',
+  'O resto da semana também fica no lugar': 'The rest of the week stays in order too',
+  'Um app só, e cada um vê o que é seu': 'One app, and each person sees what is theirs',
+  'Quem lidera': 'Those who lead',
+  'O pastor, o ancião do dia e os líderes de ministério.':
+    'The pastor, the elder of the day and the ministry leaders.',
+  'Monta o roteiro a partir de um modelo pronto':
+    'Builds the order of service from a ready template',
+  'Convoca por função e vê quem ainda não respondeu':
+    'Calls people by role and sees who has not answered yet',
+  'Manda avisos que chegam no celular de todos': 'Sends announcements that reach everyone’s phone',
+  'Quem serve': 'Those who serve',
+  'Cada pessoa escalada, da recepção ao louvor.':
+    'Each person on the roster, from welcome team to worship.',
+  'Recebe a convocação e responde com um toque': 'Gets the call to serve and answers with one tap',
+  'Vê a sua parte, a hora e as músicas': 'Sees their part, the time and the songs',
+  'Pede troca quando não pode ir': 'Asks for a swap when they cannot go',
+  'Por igreja, nunca por pessoa': 'Per church, never per person',
+  'Todos os membros e todas as funções do app estão incluídos.':
+    'All members and all app features are included.',
+  'por mês': 'per month',
   'Pedir acesso para a minha igreja': 'Ask for access for my church',
   'Sua igreja já usa?': 'Does your church already use it?',
   'Baixar para iPhone': 'Download for iPhone',
   'No Android, por enquanto, use pela web.': 'On Android, use the web version for now.',
   'O que a sua igreja ganha': 'What your church gets',
-  'Roteiro do culto pronto': 'The order of service, ready',
   'Cada etapa com a hora, quem conduz e as músicas. Vai para o WhatsApp com um toque.':
     'Each part with its time, who leads it and the songs. It goes to WhatsApp with one tap.',
-  'Escala sem planilha': 'Schedules without spreadsheets',
   'Convoque por função. Cada pessoa aceita ou avisa que não pode, e você vê quem falta.':
     'Call people by role. Each person accepts or says they cannot come, and you see who is missing.',
   'Repertório e cifra': 'Song list and chords',
@@ -256,8 +343,6 @@ const EN = {
   'Jovens, louvor, infantil, anciãos: cada ministério com a sua liderança e as suas escalas.':
     'Youth, worship, children, elders: each ministry with its own leaders and schedules.',
   'Para quem é': 'Who it is for',
-  'Para a liderança da igreja e para quem deseja servir. O pastor, o ancião do dia, os líderes de ministério e cada pessoa escalada usam o mesmo app, e cada um vê o que é seu.':
-    'For the church leadership and for those who want to serve. The pastor, the elder of the day, the ministry leaders and each person on the schedule use the same app, and each one sees what is theirs.',
   'Como começar': 'How to start',
   'Você pede acesso no formulário desta página.': 'You ask for access in the form on this page.',
   'A gente conversa com você e cria a comunidade da sua igreja.':
@@ -267,13 +352,10 @@ const EN = {
   'São {{dias}} dias para testar com a igreja inteira, sem cartão.':
     'You get {{dias}} days to try it with the whole church, with no card.',
   Planos: 'Plans',
-  'A assinatura é por igreja, nunca por pessoa. Todos os membros e todas as funções do app estão incluídos.':
-    'The subscription is per church, never per person. All members and all app features are included.',
   Congregação: 'Congregation',
   'Até 5 ministérios': 'Up to 5 ministries',
   Igreja: 'Church',
   'Ministérios sem limite': 'Unlimited ministries',
-  '{{valor}} por mês': '{{valor}} per month',
   'ou {{valor}} por ano': 'or {{valor}} per year',
   'Pagamento por Pix, boleto ou cartão, sempre fora do app. No plano mensal, a igreja cancela quando quiser. Se deixar de pagar, nada é apagado de repente: o app fica só para consulta até regularizar.':
     'Payment by Pix, bank slip or card, always outside the app. On the monthly plan, the church cancels whenever it wants. If payment stops, nothing is erased suddenly: the app stays read-only until it is settled.',
@@ -560,19 +642,104 @@ const ES: Readonly<Record<Chave, string>> = {
     'Esta página no está disponible por ahora. Intenta de nuevo en unos minutos.',
   'Abrir o {{app}} na web': 'Abrir {{app}} en la web',
   'Para igrejas e seus ministérios': 'Para iglesias y sus ministerios',
-  'A liderança da sua igreja, organizada no celular':
-    'El liderazgo de tu iglesia, organizado en el celular',
-  'Roteiro do culto, escalas, repertório, avisos e pedidos de oração num só lugar. Cada pessoa recebe a sua convocação e responde com um toque.':
-    'Programa del culto, turnos, repertorio, avisos y pedidos de oración en un solo lugar. Cada persona recibe su convocatoria y responde con un toque.',
+  '{{app}}': '{{app}}',
+  'Pular para o conteúdo': 'Saltar al contenido',
+  '{{app}}: página inicial': '{{app}}: página de inicio',
+  'Nesta página': 'En esta página',
+  'Como funciona': 'Cómo funciona',
+  Entrar: 'Entrar',
+  Idioma: 'Idioma',
+  'Chega de escala em planilha e roteiro perdido no WhatsApp':
+    'Basta de turnos en planillas y programas perdidos en WhatsApp',
+  'O {{app}} avisa cada pessoa da parte dela no culto. Ela responde com um toque e você vê na hora quem falta.':
+    '{{app}} avisa a cada persona de su parte en el culto. Responde con un toque y usted ve en el momento quién falta.',
+  'Tela inicial do {{app}}: Sábado Jovem, amanhã às 16:00, com 8 de 9 pessoas confirmadas.':
+    'Pantalla de inicio de {{app}}: Sábado Joven, mañana a las 16:00, con 8 de 9 personas confirmadas.',
+  Notificações: 'Notificaciones',
+  'Boa tarde,': 'Buenas tardes,',
+  'Amanhã, às 16:00': 'Mañana, a las 16:00',
+  'Sábado Jovem': 'Sábado Joven',
+  'Salão da igreja': 'Salón de la iglesia',
+  '8 de 9': '8 de 9',
+  confirmaram: 'confirmaron',
+  'Lembrar Davi': 'Recordar a Davi',
+  'Ver a escala': 'Ver los turnos',
+  'Sua semana': 'Tu semana',
+  Sex: 'Vie',
+  Sáb: 'Sáb',
+  Dom: 'Dom',
+  Seg: 'Lun',
+  Ter: 'Mar',
+  Qua: 'Mié',
+  Qui: 'Jue',
+  'Roteiro do Sábado Jovem: seis etapas, das 16:00 às 17:00, cada uma com quem conduz.':
+    'Programa del Sábado Joven: seis etapas, de 16:00 a 17:00, cada una con quién la dirige.',
+  'Boas-vindas': 'Bienvenida',
+  Louvor: 'Alabanza',
+  Oração: 'Oración',
+  Dinâmica: 'Dinámica',
+  'Estudo da lição': 'Estudio de la lección',
+  Encerramento: 'Cierre',
+  '5 min, com Larissa': '5 min, con Larissa',
+  '18 min, com Carla, Bruno, Mateus e Thiago': '18 min, con Carla, Bruno, Mateus y Thiago',
+  '7 min, com Beatriz': '7 min, con Beatriz',
+  '10 min, com Davi': '10 min, con Davi',
+  '15 min, com Bruno': '15 min, con Bruno',
+  '5 min, com Júlia': '5 min, con Júlia',
+  'Convocação com os botões Aceitar e Não posso, e a escala com 8 de 9 confirmados.':
+    'Una convocatoria con los botones Aceptar y No puedo, y los turnos con 8 de 9 confirmados.',
+  'Pede resposta': 'Pide respuesta',
+  'Júlia chamou você para o vocal': 'Júlia te llamó para el canto',
+  'Noite de Louvor. Sexta, 25 de dezembro, às 20:00.':
+    'Noche de Alabanza. Viernes, 25 de diciembre, a las 20:00.',
+  'Não posso': 'No puedo',
+  Aceitar: 'Aceptar',
+  '8 de 9 confirmaram': '8 de 9 confirmaron',
+  Aguardando: 'Esperando',
+  Vocal: 'Canto',
+  Confirmou: 'Confirmó',
+  'Encontro acontecendo: Louvor, etapa 2 de 6, faltam 6 minutos. Depois vem a Oração.':
+    'Encuentro en curso: Alabanza, etapa 2 de 6, faltan 6 minutos. Después viene la Oración.',
+  'Acontecendo agora': 'En curso',
+  'Etapa 2 de 6, com Carla, Bruno, Mateus e Thiago':
+    'Etapa 2 de 6, con Carla, Bruno, Mateus y Thiago',
+  'Faltam 6 min': 'Faltan 6 min',
+  'de 18 min': 'de 18 min',
+  Depois: 'Después',
+  'Oração, às 16:23': 'Oración, a las 16:23',
+  'Com Beatriz': 'Con Beatriz',
+  'Do roteiro pronto ao culto acontecendo': 'Del programa listo al culto en curso',
+  'Ninguém mais pergunta a que horas entra': 'Nadie más pregunta a qué hora entra',
+  'Você sabe hoje quem vem no sábado': 'Hoy ya sabe quién viene el sábado',
+  'Na hora do culto, todos veem o que vem agora': 'En el culto, todos ven lo que viene ahora',
+  'A etapa de agora e a seguinte, no celular de quem serve. Ninguém precisa fazer sinal do fundo do salão.':
+    'La etapa de ahora y la siguiente, en el celular de quien sirve. Nadie necesita hacer señas desde el fondo del salón.',
+  'O resto da semana também fica no lugar': 'El resto de la semana también queda en orden',
+  'Um app só, e cada um vê o que é seu': 'Una sola app, y cada uno ve lo suyo',
+  'Quem lidera': 'Quien lidera',
+  'O pastor, o ancião do dia e os líderes de ministério.':
+    'El pastor, el anciano del día y los líderes de ministerio.',
+  'Monta o roteiro a partir de um modelo pronto': 'Arma el programa a partir de un modelo listo',
+  'Convoca por função e vê quem ainda não respondeu':
+    'Convoca por función y ve quién todavía no respondió',
+  'Manda avisos que chegam no celular de todos': 'Manda avisos que llegan al celular de todos',
+  'Quem serve': 'Quien sirve',
+  'Cada pessoa escalada, da recepção ao louvor.':
+    'Cada persona en los turnos, de la recepción a la alabanza.',
+  'Recebe a convocação e responde com um toque': 'Recibe la convocatoria y responde con un toque',
+  'Vê a sua parte, a hora e as músicas': 'Ve su parte, la hora y las canciones',
+  'Pede troca quando não pode ir': 'Pide un cambio cuando no puede ir',
+  'Por igreja, nunca por pessoa': 'Por iglesia, nunca por persona',
+  'Todos os membros e todas as funções do app estão incluídos.':
+    'Todos los miembros y todas las funciones de la app están incluidos.',
+  'por mês': 'por mes',
   'Pedir acesso para a minha igreja': 'Pedir acceso para mi iglesia',
   'Sua igreja já usa?': '¿Tu iglesia ya la usa?',
   'Baixar para iPhone': 'Descargar para iPhone',
   'No Android, por enquanto, use pela web.': 'En Android, por ahora, úsala desde la web.',
   'O que a sua igreja ganha': 'Lo que gana tu iglesia',
-  'Roteiro do culto pronto': 'El programa del culto, listo',
   'Cada etapa com a hora, quem conduz e as músicas. Vai para o WhatsApp com um toque.':
     'Cada etapa con la hora, quién la conduce y las canciones. Va a WhatsApp con un toque.',
-  'Escala sem planilha': 'Turnos sin planilla',
   'Convoque por função. Cada pessoa aceita ou avisa que não pode, e você vê quem falta.':
     'Convoca por función. Cada persona acepta o avisa que no puede, y ves quién falta.',
   'Repertório e cifra': 'Repertorio y acordes',
@@ -588,8 +755,6 @@ const ES: Readonly<Record<Chave, string>> = {
   'Jovens, louvor, infantil, anciãos: cada ministério com a sua liderança e as suas escalas.':
     'Jóvenes, alabanza, niños, ancianos: cada ministerio con sus líderes y sus turnos.',
   'Para quem é': 'Para quién es',
-  'Para a liderança da igreja e para quem deseja servir. O pastor, o ancião do dia, os líderes de ministério e cada pessoa escalada usam o mesmo app, e cada um vê o que é seu.':
-    'Para el liderazgo de la iglesia y para quien desea servir. El pastor, el anciano del día, los líderes de ministerio y cada persona en el turno usan la misma app, y cada uno ve lo suyo.',
   'Como começar': 'Cómo empezar',
   'Você pede acesso no formulário desta página.': 'Pides acceso en el formulario de esta página.',
   'A gente conversa com você e cria a comunidade da sua igreja.':
@@ -599,13 +764,10 @@ const ES: Readonly<Record<Chave, string>> = {
   'São {{dias}} dias para testar com a igreja inteira, sem cartão.':
     'Son {{dias}} días para probar con toda la iglesia, sin tarjeta.',
   Planos: 'Planes',
-  'A assinatura é por igreja, nunca por pessoa. Todos os membros e todas as funções do app estão incluídos.':
-    'La suscripción es por iglesia, nunca por persona. Todos los miembros y todas las funciones de la app están incluidos.',
   Congregação: 'Congregación',
   'Até 5 ministérios': 'Hasta 5 ministerios',
   Igreja: 'Iglesia',
   'Ministérios sem limite': 'Ministerios sin límite',
-  '{{valor}} por mês': '{{valor}} por mes',
   'ou {{valor}} por ano': 'o {{valor}} por año',
   'Pagamento por Pix, boleto ou cartão, sempre fora do app. No plano mensal, a igreja cancela quando quiser. Se deixar de pagar, nada é apagado de repente: o app fica só para consulta até regularizar.':
     'Pago por Pix, boleto o tarjeta, siempre fuera de la app. En el plan mensual, la iglesia cancela cuando quiera. Si deja de pagar, nada se borra de repente: la app queda solo para consulta hasta regularizar.',
