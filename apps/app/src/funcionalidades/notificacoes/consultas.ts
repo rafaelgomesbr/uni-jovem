@@ -31,6 +31,55 @@ export function useSalvarVersiculo() {
   })
 }
 
+/** O que a conta muda em "Quando o app me avisa" (D139). */
+export type MudancaDaConta = {
+  versiculoAtivo?: boolean
+  versiculoHora?: string
+  nivel?: NonNullable<PreferenciasDaConta['nivel']>
+  silencioNoturno?: boolean
+  silencioNoEncontro?: boolean
+}
+
+/**
+ * Salva na hora do toque: a tela muda antes da resposta e volta se der errado. O aparelho atual
+ * não vem no PUT, então só as escolhas são trocadas.
+ */
+export function useSalvarPreferenciasDaConta() {
+  const consultas = useQueryClient()
+  return useMutation({
+    mutationFn: (m: MudancaDaConta) =>
+      api.put<Omit<PreferenciasDaConta, 'aparelhoAtual'>>('/api/v1/eu/notificacoes', m),
+    onMutate: async (m) => {
+      await consultas.cancelQueries({ queryKey: CHAVES.notificacoesDaConta })
+      const antes = consultas.getQueryData<PreferenciasDaConta>(CHAVES.notificacoesDaConta)
+      consultas.setQueryData<PreferenciasDaConta>(CHAVES.notificacoesDaConta, (atual) =>
+        atual
+          ? {
+              ...atual,
+              versiculo: {
+                ativo: m.versiculoAtivo ?? atual.versiculo.ativo,
+                hora: m.versiculoHora ?? atual.versiculo.hora,
+              },
+              ...(m.nivel ? { nivel: m.nivel } : {}),
+              ...(m.silencioNoturno !== undefined ? { silencioNoturno: m.silencioNoturno } : {}),
+              ...(m.silencioNoEncontro !== undefined
+                ? { silencioNoEncontro: m.silencioNoEncontro }
+                : {}),
+            }
+          : atual,
+      )
+      return { antes }
+    },
+    onError: (_e, _m, contexto) => {
+      if (contexto?.antes) consultas.setQueryData(CHAVES.notificacoesDaConta, contexto.antes)
+    },
+    onSuccess: (r) =>
+      consultas.setQueryData<PreferenciasDaConta>(CHAVES.notificacoesDaConta, (atual) =>
+        atual ? { ...atual, ...r } : atual,
+      ),
+  })
+}
+
 export function usePreferenciasDaComunidade(comunidadeId: string) {
   return useQuery({
     queryKey: CHAVES.preferenciasDeNotificacao(comunidadeId),

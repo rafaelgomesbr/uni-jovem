@@ -643,7 +643,9 @@ describe('sino', () => {
         [`POST ${CAIXA}/n-1/lida`]: ok({ ok: true }),
       },
     })
-    await fireEvent.press(await screen.findByRole('button', { name: /^Nova\. Ministérios\./ }))
+    await fireEvent.press(
+      await screen.findByRole('button', { name: /^Nova\. Novidade\. Ministérios\./ }),
+    )
     await waitFor(() =>
       expect(router.push).toHaveBeenCalledWith({
         pathname: '/ministerios/[ministerioId]',

@@ -11,11 +11,11 @@ import type { Href } from 'expo-router'
 import { CHAVES } from '@/estado/clienteDeConsulta'
 import { useSessao } from '@/estado/sessao'
 import { idiomaAtivo } from '@/i18n/idiomaAtivo'
-import { tradutorPara } from '@/i18n/traduzir'
+import { localDoIntl } from '@/i18n/formatos'
+import { paraTraduzir, tradutorPara } from '@/i18n/traduzir'
 import { api } from '@/servicos/api'
 import type { NaoLidasDoSino } from '@/servicos/contratoV3'
 import type { NomeDoIcone } from '@/ui/Icone'
-import { formatarData } from '@/utilidades/formatos'
 
 import { DESTINO_DE_ESCALAS } from '../navegacao/Redirecionamentos'
 
@@ -69,9 +69,16 @@ export interface NotificacaoDaCaixa {
   assunto?: string | null
   /** O encontro a que ela se refere (convocação, lembrete): abre "Sua parte". */
   eventoId?: string | null
+  /** A convocação da própria pessoa, para responder aqui mesmo (D139); nula nas outras. */
+  convocacao?: ConvocacaoDaNotificacao | null
   lida: boolean
   lidaEm: string | null
   criadoEm: string
+}
+
+export interface ConvocacaoDaNotificacao {
+  atribuicaoId: string
+  estado: 'pendente' | 'confirmada' | 'recusada' | 'substituicao_pedida'
 }
 
 export interface PaginaDaCaixa {
@@ -153,80 +160,79 @@ export function destinoDaNotificacao(
   return null
 }
 
-/** "agora", "há 5 min", "há 2 h", "há 3 dias"; passada uma semana, a data. */
-export function tempoRelativo(
+/** Os grupos da caixa, como no protótipo (D139): o dia em que a notificação chegou. */
+export type DiaDaCaixa = 'hoje' | 'ontem' | 'semana' | 'antes'
+
+export const ROTULO_DO_DIA: Readonly<Record<DiaDaCaixa, string>> = {
+  hoje: paraTraduzir('Hoje'),
+  ontem: paraTraduzir('Ontem'),
+  semana: paraTraduzir('Esta semana'),
+  antes: paraTraduzir('Antes'),
+}
+
+/** Meia-noite do dia, no fuso do aparelho. */
+function inicioDoDia(d: Date): number {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+}
+
+/** Hoje, ontem, nos 7 dias de antes, ou antes disso (no fuso do aparelho). */
+export function diaDaCaixa(iso: string, agora: Date = new Date()): DiaDaCaixa {
+  const dias = Math.round((inicioDoDia(agora) - inicioDoDia(new Date(iso))) / 86_400_000)
+  if (dias <= 0) return 'hoje'
+  if (dias === 1) return 'ontem'
+  if (dias < 7) return 'semana'
+  return 'antes'
+}
+
+/** Em ordem, só os dias que têm notificação, cada um na ordem que a API mandou. */
+export function agruparPorDia(
+  itens: readonly NotificacaoDaCaixa[],
+  agora: Date = new Date(),
+): { dia: DiaDaCaixa; itens: NotificacaoDaCaixa[] }[] {
+  const ordem: DiaDaCaixa[] = ['hoje', 'ontem', 'semana', 'antes']
+  return ordem
+    .map((dia) => ({ dia, itens: itens.filter((n) => diaDaCaixa(n.criadoEm, agora) === dia) }))
+    .filter((g) => g.itens.length > 0)
+}
+
+/** "9:12" hoje e ontem, "qua" nesta semana, "2 dez" antes disso. */
+export function horaNaCaixa(
   iso: string,
   agora: Date = new Date(),
   idioma: Idioma = idiomaAtivo(),
 ): string {
-  const t = tradutorPara(idioma)
-  const minutos = Math.floor((agora.getTime() - new Date(iso).getTime()) / 60_000)
-  if (minutos < 1) return t('agora')
-  if (minutos < 60) return t('há {{n}} min', { n: minutos })
-  const horas = Math.floor(minutos / 60)
-  if (horas < 24) return t('há {{n}} h', { n: horas })
-  const dias = Math.floor(horas / 24)
-  if (dias < 7) return t('há {{n}} dia', { n: dias, plural: 'há {{n}} dias' })
-  return formatarData(iso, idioma)
-}
-
-/** Novas (não lidas) em cima, antes (lidas) embaixo, cada grupo na ordem que a API mandou. */
-export function agruparPorLeitura(itens: readonly NotificacaoDaCaixa[]) {
-  return {
-    novas: itens.filter((n) => !n.lida),
-    antes: itens.filter((n) => n.lida),
+  const data = new Date(iso)
+  const local = localDoIntl(idioma)
+  const dia = diaDaCaixa(iso, agora)
+  if (dia === 'hoje' || dia === 'ontem') {
+    return data.toLocaleTimeString(local, { hour: '2-digit', minute: '2-digit' })
   }
+  if (dia === 'semana') return data.toLocaleDateString(local, { weekday: 'short' }).replace('.', '')
+  return data.toLocaleDateString(local, { day: 'numeric', month: 'short' }).replace('.', '')
 }
 
-/** "1 aviso novo", "4 avisos novos": o agrupamento por tipo é do app (D66). */
-export interface ResumoDoTipo {
-  chave: 'avisos' | 'convocacoes' | 'pedidosDeEntrada' | 'outras'
-  texto: string
+/** O que a notificação é, escrito no alto dela (cor nunca é o único sinal). */
+export type EspecieDaNotificacao = 'pedeResposta' | 'mudanca' | 'novidade'
+
+export const ROTULO_DA_ESPECIE: Readonly<Record<EspecieDaNotificacao, string>> = {
+  pedeResposta: paraTraduzir('Pede resposta'),
+  mudanca: paraTraduzir('Mudança'),
+  novidade: paraTraduzir('Novidade'),
 }
 
 /**
- * As contagens do selo por tipo, em palavras: "4 avisos novos", "1 convocação nova", "2 pedidos
- * de entrada novos" e, do que sobra, "3 outras novas". Zero não aparece.
+ * "Pede resposta": a convocação ainda sem resposta, ou, sem ler, o pedido de troca e o pedido de
+ * entrada. "Mudança": encontro cancelado ou adiado. O resto é novidade.
  */
-export function resumoPorTipo(
-  q: Partial<NaoLidasDoSino> | undefined,
-  idioma: Idioma = idiomaAtivo(),
-): ResumoDoTipo[] {
-  if (!q) return []
-  const t = tradutorPara(idioma)
-  const avisos = q.avisos ?? 0
-  const convocacoes = q.convocacoes ?? 0
-  const pedidos = q.pedidosDeEntrada ?? 0
-  const outras = Math.max(0, (q.naoLidas ?? 0) - avisos - convocacoes - pedidos)
-  const linhas: ResumoDoTipo[] = []
-  if (avisos > 0) {
-    linhas.push({
-      chave: 'avisos',
-      texto: t('{{n}} aviso novo', { n: avisos, plural: '{{n}} avisos novos' }),
-    })
+export function especieDaNotificacao(
+  n: Pick<NotificacaoDaCaixa, 'tipo' | 'lida' | 'convocacao'>,
+): EspecieDaNotificacao {
+  if (n.convocacao?.estado === 'pendente') return 'pedeResposta'
+  if (!n.lida && (n.tipo === 'substituicoes' || n.tipo === 'pedido_de_entrada')) {
+    return 'pedeResposta'
   }
-  if (convocacoes > 0) {
-    linhas.push({
-      chave: 'convocacoes',
-      texto: t('{{n}} convocação nova', { n: convocacoes, plural: '{{n}} convocações novas' }),
-    })
-  }
-  if (pedidos > 0) {
-    linhas.push({
-      chave: 'pedidosDeEntrada',
-      texto: t('{{n}} pedido de entrada novo', {
-        n: pedidos,
-        plural: '{{n}} pedidos de entrada novos',
-      }),
-    })
-  }
-  if (outras > 0) {
-    linhas.push({
-      chave: 'outras',
-      texto: t('{{n}} outra nova', { n: outras, plural: '{{n}} outras novas' }),
-    })
-  }
-  return linhas
+  if (n.tipo === 'alteracoes_importantes') return 'mudanca'
+  return 'novidade'
 }
 
 /** "3 não lidas", "1 não lida". */
@@ -250,17 +256,6 @@ export function useNaoLidas(ligado = true) {
     staleTime: 30_000,
     refetchInterval: INTERVALO_DO_CONTADOR,
     refetchOnWindowFocus: true,
-  })
-}
-
-/** A mesma consulta do selo, com a quebra por tipo (`avisos`, `convocacoes`, `pedidosDeEntrada`). */
-export function useQuebraDoSino() {
-  const { estado } = useSessao()
-  return useQuery({
-    queryKey: CHAVES.notificacoesNaoLidas,
-    queryFn: () => api.get<NaoLidasDoSino>(`${CAIXA}/nao-lidas`),
-    enabled: estado === 'autenticado',
-    staleTime: 30_000,
   })
 }
 

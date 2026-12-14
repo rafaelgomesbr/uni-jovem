@@ -5,11 +5,12 @@ import { COMUNIDADE, pedidosPara, renderizarTela } from '@/testes/telas'
 
 import {
   INTERVALO_DO_CONTADOR,
-  agruparPorLeitura,
+  agruparPorDia,
   destinoDaNotificacao,
-  resumoPorTipo,
+  diaDaCaixa,
+  especieDaNotificacao,
+  horaNaCaixa,
   rotaDoDestino,
-  tempoRelativo,
   type NotificacaoDaCaixa,
 } from '../caixa'
 import { SinoDeNotificacoes } from '../SinoDeNotificacoes'
@@ -126,7 +127,7 @@ describe('sino de notificações', () => {
 describe('caixa de notificações (o sino, D68)', () => {
   beforeEach(() => jest.clearAllMocks())
 
-  test('o título real (assunto) aparece na linha, em "Novas", com "Nova" escrito, e a contagem por tipo', async () => {
+  test('o título real (assunto) aparece, em "Hoje", com "Nova" escrito e "2 novas" no alto (D139)', async () => {
     const aviso = notificacao(2, {
       tipo: 'avisos',
       titulo: 'Novo aviso em Jovens Centro',
@@ -148,46 +149,50 @@ describe('caixa de notificações (o sino, D68)', () => {
       },
     })
 
-    expect(await screen.findByText(/há .+ · Ensaio do louvor às 15h$/)).toBeOnTheScreen()
+    expect(await screen.findByText('Ensaio do louvor às 15h')).toBeOnTheScreen()
     // O título real no lugar do texto genérico da notificação do sistema.
-    expect(screen.getByText(/há .+ · Sábado Jovem$/)).toBeOnTheScreen()
+    expect(screen.getByText('Sábado Jovem')).toBeOnTheScreen()
     expect(screen.queryByText('Toque para ler.')).toBeNull()
-    expect(screen.getByText('Novas')).toBeOnTheScreen()
-    expect(screen.queryByText('Antes')).toBeNull()
+    expect(screen.getByText('Hoje')).toBeOnTheScreen()
     expect(screen.getAllByText('Nova')).toHaveLength(2)
-    // A contagem por tipo, em palavras.
-    expect(await screen.findByText('1 aviso novo')).toBeOnTheScreen()
-    expect(screen.getByText('1 convocação nova')).toBeOnTheScreen()
-    expect(screen.getByText('Você tem 2 não lidas.')).toBeOnTheScreen()
+    expect(screen.getAllByText('Novidade')).toHaveLength(2)
+    expect(await screen.findByText('2 novas. Ficam aqui por 30 dias.')).toBeOnTheScreen()
     expect(
       screen.getByRole('button', {
-        name: /^Nova\. Novo aviso em Jovens Centro\. Ensaio do louvor às 15h\. Jovens Centro, há 2 min\.$/,
+        name: /^Nova\. Novidade\. Novo aviso em Jovens Centro\. Ensaio do louvor às 15h\. Jovens Centro, \d{2}:\d{2}\.$/,
       }),
     ).toBeOnTheScreen()
   })
 
-  test('"Novas" em cima e "Antes" embaixo; lidas não têm a marca "Nova"', async () => {
+  test('por dia: Hoje, Ontem e Antes, nessa ordem; lidas não têm a marca "Nova"', async () => {
+    const ontem = new Date()
+    ontem.setDate(ontem.getDate() - 1)
+    ontem.setHours(12, 0, 0, 0)
+    const ha10dias = new Date(Date.now() - 10 * 86_400_000)
     await renderizarTela(<TelaCaixaDeNotificacoes />, {
       rotas: {
         [NAO_LIDAS]: () => ({ status: 200, corpo: { naoLidas: 1 } }),
         [`GET ${CAIXA}`]: () => ({
           status: 200,
           corpo: {
-            notificacoes: [notificacao(1, { lida: true }), notificacao(2)],
+            notificacoes: [
+              notificacao(1, { criadoEm: new Date().toISOString() }),
+              notificacao(2, { lida: true, criadoEm: ontem.toISOString() }),
+              notificacao(3, { lida: true, criadoEm: ha10dias.toISOString() }),
+            ],
             proximoCursor: null,
           },
         }),
       },
     })
-    await screen.findByText('Novas')
-    // A ordem da tela: "Novas" primeiro, "Antes" depois.
-    expect(screen.getAllByText(/^(Novas|Antes)$/).map((t) => t.props.children)).toEqual([
-      'Novas',
-      'Antes',
-    ])
-    expect(screen.getAllByText('Nova')).toHaveLength(1)
+    await screen.findByText('Hoje')
     expect(
-      screen.getByRole('button', { name: /^Nova convocação 1\. Sábado Jovem\./ }),
+      screen.getAllByText(/^(Hoje|Ontem|Esta semana|Antes)$/).map((t) => t.props.children),
+    ).toEqual(['Hoje', 'Ontem', 'Antes'])
+    expect(screen.getAllByText('Nova')).toHaveLength(1)
+    expect(screen.getByText('1 nova. Ficam aqui por 30 dias.')).toBeOnTheScreen()
+    expect(
+      screen.getByRole('button', { name: /^Novidade\. Nova convocação 2\. Sábado Jovem\./ }),
     ).toBeOnTheScreen()
   })
 
@@ -213,9 +218,8 @@ describe('caixa de notificações (o sino, D68)', () => {
         }),
       },
     })
-    expect(
-      await screen.findByText(/há .+ · Uma pessoa quer entrar em Jovens Centro.$/),
-    ).toBeOnTheScreen()
+    expect(await screen.findByText('Uma pessoa quer entrar em Jovens Centro.')).toBeOnTheScreen()
+    expect(screen.getByText('Pede resposta')).toBeOnTheScreen()
   })
 
   test('uma convocação abre o encontro (a linha "Sua parte"), marca como lida e baixa o contador', async () => {
@@ -237,7 +241,7 @@ describe('caixa de notificações (o sino, D68)', () => {
       },
     })
     await fireEvent.press(
-      await screen.findByRole('button', { name: /^Nova\. Nova convocação 1\./ }),
+      await screen.findByRole('button', { name: /^Nova\. Novidade\. Nova convocação 1\./ }),
     )
     await waitFor(() =>
       expect(router.push).toHaveBeenCalledWith({
@@ -274,7 +278,9 @@ describe('caixa de notificações (o sino, D68)', () => {
         [`POST ${CAIXA}/n-001/lida`]: () => ({ status: 200, corpo: { ok: true } }),
       },
     })
-    await fireEvent.press(await screen.findByRole('button', { name: /^Nova\. Novo aviso\./ }))
+    await fireEvent.press(
+      await screen.findByRole('button', { name: /^Nova\. Novidade\. Novo aviso\./ }),
+    )
     await waitFor(() =>
       expect(router.push).toHaveBeenCalledWith({
         pathname: '/avisos/[avisoId]',
@@ -300,11 +306,9 @@ describe('caixa de notificações (o sino, D68)', () => {
     // Rolar até o fim pede a próxima página com o cursor da anterior.
     await fireEvent(screen.getByTestId('lista-de-notificacoes'), 'onEndReached')
     expect(await screen.findByText('Nova convocação 21')).toBeOnTheScreen()
-    expect(screen.getByText('Antes')).toBeOnTheScreen()
     const pedidos = pedidosPara(servidor, 'GET', CAIXA)
     expect(pedidos.map((p) => p.url.split('?')[1] ?? '')).toEqual(['', 'cursor=c%2B1'])
     expect(screen.getAllByText('Nova')).toHaveLength(20)
-    expect(screen.getByText('As notificações ficam aqui por 30 dias.')).toBeOnTheScreen()
     expect(screen.queryByRole('button', { name: 'Mostrar mais antigas' })).toBeNull()
   })
 
@@ -345,7 +349,9 @@ describe('caixa de notificações (o sino, D68)', () => {
         [`POST ${CAIXA}/n-001/lida`]: () => ({ status: 200, corpo: { ok: true } }),
       },
     })
-    await fireEvent.press(await screen.findByRole('button', { name: /^Nova\. Nova convocação 1/ }))
+    await fireEvent.press(
+      await screen.findByRole('button', { name: /^Nova\. Novidade\. Nova convocação 1/ }),
+    )
     await waitFor(() =>
       expect(pedidosPara(servidor, 'POST', `${CAIXA}/n-001/lida`)).toHaveLength(1),
     )
@@ -372,6 +378,68 @@ describe('caixa de notificações (o sino, D68)', () => {
     await waitFor(() => expect(screen.queryByText('Nova')).toBeNull())
     expect(pedidosPara(servidor, 'POST', `${CAIXA}/lidas`)).toHaveLength(1)
     expect(screen.queryByRole('button', { name: 'Marcar todas como lidas' })).toBeNull()
+  })
+
+  test('convocação sem resposta: "Aceitar" ali mesmo, e ela passa a dizer "Você aceitou" (D139)', async () => {
+    let estado: 'pendente' | 'confirmada' = 'pendente'
+    const { servidor } = await renderizarTela(<TelaCaixaDeNotificacoes />, {
+      rotas: {
+        [NAO_LIDAS]: () => ({ status: 200, corpo: { naoLidas: estado === 'pendente' ? 1 : 0 } }),
+        [`GET ${CAIXA}`]: () => ({
+          status: 200,
+          corpo: {
+            notificacoes: [
+              notificacao(1, {
+                convocacao: { atribuicaoId: 'a1', estado },
+                lida: estado !== 'pendente',
+              }),
+            ],
+            proximoCursor: null,
+          },
+        }),
+        [`POST /api/v1/c/${COMUNIDADE}/atribuicoes/a1/confirmar`]: () => {
+          estado = 'confirmada'
+          return { status: 200, corpo: { ok: true } }
+        },
+        [`POST ${CAIXA}/n-001/lida`]: () => ({ status: 200, corpo: { ok: true } }),
+      },
+    })
+    expect(await screen.findByText('Pede resposta')).toBeOnTheScreen()
+    expect(screen.getByRole('button', { name: 'Não posso: Sábado Jovem' })).toBeOnTheScreen()
+    await fireEvent.press(screen.getByRole('button', { name: 'Aceitar: Sábado Jovem' }))
+    await waitFor(() =>
+      expect(
+        pedidosPara(servidor, 'POST', `/api/v1/c/${COMUNIDADE}/atribuicoes/a1/confirmar`),
+      ).toHaveLength(1),
+    )
+    expect(await screen.findByText('Você aceitou')).toBeOnTheScreen()
+    expect(screen.queryByRole('button', { name: 'Aceitar: Sábado Jovem' })).toBeNull()
+    expect(screen.getByText('Novidade')).toBeOnTheScreen()
+    // Responder não abre o encontro: a pessoa continua na caixa.
+    expect(router.push).not.toHaveBeenCalled()
+  })
+
+  test('convocação já respondida: diz como ficou, sem botões', async () => {
+    await renderizarTela(<TelaCaixaDeNotificacoes />, {
+      rotas: {
+        [NAO_LIDAS]: () => ({ status: 200, corpo: { naoLidas: 0 } }),
+        [`GET ${CAIXA}`]: () => ({
+          status: 200,
+          corpo: {
+            notificacoes: [
+              notificacao(1, {
+                lida: true,
+                convocacao: { atribuicaoId: 'a1', estado: 'recusada' },
+              }),
+            ],
+            proximoCursor: null,
+          },
+        }),
+      },
+    })
+    expect(await screen.findByText('Você avisou que não pode')).toBeOnTheScreen()
+    expect(screen.queryByRole('button', { name: /^Aceitar/ })).toBeNull()
+    expect(screen.getByText('Tudo lido. Ficam aqui por 30 dias.')).toBeOnTheScreen()
   })
 
   test('vazia: "Nenhuma novidade." com o sol, sem botão', async () => {
@@ -421,46 +489,42 @@ describe('caixa de notificações (o sino, D68)', () => {
 })
 
 describe('regras da caixa', () => {
-  test('novas e antes: cada grupo na ordem que a API mandou', () => {
-    const { novas, antes } = agruparPorLeitura([
-      notificacao(1, { lida: true }),
-      notificacao(2),
-      notificacao(3, { lida: true }),
-      notificacao(4),
+  test('o dia de cada notificação e a hora: "9:12", o dia da semana e, antes, a data', () => {
+    const agora = new Date(2026, 11, 14, 12, 0)
+    const em = (d: Date) => d.toISOString()
+    expect(diaDaCaixa(em(new Date(2026, 11, 14, 0, 5)), agora)).toBe('hoje')
+    expect(diaDaCaixa(em(new Date(2026, 11, 13, 23, 50)), agora)).toBe('ontem')
+    expect(diaDaCaixa(em(new Date(2026, 11, 9, 8, 0)), agora)).toBe('semana')
+    expect(diaDaCaixa(em(new Date(2026, 11, 2, 8, 0)), agora)).toBe('antes')
+    expect(horaNaCaixa(em(new Date(2026, 11, 14, 9, 12)), agora)).toBe('09:12')
+    expect(horaNaCaixa(em(new Date(2026, 11, 13, 18, 40)), agora)).toBe('18:40')
+    expect(horaNaCaixa(em(new Date(2026, 11, 9, 8, 0)), agora)).toBe('qua')
+    expect(horaNaCaixa(em(new Date(2026, 11, 2, 8, 0)), agora)).toBe('2 de dez')
+    const grupos = agruparPorDia(
+      [
+        notificacao(1, { criadoEm: em(new Date(2026, 11, 14, 9, 0)) }),
+        notificacao(2, { criadoEm: em(new Date(2026, 11, 2, 9, 0)) }),
+        notificacao(3, { criadoEm: em(new Date(2026, 11, 14, 8, 0)) }),
+      ],
+      agora,
+    )
+    expect(grupos.map((g) => [g.dia, g.itens.map((n) => n.id)])).toEqual([
+      ['hoje', ['n-001', 'n-003']],
+      ['antes', ['n-002']],
     ])
-    expect(novas.map((n) => n.id)).toEqual(['n-002', 'n-004'])
-    expect(antes.map((n) => n.id)).toEqual(['n-001', 'n-003'])
   })
 
-  test('o tempo em palavras: agora, minutos, horas, dias e, passada uma semana, a data', () => {
-    const agora = new Date(2026, 10, 22, 12, 0)
-    const antes = (ms: number) => new Date(agora.getTime() - ms).toISOString()
-    expect(tempoRelativo(antes(20_000), agora)).toBe('agora')
-    expect(tempoRelativo(antes(5 * 60_000), agora)).toBe('há 5 min')
-    expect(tempoRelativo(antes(3 * 3_600_000), agora)).toBe('há 3 h')
-    expect(tempoRelativo(antes(86_400_000 + 3_600_000), agora)).toBe('há 1 dia')
-    expect(tempoRelativo(antes(3 * 86_400_000), agora)).toBe('há 3 dias')
-    expect(tempoRelativo(antes(10 * 86_400_000), agora)).toBe('12/11/2026')
-  })
-
-  test('a contagem por tipo: singular, plural, o que sobra e nenhum zero', () => {
+  test('o que cada notificação é: pede resposta, mudança ou novidade', () => {
+    const pendente = { atribuicaoId: 'a1', estado: 'pendente' as const }
+    expect(especieDaNotificacao(notificacao(1, { convocacao: pendente }))).toBe('pedeResposta')
     expect(
-      resumoPorTipo({ naoLidas: 9, avisos: 4, convocacoes: 1, pedidosDeEntrada: 2 }).map(
-        (t) => t.texto,
-      ),
-    ).toEqual([
-      '4 avisos novos',
-      '1 convocação nova',
-      '2 pedidos de entrada novos',
-      '2 outras novas',
-    ])
-    expect(
-      resumoPorTipo({ naoLidas: 1, avisos: 1, convocacoes: 0, pedidosDeEntrada: 0 }).map(
-        (t) => t.texto,
-      ),
-    ).toEqual(['1 aviso novo'])
-    expect(resumoPorTipo({ naoLidas: 3 }).map((t) => t.texto)).toEqual(['3 outras novas'])
-    expect(resumoPorTipo(undefined)).toEqual([])
+      especieDaNotificacao(notificacao(1, { convocacao: { ...pendente, estado: 'confirmada' } })),
+    ).toBe('novidade')
+    expect(especieDaNotificacao(notificacao(1, { tipo: 'substituicoes' }))).toBe('pedeResposta')
+    expect(especieDaNotificacao(notificacao(1, { tipo: 'substituicoes', lida: true }))).toBe(
+      'novidade',
+    )
+    expect(especieDaNotificacao(notificacao(1, { tipo: 'alteracoes_importantes' }))).toBe('mudanca')
   })
 
   test('o destino: a convocação com encontro abre o encontro; sem ele, a Agenda "Só o que é meu"', () => {

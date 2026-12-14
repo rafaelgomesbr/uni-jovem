@@ -1,23 +1,28 @@
 import type { TipoDeNotificacao } from '@uj/dominio'
 import { router } from 'expo-router'
 import { useState } from 'react'
+import { View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
 import { paraTraduzir, useIdioma } from '@/i18n'
+import type { PreferenciasDaConta } from '@/servicos/contratoDosModulos'
+import { Botao } from '@/ui/Botao'
 import { CampoDeEscolha } from '@/ui/CampoDeEscolha'
 import { Cartao } from '@/ui/Cartao'
 import { CartaoDeEsqueleto, Esqueleto } from '@/ui/Esqueleto'
 import { EstadoVazio } from '@/ui/EstadoVazio'
 import { AvisoDeFalha } from '@/ui/Falha'
 import { Interruptor } from '@/ui/Interruptor'
-import { LinhaDeLista, Lista } from '@/ui/LinhaDeLista'
-import { Secao } from '@/ui/Secao'
+import { Lista } from '@/ui/LinhaDeLista'
+import { ListaDeOpcoes } from '@/ui/ListaDeOpcoes'
 import { Tela } from '@/ui/Tela'
+import { Texto } from '@/ui/Texto'
 
 import {
   usePreferenciasDaComunidade,
   usePreferenciasDaConta,
   useSalvarPreferenciasDaComunidade,
+  useSalvarPreferenciasDaConta,
 } from './consultas'
 import { PermissaoDoSistema } from './PermissaoDoSistema'
 
@@ -55,13 +60,118 @@ const DESCRICAO_DO_TIPO: Readonly<Record<TipoDeNotificacao, string>> = {
   ),
 }
 
+type NivelDoCelular = NonNullable<PreferenciasDaConta['nivel']>
+
 /**
- * Rota `/notificacoes`, "Quando o app me avisa" (3.6.6, D68): "NESTE APARELHO" (a permissão do sistema),
- * "POR COMUNIDADE" (o seletor com os nomes, quando há mais de uma, e o cartão
- * de interruptores: o principal primeiro e um por tipo) e "VERSÍCULO" (o
- * horário e o atalho para a tela dele).
+ * Rota `/notificacoes`, "Quando o app me avisa" (D68, D139), como no protótipo da versão C: a
+ * permissão do aparelho quando falta, "Quanto avisar" (três níveis, para todas as comunidades),
+ * "Silêncio à noite", "Durante o encontro" e o "Versículo do dia"; tudo vale na hora do toque.
+ * "Escolher um por um" leva aos interruptores por comunidade e por tipo.
  */
 export function TelaNotificacoes() {
+  const { t } = useIdioma()
+  const conta = usePreferenciasDaConta()
+  return (
+    <Tela pilha titulo={t('Quando o app me avisa')}>
+      <PermissaoDoSistema ligadoNoApp />
+      {conta.isPending ? (
+        <Esqueleto rotulo={t('Carregando as preferências')}>
+          <CartaoDeEsqueleto />
+        </Esqueleto>
+      ) : conta.error ? (
+        <AvisoDeFalha
+          erro={conta.error}
+          titulo={t('Não deu para carregar as preferências')}
+          aoTentarDeNovo={() => void conta.refetch()}
+        />
+      ) : (
+        <AjustesDaConta prefs={conta.data} />
+      )}
+      <View style={{ alignItems: 'center' }}>
+        <Botao
+          titulo={t('Escolher um por um')}
+          variante="terciario"
+          dica={t('Liga e desliga cada tipo de aviso, em cada comunidade.')}
+          aoPressionar={() => router.push('/notificacoes/um-por-um')}
+        />
+      </View>
+    </Tela>
+  )
+}
+
+function AjustesDaConta({ prefs }: { prefs: PreferenciasDaConta }) {
+  const { t } = useIdioma()
+  const salvar = useSalvarPreferenciasDaConta()
+  const nivel: NivelDoCelular = prefs.nivel ?? 'tudo'
+  const { versiculo } = prefs
+  return (
+    <>
+      {salvar.error ? (
+        <AvisoDeFalha erro={salvar.error} titulo={t('Não deu para salvar a escolha')} />
+      ) : null}
+      <ListaDeOpcoes
+        rotulo={t('Quanto avisar')}
+        valor={nivel}
+        aoMudar={(v) => salvar.mutate({ nivel: v })}
+        opcoes={[
+          {
+            valor: 'resposta',
+            rotulo: t('Só o que pede a minha resposta'),
+            descricao: t('Convocações, lembretes e pedidos de troca'),
+          },
+          {
+            valor: 'essencial',
+            rotulo: t('O essencial'),
+            descricao: t('Também encontros novos, ministérios e inscrições'),
+          },
+          { valor: 'tudo', rotulo: t('Tudo'), descricao: t('Também os avisos do Mural') },
+        ]}
+      />
+      <Cartao intervalo={0}>
+        <Lista>
+          <Interruptor
+            rotulo={t('Silêncio à noite')}
+            descricao={t('Das 22:00 às 7:00, nada toca')}
+            ligado={prefs.silencioNoturno ?? true}
+            aoMudar={(v) => salvar.mutate({ silencioNoturno: v })}
+          />
+          <Interruptor
+            rotulo={t('Durante o encontro')}
+            descricao={t('Sem som enquanto você serve nele')}
+            ligado={prefs.silencioNoEncontro ?? true}
+            aoMudar={(v) => salvar.mutate({ silencioNoEncontro: v })}
+          />
+          <Interruptor
+            rotulo={t('Versículo do dia')}
+            descricao={
+              versiculo.ativo ? t('Às {{hora}}', { hora: versiculo.hora }) : t('Desligado')
+            }
+            ligado={versiculo.ativo}
+            aoMudar={(v) => salvar.mutate({ versiculoAtivo: v })}
+          />
+        </Lista>
+      </Cartao>
+      <Texto variante="legenda" cor="textoSuave">
+        {t('Encontro cancelado ou adiado sempre avisa, em qualquer escolha.')}
+      </Texto>
+      {versiculo.ativo ? (
+        <View style={{ alignItems: 'flex-start' }}>
+          <Botao
+            titulo={t('Mudar o horário do versículo')}
+            variante="terciario"
+            aoPressionar={() => router.push('/versiculo')}
+          />
+        </View>
+      ) : null}
+    </>
+  )
+}
+
+/**
+ * Rota `/notificacoes/um-por-um` (D139): os interruptores por comunidade (o seletor com os nomes,
+ * quando há mais de uma) e por tipo, que antes ficavam na tela principal.
+ */
+export function TelaAvisosUmPorUm() {
   const { comunidades, comunidadeAtiva } = useSessao()
   const { t } = useIdioma()
   // Só a escolha explícita é estado; sem ela, vale a comunidade em uso (derivada a cada render).
@@ -71,75 +181,44 @@ export function TelaNotificacoes() {
     comunidadeAtiva?.id ??
     comunidades[0]?.id ??
     null
-  const conta = usePreferenciasDaConta()
-  const versiculo = conta.data?.versiculo
-
   return (
-    <Tela pilha titulo={t('Quando o app me avisa')}>
-      <Secao titulo={t('Neste aparelho')}>
-        <PermissaoDoSistema ligadoNoApp />
-      </Secao>
-
-      <Secao titulo={t('Por comunidade')}>
-        {comunidades.length === 0 ? (
-          <EstadoVazio
-            icone="pessoas"
-            titulo={t('Nenhuma comunidade ainda')}
-            descricao={t('Quando você entrar numa comunidade, escolha aqui o que ela pode avisar.')}
-            acao={{
-              titulo: t('Entrar numa comunidade'),
-              variante: 'secundario',
-              aoPressionar: () => router.push('/comece-por-aqui'),
-            }}
-          />
-        ) : (
-          <>
-            {comunidades.length > 1 ? (
-              // Os nomes das igrejas são longos e a lista pode crescer: o seletor do aparelho, no
-              // lugar das pílulas que quebravam em várias linhas.
-              <CampoDeEscolha
-                rotulo={t('Comunidade')}
-                opcoes={comunidades.map((c) => ({ valor: c.id, rotulo: c.nome }))}
-                valor={escolhida}
-                aoMudar={setEscolhida}
-              />
-            ) : null}
-            {escolhida ? (
-              <PreferenciasDaComunidade
-                key={escolhida}
-                comunidadeId={escolhida}
-                nome={comunidades.find((c) => c.id === escolhida)?.nome ?? ''}
-              />
-            ) : null}
-          </>
-        )}
-      </Secao>
-
-      <Secao titulo={t('Versículo')}>
-        <Cartao lista>
-          <LinhaDeLista
-            icone="versiculo"
-            titulo={t('Versículo do dia')}
-            descricao={
-              versiculo
-                ? versiculo.ativo
-                  ? t('Ligado. Vale para todas as suas comunidades.')
-                  : t('Desligado.')
-                : t('Ligar, desligar e escolher o horário.')
-            }
-            {...(versiculo?.ativo ? { valor: versiculo.hora } : {})}
-            rotuloAcessivel={
-              versiculo
-                ? versiculo.ativo
-                  ? t('Versículo do dia. Ligado, às {{hora}}', { hora: versiculo.hora })
-                  : t('Versículo do dia. Desligado')
-                : t('Versículo do dia.')
-            }
-            dica={t('Abre o horário e a notificação do versículo.')}
-            aoPressionar={() => router.push('/versiculo')}
-          />
-        </Cartao>
-      </Secao>
+    <Tela
+      pilha
+      titulo={t('Escolher um por um')}
+      descricao={t('Cada tipo de aviso, em cada comunidade.')}
+    >
+      {comunidades.length === 0 ? (
+        <EstadoVazio
+          icone="pessoas"
+          titulo={t('Nenhuma comunidade ainda')}
+          descricao={t('Quando você entrar numa comunidade, escolha aqui o que ela pode avisar.')}
+          acao={{
+            titulo: t('Entrar numa comunidade'),
+            variante: 'secundario',
+            aoPressionar: () => router.push('/comece-por-aqui'),
+          }}
+        />
+      ) : (
+        <>
+          {comunidades.length > 1 ? (
+            // Os nomes das igrejas são longos e a lista pode crescer: o seletor do aparelho, no
+            // lugar das pílulas que quebravam em várias linhas.
+            <CampoDeEscolha
+              rotulo={t('Comunidade')}
+              opcoes={comunidades.map((c) => ({ valor: c.id, rotulo: c.nome }))}
+              valor={escolhida}
+              aoMudar={setEscolhida}
+            />
+          ) : null}
+          {escolhida ? (
+            <PreferenciasDaComunidade
+              key={escolhida}
+              comunidadeId={escolhida}
+              nome={comunidades.find((c) => c.id === escolhida)?.nome ?? ''}
+            />
+          ) : null}
+        </>
+      )}
     </Tela>
   )
 }

@@ -299,6 +299,12 @@ export interface ExportacaoGerada {
 
 export interface PreferenciasDaConta {
   versiculo: { ativo: boolean; hora: string }
+  /** Quanto o celular avisa (D139); ausente numa API anterior, vale "tudo". */
+  nivel?: 'resposta' | 'essencial' | 'tudo'
+  /** Das 22:00 às 7:00, sem som (D139). */
+  silencioNoturno?: boolean
+  /** Sem som enquanto a pessoa serve num encontro que está acontecendo (D139). */
+  silencioNoEncontro?: boolean
   aparelhoAtual: { registrado: true; plataforma: string; desde: string } | { registrado: false }
 }
 

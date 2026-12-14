@@ -82,9 +82,9 @@ describe('destino dos avisos de ministério', () => {
         [`POST ${CAIXA}/n-001/lida`]: () => ({ status: 200, corpo: { ok: true } }),
       },
     })
-    await screen.findByRole('button', { name: /^Nova\. Ministérios\./ })
+    await screen.findByRole('button', { name: /^Nova\. Novidade\. Ministérios\./ })
     const antes = pedidosPara(servidor, 'GET', '/api/v1/eu').length
-    await fireEvent.press(screen.getByRole('button', { name: /^Nova\. Ministérios\./ }))
+    await fireEvent.press(screen.getByRole('button', { name: /^Nova\. Novidade\. Ministérios\./ }))
     await waitFor(() => expect(router.push).toHaveBeenCalledWith('/ministerios'))
     await waitFor(() =>
       expect(pedidosPara(servidor, 'GET', '/api/v1/eu').length).toBeGreaterThan(antes),

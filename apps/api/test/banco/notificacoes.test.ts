@@ -96,8 +96,20 @@ beforeAll(async () => {
     [bruno, TOKEN.bruno],
   ] as const) {
     expect((await registrar(p, t)).statusCode).toBe(200)
+    // Os testes não podem depender do relógio: o silêncio à noite (D139) tem testes próprios.
+    expect(
+      (await req('PUT', '/api/v1/eu/notificacoes', p, { silencioNoturno: false })).statusCode,
+    ).toBe(200)
   }
 })
+
+/** Um fuso em que agora é madrugada (02:xx) ou meio-dia (12:xx), para o silêncio à noite. */
+function fusoComHora(hora: number): string {
+  const utc = new Date().getUTCHours()
+  // Etc/GMT tem o sinal ao contrário: Etc/GMT-3 é UTC+3.
+  const desvio = ((((hora - utc) % 24) + 24 + 12) % 24) - 12
+  return desvio === 0 ? 'Etc/GMT' : `Etc/GMT${desvio > 0 ? '-' : '+'}${Math.abs(desvio)}`
+}
 
 afterAll(async () => {
   await trabalhador.parar()
@@ -410,5 +422,128 @@ describe('eventos, escalas, substituições e inscrições', () => {
       [ambos.id],
     )
     expect(rows.map((r) => r.titulo)).toEqual(['Vaga confirmada'])
+  })
+})
+
+describe('quando o app me avisa (D139)', () => {
+  // O que outros testes deixaram na fila sai antes: cada teste olha só o que ele mesmo mandou.
+  beforeEach(async () => {
+    await enviados()
+    await rm(arquivo, { force: true })
+  })
+
+  const minhas = (p: Pessoa) =>
+    b.su.query<{ id: string }>('select id from uj.notificacoes where conta_id = $1', [p.id])
+
+  it('padrões, validação e o nível "resposta": o aviso fica na caixa, mas o celular não toca', async () => {
+    const novo = await pessoaComSessao(b, app, config, 'Davi')
+    const padrao = (await req('GET', '/api/v1/eu/notificacoes', novo)).json()
+    expect(padrao).toMatchObject({ nivel: 'tudo', silencioNoturno: true, silencioNoEncontro: true })
+    expect((await req('PUT', '/api/v1/eu/notificacoes', ana, { nivel: 'muito' })).statusCode).toBe(
+      400,
+    )
+    const mudou = await req('PUT', '/api/v1/eu/notificacoes', ana, { nivel: 'resposta' })
+    expect(mudou.json()).toMatchObject({ nivel: 'resposta', silencioNoturno: false })
+    try {
+      const antes = (await minhas(ana)).rows.length
+      await publicarAviso('Culto de domingo', 'Às 10:00.')
+      expect((await minhas(ana)).rows.length).toBe(antes + 1)
+      const tokens = (await enviados()).map((m) => m.token)
+      expect(tokens).toContain(`…${TOKEN.ambos.slice(-6)}`)
+      expect(tokens).not.toContain(`…${TOKEN.ana.slice(-6)}`)
+    } finally {
+      await req('PUT', '/api/v1/eu/notificacoes', ana, { nivel: 'tudo' })
+    }
+  })
+
+  it('silêncio à noite: das 22:00 às 7:00 no fuso da comunidade, chega sem som', async () => {
+    const { rows } = await b.su.query<{ fuso: string }>(
+      'select fuso from uj.comunidades where id = $1',
+      [comA],
+    )
+    await req('PUT', '/api/v1/eu/notificacoes', ana, { silencioNoturno: true })
+    try {
+      await b.su.query('update uj.comunidades set fuso = $2 where id = $1', [comA, fusoComHora(2)])
+      await publicarAviso('Vigília', 'Sexta à noite.')
+      const noite = await enviados()
+      expect(noite.find((m) => m.token.endsWith(TOKEN.ana.slice(-6)))).toMatchObject({
+        silencioso: true,
+      })
+      // Quem desligou o silêncio continua com som.
+      expect(noite.find((m) => m.token.endsWith(TOKEN.ambos.slice(-6)))).not.toHaveProperty(
+        'silencioso',
+      )
+      await rm(arquivo, { force: true })
+      await b.su.query('update uj.comunidades set fuso = $2 where id = $1', [comA, fusoComHora(12)])
+      await publicarAviso('Almoço', 'Depois do culto.')
+      const dia = (await enviados()).find((m) => m.token.endsWith(TOKEN.ana.slice(-6)))
+      expect(dia).toBeDefined()
+      expect(dia).not.toHaveProperty('silencioso')
+    } finally {
+      await b.su.query('update uj.comunidades set fuso = $2 where id = $1', [comA, rows[0]!.fuso])
+      await req('PUT', '/api/v1/eu/notificacoes', ana, { silencioNoturno: false })
+    }
+  })
+
+  it('durante o encontro em que serve, sem som; e a convocação responde-se na caixa', async () => {
+    const vinculoAna = (
+      await b.su.query<{ id: string }>(
+        'select id from uj.vinculos where conta_id = $1 and comunidade_id = $2',
+        [ana.id, comA],
+      )
+    ).rows[0]!.id
+    const evento = await req('POST', `/api/v1/c/${comA}/eventos`, org, {
+      titulo: 'Ensaio geral',
+      categoria: 'Ensaio',
+      inicio: new Date(Date.now() + 2 * 24 * 3600_000).toISOString(),
+      duracaoMin: 120,
+    })
+    const eventoId = evento.json().id as string
+    await req('POST', `/api/v1/c/${comA}/eventos/${eventoId}/atribuicoes`, org, {
+      vinculoId: vinculoAna,
+    })
+    await req('POST', `/api/v1/c/${comA}/eventos/${eventoId}/status`, org, { status: 'publicado' })
+
+    // A caixa traz a convocação de Ana para responder; a organizadora não recebe nada para responder.
+    const caixa = (await req('GET', '/api/v1/eu/notificacoes/caixa', ana)).json()
+    const convocacao = caixa.notificacoes.find(
+      (n: { titulo: string }) => n.titulo === 'Nova convocação',
+    )
+    expect(convocacao.convocacao).toMatchObject({ estado: 'pendente' })
+    const atribuicaoId = convocacao.convocacao.atribuicaoId as string
+    for (const n of (await req('GET', '/api/v1/eu/notificacoes/caixa', org)).json().notificacoes) {
+      expect(n.convocacao).toBeNull()
+    }
+    expect(
+      (await req('POST', `/api/v1/c/${comA}/atribuicoes/${atribuicaoId}/confirmar`, ana))
+        .statusCode,
+    ).toBe(200)
+    const depois = (await req('GET', '/api/v1/eu/notificacoes/caixa', ana)).json()
+    expect(
+      depois.notificacoes.find((n: { id: string }) => n.id === convocacao.id).convocacao,
+    ).toMatchObject({ atribuicaoId, estado: 'confirmada' })
+
+    // O encontro começa: Ana serve nele e o aviso chega sem som; Carla, que não serve, com som.
+    await b.su.query(`update uj.eventos set inicio = now() - interval '10 minutes' where id = $1`, [
+      eventoId,
+    ])
+    await rm(arquivo, { force: true })
+    await publicarAviso('Lanche', 'Na saída.')
+    const lista = await enviados()
+    expect(lista.find((m) => m.token.endsWith(TOKEN.ana.slice(-6)))).toMatchObject({
+      silencioso: true,
+    })
+    expect(lista.find((m) => m.token.endsWith(TOKEN.ambos.slice(-6)))).not.toHaveProperty(
+      'silencioso',
+    )
+    // Desligado, volta o som.
+    await req('PUT', '/api/v1/eu/notificacoes', ana, { silencioNoEncontro: false })
+    await rm(arquivo, { force: true })
+    await publicarAviso('Recado', 'Até já.')
+    expect(
+      (await enviados()).find((m) => m.token.endsWith(TOKEN.ana.slice(-6))),
+    ).not.toHaveProperty('silencioso')
+    await req('PUT', '/api/v1/eu/notificacoes', ana, { silencioNoEncontro: true })
+    await b.su.query(`update uj.eventos set status = 'encerrado' where id = $1`, [eventoId])
   })
 })

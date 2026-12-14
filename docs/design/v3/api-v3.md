@@ -183,6 +183,10 @@ Cada item da caixa ganhou dois campos (os de antes não mudaram):
 - `assunto: string | null`: o **título real** do aviso ou do encontro (`Ensaio do louvor às 15h`, `Sábado Jovem`). É `null` quando não há (pedido de entrada), quando o aviso saiu do ar ou venceu, quando é de autor que a pessoa bloqueou, ou quando o encontro é rascunho. `titulo` e `texto` seguem genéricos, como saem na tela bloqueada. Nunca há pedido de oração, música ou pessoa nesse campo.
 - `eventoId: string | null`: o encontro a que a notificação se refere (convocação, lembrete, cancelamento), para o toque abrir "Sua parte".
 
+- `convocacao: { atribuicaoId, estado } | null` (D139, 14/12/2026): a convocação da **própria conta** a que a notificação se refere, de encontro publicado que ainda não acabou, para responder na caixa (`POST /c/:id/atribuicoes/:atribuicaoId/confirmar` ou `/recusar`). Nula nas outras notificações, inclusive quando a liderança é avisada da convocação de outra pessoa.
+
+"Quando o app me avisa" (D139): `GET` e `PUT /eu/notificacoes` têm também `nivel` (`resposta`, `essencial` ou `tudo`, padrão `tudo`), `silencioNoturno` e `silencioNoEncontro` (padrão ligados). O nível vale só para o celular; a caixa recebe tudo o que as preferências por tipo deixam.
+
 `nao-lidas` agora devolve `{ naoLidas, avisos, convocacoes, pedidosDeEntrada }`. As três quebras são partes do mesmo conjunto de `naoLidas` (convocações = "Nova convocação" e "Falta responder"). Agrupar ("4 avisos novos") é do app.
 
 ## `POST /api/auth/codigo/previa` (pública)

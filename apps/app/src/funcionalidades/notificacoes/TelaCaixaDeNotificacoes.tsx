@@ -1,38 +1,49 @@
-import { ESPACO, RITMO } from '@uj/tokens'
-import { useQueryClient } from '@tanstack/react-query'
+import { ALTURA, ESPACO, RITMO } from '@uj/tokens'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { router } from 'expo-router'
 import { useMemo } from 'react'
-import { FlatList, View } from 'react-native'
+import { FlatList, Pressable, View } from 'react-native'
 
 import { relerLideranca } from '@/estado/relerLideranca'
+import { CHAVES } from '@/estado/clienteDeConsulta'
 import { useSessao } from '@/estado/sessao'
 import { useIdioma } from '@/i18n'
+import { api } from '@/servicos/api'
 import { Aviso } from '@/ui/Aviso'
-import { Botao, BotaoIcone } from '@/ui/Botao'
+import { Botao, BotaoIcone, ParDeBotoes } from '@/ui/Botao'
 import { Cartao } from '@/ui/Cartao'
 import { CartaoDeEsqueleto, Esqueleto, LinhaDeEsqueleto } from '@/ui/Esqueleto'
-import { Chip } from '@/ui/Chip'
+import { Chip, type TomDoChip } from '@/ui/Chip'
 import { AvisoDeFalha, ErroDaTela } from '@/ui/Falha'
-import { LinhaDeLista, Lista } from '@/ui/LinhaDeLista'
+import type { NomeDoIcone } from '@/ui/Icone'
+import { Lista } from '@/ui/LinhaDeLista'
 import { Secao } from '@/ui/Secao'
+import { useTema } from '@/ui/tema'
 import { Sol } from '@/ui/Sol'
 import { Tela } from '@/ui/Tela'
 import { Texto } from '@/ui/Texto'
 import { mostrarToast } from '@/ui/Toast'
 
 import {
-  ICONE_DO_TIPO,
-  agruparPorLeitura,
+  TEXTO_DEPOIS_DE_RESPONDER,
+  confirmarQueNaoPodeIr,
+  useInvalidarEscalas,
+  type Resposta,
+} from '../escalas/consultas'
+import { naComunidade } from '../eventos/consultas'
+import {
+  ROTULO_DA_ESPECIE,
+  ROTULO_DO_DIA,
+  agruparPorDia,
   destinoDaNotificacao,
-  resumoPorTipo,
+  especieDaNotificacao,
+  horaNaCaixa,
   rotaDoDestino,
-  tempoRelativo,
-  textoDeNaoLidas,
   useCaixaDeNotificacoes,
   useMarcarComoLida,
   useMarcarTodasComoLidas,
   useNaoLidas,
-  useQuebraDoSino,
+  type EspecieDaNotificacao,
   type NotificacaoDaCaixa,
 } from './caixa'
 
@@ -82,21 +93,39 @@ function useAbrirNotificacao() {
   }
 }
 
+const APARENCIA_DA_ESPECIE: Readonly<
+  Record<EspecieDaNotificacao, { tom: TomDoChip; icone: NomeDoIcone }>
+> = {
+  pedeResposta: { tom: 'alerta', icone: 'espera' },
+  mudanca: { tom: 'erro', icone: 'avisoAlerta' },
+  novidade: { tom: 'neutro', icone: 'sino' },
+}
+
 /**
- * Rota `/caixa-de-notificacoes` (D42, D68): o sino. O que aconteceu nas comunidades da pessoa,
- * em dois grupos, "Novas" e "Antes", cada linha com o título real do aviso ou do encontro (o
- * `assunto` da D66) e a contagem por tipo no alto ("4 avisos novos", "1 convocação nova").
- * Tocar abre o destino (a convocação abre o encontro, o aviso abre o aviso) e marca como lida.
- * Rolagem infinita de 20 em 20, com "Mostrar mais antigas" para quem não rola. Não lida tem a
- * palavra "Nova" (cor nunca é o único sinal). Os ajustes abrem pelo ícone do cabeçalho.
+ * Rota `/caixa-de-notificacoes` (D42, D68, D139), como no protótipo da versão C: "2 novas. Ficam
+ * aqui por 30 dias.", "Marcar todas como lidas" e as notificações por dia (Hoje, Ontem, Esta semana,
+ * Antes). Cada uma diz o que é ("Pede resposta", "Mudança", "Novidade") e a hora; a convocação ainda
+ * sem resposta tem "Não posso" e "Aceitar" ali mesmo. Tocar abre o destino e marca como lida.
+ * Rolagem infinita de 20 em 20, com "Mostrar mais antigas" para quem não rola. Os ajustes abrem
+ * pelo botão do cabeçalho.
  */
 export function TelaCaixaDeNotificacoes() {
   const { t } = useIdioma()
+  const { data: naoLidas } = useNaoLidas()
+  const descricao =
+    naoLidas === undefined
+      ? t('Ficam aqui por 30 dias.')
+      : naoLidas > 0
+        ? t('{{n}} nova. Ficam aqui por 30 dias.', {
+            n: naoLidas,
+            plural: '{{n}} novas. Ficam aqui por 30 dias.',
+          })
+        : t('Tudo lido. Ficam aqui por 30 dias.')
   return (
     <Tela
       pilha
       titulo={t('Notificações')}
-      descricao={t('O que aconteceu nas suas comunidades nos últimos 30 dias.')}
+      descricao={descricao}
       rolar={false}
       acoes={
         <BotaoIcone
@@ -113,23 +142,16 @@ export function TelaCaixaDeNotificacoes() {
 }
 
 function ConteudoDaCaixa() {
-  const { t, idioma } = useIdioma()
+  const { t } = useIdioma()
   const caixa = useCaixaDeNotificacoes()
   const { data: naoLidas = 0 } = useNaoLidas()
-  const quebra = useQuebraDoSino()
   const marcarTodas = useMarcarTodasComoLidas()
   const abrir = useAbrirNotificacao()
   const { comunidades } = useSessao()
   const variasComunidades = comunidades.length > 1
 
   const itens = useMemo(() => caixa.data?.pages.flatMap((p) => p.notificacoes) ?? [], [caixa.data])
-  const grupos = useMemo(() => {
-    const { novas, antes } = agruparPorLeitura(itens)
-    return [
-      ...(novas.length ? [{ chave: 'novas', rotulo: t('Novas'), itens: novas }] : []),
-      ...(antes.length ? [{ chave: 'antes', rotulo: t('Antes'), itens: antes }] : []),
-    ]
-  }, [itens, t])
+  const grupos = useMemo(() => agruparPorDia(itens), [itens])
 
   if (caixa.isPending && caixa.fetchStatus === 'paused') {
     return (
@@ -175,7 +197,6 @@ function ConteudoDaCaixa() {
   }
 
   const temNaoLidas = naoLidas > 0 || itens.some((n) => !n.lida)
-  const porTipo = resumoPorTipo(quebra.data, idioma)
   const carregarMais = () => {
     if (caixa.hasNextPage && !caixa.isFetchingNextPage && !caixa.isFetchNextPageError) {
       void caixa.fetchNextPage()
@@ -184,25 +205,9 @@ function ConteudoDaCaixa() {
 
   const cabecalho = temNaoLidas ? (
     <View style={{ gap: ESPACO.e12, alignItems: 'flex-start' }}>
-      <Texto variante="corpo" cor="textoSuave">
-        {naoLidas > 0
-          ? t('Você tem {{naoLidas}}.', { naoLidas: textoDeNaoLidas(naoLidas, idioma) })
-          : t('Há notificações não lidas.')}
-      </Texto>
-      {porTipo.length > 0 ? (
-        <View
-          testID="contagem-por-tipo"
-          style={{ flexDirection: 'row', flexWrap: 'wrap', gap: ESPACO.e8 }}
-        >
-          {porTipo.map((tipo) => (
-            <Chip key={tipo.chave} tom="neutro" texto={tipo.texto} />
-          ))}
-        </View>
-      ) : null}
       <Botao
         titulo={t('Marcar todas como lidas')}
-        variante="secundario"
-        icone="check"
+        variante="terciario"
         carregando={marcarTodas.isPending}
         aoPressionar={() =>
           marcarTodas.mutate(undefined, {
@@ -237,32 +242,28 @@ function ConteudoDaCaixa() {
       variante="secundario"
       aoPressionar={() => void caixa.fetchNextPage()}
     />
-  ) : (
-    <Texto variante="legenda" cor="textoSuave">
-      {t('As notificações ficam aqui por 30 dias.')}
-    </Texto>
-  )
+  ) : null
 
   return (
     <FlatList
       testID="lista-de-notificacoes"
       style={{ flex: 1 }}
       data={grupos}
-      keyExtractor={(g) => g.chave}
+      keyExtractor={(g) => g.dia}
       initialNumToRender={10}
       onEndReached={carregarMais}
       onEndReachedThreshold={0.5}
       refreshing={caixa.isRefetching && !caixa.isFetchingNextPage}
       onRefresh={() => void caixa.refetch()}
       {...(cabecalho ? { ListHeaderComponent: cabecalho } : {})}
-      ListFooterComponent={rodape}
+      {...(rodape ? { ListFooterComponent: rodape } : {})}
       contentContainerStyle={{ gap: RITMO.entreSecoes, paddingBottom: RITMO.entreSecoes }}
       renderItem={({ item: grupo }) => (
-        <Secao titulo={grupo.rotulo}>
+        <Secao titulo={t(ROTULO_DO_DIA[grupo.dia])}>
           <Cartao lista>
             <Lista>
               {grupo.itens.map((n) => (
-                <LinhaDaNotificacao
+                <ItemDaCaixa
                   key={n.id}
                   notificacao={n}
                   mostrarComunidade={variasComunidades}
@@ -277,7 +278,11 @@ function ConteudoDaCaixa() {
   )
 }
 
-function LinhaDaNotificacao({
+/**
+ * Uma notificação: o que ela é e a hora no alto, o título e o assunto real (D66). A convocação da
+ * própria pessoa ainda sem resposta tem "Não posso" e "Aceitar" embaixo; respondida, diz como ficou.
+ */
+function ItemDaCaixa({
   notificacao: n,
   mostrarComunidade,
   aoPressionar,
@@ -287,29 +292,119 @@ function LinhaDaNotificacao({
   aoPressionar: () => void
 }) {
   const { t, idioma } = useIdioma()
-  const quando = tempoRelativo(n.criadoEm, new Date(), idioma)
+  const { cores } = useTema()
+  const especie = especieDaNotificacao(n)
+  const aparencia = APARENCIA_DA_ESPECIE[especie]
+  const hora = horaNaCaixa(n.criadoEm, new Date(), idioma)
   // Dentro do app vale o título real (o `assunto`); sem ele, o texto genérico da notificação.
   const conteudo = n.assunto ?? n.texto
   const descricao = mostrarComunidade ? `${n.comunidade.nome}. ${conteudo}` : conteudo
   return (
-    <LinhaDeLista
-      icone={ICONE_DO_TIPO[n.tipo] ?? 'sino'}
-      titulo={n.titulo}
-      // O "há 6 dias" na frente da descrição: ao lado do chip "Nova" ele espremia o texto numa coluna
-      // de 95 pt (capturas de 22/11/2026), e na frente nunca some no corte das 3 linhas.
-      descricao={`${quando} · ${descricao}`}
-      linhasDaDescricao={3}
-      extra={n.lida ? undefined : <Chip tom="info" texto={t('Nova')} />}
-      rotuloAcessivel={[
-        n.lida ? null : t('Nova.'),
-        frase(n.titulo),
-        frase(conteudo),
-        `${n.comunidade.nome}, ${quando}.`,
-      ]
-        .filter(Boolean)
-        .join(' ')}
-      dica={n.destino || n.eventoId ? t('Abre e marca como lida.') : t('Marca como lida.')}
-      aoPressionar={aoPressionar}
-    />
+    <View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={[
+          n.lida ? null : t('Nova.'),
+          frase(t(ROTULO_DA_ESPECIE[especie])),
+          frase(n.titulo),
+          frase(conteudo),
+          `${n.comunidade.nome}, ${hora}.`,
+        ]
+          .filter(Boolean)
+          .join(' ')}
+        accessibilityHint={
+          n.destino || n.eventoId ? t('Abre e marca como lida.') : t('Marca como lida.')
+        }
+        onPress={aoPressionar}
+        style={({ pressed }) => ({
+          minHeight: ALTURA.linha,
+          gap: ESPACO.e4,
+          paddingHorizontal: RITMO.recuoDoCartao,
+          paddingVertical: ESPACO.e12,
+          backgroundColor: pressed ? cores.pressionado : 'transparent',
+        })}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESPACO.e8 }}>
+          <Chip texto={t(ROTULO_DA_ESPECIE[especie])} tom={aparencia.tom} icone={aparencia.icone} />
+          <View style={{ flex: 1 }} />
+          {n.lida ? null : <Chip tom="info" texto={t('Nova')} />}
+          <Texto variante="meta" cor="textoSuave">
+            {hora}
+          </Texto>
+        </View>
+        <Texto variante="tituloItem" style={{ marginTop: ESPACO.e4 }}>
+          {n.titulo}
+        </Texto>
+        <Texto variante="apoio" cor="textoSuave" numberOfLines={3}>
+          {descricao}
+        </Texto>
+      </Pressable>
+      {n.convocacao ? <RespostaNaCaixa notificacao={n} /> : null}
+    </View>
+  )
+}
+
+/** A resposta da convocação dentro da notificação (D139), com o mesmo toast da Agenda (D54). */
+function RespostaNaCaixa({ notificacao: n }: { notificacao: NotificacaoDaCaixa }) {
+  const { t } = useIdioma()
+  const consultas = useQueryClient()
+  const marcar = useMarcarComoLida()
+  const invalidarEscalas = useInvalidarEscalas(n.comunidade.id)
+  const convocacao = n.convocacao!
+  const responder = useMutation({
+    mutationFn: (resposta: Resposta) =>
+      api.post(
+        `${naComunidade(n.comunidade.id)}/atribuicoes/${convocacao.atribuicaoId}/${resposta}`,
+      ),
+    onSuccess: async (_r, resposta) => {
+      mostrarToast({ texto: t(TEXTO_DEPOIS_DE_RESPONDER[resposta]) })
+      if (!n.lida) marcar.mutate(n.id)
+      await Promise.all([
+        consultas.invalidateQueries({ queryKey: CHAVES.paginasDaCaixa }),
+        invalidarEscalas(),
+      ])
+    },
+  })
+  const estilo = {
+    paddingHorizontal: RITMO.recuoDoCartao,
+    paddingBottom: ESPACO.e16,
+    gap: ESPACO.e8,
+  }
+  if (convocacao.estado !== 'pendente') {
+    return (
+      <View style={[estilo, { flexDirection: 'row' }]}>
+        {convocacao.estado === 'confirmada' ? (
+          <Chip situacao="aceitou" texto={t('Você aceitou')} />
+        ) : convocacao.estado === 'recusada' ? (
+          <Chip tom="neutro" icone="cancelar" texto={t('Você avisou que não pode')} />
+        ) : (
+          <Chip tom="alerta" icone="trocar" texto={t('Você pediu troca')} />
+        )}
+      </View>
+    )
+  }
+  return (
+    <View style={estilo}>
+      {responder.isError ? (
+        <AvisoDeFalha erro={responder.error} titulo={t('Não deu para registrar sua resposta.')} />
+      ) : null}
+      <ParDeBotoes>
+        <Botao
+          titulo={t('Não posso')}
+          variante="secundario"
+          rotuloAcessivel={t('Não posso: {{assunto}}', { assunto: n.assunto ?? n.titulo })}
+          desabilitado={responder.isPending}
+          aoPressionar={async () => {
+            if (await confirmarQueNaoPodeIr()) responder.mutate('recusar')
+          }}
+        />
+        <Botao
+          titulo={t('Aceitar')}
+          rotuloAcessivel={t('Aceitar: {{assunto}}', { assunto: n.assunto ?? n.titulo })}
+          carregando={responder.isPending}
+          aoPressionar={() => responder.mutate('confirmar')}
+        />
+      </ParDeBotoes>
+    </View>
   )
 }

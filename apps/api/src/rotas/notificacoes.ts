@@ -47,6 +47,9 @@ interface LinhaDaCaixa {
   interesse_areas: string[] | null
   interesse_para_mim: boolean | null
   interesse_quem: string | null
+  /** A convocação da própria pessoa, para responder na caixa (D139). */
+  convocacao_id: string | null
+  convocacao_estado: string | null
 }
 
 /** Título gravado em 0033 para a notificação que vai à própria pessoa. */
@@ -136,6 +139,11 @@ function itemDaCaixa(l: LinhaDaCaixa, idioma: Idioma) {
     // O texto acima segue genérico (NOT-02); pedido de oração, música e pessoa nunca entram.
     assunto: l.tipo === 'interesses' ? assuntoDoInteresse(l, idioma) : l.assunto,
     eventoId: l.evento_id,
+    // Só a convocação da própria pessoa, de encontro que ainda não acabou (D139).
+    convocacao:
+      l.convocacao_id && l.convocacao_estado
+        ? { atribuicaoId: l.convocacao_id, estado: l.convocacao_estado }
+        : null,
     lida: l.lida_em !== null,
     lidaEm: l.lida_em,
     criadoEm: l.criado_em,
@@ -160,6 +168,33 @@ function lerCursor(cursor: string): { micros: string; id: string } {
   return { micros: partes[1]!, id: partes[2]! }
 }
 
+/** Quanto o celular avisa (D139): a caixa recebe tudo; o nível vale só para o push. */
+const NIVEIS_DO_CELULAR = ['resposta', 'essencial', 'tudo'] as const
+
+const COLUNAS_DA_CONTA =
+  'versiculo_ativo, versiculo_hora, push_nivel, silencio_noturno, silencio_no_encontro'
+
+interface LinhaDePreferenciaDaConta {
+  versiculo_ativo: boolean
+  versiculo_hora: string
+  push_nivel: (typeof NIVEIS_DO_CELULAR)[number]
+  silencio_noturno: boolean
+  silencio_no_encontro: boolean
+}
+
+/** Sem linha, valem os padrões da 0058: tudo, e os dois silêncios ligados. */
+function preferenciaDaConta(pref: LinhaDePreferenciaDaConta | undefined) {
+  return {
+    versiculo: {
+      ativo: pref?.versiculo_ativo ?? VERSICULO_PADRAO.ativo,
+      hora: pref?.versiculo_hora ?? VERSICULO_PADRAO.hora,
+    },
+    nivel: pref?.push_nivel ?? 'tudo',
+    silencioNoturno: pref?.silencio_noturno ?? true,
+    silencioNoEncontro: pref?.silencio_no_encontro ?? true,
+  }
+}
+
 export function registrarRotasDeNotificacoes(app: FastifyInstance, api: pg.Pool): void {
   const daConta = <T>(pedido: FastifyRequest, trabalho: (c: pg.PoolClient) => Promise<T>) =>
     emTransacao(api, { contaId: pedido.sessao!.contaId, comunidadeId: null }, trabalho)
@@ -170,8 +205,8 @@ export function registrarRotasDeNotificacoes(app: FastifyInstance, api: pg.Pool)
   app.get('/api/v1/eu/notificacoes', sessao, async (pedido) =>
     daConta(pedido, async (c) => {
       const pref = (
-        await c.query<{ versiculo_ativo: boolean; versiculo_hora: string }>(
-          'select versiculo_ativo, versiculo_hora from uj.preferencias_conta where conta_id = $1',
+        await c.query<LinhaDePreferenciaDaConta>(
+          `select ${COLUNAS_DA_CONTA} from uj.preferencias_conta where conta_id = $1`,
           [pedido.sessao!.contaId],
         )
       ).rows[0]
@@ -183,10 +218,7 @@ export function registrarRotasDeNotificacoes(app: FastifyInstance, api: pg.Pool)
         )
       ).rows[0]
       return {
-        versiculo: {
-          ativo: pref?.versiculo_ativo ?? VERSICULO_PADRAO.ativo,
-          hora: pref?.versiculo_hora ?? VERSICULO_PADRAO.hora,
-        },
+        ...preferenciaDaConta(pref),
         aparelhoAtual: aparelho
           ? { registrado: true, plataforma: aparelho.plataforma, desde: aparelho.criado_em }
           : { registrado: false },
@@ -197,22 +229,40 @@ export function registrarRotasDeNotificacoes(app: FastifyInstance, api: pg.Pool)
   app.put('/api/v1/eu/notificacoes', sessao, async (pedido) => {
     const corpo = validar(
       z
-        .object({ versiculoAtivo: z.boolean().optional(), versiculoHora: hora.optional() })
+        .object({
+          versiculoAtivo: z.boolean().optional(),
+          versiculoHora: hora.optional(),
+          nivel: z.enum(NIVEIS_DO_CELULAR).optional(),
+          silencioNoturno: z.boolean().optional(),
+          silencioNoEncontro: z.boolean().optional(),
+        })
         .refine((o) => Object.keys(o).length > 0, 'Nada para alterar.'),
       pedido.body,
     )
     return daConta(pedido, async (c) => {
-      const { rows } = await c.query<{ versiculo_ativo: boolean; versiculo_hora: string }>(
-        `insert into uj.preferencias_conta (conta_id, versiculo_ativo, versiculo_hora)
-         values ($1, coalesce($2, true), coalesce($3, '07:00'))
+      const { rows } = await c.query<LinhaDePreferenciaDaConta>(
+        `insert into uj.preferencias_conta (conta_id, versiculo_ativo, versiculo_hora, push_nivel,
+                                            silencio_noturno, silencio_no_encontro)
+         values ($1, coalesce($2, true), coalesce($3, '07:00'), coalesce($4, 'tudo'),
+                 coalesce($5, true), coalesce($6, true))
          on conflict (conta_id) do update
            set versiculo_ativo = coalesce($2, uj.preferencias_conta.versiculo_ativo),
                versiculo_hora = coalesce($3, uj.preferencias_conta.versiculo_hora),
+               push_nivel = coalesce($4, uj.preferencias_conta.push_nivel),
+               silencio_noturno = coalesce($5, uj.preferencias_conta.silencio_noturno),
+               silencio_no_encontro = coalesce($6, uj.preferencias_conta.silencio_no_encontro),
                atualizado_em = now()
-         returning versiculo_ativo, versiculo_hora`,
-        [pedido.sessao!.contaId, corpo.versiculoAtivo ?? null, corpo.versiculoHora ?? null],
+         returning ${COLUNAS_DA_CONTA}`,
+        [
+          pedido.sessao!.contaId,
+          corpo.versiculoAtivo ?? null,
+          corpo.versiculoHora ?? null,
+          corpo.nivel ?? null,
+          corpo.silencioNoturno ?? null,
+          corpo.silencioNoEncontro ?? null,
+        ],
       )
-      return { versiculo: { ativo: rows[0]!.versiculo_ativo, hora: rows[0]!.versiculo_hora } }
+      return preferenciaDaConta(rows[0])
     })
   })
 
@@ -291,10 +341,12 @@ export function registrarRotasDeNotificacoes(app: FastifyInstance, api: pg.Pool)
                 uj.alvo_da_notificacao(n.id) as alvo,
                 x.assunto, x.evento_id,
                 ix.nome as interesse_nome, ix.areas as interesse_areas,
-                ix.para_mim as interesse_para_mim, ix.quem_vai_falar as interesse_quem
+                ix.para_mim as interesse_para_mim, ix.quem_vai_falar as interesse_quem,
+                cv.atribuicao_id as convocacao_id, cv.estado as convocacao_estado
            from uj.notificacoes n
            left join lateral uj.assunto_da_notificacao(n.id) x on true
            left join lateral uj.interesse_da_notificacao(n.id) ix on true
+           left join lateral uj.convocacao_da_notificacao(n.id) cv on true
           where $1::bigint is null
              or (n.criado_em, n.id) < (timestamptz 'epoch' + $1::bigint * interval '1 microsecond',
                                        $2::uuid)
