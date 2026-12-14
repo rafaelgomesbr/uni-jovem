@@ -17,6 +17,8 @@ interface PropsDaSecao {
   rodape?: string
   /** Ação curta à direita do nome (ex.: terciário "Ver todos"). */
   acao?: ReactNode
+  /** Quantos itens o grupo tem, em letra pequena ao lado do nome ("Membros 13"). */
+  contagem?: number
   children: ReactNode
 }
 
@@ -25,7 +27,14 @@ interface PropsDaSecao {
  * o intervalo de 16 da tela) e 8 abaixo; o título, 34 acima e 12 abaixo (D119). Dois níveis de peso na tela (D83): o rótulo pequeno e cinza para
  * agrupar e o título de seção de 20 para o que a pessoa veio ver.
  */
-export function Secao({ titulo, estilo = 'rotulo', rodape, acao, children }: PropsDaSecao) {
+export function Secao({
+  titulo,
+  estilo = 'rotulo',
+  rodape,
+  acao,
+  contagem,
+  children,
+}: PropsDaSecao) {
   const comTitulo = estilo === 'titulo'
   return (
     <View
@@ -46,6 +55,11 @@ export function Secao({ titulo, estilo = 'rotulo', rodape, acao, children }: Pro
         {comTitulo ? (
           <Texto variante="secao" style={{ flex: 1 }}>
             {titulo}
+            {contagem !== undefined ? (
+              <Texto variante="apoio" cor="textoSuave" tabular>
+                {`  ${contagem}`}
+              </Texto>
+            ) : null}
           </Texto>
         ) : (
           <Texto variante="sobrancelha" cor="textoSuave" style={{ flex: 1 }}>

@@ -130,8 +130,10 @@ describe('só para consulta (ADR 0011)', () => {
       </>,
       { papel: 'admin', rotas: { [`GET ${BASE}/mural`]: MURAL } },
     )
-    expect(await screen.findByRole('button', { name: 'Novo aviso' })).toBeOnTheScreen()
-    expect(screen.getByRole('button', { name: 'Convidar' })).toBeOnTheScreen()
+    // A liderança pede oração pelo Mural (o Novo dela é outro, D133).
+    expect(
+      await screen.findByRole('button', { name: 'Pedir oração ou agradecer' }),
+    ).toBeOnTheScreen()
     for (const [r, a] of AS_ACOES) expect(screen.getByText(`${r}.${a}=sim`)).toBeOnTheScreen()
     expect(screen.queryByTestId('faixa-so-para-consulta')).toBeNull()
     expect(screen.queryByText(MENSAGEM_SO_PARA_CONSULTA)).toBeNull()
@@ -198,9 +200,8 @@ describe('só para consulta (ADR 0011)', () => {
       expect(screen.getByText(`${acao}=sim`)).toBeOnTheScreen()
     }
     // Nenhuma ação rápida grava; a exclusão da comunidade segue alcançável para a administração.
-    expect(screen.queryByRole('button', { name: 'Novo aviso' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Convidar' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Pedir oração' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Pedir oração ou agradecer' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Convidar uma pessoa/ })).toBeNull()
   })
 
   test('soLeitura no detalhe da comunidade (GET /c/:id, onde a API manda) também vale', async () => {

@@ -4,7 +4,7 @@ import { StyleSheet } from 'react-native'
 
 import { BASE, pedidosPara, renderizarTela } from '@/testes/telas'
 
-import { TelaComunidade } from '../../comunidade/TelaComunidade'
+import { TelaAjustesDaComunidade } from '../../comunidade/TelaAjustesDaComunidade'
 import { Numero } from '../GraficoDeBarras'
 import { TelaExportacoes } from '../TelaExportacoes'
 import { rotuloDoPeriodo, TelaRelatorios } from '../TelaRelatorios'
@@ -43,7 +43,7 @@ describe('relatórios', () => {
     expect(servidor.pedidos.filter((p) => p.url.includes('/relatorios/'))).toHaveLength(0)
   })
 
-  test('o mural lista Relatórios só dentro da Organização, dobrada, para organizador para cima (D70)', async () => {
+  test('Relatórios ficam em "Ajustes da comunidade", para organizador para cima (D133)', async () => {
     const mural = (organizacao: unknown) => () => ({
       status: 200,
       corpo: {
@@ -53,24 +53,18 @@ describe('relatórios', () => {
         organizacao,
       },
     })
-    const membro = await renderizarTela(<TelaComunidade />, {
+    const membro = await renderizarTela(<TelaAjustesDaComunidade />, {
       papel: 'membro',
       rotas: { [`GET ${BASE}/mural`]: mural(null) },
     })
-    expect(
-      await screen.findByRole('button', { name: /^Ver pedidos e agradecimentos/ }),
-    ).toBeOnTheScreen()
-    expect(screen.queryByRole('button', { name: /^Organização/ })).toBeNull()
+    expect(await screen.findByText('Só a liderança mexe nos ajustes')).toBeOnTheScreen()
     expect(screen.queryByRole('button', { name: /^Relatórios[.]/ })).toBeNull()
     await membro.unmount()
 
-    await renderizarTela(<TelaComunidade />, {
+    await renderizarTela(<TelaAjustesDaComunidade />, {
       papel: 'organizador',
       rotas: { [`GET ${BASE}/mural`]: mural({ pedidosDeEntrada: 0 }) },
     })
-    // Dobrada: o organizador abre a Organização e então chega aos Relatórios.
-    expect(screen.queryByRole('button', { name: /^Relatórios[.]/ })).toBeNull()
-    await fireEvent.press(await screen.findByRole('button', { name: /^Organização/ }))
     await fireEvent.press(await screen.findByRole('button', { name: /^Relatórios[.]/ }))
     expect(router.push).toHaveBeenCalledWith('/relatorios')
   })

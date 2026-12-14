@@ -29,6 +29,7 @@ import { CHIP_DO_ESTADO_DA_COMUNIDADE, NOME_DO_ESTADO_DA_COMUNIDADE } from './no
 import { useComunidadesEmExclusao, useDesfazerExclusao } from './consultas'
 import { dataDoApagamento } from './dataDoApagamento'
 import { useSairDaComunidade } from './sairDaComunidade'
+import { useTemAjustesDaComunidade } from './TelaAjustesDaComunidade'
 
 /** Fecha a folha: volta para quem abriu ou, aberta por link, para o Início. */
 function fechar() {
@@ -47,6 +48,7 @@ export function TelaTrocarComunidade() {
   const { comunidades, comunidadeAtiva, trocarComunidade, conta } = useSessao()
   const consultas = useQueryClient()
   const sair = useSairDaComunidade(comunidadeAtiva)
+  const temAjustes = useTemAjustesDaComunidade(comunidadeAtiva?.estado === 'ativa')
 
   async function escolher(c: ComunidadeDoVinculo) {
     const jaEra = c.id === comunidadeAtiva?.id
@@ -128,6 +130,18 @@ export function TelaTrocarComunidade() {
           )}
         </Lista>
       </Cartao>
+      {comunidadeAtiva && temAjustes ? (
+        <Cartao lista>
+          <Lista>
+            <LinhaDeLista
+              icone="ajustes"
+              titulo={t('Ajustes de {{nome}}', { nome: comunidadeAtiva.nome })}
+              descricao={t('Pedidos, lugares, modelos, relatórios e configurações.')}
+              aoPressionar={() => router.push('/ajustes-da-comunidade')}
+            />
+          </Lista>
+        </Cartao>
+      ) : null}
       {sair.erro ? (
         <AvisoDeFalha erro={sair.erro} titulo={t('Você continua na comunidade')} />
       ) : null}

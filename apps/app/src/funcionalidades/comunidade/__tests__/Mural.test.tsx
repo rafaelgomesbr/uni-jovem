@@ -3,9 +3,8 @@ import { onlineManager } from '@tanstack/react-query'
 import { router, useLocalSearchParams } from 'expo-router'
 
 import { BASE, pedidosPara, renderizarTela, respostaEu } from '@/testes/telas'
-import { reiniciarAcordeoesDaSessao } from '@/ui/Acordeao'
 
-import { TelaComunidade } from '../TelaComunidade'
+import { reiniciarLadoDaComunidade, TelaComunidade } from '../TelaComunidade'
 
 jest.mock('expo-router', () => ({
   router: {
@@ -61,65 +60,50 @@ const NO_LOUVOR = () => ({
   },
 })
 
-const OUTRA_FUNCAO = () => ({
+const PEDIDOS = () => ({
   status: 200,
   corpo: {
-    escalas: [
-      {
-        id: 'a2',
-        funcao: 'Recepção',
-        estado: 'confirmada',
-        eventoId: 'e1',
-        eventoTitulo: 'Sábado',
-        eventoInicio: '2026-11-28T19:00:00.000Z',
-        eventoStatus: 'publicado',
-        etapaTitulo: 'Boas-vindas',
-        substituicaoAberta: null,
-      },
+    pedidos: [
+      { id: 'p1', nome: 'Marina Castro', mensagem: null, criadoEm: '2026-12-14T10:12:00.000Z' },
+      { id: 'p2', nome: 'João Pedro Alves', mensagem: null, criadoEm: '2026-12-13T19:40:00.000Z' },
     ],
   },
 })
 
 beforeEach(() => {
   jest.clearAllMocks()
-  reiniciarAcordeoesDaSessao()
+  reiniciarLadoDaComunidade()
   jest.mocked(useLocalSearchParams).mockReturnValue({})
   onlineManager.setOnline(true)
 })
 
-describe('a aba Comunidade é um mural curto (D70)', () => {
-  test('membro: o aviso fixado com título, pedir e agradecer, os pedidos novos e as pessoas', async () => {
+async function abrirPessoas() {
+  await userEvent.setup().press(await screen.findByRole('radio', { name: 'Pessoas' }))
+}
+
+describe('a aba Comunidade da versão C: Mural e Pessoas (D133)', () => {
+  test('o Mural: o aviso à vista, "Vamos orar" e os avisos anteriores; o membro pede oração pelo Novo', async () => {
     await renderizarTela(<TelaComunidade />, {
       papel: 'membro',
       rotas: { [`GET ${BASE}/mural`]: mural() },
     })
     const usuario = userEvent.setup()
 
-    // O aviso à vista tem o título (não só um atalho); a data relativa vai no nome acessível.
     expect(await screen.findByText('Ensaio do louvor às 15h')).toBeOnTheScreen()
     expect(screen.getByText('Aviso fixado')).toBeOnTheScreen()
     expect(screen.getByText('15 pessoas servindo juntas')).toBeOnTheScreen()
+    expect(screen.getByRole('radio', { name: 'Mural' })).toBeChecked()
 
-    // Pedir e agradecer; nada da organização.
-    await usuario.press(screen.getByRole('button', { name: 'Pedir oração' }))
-    expect(router.push).toHaveBeenLastCalledWith('/oracao/novo')
-    await usuario.press(screen.getByRole('button', { name: 'Agradecer' }))
-    expect(router.push).toHaveBeenLastCalledWith({
-      pathname: '/oracao/novo',
-      params: { tipo: 'agradecimento' },
-    })
+    // Pedir oração e agradecer são do Novo de quem serve: aqui não se repetem (D98).
+    expect(screen.queryByRole('button', { name: 'Pedir oração' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Pedir oração ou agradecer' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Novo aviso' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Convidar' })).toBeNull()
 
-    // "Vamos orar" (D119) mostra os pedidos que a pessoa já pode ler e leva à lista inteira.
     await usuario.press(
       screen.getByRole('button', { name: 'Ver pedidos e agradecimentos. 3 novos' }),
     )
     expect(router.push).toHaveBeenLastCalledWith('/oracao')
-
-    await usuario.press(screen.getByRole('button', { name: 'Pessoas. 15 pessoas' }))
-    expect(router.push).toHaveBeenLastCalledWith('/pessoas')
-    await usuario.press(screen.getByRole('button', { name: 'Ver todos os avisos, 4' }))
+    await usuario.press(screen.getByRole('button', { name: 'Ver avisos anteriores, 4 no todo' }))
     expect(router.push).toHaveBeenLastCalledWith('/avisos')
     await usuario.press(screen.getByRole('button', { name: /^Aviso fixado: Ensaio do louvor/ }))
     expect(router.push).toHaveBeenLastCalledWith({
@@ -128,47 +112,112 @@ describe('a aba Comunidade é um mural curto (D70)', () => {
     })
   })
 
-  test('"Mais" tem Biblioteca e Sugestões; "Conteúdos" não existe mais no texto', async () => {
+  test('a liderança, cujo Novo não tem oração, pede oração ou agradece pelo Mural', async () => {
+    await renderizarTela(<TelaComunidade />, {
+      papel: 'organizador',
+      rotas: { [`GET ${BASE}/mural`]: mural({ organizacao: { pedidosDeEntrada: 0 } }) },
+    })
+    await userEvent
+      .setup()
+      .press(await screen.findByRole('button', { name: 'Pedir oração ou agradecer' }))
+    expect(router.push).toHaveBeenLastCalledWith('/oracao/novo')
+  })
+
+  test('Pessoas: procurar pelo nome, a organização, os membros e "Ver as pessoas"', async () => {
     await renderizarTela(<TelaComunidade />, {
       papel: 'membro',
       rotas: { [`GET ${BASE}/mural`]: mural() },
     })
+    await abrirPessoas()
     const usuario = userEvent.setup()
-    await screen.findByText('Ensaio do louvor às 15h')
-    expect(screen.queryByText('Conteúdos')).toBeNull()
-    await usuario.press(screen.getByRole('button', { name: /^Biblioteca[.]/ }))
+    expect(await screen.findByRole('header', { name: /^Membros/ })).toBeOnTheScreen()
+    expect(screen.getByText('Bruno Lima')).toBeOnTheScreen()
+    // O membro não convida.
+    expect(screen.queryByRole('button', { name: /^Convidar uma pessoa/ })).toBeNull()
+    await usuario.type(screen.getByLabelText('Procurar pelo nome'), 'carla')
+    expect(await screen.findByText('Carla Dias')).toBeOnTheScreen()
+    expect(screen.queryByText('Bruno Lima')).toBeNull()
+    await usuario.clear(screen.getByLabelText('Procurar pelo nome'))
+    await usuario.type(screen.getByLabelText('Procurar pelo nome'), 'zzz')
+    expect(await screen.findByText('Ninguém com esse nome')).toBeOnTheScreen()
+  })
+
+  test('voltar à aba mantém o lado escolhido', async () => {
+    const tela = await renderizarTela(<TelaComunidade />, {
+      papel: 'membro',
+      rotas: { [`GET ${BASE}/mural`]: mural() },
+    })
+    await abrirPessoas()
+    await tela.unmount()
+    await renderizarTela(<TelaComunidade />, {
+      papel: 'membro',
+      rotas: { [`GET ${BASE}/mural`]: mural() },
+    })
+    expect(await screen.findByRole('radio', { name: 'Pessoas' })).toBeChecked()
+  })
+
+  test('"Mais", em Pessoas: Biblioteca e Sugestões, sem "Conteúdos"', async () => {
+    await renderizarTela(<TelaComunidade />, {
+      papel: 'membro',
+      rotas: { [`GET ${BASE}/mural`]: mural() },
+    })
+    await abrirPessoas()
+    const usuario = userEvent.setup()
+    await usuario.press(await screen.findByRole('button', { name: /^Biblioteca[.]/ }))
     expect(router.push).toHaveBeenLastCalledWith('/conteudos')
     await usuario.press(screen.getByRole('button', { name: /^Sugestões[.]/ }))
     expect(router.push).toHaveBeenLastCalledWith('/sugestoes')
+    expect(screen.queryByText('Conteúdos')).toBeNull()
   })
 
-  test('sem duplicações: cada destino aparece uma vez só, para o membro e para a administração', async () => {
+  test('sem duplicações: cada destino aparece uma vez só, e os ajustes saíram da aba', async () => {
     await renderizarTela(<TelaComunidade />, {
       papel: 'admin',
       rotas: {
         [`GET ${BASE}/mural`]: mural({ organizacao: { pedidosDeEntrada: 2 } }),
+        [`GET ${BASE}/pedidos?estado=pendente`]: PEDIDOS,
         'GET /api/v1/eu': () => {
           const base = respostaEu('admin')
           return { status: 200, corpo: { ...base, conta: { ...base.conta, criador: true } } }
         },
       },
     })
-    await userEvent.setup().press(await screen.findByRole('button', { name: /^Organização/ }))
-    for (const nome of [
-      /^Biblioteca[.]/,
-      /^Sugestões[.]/,
-      /^Relatórios[.]/,
-      /^Configurações[.]/,
-      /^Código da comunidade[.]/,
-      /^Ver pedidos e agradecimentos/,
-      /^Pessoas[.]/,
-    ]) {
-      expect(screen.getAllByRole('button', { name: nome })).toHaveLength(1)
+    await abrirPessoas()
+    for (const nome of [/^Biblioteca[.]/, /^Sugestões[.]/, /^Convidar uma pessoa/]) {
+      expect(await screen.findAllByRole('button', { name: nome })).toHaveLength(1)
     }
-    // A Plataforma do Criador é do Perfil.
+    // Relatórios, Configurações e o código moram em "Ajustes da comunidade" (Suas comunidades).
+    for (const nome of [/^Relatórios[.]/, /^Configurações[.]/, /^Código da comunidade[.]/]) {
+      expect(screen.queryByRole('button', { name: nome })).toBeNull()
+    }
     expect(screen.queryByRole('button', { name: /^Plataforma/ })).toBeNull()
-    // "Sair da comunidade" mora na folha "Comunidades" do Perfil.
     expect(screen.queryByRole('button', { name: /^Sair de/ })).toBeNull()
+  })
+})
+
+describe('Pediram para entrar', () => {
+  test('quem decide entradas vê quantos e quem, e o toque abre os pedidos', async () => {
+    await renderizarTela(<TelaComunidade />, {
+      papel: 'admin',
+      rotas: {
+        [`GET ${BASE}/mural`]: mural({ organizacao: { pedidosDeEntrada: 2 } }),
+        [`GET ${BASE}/pedidos?estado=pendente`]: PEDIDOS,
+      },
+    })
+    expect(await screen.findByText('Marina e João')).toBeOnTheScreen()
+    await userEvent
+      .setup()
+      .press(screen.getByRole('button', { name: '2 pessoas pediram para entrar: Marina e João' }))
+    expect(router.push).toHaveBeenLastCalledWith('/pedidos-de-entrada')
+  })
+
+  test('sem pedidos esperando, e para o membro, o cartão não aparece', async () => {
+    await renderizarTela(<TelaComunidade />, {
+      papel: 'membro',
+      rotas: { [`GET ${BASE}/mural`]: mural() },
+    })
+    await screen.findByText('Ensaio do louvor às 15h')
+    expect(screen.queryByText('Pediram para entrar')).toBeNull()
   })
 })
 
@@ -181,21 +230,11 @@ describe('Louvor é de toda a comunidade (D73: o repertório e a banda são de t
         [`GET ${BASE}/minhas-escalas`]: NO_LOUVOR,
       },
     })
+    await abrirPessoas()
     const louvor = await screen.findByRole('button', { name: /^Louvor[.]/ })
     expect(screen.getByText('Repertório do encontro e quem toca.')).toBeOnTheScreen()
     await userEvent.setup().press(louvor)
     expect(router.push).toHaveBeenLastCalledWith('/louvor')
-  })
-
-  test('quem foi convocado a outra função também vê: não precisa tocar para ler o repertório', async () => {
-    await renderizarTela(<TelaComunidade />, {
-      papel: 'membro',
-      rotas: {
-        [`GET ${BASE}/mural`]: mural(),
-        [`GET ${BASE}/minhas-escalas`]: OUTRA_FUNCAO,
-      },
-    })
-    expect(await screen.findByRole('button', { name: /^Louvor[.]/ })).toBeOnTheScreen()
   })
 
   test('membro sem nenhuma convocação vê, e a lista de convocações nem é pedida', async () => {
@@ -203,140 +242,14 @@ describe('Louvor é de toda a comunidade (D73: o repertório e a banda são de t
       papel: 'membro',
       rotas: { [`GET ${BASE}/mural`]: mural() },
     })
+    await abrirPessoas()
     expect(await screen.findByRole('button', { name: /^Louvor[.]/ })).toBeOnTheScreen()
     expect(pedidosPara(servidor, 'GET', `${BASE}/minhas-escalas`)).toHaveLength(0)
-  })
-
-  test('quem organiza vê', async () => {
-    await renderizarTela(<TelaComunidade />, {
-      papel: 'organizador',
-      rotas: { [`GET ${BASE}/mural`]: mural({ organizacao: { pedidosDeEntrada: 0 } }) },
-    })
-    expect(await screen.findByRole('button', { name: /^Louvor[.]/ })).toBeOnTheScreen()
-  })
-})
-
-describe('Organização, dobrada, só para quem organiza', () => {
-  test('o membro não vê Organização', async () => {
-    await renderizarTela(<TelaComunidade />, {
-      papel: 'membro',
-      rotas: { [`GET ${BASE}/mural`]: mural() },
-    })
-    await screen.findByText('Ensaio do louvor às 15h')
-    expect(screen.queryByRole('button', { name: /^Organização/ })).toBeNull()
-    expect(screen.queryByRole('button', { name: /^Relatórios[.]/ })).toBeNull()
-  })
-
-  test('o organizador: fechada por padrão, abre com um toque e leva a Relatórios, Locais e Modelos', async () => {
-    await renderizarTela(<TelaComunidade />, {
-      papel: 'organizador',
-      rotas: { [`GET ${BASE}/mural`]: mural({ organizacao: { pedidosDeEntrada: 2 } }) },
-    })
-    const usuario = userEvent.setup()
-    const organizacao = await screen.findByRole('button', {
-      name: 'Organização, 2 pedidos de entrada. Recolhido, toque para ver.',
-    })
-    // Fechada: o número de pedidos já está em texto, mas as linhas não.
-    expect(screen.getByText('2 pedidos')).toBeOnTheScreen()
-    expect(screen.queryByRole('button', { name: /^Relatórios[.]/ })).toBeNull()
-    await usuario.press(organizacao)
-    for (const [nome, rota] of [
-      ['Relatórios', '/relatorios'],
-      ['Locais', '/locais'],
-      ['Modelos', '/modelos'],
-    ] as const) {
-      await usuario.press(await screen.findByRole('button', { name: new RegExp(`^${nome}[.]`) }))
-      expect(router.push).toHaveBeenLastCalledWith(rota)
-    }
-    // Denúncias, Configurações e código são da administração.
-    expect(screen.queryByRole('button', { name: /^Denúncias[.]/ })).toBeNull()
-    expect(screen.queryByRole('button', { name: /^Configurações[.]/ })).toBeNull()
-    expect(screen.queryByRole('button', { name: /^Código da comunidade[.]/ })).toBeNull()
-  })
-
-  test('o administrador: Configurações, código, denúncias e pedidos de entrada e convites', async () => {
-    await renderizarTela(<TelaComunidade />, {
-      papel: 'admin',
-      rotas: { [`GET ${BASE}/mural`]: mural({ organizacao: { pedidosDeEntrada: 1 } }) },
-    })
-    const usuario = userEvent.setup()
-    await usuario.press(await screen.findByRole('button', { name: /^Organização/ }))
-    await usuario.press(await screen.findByRole('button', { name: /^Configurações[.]/ }))
-    expect(router.push).toHaveBeenLastCalledWith('/configurar-comunidade')
-    await usuario.press(screen.getByRole('button', { name: /^Código da comunidade[.]/ }))
-    expect(router.push).toHaveBeenLastCalledWith('/codigo-da-comunidade')
-    await usuario.press(screen.getByRole('button', { name: /^Denúncias[.]/ }))
-    expect(router.push).toHaveBeenLastCalledWith('/denuncias')
-    await usuario.press(
-      screen.getByRole('button', { name: 'Pedidos de entrada e convites. 1 pedido esperando' }),
-    )
-    expect(router.push).toHaveBeenLastCalledWith('/pedidos-de-entrada')
-  })
-})
-
-describe('Limpar próximos encontros na Organização (D77)', () => {
-  test.each(['organizador', 'admin'] as const)(
-    '%s: o atalho leva à tela de limpeza, que é da Organização e vem dobrado',
-    async (papel) => {
-      await renderizarTela(<TelaComunidade />, {
-        papel,
-        rotas: { [`GET ${BASE}/mural`]: mural({ organizacao: { pedidosDeEntrada: 0 } }) },
-      })
-      const usuario = userEvent.setup()
-      await usuario.press(await screen.findByRole('button', { name: /^Organização/ }))
-      await usuario.press(
-        await screen.findByRole('button', { name: /^Limpar próximos encontros[.]/ }),
-      )
-      expect(router.push).toHaveBeenLastCalledWith('/limpar-proximos-encontros')
-    },
-  )
-
-  test('o membro não vê o atalho nem a Organização', async () => {
-    await renderizarTela(<TelaComunidade />, {
-      papel: 'membro',
-      rotas: { [`GET ${BASE}/mural`]: mural() },
-    })
-    await screen.findByText('Pessoas')
-    expect(screen.queryByRole('button', { name: /Limpar próximos encontros/ })).toBeNull()
-  })
-})
-
-describe('ações rápidas por papel', () => {
-  test('administração: "Novo aviso" e "Convidar"; pedir oração segue para todos', async () => {
-    await renderizarTela(<TelaComunidade />, {
-      papel: 'admin',
-      rotas: { [`GET ${BASE}/mural`]: mural({ organizacao: { pedidosDeEntrada: 0 } }) },
-    })
-    const usuario = userEvent.setup()
-    await usuario.press(await screen.findByRole('button', { name: 'Novo aviso' }))
-    expect(router.push).toHaveBeenLastCalledWith('/avisos/novo')
-    await usuario.press(screen.getByRole('button', { name: 'Convidar' }))
-    expect(router.push).toHaveBeenLastCalledWith('/convidar')
-    expect(screen.getByRole('button', { name: 'Pedir oração' })).toBeOnTheScreen()
-  })
-
-  test('organizador não convida (só a administração cria convite): o par se completa com "Pedir oração"', async () => {
-    await renderizarTela(<TelaComunidade />, {
-      papel: 'organizador',
-      rotas: { [`GET ${BASE}/mural`]: mural({ organizacao: { pedidosDeEntrada: 0 } }) },
-    })
-    expect(await screen.findByRole('button', { name: 'Novo aviso' })).toBeOnTheScreen()
-    expect(screen.getByRole('button', { name: 'Pedir oração' })).toBeOnTheScreen()
-    expect(screen.queryByRole('button', { name: 'Convidar' })).toBeNull()
   })
 })
 
 describe('estados', () => {
-  test('vazio de avisos: o membro lê o que vai acontecer; o organizador, "Escreva o primeiro aviso." sem botão repetido', async () => {
-    const vazio = mural({ avisos: { total: 0, destaque: null } })
-    const membro = await renderizarTela(<TelaComunidade />, {
-      papel: 'membro',
-      rotas: { [`GET ${BASE}/mural`]: vazio },
-    })
-    expect(await screen.findByText('Nenhum aviso por enquanto.')).toBeOnTheScreen()
-    expect(screen.getByText('Os avisos da liderança aparecem aqui.')).toBeOnTheScreen()
-    await membro.unmount()
-
+  test('vazio de avisos: uma frase que diz o que vai acontecer, sem botão', async () => {
     await renderizarTela(<TelaComunidade />, {
       papel: 'organizador',
       rotas: {
@@ -346,12 +259,13 @@ describe('estados', () => {
         }),
       },
     })
-    expect(await screen.findByText('Escreva o primeiro aviso.')).toBeOnTheScreen()
-    // "Novo aviso" já é a ação rápida do topo: um botão só.
-    expect(screen.getAllByRole('button', { name: 'Novo aviso' })).toHaveLength(1)
+    expect(await screen.findByText('Nenhum aviso por enquanto.')).toBeOnTheScreen()
+    expect(screen.getByText('Os avisos da liderança aparecem aqui.')).toBeOnTheScreen()
+    expect(screen.queryByRole('button', { name: 'Novo aviso' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Ver avisos anteriores/ })).toBeNull()
   })
 
-  test('erro: texto humano e "Tentar de novo" busca de novo; as ações e "Mais" continuam à mão', async () => {
+  test('erro: texto humano e "Tentar de novo" busca de novo; "Vamos orar" continua à mão', async () => {
     let chamadas = 0
     const { servidor } = await renderizarTela(<TelaComunidade />, {
       papel: 'membro',
@@ -365,30 +279,26 @@ describe('estados', () => {
       },
     })
     expect(await screen.findByText('Não deu para carregar a comunidade')).toBeOnTheScreen()
-    expect(screen.getByRole('button', { name: 'Pedir oração' })).toBeOnTheScreen()
-    expect(screen.getByRole('button', { name: /^Biblioteca[.]/ })).toBeOnTheScreen()
+    expect(screen.getByRole('button', { name: 'Ver pedidos e agradecimentos' })).toBeOnTheScreen()
     await fireEvent.press(screen.getByRole('button', { name: 'Tentar de novo' }))
     expect(await screen.findByText('Ensaio do louvor às 15h')).toBeOnTheScreen()
     expect(pedidosPara(servidor, 'GET', `${BASE}/mural`).length).toBeGreaterThanOrEqual(2)
   })
 
-  test('sem internet: mostra a última versão, avisa e desabilita as ações com o motivo escrito', async () => {
+  test('sem internet: mostra a última versão e avisa; pedir oração pela liderança espera a conexão', async () => {
     await renderizarTela(<TelaComunidade />, {
-      papel: 'membro',
-      rotas: { [`GET ${BASE}/mural`]: mural() },
+      papel: 'organizador',
+      rotas: { [`GET ${BASE}/mural`]: mural({ organizacao: { pedidosDeEntrada: 0 } }) },
     })
     await screen.findByText('Ensaio do louvor às 15h')
     await act(async () => onlineManager.setOnline(false))
 
     expect(await screen.findByText('Sem internet')).toBeOnTheScreen()
     expect(screen.getByText('Ensaio do louvor às 15h')).toBeOnTheScreen()
-    expect(screen.getByRole('button', { name: 'Pedir oração' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Agradecer' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Pedir oração ou agradecer' })).toBeDisabled()
     expect(
       screen.getByText('Precisa de internet para publicar. O texto não é guardado no aparelho.'),
     ).toBeOnTheScreen()
-    // Ler continua: o aviso e as pessoas abrem.
-    expect(screen.getByRole('button', { name: 'Pessoas. 15 pessoas' })).toBeEnabled()
   })
 })
 
