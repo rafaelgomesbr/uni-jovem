@@ -9,7 +9,10 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg'
  */
 /**
  * A gramática da casa (D126, versão C): em cada ícone, uma meia-lua cheia (o sol nascendo) pousada
- * numa linha. Na aba aberta o sol acende (`corDoSol`); no resto, tem a cor do traço.
+ * numa linha. Na aba aberta o sol acende (`corDoSol`); no resto, tem a cor do traço. Desde D145 o
+ * objeto vem primeiro e o sol é parte dele: o calendário com a folha do mês, o sino inteiro com o
+ * sol na boca, as duas pessoas com o corpo da da frente feito de sol. Sozinho, o sol não diz o que
+ * o ícone é.
  */
 function meiaLua(cx: number, cy: number, r: number, cor: ColorValue) {
   return <Path d={`M${cx - r} ${cy}a${r} ${r} 0 0 1 ${2 * r} 0z`} fill={cor} stroke="none" />
@@ -35,32 +38,35 @@ export const TRACOS = {
   agenda: (c: ColorValue, s: ColorValue = c) => (
     <>
       <Path
-        d="M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM8 3v4M16 3v4M7 16.5h10"
+        d="M5.5 4.5h13a2.5 2.5 0 0 1 2.5 2.5v11.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 18.5V7a2.5 2.5 0 0 1 2.5-2.5zM3 9.5h18M8 2.8v3.4M16 2.8v3.4M7.5 17h9"
         stroke={c}
       />
-      {meiaLua(12, 16.5, 3.3, s)}
+      {meiaLua(12, 17, 3.4, s)}
     </>
   ),
   pessoas: (c: ColorValue, s: ColorValue = c) => (
     <>
-      <Path d="M2.5 19.5h19M3.5 19.5a3 3 0 0 1 6 0M14.5 19.5a3 3 0 0 1 6 0" stroke={c} />
-      <Circle cx={6.5} cy={12.8} r={1.8} stroke={c} />
-      <Circle cx={17.5} cy={12.8} r={1.8} stroke={c} />
-      <Circle cx={12} cy={8} r={2.4} stroke={c} />
-      {meiaLua(12, 19.5, 4, s)}
+      {/* A de trás vem primeiro: o corpo cheio da da frente cobre o ombro dela. */}
+      <Path d="M2.5 20.5h19M11.9 20.5a4.8 4.8 0 0 1 9.6 0" stroke={c} />
+      <Circle cx={16.7} cy={9.8} r={2.4} stroke={c} />
+      <Circle cx={8.6} cy={9.2} r={2.9} stroke={c} />
+      {meiaLua(8.6, 20.5, 5.4, s)}
     </>
   ),
   perfil: (c: ColorValue, s: ColorValue = c) => (
     <>
       <Path d="M3.5 20.5h17" stroke={c} />
-      <Circle cx={12} cy={8} r={3.6} stroke={c} />
-      {meiaLua(12, 20.5, 6.5, s)}
+      <Circle cx={12} cy={8.2} r={3.4} stroke={c} />
+      {meiaLua(12, 20.5, 6.2, s)}
     </>
   ),
   sino: (c: ColorValue, s: ColorValue = c) => (
     <>
-      <Path d="M4 17h16M12 5v2.5M10.2 20.2a1.9 1.9 0 0 0 3.6 0" stroke={c} />
-      {meiaLua(12, 17, 6.2, s)}
+      <Path
+        d="M6 17V11.2a6 6 0 0 1 12 0V17M4 17h16M12 3.3v1.9M10.2 20a1.9 1.9 0 0 0 3.6 0"
+        stroke={c}
+      />
+      {meiaLua(12, 17, 2.8, s)}
     </>
   ),
   voltar: (c: ColorValue) => <Path d="M15 5l-7 7 7 7" stroke={c} />,
@@ -463,11 +469,11 @@ export const TRACOS = {
   ),
   comunidade: (c: ColorValue, s: ColorValue = c) => (
     <>
-      <Path d="M2.5 19.5h19M3.5 19.5a3 3 0 0 1 6 0M14.5 19.5a3 3 0 0 1 6 0" stroke={c} />
-      <Circle cx={6.5} cy={12.8} r={1.8} stroke={c} />
-      <Circle cx={17.5} cy={12.8} r={1.8} stroke={c} />
-      <Circle cx={12} cy={8} r={2.4} stroke={c} />
-      {meiaLua(12, 19.5, 4, s)}
+      {/* A de trás vem primeiro: o corpo cheio da da frente cobre o ombro dela. */}
+      <Path d="M2.5 20.5h19M11.9 20.5a4.8 4.8 0 0 1 9.6 0" stroke={c} />
+      <Circle cx={16.7} cy={9.8} r={2.4} stroke={c} />
+      <Circle cx={8.6} cy={9.2} r={2.9} stroke={c} />
+      {meiaLua(8.6, 20.5, 5.4, s)}
     </>
   ),
   jovens: (c: ColorValue) => (

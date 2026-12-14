@@ -1,7 +1,7 @@
 import { ESPACO } from '@uj/tokens'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useEffect, useState, type ReactNode } from 'react'
-import { View } from 'react-native'
+import { Platform, View } from 'react-native'
 
 import { useSessao } from '@/estado/sessao'
 import { useIdioma } from '@/i18n'
@@ -702,11 +702,16 @@ function Vazio({
         icone="agenda"
         titulo={t('Nenhum encontro marcado.')}
         // Sem botão aqui: o "Novo" da barra é o mesmo caminho, e o texto aponta para ele
-        // (pedido do dono, 30/11/2026, sem redundância; D126).
+        // (pedido do dono, 30/11/2026, sem redundância; D126). No celular o botão é só o sol,
+        // sem palavra (D145); na web, a barra lateral ainda diz "Novo".
         descricao={
-          podeCriar
-            ? t('Toque em "Novo" para marcar o próximo. A comunidade vê e responde.')
-            : t('Quando a liderança marcar o próximo, ele aparece aqui.')
+          !podeCriar
+            ? t('Quando a liderança marcar o próximo, ele aparece aqui.')
+            : Platform.OS === 'web'
+              ? t('Toque em "Novo" para marcar o próximo. A comunidade vê e responde.')
+              : t(
+                  'Toque no sol, no meio da barra, para marcar o próximo. A comunidade vê e responde.',
+                )
         }
       />
     </View>

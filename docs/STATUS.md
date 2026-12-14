@@ -19,6 +19,14 @@ Atualizado em 14/12/2026.
 - **Evidência (14/12/2026):** fotografada com Playwright a 1440 px nos dois temas, a 390 px e em inglês, sem erro de script nem estouro horizontal (o primeiro retrato acusou estouro a 390 px e iniciais apagadas nos avatares; corrigidos e fotografados de novo); `paginas-publicas` e `textos-do-servidor` 67 testes, `banco/pedidos-de-acesso` 12 testes, tipos da API, lint e formato sem erro.
 - **Não verificado:** no ar (a página só vai à produção com a próxima implantação); contraste medido par a par nas cores novas da página (são as do protótipo aprovado); leitor de tela.
 
+### F27-E19: ícones da barra redesenhados e o sol sem palavra, em 14/12/2026 (D145)
+
+- **Pedido do dono:** "os ícones [...] da agenda, comunidade, notificações parecem bugados" e "o nome novo dentro do solzinho [...] dava pra indicar que ali é clicável sem escrever nada?". Depois: "deixa o sol pulsar mesmo, o sol não é um vidro", "uma pulsadinha como se tivesse cheio de água", "com intervalos de 5 ou 4 segundos" e "cuidado com a performance".
+- **Feito:** Agenda, Comunidade, Notificações e Perfil redesenhados em `IconeDeTraco.tsx` (o objeto primeiro, o sol como parte dele); `BotaoNovo.tsx` sem a palavra, com a tremidinha de balão de água a cada 4,5 s por temporizador (nada roda entre uma e outra); Agenda vazia aponta "o sol, no meio da barra" no celular; `textoSobreOSol` e os três pares dele saíram dos tokens.
+- **Evidência:** folha dos ícones nos dois temas a 24 px e 96 px (rascunho `v4.png`), quadros e GIF da tremidinha nos dois temas (rascunhos `tremida.png` e `sol-tremendo.gif`); `BotaoNovo.test.tsx` (sem palavra, nome para o leitor de tela, um temporizador de 5,25 s desligado ao sair, nenhum com "Reduzir movimento"), `Agenda.test.tsx`; `npm run verificar` (abaixo, no commit).
+- **Não verificado:** no aparelho (vem com o próximo build de loja); CPU medida com o app parado.
+- **Próximo passo:** build de loja só quando o dono pedir (iOS 33 e Android 32 com estes ícones).
+
 ### F27-E18: versão C em produção e builds de loja, em 14/12/2026
 
 - **Autorização:** "se sim prossiga filho / sobe tudo" e, sobre o widget, "isso tem que entrar no build [...] agora faz" (dono, 14/12/2026). Nada vai à revisão das lojas.

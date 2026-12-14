@@ -582,9 +582,11 @@ describe('Agenda', () => {
       expect(screen.queryByRole('button', { name: 'Novo encontro' })).toBeNull()
     })
 
-    test('vazio para a organização: o texto aponta o "Novo" da barra, sem botão na tela (D126)', async () => {
+    test('vazio para a organização: o texto aponta o sol da barra, sem botão na tela (D126, D145)', async () => {
       await renderizarTela(<TelaAgenda />, { papel: 'organizador', rotas: rotas([]) })
-      expect(await screen.findByText(/^Toque em "Novo" para marcar o próximo/)).toBeOnTheScreen()
+      expect(
+        await screen.findByText(/^Toque no sol, no meio da barra, para marcar o próximo/),
+      ).toBeOnTheScreen()
       expect(screen.queryByRole('button', { name: /^Novo encontro/ })).toBeNull()
     })
 

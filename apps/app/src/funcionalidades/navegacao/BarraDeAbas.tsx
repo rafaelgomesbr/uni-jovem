@@ -128,7 +128,6 @@ function NovoDaBarra() {
   return (
     <>
       <BotaoNovo
-        rotulo={t('Novo')}
         nomeAcessivel={t('Novo: o que você quer fazer?')}
         aoPressionar={() => setAberta(true)}
       />
